@@ -22,7 +22,9 @@ class ReleaseWebTest(unittest.TestCase):
         self.assertIn("if: runner.os != 'Windows'", text)
         self.assertIn('uses: browser-actions/setup-chrome@v2', text)
         self.assertIn("install-dependencies: ${{ runner.os == 'Linux' }}", text)
-        self.assertIn("CHROME_PATH: ${{ runner.os != 'Windows' && steps.setup-chrome.outputs.chrome-path || '' }}", text)
+        self.assertIn('name: Run browser acceptance with installed Chrome', text)
+        self.assertIn('name: Run browser acceptance with runner Chrome', text)
+        self.assertIn('CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}', text)
 
     def probe(self, health, page):
         attempts = []

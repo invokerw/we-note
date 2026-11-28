@@ -43,8 +43,16 @@ jobs:
         working-directory: services/api
       - run: go build -o ../../wenote-api.exe ./cmd/wenote-api
         working-directory: services/api
-      - run: node tests/e2e/desktop.mjs --browser
+      - name: Run browser acceptance with installed Chrome
+        if: runner.os != 'Windows'
+        run: node tests/e2e/desktop.mjs --browser
         env:
-          CHROME_PATH: ${{ runner.os != 'Windows' && steps.setup-chrome.outputs.chrome-path || '' }}
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+          RUST_BACKTRACE: "1"
+          WENOTE_API: ./wenote-api.exe
+      - name: Run browser acceptance with runner Chrome
+        if: runner.os == 'Windows'
+        run: node tests/e2e/desktop.mjs --browser
+        env:
           RUST_BACKTRACE: "1"
           WENOTE_API: ./wenote-api.exe
