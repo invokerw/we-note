@@ -41,6 +41,9 @@ try {
   );
   await page.goto(`${origin}/?vault=${vault.id}&note=${note.file_id}`);
   const editor = page.getByLabel("纯文本正文");
+  await page.waitForFunction(
+    () => document.querySelector(".cm-content")?.textContent === "original",
+  );
   await editor.fill("unsaved edits");
   const guarded = () =>
     page.evaluate(
