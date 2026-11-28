@@ -19,10 +19,11 @@ class ReleaseWebTest(unittest.TestCase):
     def test_browser_acceptance_configures_chrome_path(self):
         workflow = Path(__file__).resolve().parents[2] / '.github/workflows/phase1.yml'
         text = workflow.read_text()
-        self.assertIn("if: runner.os != 'Windows'", text)
+        self.assertIn("if: runner.os == 'Linux'", text)
         self.assertIn('uses: browser-actions/setup-chrome@v2', text)
         self.assertIn("install-dependencies: ${{ runner.os == 'Linux' }}", text)
         self.assertIn('name: Run browser acceptance with installed Chrome', text)
+        self.assertIn("if: runner.os != 'Linux'", text)
         self.assertIn('name: Run browser acceptance with runner Chrome', text)
         self.assertIn('CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}', text)
 

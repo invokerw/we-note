@@ -116,7 +116,8 @@
 | 第二轮修复 | 为 Linux runner 的 Chrome for Testing 安装系统依赖，并补充回归检查。 | Ubuntu 通过，Windows 浏览器验收失败，macOS 仍在运行。`python3 tests/release/check-web.py` 通过。 | `codex/bugfix-release-build-20261128`，`febfdcf` | [Desktop and web acceptance](https://github.com/invokerw/we-note/actions/runs/46137882558) |
 | 第三轮修复 | 保留 Linux 和 macOS 的显式 Chrome 路径，让 Windows 使用 runner 自带的 Chrome 通道，避免 Windows 浏览器验收回归。 | Windows 仍在浏览器验收阶段失败，Ubuntu 已通过，macOS 仍在运行。`python3 tests/release/check-web.py` 通过。 | `codex/bugfix-release-build-20261128`，`8889384` | [Desktop and web acceptance](https://github.com/invokerw/we-note/actions/runs/46138838869) |
 | 第四轮修复 | 跳过 Windows 的 Chrome for Testing 安装步骤，保持 Windows runner 原有浏览器环境，同时保留 Linux 和 macOS 的安装及依赖配置。 | Ubuntu 通过，Windows 浏览器验收仍失败，macOS 仍在运行。`python3 tests/release/check-web.py` 通过。 | `codex/bugfix-release-build-20261128`，`929320c` | [Desktop and web acceptance](https://github.com/invokerw/we-note/actions/runs/46140879672) |
-| 第五轮修复 | 将 Windows 浏览器验收拆为不注入 `CHROME_PATH` 的独立 step，Linux 和 macOS 继续使用安装的 Chrome 路径。 | `python3 tests/release/check-web.py` 通过，等待新的三平台 GitHub Actions 验证。 | `codex/bugfix-release-build-20261128`，`b7003b8` | 分支 push 后检查 GitHub Actions |
+| 第五轮修复 | 将 Windows 浏览器验收拆为不注入 `CHROME_PATH` 的独立 step，Linux 和 macOS 继续使用安装的 Chrome 路径。 | Windows 仍失败，macOS 长时间停留在浏览器验收步骤。`python3 tests/release/check-web.py` 通过。 | `codex/bugfix-release-build-20261128`，`b7003b8` | [Desktop and web acceptance](https://github.com/invokerw/we-note/actions/runs/46141844384) |
+| 第六轮修复 | 仅在 Linux 使用 Chrome for Testing 和依赖安装，macOS 与 Windows 使用 runner 自带 Chrome，避免 macOS 浏览器步骤长时间挂起。 | `python3 tests/release/check-web.py` 通过，等待新的三平台 GitHub Actions 验证。 | `codex/bugfix-release-build-20261128`，待提交 | 分支 push 后检查 GitHub Actions |
 
 ## 独立服务端
 
@@ -144,7 +145,7 @@
 
 | 时间 | 状态 | 依据 | 下一步 |
 | --- | --- | --- | --- |
-| 2026-11-28 | `IN_PROGRESS` | 用户选择方式 2，已完成 `26846f8`、`febfdcf`、`8889384` 和 `929320c`，用户选择发布 tag 为 `v0.1.3`。Ubuntu 已通过，Windows 浏览器验收仍失败，macOS 仍在运行。 | 拆分 Windows 浏览器验收 step 并重新等待三平台验收 |
+| 2026-11-28 | `IN_PROGRESS` | 用户选择方式 2，已完成 `26846f8`、`febfdcf`、`8889384`、`929320c`、`b7003b8` 和 `eb4a937`，用户选择发布 tag 为 `v0.1.3`。Ubuntu 已通过，Windows 浏览器验收仍失败，macOS 浏览器步骤长时间运行。 | 仅 Linux 使用安装的 Chrome，macOS 和 Windows 使用 runner Chrome 并重新等待三平台验收 |
 
 ## 用户验收
 
