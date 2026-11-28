@@ -1,4 +1,4 @@
-# v0.1.3 发布构建阻塞修复
+# v0.1.4 发布构建阻塞修复
 
 ## 基本信息
 
@@ -35,7 +35,7 @@
 
 ### 目标
 
-修复阻塞正式发布的 Web 生产构建和跨平台桌面端到端验收问题，使修复提交可以通过 `v0.1.3` 发布流程。
+修复阻塞正式发布的 Web 生产构建和跨平台桌面端到端验收问题，使修复提交可以通过 `v0.1.4` 发布流程。
 
 ### 范围
 
@@ -48,7 +48,7 @@
 ### 明确排除
 
 - 不扩展产品功能。
-- 发布版本采用新建的 `v0.1.3`，保留远端已有的旧 `v0.1.2` tag。
+- 发布版本采用新建的 `v0.1.4`，保留远端已有的 `v0.1.2` tag 和未生成 Release 的 `v0.1.3` tag。
 - 不绕过失败 job 或手工伪造 Release。
 
 ## 验收条件
@@ -57,7 +57,7 @@
 - [x] 相关 Node、桌面和服务端回归测试通过，保留能够覆盖本次错误的回归验证。
 - [ ] Docker 多阶段构建完成，服务端镜像能通过发布脚本的双架构启动检查。
 - [ ] Web、Windows、macOS、Linux 和 Android 的发布构建入口通过，客户端产物可被工作流收集。
-- [ ] 推送 `v0.1.3` 后 Release 工作流所有 job 通过，GitHub Release 生成安装包和镜像说明。
+- [ ] 推送 `v0.1.4` 后 Release 工作流所有 job 通过，GitHub Release 生成安装包和镜像说明。
 - [x] `git diff --check` 通过，任务记录和开发账本包含本轮交付证据。
 
 ## 需求变更记录
@@ -71,7 +71,7 @@
 2. 先补充能复现问题的测试或构建检查，再实施最小修复。
 3. 运行聚焦测试、Web 构建、桌面端回归和镜像检查。
 4. 自审完整差异，提交任务分支，并按验收方式交付。
-5. 通过验收后推送 `v0.1.3`，确认 Release 工作流和发布资产。
+5. 通过验收后推送 `v0.1.4`，确认 Release 工作流和发布资产。
 
 ## TDD 证据
 
@@ -112,14 +112,14 @@
 
 | 轮次 / 对应反馈 | 自审发现及优化处理 | 复测命令和结果 | 验收分支及受测提交号 | 验收入口 |
 | --- | --- | --- | --- | --- |
-| 首轮修复 | 修复 Docker 构建上下文和跨平台 Chrome 配置，补充发布回归检查。采用新建 `v0.1.3`，保留远端已有的旧 `v0.1.2` tag。 | Web、桌面前端、Rust、Go、浏览器验收和 macOS `.app` 已通过，DMG 受本机 Finder 超时影响。旧运行中 Ubuntu 和 Windows 已通过，macOS 浏览器验收超时。 | `codex/bugfix-release-build-20261128`，`26846f8` | [Desktop and web acceptance](https://github.com/invokerw/we-note/actions/runs/46133621551) |
+| 首轮修复 | 修复 Docker 构建上下文和跨平台 Chrome 配置，补充发布回归检查。采用新建 `v0.1.3` 的原计划，后改用 `v0.1.4`，保留远端已有的 `v0.1.2` 和未生成 Release 的 `v0.1.3`。 | Web、桌面前端、Rust、Go、浏览器验收和 macOS `.app` 已通过，DMG 受本机 Finder 超时影响。旧运行中 Ubuntu 和 Windows 已通过，macOS 浏览器验收超时。 | `codex/bugfix-release-build-20261128`，`26846f8` | [Desktop and web acceptance](https://github.com/invokerw/we-note/actions/runs/46133621551) |
 | 第二轮修复 | 为 Linux runner 的 Chrome for Testing 安装系统依赖，并补充回归检查。 | Ubuntu 通过，Windows 浏览器验收失败，macOS 仍在运行。`python3 tests/release/check-web.py` 通过。 | `codex/bugfix-release-build-20261128`，`febfdcf` | [Desktop and web acceptance](https://github.com/invokerw/we-note/actions/runs/46137882558) |
 | 第三轮修复 | 保留 Linux 和 macOS 的显式 Chrome 路径，让 Windows 使用 runner 自带的 Chrome 通道，避免 Windows 浏览器验收回归。 | Windows 仍在浏览器验收阶段失败，Ubuntu 已通过，macOS 仍在运行。`python3 tests/release/check-web.py` 通过。 | `codex/bugfix-release-build-20261128`，`8889384` | [Desktop and web acceptance](https://github.com/invokerw/we-note/actions/runs/46138838869) |
 | 第四轮修复 | 跳过 Windows 的 Chrome for Testing 安装步骤，保持 Windows runner 原有浏览器环境，同时保留 Linux 和 macOS 的安装及依赖配置。 | Ubuntu 通过，Windows 浏览器验收仍失败，macOS 仍在运行。`python3 tests/release/check-web.py` 通过。 | `codex/bugfix-release-build-20261128`，`929320c` | [Desktop and web acceptance](https://github.com/invokerw/we-note/actions/runs/46140879672) |
 | 第五轮修复 | 将 Windows 浏览器验收拆为不注入 `CHROME_PATH` 的独立 step，Linux 和 macOS 继续使用安装的 Chrome 路径。 | Windows 仍失败，macOS 长时间停留在浏览器验收步骤。`python3 tests/release/check-web.py` 通过。 | `codex/bugfix-release-build-20261128`，`b7003b8` | [Desktop and web acceptance](https://github.com/invokerw/we-note/actions/runs/46141844384) |
 | 第六轮修复 | 仅在 Linux 使用 Chrome for Testing 和依赖安装，macOS 与 Windows 使用 runner 自带 Chrome，避免 macOS 浏览器步骤长时间挂起。 | Ubuntu 和 Windows 通过，macOS 暴露了 `recovery.mjs` 的初始正文加载时序问题。 | `codex/bugfix-release-build-20261128`，`66c9ede` | [Desktop and web acceptance](https://github.com/invokerw/we-note/actions/runs/46143095490) |
 | 第七轮修复 | `recovery.mjs` 在编辑前等待初始正文 `original` 加载完成，避免异步加载覆盖测试输入。 | 三平台 Actions run `46146321775` 全部通过。 | `codex/bugfix-release-build-20261128`，`42e4535` | [Desktop and web acceptance](https://github.com/invokerw/we-note/actions/runs/46146321775) |
-| 第八轮修复 | Server image 的双架构启动检查改用发布 tag 引用，避免 Docker 在同一 manifest digest 上连续切换架构时覆盖 digest。 | 客户端四平台通过，Server image 在双架构启动检查第二个架构时失败，已补充回归检查并等待修复后的发布运行。 | `codex/bugfix-release-build-20261128`，待提交 | 重新执行 `v0.1.3` Release workflow |
+| 第八轮修复 | Server image 的双架构启动检查改用发布 tag 引用，避免 Docker 在同一 manifest digest 上连续切换架构时覆盖 digest。 | 客户端四平台通过，Server image 在双架构启动检查第二个架构时失败，已补充回归检查并等待修复后的发布运行。 | `codex/bugfix-release-build-20261128`，待提交 | 推送 `v0.1.4` 并执行 Release workflow |
 
 ## 独立服务端
 
@@ -147,7 +147,7 @@
 
 | 时间 | 状态 | 依据 | 下一步 |
 | --- | --- | --- | --- |
-| 2026-11-28 | `IN_PROGRESS` | 用户选择方式 2，已完成 `26846f8`、`febfdcf`、`8889384`、`929320c`、`b7003b8`、`eb4a937`、`66c9ede` 和 `42e4535`，用户选择发布 tag 为 `v0.1.3`。三平台验收已通过。首次 `v0.1.3` Release run `46147331004` 的客户端通过，Server image 因 Docker 多架构检查引用问题失败，未生成 GitHub Release。 | 提交镜像检查修复，获得用户授权后将 `v0.1.3` 指向修复提交并重新运行 Release workflow |
+| 2026-11-28 | `IN_PROGRESS` | 用户选择方式 2，已完成 `26846f8`、`febfdcf`、`8889384`、`929320c`、`b7003b8`、`eb4a937`、`66c9ede` 和 `42e4535`，用户选择发布 tag 为 `v0.1.4`。三平台验收已通过。首次 `v0.1.3` Release run `46147331004` 的客户端通过，Server image 因 Docker 多架构检查引用问题失败，未生成 GitHub Release。 | 提交镜像检查修复，改用新 tag `v0.1.4` 触发修复后的 Release workflow，保留未生成 Release 的 `v0.1.3` |
 
 ## 用户验收
 
