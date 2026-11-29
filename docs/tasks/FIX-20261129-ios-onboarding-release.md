@@ -8,7 +8,7 @@
 | 类型 | `bugfix` |
 | 登记日期 | `2026-11-29` |
 | 影响端 | `iOS / web / desktop` |
-| 状态 | `DELIVERED` |
+| 状态 | `ACCEPTED` |
 | 开工前确认的验收方式 | 2，先在任务分支验收，通过后再合入 `main` |
 | 基线分支 | `main` |
 | 基线提交 | `6d6a1bc` |
@@ -48,7 +48,7 @@
 - [x] iOS 笔记库打开事件带有移动端标记，工作区使用移动端布局，缺少 Android 返回桥接时不会报错。
 - [x] Rust 存储能力在 iOS 返回可用，并选择应用数据目录保存账号笔记库。
 - [x] GitHub Actions 在 macOS runner 上使用提交的 iOS 工程构建并上传 ARM64 iPhone 工件。
-- [ ] 任务分支测试、自审和构建通过，提交任务分支供用户验收。用户明确通过后再合入 `main`。
+- [x] 任务分支测试、自审和构建通过，提交任务分支供用户验收。用户已明确通过，随后合入 `main`。
 
 ## 需求变更记录
 
@@ -79,7 +79,7 @@
 | 2026-11-29 | `node tests/desktop-storage.mjs`（`apps/web`） | 0 | 桌面账号存储、位置绑定、同步恢复和退出登录回归通过。 |
 | 2026-11-29 | `node --test tests/auth-design.test.mjs tests/appearance.test.mjs tests/web-build-history.test.mjs`（`apps/web`） | 0 | 现有认证设计、外观和构建历史测试通过。 |
 | 2026-11-29 | `python -c "import yaml, pathlib; yaml.safe_load(pathlib.Path('.github/workflows/ios.yml').read_text())"` | 0 | iOS 工作流 YAML 解析通过。 |
-| 2026-11-29 | GitHub Actions run `46253037284` | 0 | macOS-15 完成 Tauri iOS ARM64 构建、Info.plist 平台与 bundle identifier 校验、`lipo` ARM64 校验，并上传 `WeNote-iphone-unsigned.ipa`。 |
+| 2026-11-29 | GitHub Actions run `46254219247` | 0 | macOS-15 完成 Tauri iOS ARM64 构建、Info.plist 平台与 bundle identifier 校验、`lipo` ARM64 校验，并上传 `WeNote-iphone-unsigned.ipa`。 |
 
 ### 变更检查
 
@@ -102,9 +102,9 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 构建命令 | GitHub Actions run `46253037284` 的 `iphone` job，在 macOS-15 上执行 `npm run ios -- --build-number "$GITHUB_RUN_NUMBER"`。 |
+| 构建命令 | GitHub Actions run `46254219247` 的 `iphone` job，在 macOS-15 上执行 `npm run ios -- --build-number "$GITHUB_RUN_NUMBER"`。 |
 | 启动或安装命令 | 下载工作流工件中的 `.ipa`，在配置 Apple 签名后安装到设备。 |
-| 产物路径 | [GitHub Actions 工件 `WeNote-iphone-unsigned`](https://github.com/invokerw/we-note/actions/runs/46253037284/artifacts/15306804012)，文件名为 `WeNote-iphone-unsigned.ipa`。 |
+| 产物路径 | [GitHub Actions 工件 `WeNote-iphone-unsigned`](https://github.com/invokerw/we-note/actions/runs/46254219247/artifacts/15307148236)，文件名为 `WeNote-iphone-unsigned.ipa`。 |
 | 使用的服务端地址 | 不适用 |
 | 已验证功能 | iOS 登录入口、应用目录自动绑定、登录后同步并打开笔记库、移动端布局、主题按钮、提交的 iOS 工程配置和 iOS CI 工件链路静态检查。 |
 
@@ -116,12 +116,13 @@ Windows 本机没有 Cargo 和 Xcode，因此 Rust iOS 目标编译、Xcode arch
 | --- | --- | --- | --- |
 | 2026-11-29 | `IN_PROGRESS` | 已建立任务 worktree，用户确认方式 2 | 添加失败测试并实现修复 |
 | 2026-11-29 | `DELIVERED` | 任务分支完成实现、测试和自审，等待用户验收 | 用户在任务分支验收，通过后合入 `main` |
+| 2026-11-29 | `ACCEPTED` | 用户明确回复“验收完成” | 合入 `main` 并清理任务 worktree 与本地分支 |
 
 ## 用户验收
 
 | 时间 | 结果 | 反馈 | 处理 |
 | --- | --- | --- | --- |
-|  | 待验收 |  |  |
+| 2026-11-29 | 通过 | 用户明确回复“验收完成” | 合入 `main` 并清理任务 worktree 与本地分支 |
 
 ## 验收通过后的清理
 
