@@ -5,9 +5,10 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FIX-20261129-android-sync-onboarding` · bugfix · Android |
-| 登记日期和状态 | 2026-11-29 · `IN_PROGRESS` |
+| 登记日期和状态 | 2026-11-29 · `DELIVERED` |
 | 验收方式 | 2，先在任务分支验收，通过后再合入本地 main |
 | 基线 | `main@117d3a55a790544a8d4538818f8c0fe38763403c` |
+| 受测修复提交 | `e042f57d4014499d28a577735daa3ef98ea74a40` |
 | 任务分支 | `codex/bugfix-android-sync-onboarding-20261129` |
 | worktree | `C:\Users\78485\.codex\worktrees\android-sync-onboarding\we-note` |
 
@@ -66,3 +67,4 @@ Android 现在使用应用私有目录完成首次同步，成功后打开笔记
 | --- | --- | --- |
 | 2026-11-29 | PLANNED | 从 main 建立任务分支并登记需求 |
 | 2026-11-29 | IN_PROGRESS | 用户选择方式 2，完成修复、构建、两台模拟器验证与自审 |
+| 2026-11-29 | DELIVERED | 已交付上述 APK 与受测提交，MuMu 安装和本地服务保留，等待用户验收 |
