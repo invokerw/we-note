@@ -128,7 +128,7 @@ Windows 本机没有 Cargo 和 Xcode，因此 Rust iOS 目标编译、Xcode arch
 
 | 项目 | 内容 |
 | --- | --- |
-| 用户确认通过的交付提交 | 待填写 |
-| 合并后验证 | `main@08592a5`，`git diff --check` 通过，任务分支回归测试和 GitHub Actions run `46254219247` 已通过。 |
-| worktree 清理时间 | 待填写 |
-| 分支清理时间 | 待填写 |
+| 用户确认通过的交付提交 | `08592a5`，已快进合入 `main`。 |
+| 合并后验证 | `main@e9a2ea0`，`git diff --check` 通过，任务分支回归测试和 GitHub Actions run `46254219247` 已通过。 |
+| worktree 清理时间 | 2026-11-29，任务 worktree 已移除。 |
+| 分支清理时间 | 2026-11-29，本地任务分支 `codex/bugfix-ios-onboarding-release-20261129` 已删除。 |
