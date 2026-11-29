@@ -7,6 +7,24 @@ from pathlib import Path
 
 
 class ReleaseWebTest(unittest.TestCase):
+    def test_web_skill_is_available_to_docker_build(self):
+        root = Path(__file__).resolve().parents[2]
+        dockerignore = root / '.dockerignore'
+        patterns = dockerignore.read_text().splitlines()
+        self.assertIn('!skills/', patterns)
+        self.assertIn('!skills/wenote-notes/', patterns)
+        self.assertIn('!skills/wenote-notes/SKILL.md', patterns)
+        self.assertIn('COPY skills/ /skills/', (root / 'Dockerfile').read_text())
+
+    def test_release_checks_each_pushed_image_platform(self):
+        workflow = Path(__file__).resolve().parents[2] / '.github/workflows/release.yml'
+        text = workflow.read_text()
+        self.assertIn('IMAGE: ${{ steps.image.outputs.ref }}', text)
+        self.assertNotIn(
+            'IMAGE: ${{ steps.image.outputs.ref }}@${{ steps.build.outputs.digest }}',
+            text,
+        )
+
     def probe(self, health, page):
         attempts = []
 

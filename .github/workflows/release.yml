@@ -154,7 +154,7 @@ jobs:
             org.opencontainers.image.version=${{ github.ref_name }}
       - name: Check API and bundled web app on each platform
         env:
-          IMAGE: ${{ steps.image.outputs.ref }}@${{ steps.build.outputs.digest }}
+          IMAGE: ${{ steps.image.outputs.ref }}
         run: |
           for platform in linux/amd64 linux/arm64; do
             docker run --pull=always --platform "$platform" --detach --name wenote --publish 127.0.0.1:8080:8080 "$IMAGE"
