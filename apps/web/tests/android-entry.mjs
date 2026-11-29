@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { checkLoginLayout } from "./android-login-layout.mjs";
 
 // Exercise the bundled Android entry, with native sync and restore replies under test control.
 const browser = await chromium.launch({
@@ -79,9 +80,10 @@ try {
   });
   await page.reload();
   await signedOut();
-  await button("黑夜").click();
-  assert.equal(await button("黑夜").getAttribute("aria-pressed"), "true");
-  await button("白昼").click();
+  for (const [width, height] of [[1098, 594], [960, 516], [800, 336], [640, 320], [768, 1024], [320, 568], [360, 640]]) {
+    await page.setViewportSize({width, height});
+    await checkLoginLayout(page);
+  }
   assert.equal(await page.getByRole("heading", {name:"登录 WeNote"}).isVisible(), true);
   const loginBounds = await button("登录").boundingBox();
   assert.ok(loginBounds.y + loginBounds.height <= 640, "login fits a 360 × 640 screen");
@@ -95,6 +97,18 @@ try {
   const shortBounds = await button("登录").boundingBox();
   assert.ok(shortBounds.y >= 0 && shortBounds.y + shortBounds.height <= 316);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "24px";
+    document.querySelector("#status").textContent = "当前无法连接服务器，请检查服务地址后重新登录。";
+  });
+  await page.locator("#status").scrollIntoViewIfNeeded();
+  const messageBounds = await page.locator("#status").boundingBox();
+  assert.ok(messageBounds.y >= 0 && messageBounds.y + messageBounds.height <= 316);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.evaluate(() => {
+    document.documentElement.style.removeProperty("font-size");
+    document.querySelector("#status").textContent = "";
+  });
   await page.setViewportSize({width: 360, height: 640});
   await page.evaluate(() => { localStorage.setItem("folder:one", "legacy"); sessionStorage.setItem("fail", "1"); });
   await login("one");

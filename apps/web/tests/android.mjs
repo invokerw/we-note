@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { _android } from "playwright-core";
+import { checkDensityChange, checkLoginLayout } from "./android-login-layout.mjs";
 const pkg = "com.wenote.desktop",
   origin = process.env.WENOTE_TEST_ORIGIN;
 const serial = process.env.ANDROID_SERIAL;
@@ -109,6 +110,8 @@ try {
   adb("reverse", port, port);
   let page = await launch();
   console.log("Android login page loaded");
+  await checkDensityChange(page, adb);
+  await checkLoginLayout(page);
   const button = (name) => page.getByRole("button", { name, exact: true });
   const loginHeight = await page.evaluate(() => visualViewport.height);
   const passwordField = page.getByLabel("密码");

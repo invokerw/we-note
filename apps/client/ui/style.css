@@ -42,15 +42,19 @@
   border: 0;
   margin: 0 0 12px;
 }
-.android-client .sync-entry.android-authenticated {
+.android-client .sync-entry {
   width: 100%;
   min-height: 100dvh;
   margin: 0;
-  grid-template-columns: 1fr;
   border: 0;
   border-radius: 0;
   box-shadow: none;
 }
+.android-client .sync-entry .cover-panel { min-height: 0; }
+.android-client .sync-entry .entry-form {
+  padding: clamp(1rem, 3dvh, 3rem) clamp(1.25rem, 4vw, 4rem);
+}
+.android-client .sync-entry.android-authenticated { grid-template-columns: 1fr; }
 .android-client .sync-entry.android-authenticated .cover-panel,
 .android-client .sync-entry.android-authenticated .auth-style-switcher,
 .android-client .android-opening #settings :is(.checkbox, #background-label) {
@@ -84,6 +88,34 @@
 .android-client .android-opening.auth-style-night #sync-submit {
   color: #14243a;
 }
+.android-client .sync-entry .auth-style-switcher { min-height: 48px; }
+.android-client .sync-entry .auth-style-switcher > div {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 1fr);
+  flex: none;
+  background: var(--auth-input);
+}
+.android-client .sync-entry button[data-auth-style] {
+  position: relative;
+  min-width: max(48px, 3.8rem);
+  min-height: 0;
+  padding: 0.35em 0.75em;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+/* Keep each tap target at least 48px high around its compact visual segment. */
+.android-client .sync-entry [data-auth-style]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: max(48px, 100%);
+  transform: translateY(-50%);
+}
+.android-client .sync-entry [data-auth-style][aria-pressed="true"] {
+  background: var(--auth-button);
+}
 .android-client .sync-entry.android-authenticated #settings input[type="checkbox"] {
   width: 1.2rem;
   height: 1.2rem;
@@ -104,17 +136,10 @@
 }
 @media (max-width: 720px), (max-width: 960px) and (max-height: 540px) {
   .android-client .sync-entry {
-    width: 100%;
-    margin: 0;
-    min-height: 100dvh;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
   }
   .android-client .sync-entry .cover-panel {
-    min-height: 0;
     padding: 1rem 1.25rem;
   }
   .android-client .sync-entry .cover-copy { display: none; }
@@ -134,7 +159,42 @@
   .android-client .empty-library header { flex-wrap: wrap; overflow-wrap: anywhere; }
   .android-client .empty-library form { margin: 1.5rem auto; }
 }
-@media (max-width: 960px) and (max-height: 540px) {
+@media (min-width: 540px) and (orientation: landscape) and (max-height: 540px) {
+  .android-client .sync-entry:not(.android-authenticated) {
+    grid-template: auto / minmax(0, 1fr) minmax(0, 2fr);
+  }
+  .android-client .sync-entry .cover-copy { display: none; }
+  .android-client .sync-entry .cover-art {
+    right: -1rem;
+    bottom: -1rem;
+    width: min(100%, 18rem);
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .android-client .sync-entry:not(.android-authenticated) .entry-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    align-items: center;
+    width: min(100%, 42rem);
+    margin-inline: auto;
+    padding: 0.75rem clamp(1rem, 2.5vw, 2rem);
+  }
+  .android-client .sync-entry #heading { grid-area: 1 / 1; margin: 0; font-size: 1.6rem; }
+  .android-client .sync-entry .auth-style-switcher { grid-area: 1 / 2; margin: 0; }
+  .android-client .sync-entry .auth-style-switcher > span { display: none; }
+  .android-client .sync-entry :is(#login, #network, #status) { grid-column: 1 / -1; }
+  .android-client #login {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem 0.8rem;
+    margin-top: 0.5rem;
+  }
+  .android-client #login label { min-width: 0; margin: 0; gap: 0.2rem; }
+  .android-client #login label:first-child,
+  .android-client #login .primary { grid-column: 1 / -1; margin: 0; }
+}
+@media (max-width: 539px) and (max-height: 540px) {
   .android-client .sync-entry:has(#login:focus-within) { grid-template-rows: 1fr; }
   .android-client .sync-entry:has(#login:focus-within) :is(.cover-panel, .auth-style-switcher) {
     display: none;

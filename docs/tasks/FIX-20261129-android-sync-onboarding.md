@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FIX-20261129-android-sync-onboarding` · bugfix · Android |
-| 登记日期和状态 | 2026-11-29 · `DELIVERED` |
+| 登记日期和状态 | 2026-11-29 · `CHANGES_REQUESTED` |
 | 验收方式 | 2，先在任务分支验收，通过后再合入本地 main |
 | 基线 | `main@117d3a55a790544a8d4538818f8c0fe38763403c` |
 | 首轮受测修复提交 | `e042f57d4014499d28a577735daa3ef98ea74a40` |
@@ -31,6 +31,15 @@
 - 正常关闭和重新启动应用时保留已登录账号。关闭后台同步仍可恢复当前账号已就绪的本地库。开启后台同步的旧版绑定可以继续恢复。
 - 在 MuMu 验证覆盖安装、登录、后台开关、离线重开、退出后重启、重新登录和账号切换，交付更新 APK。
 
+### 第三轮验收反馈
+
+用户反馈“现在安装的apk进入首页还是有滚动，而且白昼与黑夜也有拉伸”。沿用任务分支验收。检查同时包含白昼和黑夜控件的 Android 登录首页。
+
+- 在 MuMu 测量当前安装包的实际可见高度、整页可滚动距离和两个主题控件的边界。分别覆盖自然横屏、手机竖屏和主题切换。
+- 常见横竖屏在键盘收起时完整显示登录表单，无多余页面滚动。主题控件各自等宽且比例自然，切换风格后位置与尺寸稳定。
+- 开启系统键盘或放大字体且空间不足时，仍能触达输入框、登录按钮和错误信息。在安装的新版 APK 复核。
+- 在运行中的 MuMu 修改显示密度后，登录页仍可调用原生会话恢复。旧 APK 更改密度后曾将原生执行器已关闭的异常显示在表单下方，进一步增加页面高度。
+
 ## 复现与修改
 
 安卓版进入通用同步脚本，登录回调仅展开设置。此前更新的桌面存储引导使用另一入口。手机登录页沿用了最小高度 330px 的封面，风格按钮也没有加载已有的切换脚本。
@@ -40,6 +49,10 @@ Android 现在使用应用私有目录完成首次同步，成功后打开笔记
 第二轮将安卓的工作区入口改为只接受已登录账号及其已就绪的库。登录时用 Android Keystore 加密保存当前会话和该账号的笔记库列表。后台任务是否调度独立保存。正常重启时恢复当前账号，显式退出时取消任务并删除活动会话，支持断网退出。早期 APK 写入的后台绑定仍可恢复；单独的最近笔记库记录不能恢复登录。
 
 手机的品牌栏使用紧凑布局。小高度下输入登录信息时收起封面和风格控件，为密码框与登录按钮留出空间。系统栏和键盘占位沿用 Android 原生窗口的 Insets 处理。
+
+第三轮在 MuMu 默认横屏复现了首页滚动。设备的可见区域为 1098 × 594 CSS px，超出了原来针对窄屏的断点。登录卡片和封面继承了桌面端的 670px 最小高度，叠加上下外边距与边框后整页高达 754px。「白昼」与「黑夜」继承了安卓通用按钮的 48px 最小高度，每个选项实际只有约 42px 宽。之前的回归只核对窄屏登录按钮的位置，漏掉了整页高度和主题选项的比例。
+
+Android 登录页现在按可用视口铺满。矮横屏将品牌栏放在左边，邮箱、密码并排。两个主题选项等宽，按钮外观和 48px 触控高度分别设置。字体放大、错误换行和系统键盘缩小窗口时仍可自然滚动。Activity 也会原地处理显示密度和系统字号变更，保留输入和原生会话恢复能力。
 
 ## TDD 与自审
 
@@ -56,20 +69,26 @@ Android 现在使用应用私有目录完成首次同步，成功后打开笔记
 | 第二轮界面验证 | `node apps/web/tests/android-entry.mjs`、`node apps/web/tests/sync-conflicts.mjs`、`node apps/web/tests/desktop-storage.mjs`、`node --test apps/web/tests/auth-design.test.mjs` | 全部退出 0。覆盖登录页隐藏和打开动作校验、退出后重启、保留前台会话、旧后台绑定和桌面路径 |
 | 第二轮 APK 验证 | MuMu 保留旧库数据覆盖安装，Android 15 保留旧版有效后台会话覆盖安装，再运行 `node apps/web/tests/android.mjs` | 均通过。验证离线恢复与退出、换账号只看到该账号的库、重新登录后读到原笔记、后台调度、同步冲突与附件。记录在 `mumu-account-upgrade.log`、`api35-account-upgrade.log`、`account-android-regression.log` |
 | 第二轮自审 | 检查未登录可触达的入口、首次建库重试、关闭后台同步、退出时的异步凭据刷新及旧包升级 | 前后台使用同一份原生加密凭据；旧任务回报按代次和后台状态检查。复查最终差异并运行 `git diff --check` |
+| 第三轮失败复现 | `node apps/web/tests/android-entry.mjs`，并实测 MuMu 已安装的第二轮 APK | 新断言在旧界面退出 1。MuMu 白昼和黑夜下都能向下滚 160px，登录按钮的下边缘超过视口。旧 APK 更改显示密度后，原生会话恢复调用也会失效 |
+| 第三轮界面回归 | `node apps/web/tests/android-entry.mjs`、`node apps/web/tests/desktop-storage.mjs`、`node --test apps/web/tests/auth-design.test.mjs` | 全部通过。七种视口检查整页范围、按钮可见性、两个主题选项的比例和实际触控区域。额外检查大字及长错误提示在矮视口可以滚动到达 |
+| 第三轮 APK 回归 | MuMu 安装新版实测三种视口及 150% 系统字号。独立 Android 15 运行 `node apps/web/tests/android.mjs` | 两台设备均通过。调整显示密度可保留正在输入的邮箱并调用原生会话恢复。Android 15 同时验证系统键盘、登录进入工作区、离线重开、后台同步、冲突与附件 |
+| 第三轮自审 | 复查两套主题的实际命中区域、矮横屏排列、键盘和字体放大时的溢出。检查完整差异并运行 `git diff --check` | 横竖屏保留纵向滚动能力以容纳额外内容。MuMu 已恢复原来的显示设置并停在登录页 |
 
 ## 客户端与设备验证
 
 | 项目 | 实测结果 |
 | --- | --- |
 | 构建 | 在 `apps/client` 运行 `npm exec -- tauri android build --ci --debug --apk --target aarch64 x86_64`，构建时设置 `CARGO_PROFILE_DEV_DEBUG=0` |
-| 本轮 APK | `dist/android-acceptance/WeNote-Android-account-login.apk`，支持 arm64-v8a 和 x86_64，Android 调试签名通过 v2 验证 |
-| 本轮 SHA-256 | `fb7a426caae16467d9152599bf046b6bddbcc19d4c0233f3371d88d297204427` |
+| 本轮 APK | `dist/android-acceptance/WeNote-Android-login-layout.apk`，支持 arm64-v8a 和 x86_64，Android 调试签名通过 v2 验证 |
+| 本轮 SHA-256 | `cf66c54120d2a2425e803b559a57ae49f5ee3db23a72e590f8cb8324cc99cc62` |
 | MuMu | Android 12、WebView 110。360 × 776 可用视口无横向溢出。账号登录后直接看到并读到服务端的测试笔记 |
 | 同步与账号 | 在设备上验证手动同步、启停后台同步、断开 API 后强制停止并重开、退出重登、空账号首次建库 |
 | 系统键盘 | MuMu 的内置输入法报告零高度，已在 360 × 401 短视口验证滚动。独立 Android 15 的系统键盘将视口从 707 压到 484dp，密码和登录按钮均在键盘上方，收起键盘后恢复原高度 |
 | 证据 | `dist/android-acceptance/` 下的 `03-notebook.png`、`android15-02-keyboard.png`、`mumu-delivery.log` 和 `api35-delivery.log` |
-| 本轮退出后截图 | `dist/android-acceptance/06-signed-out.png`，MuMu 360dp 竖屏 |
-| 安装 | `adb -s 127.0.0.1:16384 install -r dist/android-acceptance/WeNote-Android-account-login.apk` |
+| 第二轮退出后截图 | `dist/android-acceptance/06-signed-out.png`，MuMu 360dp 竖屏 |
+| 第三轮三种视口 | MuMu 默认横屏 1098 × 594、手机竖屏 360 × 776、矮横屏 800 × 336。键盘收起时，白昼和黑夜的实测滚动距离均为 0px。每个主题选项约 57 × 29px，两侧等宽，触控高度 48px。150% 系统字号下可以看到密码框、登录按钮及长错误提示 |
+| 第三轮证据 | `dist/android-acceptance/layout-before-measurements.json`、`layout-after-measurements.json`、同目录的 `layout-after-*.png`、`layout-system-font.log` 和 `layout-android-regression.log` |
+| 安装 | `adb -s 127.0.0.1:16384 install -r dist/android-acceptance/WeNote-Android-login-layout.apk` |
 
 ## 独立验收服务
 
@@ -86,3 +105,4 @@ MuMu 当前停在已退出的登录页，设备保留测试笔记。登录本轮
 | 2026-11-29 | DELIVERED | 已交付上述 APK 与受测提交，MuMu 安装和本地服务保留，等待用户验收 |
 | 2026-11-29 | CHANGES_REQUESTED | 按桌面端的活动账号规则修正未登录入口，原分支继续验收 |
 | 2026-11-29 | DELIVERED | 已将第二轮 APK 覆盖安装到 MuMu，停在已退出的登录页，等待用户验收 |
+| 2026-11-29 | CHANGES_REQUESTED | 检查登录首页滚动和日夜切换控件拉伸 |
