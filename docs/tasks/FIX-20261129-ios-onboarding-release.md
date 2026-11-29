@@ -91,7 +91,7 @@
 
 | 轮次 / 对应反馈 | 自审发现及优化处理 | 复测命令和结果 | 验收分支及受测提交号 | 验收入口 |
 | --- | --- | --- | --- | --- |
-| 首次交付 | 发现 iOS 初次登录没有可用的目录选择器，改为在 iOS 应用数据目录自动绑定；将移动布局选择从 Android 扩展到 iOS，并让缺少 Android 返回桥接时安全跳过。 | `node tests/ios-entry.mjs`、`node tests/android-entry.mjs`、`node tests/desktop-storage.mjs`、前端构建和现有 Node 回归均通过。 | `codex/bugfix-ios-onboarding-release-20261129` · `8147a2d` | 任务分支的客户端入口和 GitHub Actions `Release` 工作流 |
+| 首次交付 | 发现 iOS 初次登录没有可用的目录选择器，改为在 iOS 应用数据目录自动绑定；将移动布局选择从 Android 扩展到 iOS，并让缺少 Android 返回桥接时安全跳过。 | `node tests/ios-entry.mjs`、`node tests/android-entry.mjs`、`node tests/desktop-storage.mjs`、前端构建和现有 Node 回归均通过。 | `codex/bugfix-ios-onboarding-release-20261129` · `e6e0140` | 任务分支的客户端入口和 GitHub Actions `Release` 工作流 |
 
 ## 独立服务端
 
