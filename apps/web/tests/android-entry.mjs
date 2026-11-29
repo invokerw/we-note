@@ -24,16 +24,18 @@ try {
         switch (command) {
           case "is_android": return true;
           case "recent_notebook": return JSON.parse(localStorage.getItem("native-recent"));
-          case "mobile_control":
-            if (args.action === "disable") {
-              localStorage.removeItem("bound");
-              return { token: "access", refresh: "refresh", expires };
+          case "mobile_control": {
+            let session = JSON.parse(sessionStorage.getItem("native-session"));
+            if (args.action === "startSession") session = {...args.payload, background: false};
+            if (args.action === "updateVaults") Object.assign(session, args.payload);
+            if (args.action === "enable" || args.action === "disable") session.background = args.action === "enable";
+            if (args.action === "signOut") {
+              sessionStorage.removeItem("native-session");
+              return session;
             }
-            if (localStorage.getItem("bound")) return {
-              origin: "http://localhost:8080", vault: "one", name: books[0].name,
-              account: "one@test.invalid", token: "access", refresh: "refresh", expires,
-            };
-            return null;
+            if (session) sessionStorage.setItem("native-session", JSON.stringify(session));
+            return session;
+          }
           case "login": return {
             token: "access", refresh: "refresh", expires: new Date(expires).toISOString(),
             vaults: args.email.startsWith("empty") ? [] : args.email.startsWith("multi") ? books : books.slice(0, 1),
@@ -64,6 +66,19 @@ try {
   }
   await page.goto("https://android.test/");
   await page.locator("html.android-client").waitFor({state:"attached"});
+  async function signedOut() {
+    await button("登录").waitFor();
+    assert.equal(await button("打开笔记").isVisible(), false, "signed-out Android must hide cached notebooks");
+    await page.locator("#open-editor").evaluate(el => el.click());
+    assert.equal(await workspace.isVisible(), false);
+    assert.equal(await page.locator("main.sync-entry").isVisible(), true);
+  }
+  await page.evaluate(() => {
+    localStorage.setItem("last-notebook", "old");
+    localStorage.setItem("native-recent", JSON.stringify({vault:"old",origin:"http://localhost:8080"}));
+  });
+  await page.reload();
+  await signedOut();
   await button("黑夜").click();
   assert.equal(await button("黑夜").getAttribute("aria-pressed"), "true");
   await button("白昼").click();
@@ -90,11 +105,17 @@ try {
   await button("重试同步").click();
   await workspace.waitFor();
   assert.deepEqual(await page.evaluate(() => window.syncs.map(s => [s.vault, s.root])), [["one",""],["one",""]]);
+  await page.reload();
+  await workspace.waitFor();
+  assert.deepEqual(await page.evaluate(() => window.syncs), [], "foreground session reopens its local vault");
   await settings();
   await button("立即同步").click();
   await page.locator("#status").getByText(/上次同步/).waitFor();
   assert.equal(await button("立即同步").isVisible(), true);
   await button("退出账户").click();
+  await signedOut();
+  await page.reload();
+  await signedOut();
   await login("empty");
   await page.getByLabel("笔记库名称").fill("日记");
   await button("创建第一个笔记库").click();
@@ -111,10 +132,24 @@ try {
   await login("multi");
   await workspace.waitFor();
   assert.equal(await page.evaluate(() => window.syncs.at(-1).vault), "two");
-  await page.evaluate(() => localStorage.setItem("bound", "yes"));
+  // Previous APKs stored a native session only for background sync and omitted the background flag.
+  await page.evaluate(() => sessionStorage.setItem("native-session", JSON.stringify({
+    origin:"http://localhost:8080", vault:"one", name:"工作笔记", token:"access",
+    refresh:"refresh", expires:Date.now()+3600000, generation:"legacy",
+  })));
   await page.reload();
   await workspace.waitFor();
   assert.deepEqual(await page.evaluate(() => window.syncs), [], "restore opens the local notebook offline");
+  await settings();
+  assert.equal(await page.getByLabel("Android 后台同步").isChecked(), true);
+  await page.getByLabel("Android 后台同步").click();
+  await page.waitForFunction(() => !document.querySelector("#vault").disabled);
+  await page.reload();
+  await workspace.waitFor();
+  await settings();
+  assert.equal(await page.getByLabel("Android 后台同步").isChecked(), false);
+  await button("退出账户").click();
+  await signedOut();
   console.log("Android bundled entry passed phone layout, theme, retry, empty and multiple vaults, settings and restored session.");
 } finally {
   await browser.close();

@@ -42,11 +42,12 @@ pub async fn mobile_control(
 ) -> Result<Value, String> {
     if !matches!(
         action.as_str(),
-        "restore" | "enable" | "disable" | "access" | "share" | "exportDocument" | "printNote"
+        "restore" | "startSession" | "updateVaults" | "signOut" | "enable" | "disable"
+            | "access" | "share" | "exportDocument" | "printNote"
     ) {
         return Err("未知移动端操作".into());
     }
-    if action == "enable" {
+    if action == "enable" || (action == "updateVaults" && !payload["vault"].is_null()) {
         let vault = payload["vault"].as_str().ok_or("missing vault")?;
         let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
         let book =

@@ -89,6 +89,13 @@ private object Binding {
     }
 
     @Synchronized
+    fun update(ctx: Context, change: (JSONObject) -> Unit) {
+        val current = read(ctx) ?: error("请先登录")
+        change(current)
+        save(ctx, current)
+    }
+
+    @Synchronized
     fun take(ctx: Context): JSONObject? {
         val old = read(ctx)
         file(ctx).delete()
@@ -97,7 +104,7 @@ private object Binding {
 
     @Synchronized
     fun access(ctx: Context): JSONObject {
-        val binding = read(ctx) ?: error("后台同步已关闭")
+        val binding = read(ctx) ?: error("请先登录")
         if (binding.getLong("expires") < System.currentTimeMillis() + 60000) {
             val next = JSONObject(NativeSync.execute("refresh", binding.toString()))
             binding
@@ -112,7 +119,7 @@ private object Binding {
     @Synchronized
     fun report(ctx: Context, generation: String, message: String) {
         val current = read(ctx) ?: return
-        if (current.getString("generation") == generation)
+        if (current.optBoolean("background", true) && current.getString("generation") == generation)
             save(ctx, current.put("diagnostic", message))
     }
 }
@@ -175,13 +182,42 @@ class MobilePlugin(private val host: Activity) : Plugin(host) {
     @Command
     fun restore(invoke: Invoke) =
         call(invoke) {
-            Binding.read(host)?.also { if (scheduler.getPendingJob(jobId) == null) schedule() }
+            Binding.read(host)?.also {
+                // Bindings written by older APKs were created only when background sync was enabled.
+                if (it.optBoolean("background", true) && scheduler.getPendingJob(jobId) == null) schedule()
+            }
         }
 
     @Command fun access(invoke: Invoke) = call(invoke) { Binding.access(host) }
 
     @Command
-    fun disable(invoke: Invoke) =
+    fun startSession(invoke: Invoke) =
+        call(invoke) {
+            val session = JSONObject(invoke.getRawArgs())
+                .put("generation", java.util.UUID.randomUUID().toString())
+                .put("background", false)
+            NativeSync.generation(true)
+            scheduler.cancel(jobId)
+            Binding.save(host, session)
+            null
+        }
+
+    @Command
+    fun updateVaults(invoke: Invoke) =
+        call(invoke) {
+            val args = invoke.getArgs()
+            Binding.update(host) { session ->
+                require(session.getString("origin") == args.getString("origin"))
+                session.put("vaults", args.getJSONArray("vaults"))
+                if (args.has("vault")) {
+                    for (key in listOf("vault", "name", "directory")) session.put(key, args.getString(key))
+                }
+            }
+            null
+        }
+
+    @Command
+    fun signOut(invoke: Invoke) =
         call(invoke) {
             NativeSync.generation(true)
             scheduler.cancel(jobId)
@@ -189,19 +225,32 @@ class MobilePlugin(private val host: Activity) : Plugin(host) {
         }
 
     @Command
+    fun disable(invoke: Invoke) =
+        call(invoke) {
+            Binding.update(host) { it.put("background", false) }
+            NativeSync.generation(true)
+            scheduler.cancel(jobId)
+            null
+        }
+
+    @Command
     fun enable(invoke: Invoke) =
         call(invoke) {
-            val binding =
-                JSONObject(invoke.getRawArgs())
-                    .put("generation", java.util.UUID.randomUUID().toString())
-            Binding.save(host, binding)
+            val args = invoke.getArgs()
+            Binding.update(host) {
+                require(
+                    it.getString("origin") == args.getString("origin") &&
+                        it.getString("vault") == args.getString("vault")
+                )
+                it.put("background", true)
+            }
             try {
                 schedule()
             } catch (e: Exception) {
-                Binding.take(host)
+                Binding.update(host) { it.put("background", false) }
                 throw e
             }
-            binding
+            null
         }
 
     @Command
@@ -272,9 +321,11 @@ class SyncJob : JobService() {
             var generation = ""
             var retry = false
             try {
-                generation = Binding.read(this)?.getString("generation") ?: return@execute
+                val session = Binding.read(this) ?: return@execute
+                if (!session.optBoolean("background", true)) return@execute
+                generation = session.getString("generation")
                 val binding = Binding.access(this)
-                if (active !== params || binding.getString("generation") != generation)
+                if (active !== params || !binding.optBoolean("background", true) || binding.getString("generation") != generation)
                     return@execute
                 val report =
                     JSONObject(NativeSync.execute("sync", binding.put("job", job).toString()))

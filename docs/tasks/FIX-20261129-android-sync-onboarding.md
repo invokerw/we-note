@@ -5,10 +5,10 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FIX-20261129-android-sync-onboarding` · bugfix · Android |
-| 登记日期和状态 | 2026-11-29 · `DELIVERED` |
+| 登记日期和状态 | 2026-11-29 · `CHANGES_REQUESTED` |
 | 验收方式 | 2，先在任务分支验收，通过后再合入本地 main |
 | 基线 | `main@117d3a55a790544a8d4538818f8c0fe38763403c` |
-| 受测修复提交 | `e042f57d4014499d28a577735daa3ef98ea74a40` |
+| 首轮受测修复提交 | `e042f57d4014499d28a577735daa3ef98ea74a40` |
 | 任务分支 | `codex/bugfix-android-sync-onboarding-20261129` |
 | worktree | `C:\Users\78485\.codex\worktrees\android-sync-onboarding\we-note` |
 
@@ -22,11 +22,21 @@
 - 窄屏登录、列表和设置可以触达主要控件。软键盘出现时，输入框保持可见，短窗口允许滚动。
 - 从任务 worktree 构建可安装的 APK，在本机 MuMu 使用独立测试账号验收，保留验收环境和回归记录。
 
+### 第二轮验收反馈
+
+用户反馈“和桌面端一样吗登录流程，为啥没有登录就有打开笔记”。沿用方式 2。上一版在启动和退出时根据本机最近笔记库显示「打开笔记」，可以从登录页进入前一个账号的本地工作区。
+
+- 首次启动、仅有旧版最近笔记缓存、明确退出后以及退出后断网重启，都只显示登录入口。只有当前账号的活动会话可以进入该账号的笔记工作区。
+- 正常关闭和重新启动应用时保留已登录账号。关闭后台同步仍可恢复当前账号已就绪的本地库。开启后台同步的旧版绑定可以继续恢复。
+- 在 MuMu 验证覆盖安装、登录、后台开关、离线重开、退出后重启、重新登录和账号切换，交付更新 APK。
+
 ## 复现与修改
 
 安卓版进入通用同步脚本，登录回调仅展开设置。此前更新的桌面存储引导使用另一入口。手机登录页沿用了最小高度 330px 的封面，风格按钮也没有加载已有的切换脚本。
 
 Android 现在使用应用私有目录完成首次同步，成功后打开笔记工作区。首次登录多库账号时询问此用户要打开的库，后续沿用该服务地址及账号上次成功同步的库。无库时复用客户端已有的创建页。初始同步遇错会保留当前选择并提供重试。已绑定后台同步的会话恢复时直接打开本地内容。
+
+第二轮将安卓的工作区入口改为只接受已登录账号及其已就绪的库。登录时用 Android Keystore 加密保存当前会话和该账号的笔记库列表。后台任务是否调度独立保存。正常重启时恢复当前账号，显式退出时取消任务并删除活动会话，支持断网退出。早期 APK 写入的后台绑定仍可恢复；单独的最近笔记库记录不能恢复登录。
 
 手机的品牌栏使用紧凑布局。小高度下输入登录信息时收起封面和风格控件，为密码框与登录按钮留出空间。系统栏和键盘占位沿用 Android 原生窗口的 Insets 处理。
 
@@ -41,25 +51,30 @@ Android 现在使用应用私有目录完成首次同步，成功后打开笔记
 | 共享入口回归 | `node apps/web/tests/desktop-storage.mjs` 和 `node --test apps/web/tests/auth-design.test.mjs` | 通过。桌面选择目录、同步重试和工作区恢复均可用 |
 | Android 端到端回归 | `node apps/web/tests/android.mjs`，连接 Android 15 专用设备和独立验收服务 | 全部通过，包括登录键盘、后台同步、离线重开、系统分享、冲突恢复、分片图片上传和 ZIP 下载。记录为 `dist/android-acceptance/android-regression.log` |
 | 自审 | 核对启动、选库、重试、退出和原生后台绑定。复查完整差异和 Git 空白检查 | 只在同步成功后记忆账号的库，忽略 Android 以往残留的桌面目录。将源码文本断言替换为生产前端包的交互回归 |
+| 第二轮失败复现 | 用第一轮的前端产物运行新增的登录态回归，另从 MuMu 强制停止并重启旧 APK | 浏览器断言退出 1。旧包上仅本地库记录就能显示「打开笔记」 |
+| 第二轮界面验证 | `node apps/web/tests/android-entry.mjs`、`node apps/web/tests/sync-conflicts.mjs`、`node apps/web/tests/desktop-storage.mjs`、`node --test apps/web/tests/auth-design.test.mjs` | 全部退出 0。覆盖登录页隐藏和打开动作校验、退出后重启、保留前台会话、旧后台绑定和桌面路径 |
+| 第二轮 APK 验证 | MuMu 保留旧库数据覆盖安装，Android 15 保留旧版有效后台会话覆盖安装，再运行 `node apps/web/tests/android.mjs` | 均通过。验证离线恢复与退出、换账号只看到该账号的库、重新登录后读到原笔记、后台调度、同步冲突与附件。记录在 `mumu-account-upgrade.log`、`api35-account-upgrade.log`、`account-android-regression.log` |
+| 第二轮自审 | 检查未登录可触达的入口、首次建库重试、关闭后台同步、退出时的异步凭据刷新及旧包升级 | 前后台使用同一份原生加密凭据；旧任务回报按代次和后台状态检查。复查最终差异并运行 `git diff --check` |
 
 ## 客户端与设备验证
 
 | 项目 | 实测结果 |
 | --- | --- |
 | 构建 | 在 `apps/client` 运行 `npm exec -- tauri android build --ci --debug --apk --target aarch64 x86_64`，构建时设置 `CARGO_PROFILE_DEV_DEBUG=0` |
-| APK | `dist/android-acceptance/WeNote-Android-acceptance.apk`，支持 arm64-v8a 和 x86_64，Android 调试签名通过 v2 验证 |
-| SHA-256 | `6ea67dd0a7d86203f22d01a57def82e1099cbd06831c84786bb3565b6732ea77` |
+| 本轮 APK | `dist/android-acceptance/WeNote-Android-account-login.apk`，支持 arm64-v8a 和 x86_64，Android 调试签名通过 v2 验证 |
+| 本轮 SHA-256 | `fb7a426caae16467d9152599bf046b6bddbcc19d4c0233f3371d88d297204427` |
 | MuMu | Android 12、WebView 110。360 × 776 可用视口无横向溢出。账号登录后直接看到并读到服务端的测试笔记 |
 | 同步与账号 | 在设备上验证手动同步、启停后台同步、断开 API 后强制停止并重开、退出重登、空账号首次建库 |
 | 系统键盘 | MuMu 的内置输入法报告零高度，已在 360 × 401 短视口验证滚动。独立 Android 15 的系统键盘将视口从 707 压到 484dp，密码和登录按钮均在键盘上方，收起键盘后恢复原高度 |
 | 证据 | `dist/android-acceptance/` 下的 `03-notebook.png`、`android15-02-keyboard.png`、`mumu-delivery.log` 和 `api35-delivery.log` |
-| 安装 | `adb -s 127.0.0.1:16384 install -r dist/android-acceptance/WeNote-Android-acceptance.apk` |
+| 本轮退出后截图 | `dist/android-acceptance/06-signed-out.png`，MuMu 360dp 竖屏 |
+| 安装 | `adb -s 127.0.0.1:16384 install -r dist/android-acceptance/WeNote-Android-account-login.apk` |
 
 ## 独立验收服务
 
 服务仅绑定本机 `127.0.0.1:18429`。MuMu 通过 `adb reverse tcp:18429 tcp:18429` 访问。服务二进制从任务分支的 `services/api/cmd/wenote-api` 编译，数据、日志和 PID 文件位于 `dist/android-acceptance/server/`。启动参数为 `-addr 127.0.0.1:18429 -public-url http://127.0.0.1:18429`。专用测试账号记录在本机忽略目录的 `accounts.json`，与生产账号独立。
 
-验收时在 MuMu 打开 WeNote，可直接阅读“欢迎使用 WeNote.md”。在个人设置的“设备与同步”中进入同步设置，退出后可用本轮测试账号重新走登录流程。验收通过后按服务 PID 文件核对并停止该进程，再清理任务分支和 worktree。
+MuMu 当前停在已退出的登录页，设备保留测试笔记。登录本轮测试账号后可阅读“欢迎使用 WeNote.md”。直接关闭应用并重开可恢复自己的笔记；在个人设置退出账号后重开会看到登录页。验收通过后按服务 PID 文件核对并停止该进程，再清理任务分支和 worktree。
 
 ## 状态与用户验收
 
@@ -68,3 +83,4 @@ Android 现在使用应用私有目录完成首次同步，成功后打开笔记
 | 2026-11-29 | PLANNED | 从 main 建立任务分支并登记需求 |
 | 2026-11-29 | IN_PROGRESS | 用户选择方式 2，完成修复、构建、两台模拟器验证与自审 |
 | 2026-11-29 | DELIVERED | 已交付上述 APK 与受测提交，MuMu 安装和本地服务保留，等待用户验收 |
+| 2026-11-29 | CHANGES_REQUESTED | 按桌面端的活动账号规则修正未登录入口，原分支继续验收 |

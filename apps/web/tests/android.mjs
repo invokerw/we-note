@@ -502,13 +502,25 @@ try {
   await button("返回同步").click();
   await button("退出账户").click();
   await button("登录").waitFor();
-  // WebView writes localStorage asynchronously. A completed native sync must
-  // remain discoverable even if Android kills the process before that flush.
+  assert.equal(await button("打开笔记").isVisible(), false);
   await page.evaluate(() => localStorage.clear());
   adb("reverse", "--remove", port);
   adb("shell", "am", "force-stop", pkg);
   page = await launch();
-  await button("打开笔记").click();
+  await button("登录").waitFor();
+  assert.equal(await button("打开笔记").isVisible(), false);
+  assert.equal(await button(conflict.path).isVisible(), false);
+  adb("reverse", port, port);
+  await page.getByLabel("服务地址").fill(origin);
+  await page.getByLabel("邮箱").fill(email);
+  await page.getByLabel("密码").fill(password);
+  await button("登录").click();
+  await button(conflict.path).waitFor();
+  // A signed-in foreground session survives process death and loss of the WebView cache.
+  await page.evaluate(() => localStorage.clear());
+  adb("reverse", "--remove", port);
+  adb("shell", "am", "force-stop", pkg);
+  page = await launch();
   await button(conflict.path).click();
   await page.locator(".reading").getByText("手机离线编辑").waitFor();
   await tap(button("返回笔记列表"));

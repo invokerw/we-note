@@ -42,7 +42,8 @@ function toggleSettings(on, preparing = false) {
   byId("heading").textContent = opening ? "打开笔记库" : on ? "设备与同步" : "登录 WeNote";
   byId("vault-label").hidden = opening && byId("vault").length < 2;
   byId("sync-submit").textContent = opening ? "打开笔记库" : "立即同步";
-  byId("open-editor").hidden = opening || (!on && !localStorage.getItem("last-notebook"));
+  byId("open-editor").hidden = !on || opening;
+  byId("network").textContent = on ? "当前离线，可以继续编辑本地笔记。" : "当前离线，请联网登录。";
 }
 function backgroundMode(on) {
   background = on;
@@ -51,41 +52,39 @@ function backgroundMode(on) {
 }
 async function initialize() {
   android = await invoke("is_android");
-  const recent = await invoke("recent_notebook").catch(error => {
-    status(String(error));
-    return null;
-  });
-  if (recent) {
-    localStorage.setItem("last-notebook", recent.vault);
-    byId("open-editor").hidden = false;
-    if (!localStorage.getItem("origin")) byId("origin").value = recent.origin;
+  if (!android) {
+    byId("heading").textContent = "桌面同步";
+    const recent = await invoke("recent_notebook");
+    if (recent) {
+      localStorage.setItem("last-notebook", recent.vault);
+      if (!localStorage.getItem("origin")) byId("origin").value = recent.origin;
+    }
+    byId("open-editor").hidden = !localStorage.getItem("last-notebook");
+    return;
   }
-  if (!android) { byId("heading").textContent = "桌面同步"; return; }
   document.documentElement.classList.add("android-client");
   byId("open-editor").textContent = "打开笔记";
   byId("heading").after(byId("open-editor"));
   byId("folder-label").hidden = true;
   byId("root").required = false;
   byId("background-label").hidden = false;
+  toggleSettings(false);
   const session = await mobile("restore");
-  if (session?.vault) {
-    byId("vault").replaceChildren(new Option(session.name, session.vault));
-    byId("origin").value = session.origin;
-    localStorage.setItem("origin", session.origin);
-    localStorage.setItem("last-notebook", session.vault);
-    byId("open-editor").hidden = false;
-    token = session.token;
-    accountEmail = session.account || localStorage.getItem("account:" + session.origin) || "";
-    // Old native bindings may survive clearing the WebView account cache.
-    restoredBinding = session.generation || "";
-    refreshToken = session.refresh;
-    expires = session.expires;
-    backgroundMode(true);
+  if (!session?.token) return;
+  byId("origin").value = session.origin;
+  localStorage.setItem("origin", session.origin);
+  token = session.token;
+  accountEmail = session.account || "";
+  restoredBinding = session.generation || "";
+  const books = session.vaults || [{ id: session.vault, name: session.name }];
+  byId("vault").replaceChildren(...books.map(book => new Option(book.name, book.id)));
+  backgroundMode(session.background ?? true);
+  if (session.vault && books.some(book => book.id === session.vault)) {
+    byId("vault").value = readyVault = session.vault;
     toggleSettings(true);
     byId("diagnostic").textContent = session.diagnostic || lastReport();
-    readyVault = session.vault;
     openEditor();
-  }
+  } else await enterLibrary();
 }
 const initialized = initialize().catch((e) => status(String(e)));
 function network() {
@@ -98,7 +97,7 @@ network();
 byId("login").onsubmit = async (event) => {
   event.preventDefault();
   await initialized;
-  if (busy) return;
+  if (busy || token) return;
   busy = true;
   try {
     const origin = byId("origin").value.trim();
@@ -109,12 +108,18 @@ byId("login").onsubmit = async (event) => {
       password: byId("password").value,
     });
 
+    if (android) {
+      await mobile("startSession", {
+        origin, account: email.toLowerCase(), token: session.token,
+        refresh: session.refresh, expires: Date.parse(session.expires), vaults: session.vaults,
+      });
+    } else {
+      refreshToken = session.refresh;
+      expires = Date.parse(session.expires);
+    }
     token = session.token;
-    refreshToken = session.refresh;
-    expires = Date.parse(session.expires);
     accountEmail = email.toLowerCase();
     byId("origin").value = origin;
-    localStorage.setItem("account:" + origin, accountEmail);
     localStorage.setItem("origin", origin);
     byId("password").value = "";
     byId("vault").replaceChildren(
@@ -127,6 +132,16 @@ byId("login").onsubmit = async (event) => {
   } finally {
     busy = false;
   }
+  await enterLibrary();
+};
+function saveVaults(selection = {}) {
+  return mobile("updateVaults", {
+    origin: byId("origin").value.trim(),
+    vaults: Array.from(byId("vault").options, option => ({id: option.value, name: option.text})),
+    ...selection,
+  });
+}
+async function enterLibrary() {
   status("");
   const vault = byId("vault");
   toggleSettings(true, android);
@@ -148,6 +163,11 @@ byId("login").onsubmit = async (event) => {
           });
           vault.add(new Option(book.name, book.id));
           window.dispatchEvent(new Event("close-empty-notebooks"));
+          try {
+            await saveVaults();
+          } catch (error) {
+            status(String(error));
+          }
           await openSelected();
         },
       },
@@ -160,10 +180,10 @@ byId("login").onsubmit = async (event) => {
     vault.value = previous;
   }
   await openSelected();
-};
+}
 async function openSelected() {
-  if (busy) return;
-  if (token && readyVault !== byId("vault").value) {
+  if (busy || !token || !byId("vault").value) return;
+  if (readyVault !== byId("vault").value) {
     const ok = await sync();
     if (!ok) {
       if (!navigator.onLine) status("当前离线，请联网后重试同步。");
@@ -190,19 +210,21 @@ async function sync() {
   byId("sync-submit").disabled = true;
   status("正在同步…");
   try {
-    await access();
     const result = await invoke("sync", {
       origin: byId("origin").value.trim(),
-      token,
+      token: await access(),
       vault,
       root,
     });
     localStorage.setItem("vault-name:" + vault, byId("vault").selectedOptions[0].text);
     if (android) {
+      if (readyVault !== vault) await saveVaults({vault, name: byId("vault").selectedOptions[0].text});
       readyVault = vault;
       localStorage.setItem(preferredVaultKey(), vault);
-    } else localStorage.setItem("folder:" + vault, root);
-    localStorage.setItem("last-notebook", vault);
+    } else {
+      localStorage.setItem("folder:" + vault, root);
+      localStorage.setItem("last-notebook", vault);
+    }
     byId("open-editor").hidden = opening;
     const report =
       `上次同步 ${new Date().toLocaleTimeString()} · 上传 ${result.uploaded} · 下载 ${result.downloaded}` +
@@ -231,15 +253,18 @@ byId("settings").onsubmit = (event) => {
   else void sync();
 };
 byId("logout").onclick = async () => {
-  if (busy) return;
-  if (background) {
+  if (busy || !token) return;
+  if (android) {
+    busy = true;
     try {
-      const s = await mobile("disable");
-      token = s.token;
+      const session = await mobile("signOut");
+      token = session?.token || token;
       backgroundMode(false);
     } catch (e) {
       status(String(e));
       return;
+    } finally {
+      busy = false;
     }
   }
   void invoke("logout", { origin: byId("origin").value.trim(), token }).catch(
@@ -249,6 +274,8 @@ byId("logout").onclick = async () => {
   refreshToken = "";
   readyVault = "";
   restoredBinding = "";
+  accountEmail = "";
+  if (android) byId("vault").replaceChildren();
   toggleSettings(false);
   byId("auto").checked = false;
   byId("login").hidden = false;
@@ -258,17 +285,10 @@ setInterval(() => {
   if (byId("auto").checked) sync();
 }, 15000);
 
-byId("open-editor").hidden = !localStorage.getItem("last-notebook");
 let renewal;
 async function access() {
-  if (background) {
-    const s = await mobile("access");
-    token = s.token;
-    refreshToken = s.refresh;
-    expires = s.expires;
-    return token;
-  }
   if (!token) throw Error("请登录笔记库以访问在线资源");
+  if (android) return (await mobile("access")).token;
   if (Date.now() + 60000 < expires) return token;
   if (!renewal) {
     const original = refreshToken;
@@ -290,6 +310,7 @@ async function access() {
   return renewal;
 }
 function openEditor() {
+  if (android && (!token || !readyVault || readyVault !== byId("vault").value)) return;
   const vault = token
     ? byId("vault").value
     : localStorage.getItem("last-notebook");
@@ -325,8 +346,8 @@ byId("background").onchange = async () => {
     const vault = byId("vault").value;
     if (
       !navigator.onLine ||
-      (await sync()) === false ||
-      localStorage.getItem("last-notebook") !== vault
+      !(await sync()) ||
+      readyVault !== vault
     )
       return;
   }
@@ -335,18 +356,10 @@ byId("background").onchange = async () => {
     if (enable) {
       await mobile("enable", {
         vault: byId("vault").value,
-        name: byId("vault").selectedOptions[0].text,
         origin: byId("origin").value.trim(),
-        account: accountEmail,
-        token,
-        refresh: refreshToken,
-        expires,
       });
     } else {
-      const s = await mobile("disable");
-      token = s.token;
-      refreshToken = s.refresh;
-      expires = s.expires;
+      await mobile("disable");
     }
     backgroundMode(enable);
   } catch (e) {

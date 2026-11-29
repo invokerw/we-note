@@ -99,7 +99,6 @@ export async function verifyAndroid(origin, email, password) {
     adb("forward", "--remove", "tcp:" + forward);
     adb("shell", "am", "force-stop", pkg);
     page = await launch();
-    await button("打开笔记").click();
     await button("路线.mind.json").click();
     await longPressAction("备注", "调研");
     assert.equal(
@@ -111,9 +110,6 @@ export async function verifyAndroid(origin, email, password) {
     adb('forward','--remove','tcp:'+forward);
     adb('shell','am','force-stop',pkg);
     page=await launch();
-    if (await button('登录').isVisible()) {
-      await page.getByLabel('服务地址').fill(origin);await page.getByLabel('邮箱').fill(email);await page.getByLabel('密码').fill(password);await button('登录').click();
-    }
     await button("打开个人设置").click();
     await button("设备与同步").click();
     await button("返回同步").click();

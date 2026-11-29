@@ -59,7 +59,7 @@ try {
       };
     }, phone);
     await page.goto("http://native.test");
-    await page.locator("#open-editor").click();
+    if (!phone) await page.locator("#open-editor").click();
     if (phone) {
       await page.getByRole("button", {name:"打开个人设置", exact:true}).click();
       await page.getByRole("button", {name:"MCP 连接", exact:true}).click();
