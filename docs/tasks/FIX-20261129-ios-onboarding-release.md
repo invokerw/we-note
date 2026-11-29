@@ -43,11 +43,11 @@
 
 ## 验收条件
 
-- [ ] iOS 入口在登录前不显示可用的本地笔记打开入口，登录并完成同步后自动进入笔记库。
-- [ ] iOS 登录页在 390×844、360×640、800×336 和 1098×594 视口完成布局回归，主题切换控件触控区域达到 48px。
-- [ ] iOS 笔记库打开事件带有移动端标记，工作区使用移动端布局，缺少 Android 返回桥接时不会报错。
-- [ ] Rust 存储能力在 iOS 返回可用，并选择应用数据目录保存账号笔记库。
-- [ ] GitHub Actions 在 macOS runner 上使用提交的 iOS 工程构建并上传 ARM64 iPhone 工件。
+- [x] iOS 入口在登录前不显示可用的本地笔记打开入口，登录并完成同步后自动进入笔记库。
+- [x] iOS 登录页在 390×844、360×640、800×336 和 1098×594 视口完成布局回归，主题切换控件触控区域达到 48px。
+- [x] iOS 笔记库打开事件带有移动端标记，工作区使用移动端布局，缺少 Android 返回桥接时不会报错。
+- [x] Rust 存储能力在 iOS 返回可用，并选择应用数据目录保存账号笔记库。
+- [x] GitHub Actions 在 macOS runner 上使用提交的 iOS 工程构建并上传 ARM64 iPhone 工件。
 - [ ] 任务分支测试、自审和构建通过，提交任务分支供用户验收。用户明确通过后再合入 `main`。
 
 ## 需求变更记录
@@ -79,6 +79,7 @@
 | 2026-11-29 | `node tests/desktop-storage.mjs`（`apps/web`） | 0 | 桌面账号存储、位置绑定、同步恢复和退出登录回归通过。 |
 | 2026-11-29 | `node --test tests/auth-design.test.mjs tests/appearance.test.mjs tests/web-build-history.test.mjs`（`apps/web`） | 0 | 现有认证设计、外观和构建历史测试通过。 |
 | 2026-11-29 | `python -c "import yaml, pathlib; yaml.safe_load(pathlib.Path('.github/workflows/ios.yml').read_text())"` | 0 | iOS 工作流 YAML 解析通过。 |
+| 2026-11-29 | GitHub Actions run `46253037284` | 0 | macOS-15 完成 Tauri iOS ARM64 构建、Info.plist 平台与 bundle identifier 校验、`lipo` ARM64 校验，并上传 `WeNote-iphone-unsigned.ipa`。 |
 
 ### 变更检查
 
@@ -91,7 +92,7 @@
 
 | 轮次 / 对应反馈 | 自审发现及优化处理 | 复测命令和结果 | 验收分支及受测提交号 | 验收入口 |
 | --- | --- | --- | --- | --- |
-| 首次交付 | 发现 iOS 初次登录没有可用的目录选择器，改为在 iOS 应用数据目录自动绑定；将移动布局选择从 Android 扩展到 iOS，并让缺少 Android 返回桥接时安全跳过。 | `node tests/ios-entry.mjs`、`node tests/android-entry.mjs`、`node tests/desktop-storage.mjs`、前端构建和现有 Node 回归均通过。 | `codex/bugfix-ios-onboarding-release-20261129` · `e6e0140` | 任务分支的客户端入口和 GitHub Actions `iOS IPA` 工作流 |
+| 首次交付 | 发现 iOS 初次登录没有可用的目录选择器，改为在 iOS 应用数据目录自动绑定；将移动布局选择从 Android 扩展到 iOS，并让缺少 Android 返回桥接时安全跳过。 | 本地客户端回归、前端构建、工作流 YAML 检查和 GitHub Actions run `46253037284` 均通过。 | `codex/bugfix-ios-onboarding-release-20261129` · `0659a64` | 任务分支的客户端入口、`iOS IPA` 工作流和 `WeNote-iphone-unsigned` 工件 |
 
 ## 独立服务端
 
@@ -101,9 +102,9 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 构建命令 | GitHub Actions `iOS IPA` 工作流中的 `iphone` job，在 macOS runner 上执行 `npm run ios -- --build-number "$GITHUB_RUN_NUMBER"`。 |
+| 构建命令 | GitHub Actions run `46253037284` 的 `iphone` job，在 macOS-15 上执行 `npm run ios -- --build-number "$GITHUB_RUN_NUMBER"`。 |
 | 启动或安装命令 | 下载工作流工件中的 `.ipa`，在配置 Apple 签名后安装到设备。 |
-| 产物路径 | GitHub Actions 工件 `WeNote-iphone-unsigned`，文件名为 `WeNote-iphone-unsigned.ipa`。 |
+| 产物路径 | [GitHub Actions 工件 `WeNote-iphone-unsigned`](https://github.com/invokerw/we-note/actions/runs/46253037284/artifacts/15306804012)，文件名为 `WeNote-iphone-unsigned.ipa`。 |
 | 使用的服务端地址 | 不适用 |
 | 已验证功能 | iOS 登录入口、应用目录自动绑定、登录后同步并打开笔记库、移动端布局、主题按钮、提交的 iOS 工程配置和 iOS CI 工件链路静态检查。 |
 
