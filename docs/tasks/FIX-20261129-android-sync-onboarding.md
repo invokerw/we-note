@@ -5,10 +5,11 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FIX-20261129-android-sync-onboarding` · bugfix · Android |
-| 登记日期和状态 | 2026-11-29 · `CHANGES_REQUESTED` |
+| 登记日期和状态 | 2026-11-29 · `DELIVERED` |
 | 验收方式 | 2，先在任务分支验收，通过后再合入本地 main |
 | 基线 | `main@117d3a55a790544a8d4538818f8c0fe38763403c` |
 | 首轮受测修复提交 | `e042f57d4014499d28a577735daa3ef98ea74a40` |
+| 第二轮受测修复提交 | `ed11edb187e4de7574c76164c565a6e48d9df5f3` |
 | 任务分支 | `codex/bugfix-android-sync-onboarding-20261129` |
 | worktree | `C:\Users\78485\.codex\worktrees\android-sync-onboarding\we-note` |
 
@@ -84,3 +85,4 @@ MuMu 当前停在已退出的登录页，设备保留测试笔记。登录本轮
 | 2026-11-29 | IN_PROGRESS | 用户选择方式 2，完成修复、构建、两台模拟器验证与自审 |
 | 2026-11-29 | DELIVERED | 已交付上述 APK 与受测提交，MuMu 安装和本地服务保留，等待用户验收 |
 | 2026-11-29 | CHANGES_REQUESTED | 按桌面端的活动账号规则修正未登录入口，原分支继续验收 |
+| 2026-11-29 | DELIVERED | 已将第二轮 APK 覆盖安装到 MuMu，停在已退出的登录页，等待用户验收 |
