@@ -4,22 +4,27 @@ import { fileURLToPath } from "node:url";
 import { checkLoginLayout } from "./android-login-layout.mjs";
 
 const root = new URL("../../", import.meta.url);
-const [entry, storage, desktopStorage, desktop, release] = await Promise.all([
+const [entry, storage, desktopStorage, desktop, iosWorkflow, packageJson, iosConfig, appleProject] = await Promise.all([
   readFile(new URL("client/ui/entry.js", root), "utf8"),
   readFile(new URL("client/src-tauri/src/storage.rs", root), "utf8"),
   readFile(new URL("client/ui/desktop-storage.js", root), "utf8"),
   readFile(new URL("web/src/desktop.tsx", root), "utf8"),
-  readFile(new URL("../../../.github/workflows/release.yml", import.meta.url), "utf8"),
+  readFile(new URL("../../../.github/workflows/ios.yml", import.meta.url), "utf8"),
+  readFile(new URL("client/package.json", root), "utf8"),
+  readFile(new URL("client/src-tauri/tauri.ios.conf.json", root), "utf8"),
+  readFile(new URL("client/src-tauri/gen/apple/project.yml", root), "utf8"),
 ]);
 
 assert.match(entry, /ios-client/, "the native iOS entry must expose its mobile class");
 assert.match(storage, /target_os\s*=\s*"ios"/, "iOS must use account storage");
 assert.match(desktopStorage, /mobile/, "opened iOS notebooks must carry a mobile binding");
 assert.match(desktop, /binding\.mobile/, "the web workspace must honor the mobile binding");
-assert.match(release, /tauri ios init/, "release CI must initialize the iOS project");
-assert.match(release, /client-ios/, "release CI must upload an iOS artifact");
-assert.match(release, /needs: \[client, ios, server\]/, "release CI must publish the iOS artifact");
-assert.match(release, /CODE_SIGNING_ALLOWED=NO/, "the current CI package must work without Apple signing secrets");
+assert.match(iosWorkflow, /npm run ios/, "iOS CI must use the client iOS build script");
+assert.match(iosWorkflow, /WeNote-iphone-unsigned\.ipa/, "iOS CI must upload an iPhone IPA");
+assert.match(iosWorkflow, /codex\/bugfix-ios-\*/, "iOS CI must run for this task branch");
+assert.match(packageJson, /"ios"\s*:\s*"tauri ios build/, "the client must expose an iOS build script");
+assert.match(iosConfig, /com\.wenote\.ios/, "iOS must use its own bundle identifier");
+assert.match(appleProject, /PRODUCT_BUNDLE_IDENTIFIER: com\.wenote\.ios/, "the committed iOS project must use the iOS identifier");
 
 const { chromium } = await import("playwright-core");
 const browser = await chromium.launch({

@@ -118,64 +118,6 @@ jobs:
           path: release-assets/*
           if-no-files-found: error
 
-  ios:
-    name: Client (iOS unsigned package)
-    runs-on: macos-latest
-    defaults:
-      run:
-        shell: bash
-        working-directory: apps/client
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - run: |
-          npm ci --prefix ../web
-          npm ci
-          npm run build:desktop --prefix ../web
-      - name: Initialize Tauri iOS project
-        run: npm exec -- tauri ios init --ci
-      - name: Install iOS Rust targets
-        run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
-      - name: Build unsigned iOS archive
-        run: |
-          set -euo pipefail
-          project=$(find src-tauri/gen/apple -maxdepth 2 -name '*.xcodeproj' -print -quit)
-          workspace=$(find src-tauri/gen/apple -maxdepth 2 -name '*.xcworkspace' -print -quit)
-          if [[ -n "$workspace" ]]; then
-            container=(-workspace "$workspace")
-          else
-            test -n "$project"
-            container=(-project "$project")
-          fi
-          scheme=$(xcodebuild -list -json "${container[@]}" | python3 -c 'import json, sys; data=json.load(sys.stdin); item=data.get("workspace", data.get("project")); schemes=item["schemes"]; print(next((name for name in schemes if name == "WeNote"), schemes[0]))')
-          archive="$RUNNER_TEMP/wenote-ios.xcarchive"
-          sdk=iphoneos
-          suffix=arm64
-          if ! xcodebuild "${container[@]}" -scheme "$scheme" -configuration Release -sdk "$sdk" -archivePath "$archive" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive; then
-            sdk=iphonesimulator
-            suffix=simulator
-            archive="$RUNNER_TEMP/wenote-ios-simulator.xcarchive"
-            xcodebuild "${container[@]}" -scheme "$scheme" -configuration Release -sdk "$sdk" -archivePath "$archive" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
-          fi
-          app=$(find "$archive/Products/Applications" -maxdepth 1 -type d -name '*.app' -print -quit)
-          test -n "$app"
-          mkdir -p ../../release-assets
-          /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$app" "../../release-assets/WeNote-$GITHUB_REF_NAME-ios-$suffix-unsigned.app.zip"
-          if [[ "$sdk" == iphoneos ]]; then
-            payload="$RUNNER_TEMP/wenote-payload"
-            rm -rf "$payload"
-            mkdir -p "$payload/Payload"
-            cp -R "$app" "$payload/Payload/WeNote.app"
-            /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$payload/Payload" "../../release-assets/WeNote-$GITHUB_REF_NAME-ios-arm64-unsigned.ipa"
-          fi
-      - uses: actions/upload-artifact@v7
-        with:
-          name: client-ios
-          path: release-assets/*
-          if-no-files-found: error
-
   server:
     name: Server image
     runs-on: ubuntu-24.04
@@ -224,7 +166,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [client, ios, server]
+    needs: [client, server]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
