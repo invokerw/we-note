@@ -1,3 +1,5 @@
+import "./auth-style.js";
+
 const invoke = window.__TAURI__.core.invoke;
 invoke("account_storage_available")
   .then(async (supported) => {

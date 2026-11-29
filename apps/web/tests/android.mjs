@@ -110,15 +110,24 @@ try {
   let page = await launch();
   console.log("Android login page loaded");
   const button = (name) => page.getByRole("button", { name, exact: true });
+  const loginHeight = await page.evaluate(() => visualViewport.height);
+  const passwordField = page.getByLabel("密码");
+  await tap(passwordField);
+  await page.waitForFunction(height => visualViewport.height < height - 60, loginHeight);
+  await passwordField.scrollIntoViewIfNeeded();
+  const passwordBox = await passwordField.boundingBox();
+  assert.ok(passwordBox.y >= 0 && passwordBox.y + passwordBox.height <= await page.evaluate(() => innerHeight + 1));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  adb("shell", "input", "keyevent", "KEYCODE_BACK");
+  await page.waitForFunction(height => visualViewport.height >= height - 4, loginHeight);
   await page.getByLabel("服务地址").fill(origin);
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码").fill(password);
   await button("登录").click();
-  await button("立即同步").click();
-  await page
-    .locator("#status")
-    .getByText(/上次同步/)
-    .waitFor();
+  await button("打开笔记库目录").waitFor();
+  await button("打开个人设置").click();
+  await button("设备与同步").click();
+  await button("返回同步").click();
   await page.getByLabel("Android 后台同步").click();
   await page.waitForFunction(
     () =>
@@ -129,7 +138,6 @@ try {
   adb("reverse", "--remove", port);
   adb("shell", "am", "force-stop", pkg);
   page = await launch();
-  await button("打开笔记").click();
   async function tap(locator) {
     await locator.click({ trial: true });
     const rect = await locator.boundingBox();

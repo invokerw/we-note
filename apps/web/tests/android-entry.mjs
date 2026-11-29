@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+
+// Exercise the bundled Android entry, with native sync and restore replies under test control.
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH,
+  channel: process.env.CHROME_PATH ? undefined : "chrome",
+});
+try {
+  const page = await browser.newPage({ viewport: { width: 360, height: 640 } });
+  page.setDefaultTimeout(6000);
+  await page.route("https://android.test/**", route => route.fulfill({
+    path: fileURLToPath(new URL("../../client/dist/" +
+      (new URL(route.request().url()).pathname.slice(1) || "index.html"), import.meta.url)),
+  }));
+  await page.addInitScript(() => {
+    const books = [{ id: "one", name: "工作笔记" }, { id: "two", name: "读书笔记" }];
+    const expires = Date.now() + 3600000;
+    window.syncs = [];
+    window.__TAURI__ = {
+      app: { onBackButtonPress: async () => ({ unregister: async () => {} }) },
+      core: { invoke: async (command, args = {}) => {
+        switch (command) {
+          case "is_android": return true;
+          case "recent_notebook": return JSON.parse(localStorage.getItem("native-recent"));
+          case "mobile_control":
+            if (args.action === "disable") {
+              localStorage.removeItem("bound");
+              return { token: "access", refresh: "refresh", expires };
+            }
+            if (localStorage.getItem("bound")) return {
+              origin: "http://localhost:8080", vault: "one", name: books[0].name,
+              account: "one@test.invalid", token: "access", refresh: "refresh", expires,
+            };
+            return null;
+          case "login": return {
+            token: "access", refresh: "refresh", expires: new Date(expires).toISOString(),
+            vaults: args.email.startsWith("empty") ? [] : args.email.startsWith("multi") ? books : books.slice(0, 1),
+          };
+          case "account_vaults": return { id: "new", name: args.create };
+          case "sync":
+            window.syncs.push(args);
+            if (sessionStorage.getItem("fail")) throw Error("测试网络中断");
+            localStorage.setItem("native-recent", JSON.stringify({ vault: args.vault, origin: args.origin }));
+            return { uploaded: 0, downloaded: 1, revision: 1, conflicts: [], device_id: "android" };
+          case "notebook": return args.operation.operation === "me" ? { email: "one@test.invalid" } : {};
+          default: return null;
+        }
+      }},
+    };
+  });
+  const button = name => page.getByRole("button", { name, exact: true });
+  const workspace = button("打开笔记库目录");
+  const settings = async () => {
+    await button("打开个人设置").click();
+    await button("设备与同步").click();
+    await button("返回同步").click();
+  };
+  async function login(user) {
+    await page.getByLabel("邮箱").fill(user + "@test.invalid");
+    await page.getByLabel("密码").fill("test-password");
+    await button("登录").click();
+  }
+  await page.goto("https://android.test/");
+  await page.locator("html.android-client").waitFor({state:"attached"});
+  await button("黑夜").click();
+  assert.equal(await button("黑夜").getAttribute("aria-pressed"), "true");
+  await button("白昼").click();
+  assert.equal(await page.getByRole("heading", {name:"登录 WeNote"}).isVisible(), true);
+  const loginBounds = await button("登录").boundingBox();
+  assert.ok(loginBounds.y + loginBounds.height <= 640, "login fits a 360 × 640 screen");
+  await page.setViewportSize({width: 360, height: 484});
+  await page.getByLabel("密码").focus();
+  const typingBounds = await button("登录").boundingBox();
+  assert.ok(typingBounds.y + typingBounds.height <= 485, "login stays above the keyboard");
+  await page.setViewportSize({width: 320, height: 315});
+  await page.getByLabel("密码").focus();
+  await button("登录").scrollIntoViewIfNeeded();
+  const shortBounds = await button("登录").boundingBox();
+  assert.ok(shortBounds.y >= 0 && shortBounds.y + shortBounds.height <= 316);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.setViewportSize({width: 360, height: 640});
+  await page.evaluate(() => { localStorage.setItem("folder:one", "legacy"); sessionStorage.setItem("fail", "1"); });
+  await login("one");
+  await page.locator("#status").getByText(/测试网络中断/).waitFor();
+  assert.equal(await button("立即同步").isVisible(), false);
+  assert.equal(await workspace.isVisible(), false);
+  await page.evaluate(() => sessionStorage.removeItem("fail"));
+  await button("重试同步").click();
+  await workspace.waitFor();
+  assert.deepEqual(await page.evaluate(() => window.syncs.map(s => [s.vault, s.root])), [["one",""],["one",""]]);
+  await settings();
+  await button("立即同步").click();
+  await page.locator("#status").getByText(/上次同步/).waitFor();
+  assert.equal(await button("立即同步").isVisible(), true);
+  await button("退出账户").click();
+  await login("empty");
+  await page.getByLabel("笔记库名称").fill("日记");
+  await button("创建第一个笔记库").click();
+  await workspace.waitFor();
+  await settings();
+  await button("退出账户").click();
+  await login("multi");
+  await page.getByRole("combobox", {name: /笔记库/}).selectOption("two");
+  await button("打开笔记库").click();
+  await workspace.waitFor();
+  assert.equal(await page.evaluate(() => window.syncs.at(-1).vault), "two");
+  await settings();
+  await button("退出账户").click();
+  await login("multi");
+  await workspace.waitFor();
+  assert.equal(await page.evaluate(() => window.syncs.at(-1).vault), "two");
+  await page.evaluate(() => localStorage.setItem("bound", "yes"));
+  await page.reload();
+  await workspace.waitFor();
+  assert.deepEqual(await page.evaluate(() => window.syncs), [], "restore opens the local notebook offline");
+  console.log("Android bundled entry passed phone layout, theme, retry, empty and multiple vaults, settings and restored session.");
+} finally {
+  await browser.close();
+}

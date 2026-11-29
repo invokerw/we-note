@@ -61,12 +61,7 @@ export async function verifyAndroid(origin, email, password) {
     await page.getByLabel("邮箱").fill(email);
     await page.getByLabel("密码").fill(password);
     await button("登录").click();
-    await button("立即同步").click();
-    await page
-      .locator("#status")
-      .getByText(/上次同步/)
-      .waitFor();
-    await button("打开笔记").click();
+    await button("打开笔记库目录").waitFor();
     await button("路线.mind.json").click();
     await longPressAction("备注", "调研");
     await page.getByRole("dialog", { name: "备注" }).getByRole("textbox").fill("手机草稿");
@@ -119,6 +114,9 @@ export async function verifyAndroid(origin, email, password) {
     if (await button('登录').isVisible()) {
       await page.getByLabel('服务地址').fill(origin);await page.getByLabel('邮箱').fill(email);await page.getByLabel('密码').fill(password);await button('登录').click();
     }
+    await button("打开个人设置").click();
+    await button("设备与同步").click();
+    await button("返回同步").click();
     await button('立即同步').click();await page.locator('#status').getByText(/上次同步/).waitFor();
     console.log(
       "Android WebView local Markdown and map editing, offline restart passed",

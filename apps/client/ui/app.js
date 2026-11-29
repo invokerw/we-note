@@ -12,10 +12,14 @@ let token = "",
 const status = (s) => {
   byId("status").textContent = s;
 };
+const entry = document.querySelector(".sync-entry");
+let opening = false;
+let readyVault = "";
+const preferredVaultKey = () =>
+  "android-vault:" + JSON.stringify([byId("origin").value.trim(), accountEmail]);
 byId("origin").value = localStorage.getItem("origin") || byId("origin").value;
 function restoreFolder() {
-  byId("root").value =
-    localStorage.getItem("folder:" + byId("vault").value) || "";
+  byId("root").value = android ? "" : localStorage.getItem("folder:" + byId("vault").value) || "";
 }
 byId("vault").onchange = () => {
   restoreFolder();
@@ -25,12 +29,20 @@ const reportKey = () =>
   "sync-report:" +
   JSON.stringify([byId("origin").value.trim(), byId("vault").value]);
 const lastReport = () => localStorage.getItem(reportKey()) || "尚无同步记录";
-function toggleSettings(on) {
+function toggleSettings(on, preparing = false) {
+  opening = preparing;
   byId("login").hidden = on;
   byId("settings").hidden = !on;
-  byId("device-panel").hidden = !on;
+  byId("device-panel").hidden = !on || opening;
   byId("device-list").replaceChildren();
   byId("diagnostic").textContent = on ? lastReport() : "";
+  entry.classList.toggle("android-authenticated", android && on);
+  if (!android) return;
+  entry.classList.toggle("android-opening", opening);
+  byId("heading").textContent = opening ? "打开笔记库" : on ? "设备与同步" : "登录 WeNote";
+  byId("vault-label").hidden = opening && byId("vault").length < 2;
+  byId("sync-submit").textContent = opening ? "打开笔记库" : "立即同步";
+  byId("open-editor").hidden = opening || (!on && !localStorage.getItem("last-notebook"));
 }
 function backgroundMode(on) {
   background = on;
@@ -39,7 +51,10 @@ function backgroundMode(on) {
 }
 async function initialize() {
   android = await invoke("is_android");
-  const recent = await invoke("recent_notebook");
+  const recent = await invoke("recent_notebook").catch(error => {
+    status(String(error));
+    return null;
+  });
   if (recent) {
     localStorage.setItem("last-notebook", recent.vault);
     byId("open-editor").hidden = false;
@@ -47,7 +62,6 @@ async function initialize() {
   }
   if (!android) { byId("heading").textContent = "桌面同步"; return; }
   document.documentElement.classList.add("android-client");
-  byId("heading").textContent = "笔记同步";
   byId("open-editor").textContent = "打开笔记";
   byId("heading").after(byId("open-editor"));
   byId("folder-label").hidden = true;
@@ -69,6 +83,8 @@ async function initialize() {
     backgroundMode(true);
     toggleSettings(true);
     byId("diagnostic").textContent = session.diagnostic || lastReport();
+    readyVault = session.vault;
+    openEditor();
   }
 }
 const initialized = initialize().catch((e) => status(String(e)));
@@ -86,35 +102,78 @@ byId("login").onsubmit = async (event) => {
   busy = true;
   try {
     const origin = byId("origin").value.trim();
+    const email = byId("email").value.trim();
     const session = await invoke("login", {
       origin,
-      email: byId("email").value,
+      email,
       password: byId("password").value,
     });
 
     token = session.token;
     refreshToken = session.refresh;
     expires = Date.parse(session.expires);
-    accountEmail = byId("email").value.trim().toLowerCase();
+    accountEmail = email.toLowerCase();
+    byId("origin").value = origin;
     localStorage.setItem("account:" + origin, accountEmail);
     localStorage.setItem("origin", origin);
     byId("password").value = "";
     byId("vault").replaceChildren(
       ...session.vaults.map((v) => new Option(v.name, v.id)),
     );
-    toggleSettings(true);
     restoreFolder();
-    status(
-      session.vaults.length
-        ? ""
-        : "请先在网页创建笔记库，再返回这里同步。",
-    );
   } catch (error) {
     status(String(error));
+    return;
   } finally {
     busy = false;
   }
+  status("");
+  const vault = byId("vault");
+  toggleSettings(true, android);
+  if (!android) {
+    if (!vault.length) status("请先在网页创建笔记库，再返回这里同步。");
+    return;
+  }
+  if (!vault.length) {
+    window.dispatchEvent(new CustomEvent("empty-notebooks", {
+      detail: {
+        email: accountEmail,
+        root: "此设备的应用存储空间",
+        logout: () => byId("logout").click(),
+        create: async (name) => {
+          const book = await invoke("account_vaults", {
+            origin: byId("origin").value.trim(),
+            token: await access(),
+            create: name,
+          });
+          vault.add(new Option(book.name, book.id));
+          window.dispatchEvent(new Event("close-empty-notebooks"));
+          await openSelected();
+        },
+      },
+    }));
+    return;
+  }
+  if (vault.length > 1) {
+    const previous = localStorage.getItem(preferredVaultKey());
+    if (![...vault.options].some(option => option.value === previous)) return;
+    vault.value = previous;
+  }
+  await openSelected();
 };
+async function openSelected() {
+  if (busy) return;
+  if (token && readyVault !== byId("vault").value) {
+    const ok = await sync();
+    if (!ok) {
+      if (!navigator.onLine) status("当前离线，请联网后重试同步。");
+      if (opening) byId("sync-submit").textContent = "重试同步";
+      return;
+    }
+  }
+  if (opening) toggleSettings(true);
+  openEditor();
+}
 async function sync() {
   if (
     !navigator.onLine ||
@@ -126,8 +185,9 @@ async function sync() {
     return;
   busy = true;
   const vault = byId("vault").value,
-    root = byId("root").value;
+    root = android ? "" : byId("root").value;
   byId("vault").disabled = true;
+  byId("sync-submit").disabled = true;
   status("正在同步…");
   try {
     await access();
@@ -138,9 +198,12 @@ async function sync() {
       root,
     });
     localStorage.setItem("vault-name:" + vault, byId("vault").selectedOptions[0].text);
-    localStorage.setItem("folder:" + vault, root);
+    if (android) {
+      readyVault = vault;
+      localStorage.setItem(preferredVaultKey(), vault);
+    } else localStorage.setItem("folder:" + vault, root);
     localStorage.setItem("last-notebook", vault);
-    byId("open-editor").hidden = false;
+    byId("open-editor").hidden = opening;
     const report =
       `上次同步 ${new Date().toLocaleTimeString()} · 上传 ${result.uploaded} · 下载 ${result.downloaded}` +
       (result.conflicts.length
@@ -158,12 +221,14 @@ async function sync() {
     return false;
   } finally {
     byId("vault").disabled = background;
+    byId("sync-submit").disabled = false;
     busy = false;
   }
 }
 byId("settings").onsubmit = (event) => {
   event.preventDefault();
-  sync();
+  if (opening) void openSelected();
+  else void sync();
 };
 byId("logout").onclick = async () => {
   if (busy) return;
@@ -182,6 +247,8 @@ byId("logout").onclick = async () => {
   );
   token = "";
   refreshToken = "";
+  readyVault = "";
+  restoredBinding = "";
   toggleSettings(false);
   byId("auto").checked = false;
   byId("login").hidden = false;
@@ -222,8 +289,7 @@ async function access() {
   }
   return renewal;
 }
-byId("open-editor").onclick = async () => {
-  await initialized;
+function openEditor() {
   const vault = token
     ? byId("vault").value
     : localStorage.getItem("last-notebook");
@@ -231,7 +297,7 @@ byId("open-editor").onclick = async () => {
     new CustomEvent("open-notebook", {
       detail: {
         vault,
-        name: byId("vault").selectedOptions[0]?.text || localStorage.getItem("vault-name:" + vault) || vault,
+        name: (token && byId("vault").selectedOptions[0]?.text) || localStorage.getItem("vault-name:" + vault) || vault,
         synchronize: sync,
         account: token ? accountEmail : "local",
         restoredBinding: token && !accountEmail ? restoredBinding : "",
@@ -244,6 +310,11 @@ byId("open-editor").onclick = async () => {
       },
     }),
   );
+}
+byId("open-editor").onclick = () => {
+  void initialized
+    .then(() => android ? openSelected() : openEditor())
+    .catch(error => status(String(error)));
 };
 
 byId("background").onchange = async () => {

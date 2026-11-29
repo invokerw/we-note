@@ -78,7 +78,7 @@
           <button type="button" id="mac-logout">退出账号</button>
         </section>
         <form id="settings" hidden>
-          <label>笔记库<select id="vault"></select></label
+          <label id="vault-label">笔记库<select id="vault"></select></label
           ><label id="folder-label"
             >本地笔记目录<input
               id="root"
@@ -88,7 +88,7 @@
             ><input type="checkbox" id="auto" /> 应用打开时每 15 秒同步</label
           ><label id="background-label" hidden
             ><input type="checkbox" id="background" /> Android 后台同步</label
-          ><button>立即同步</button
+          ><button id="sync-submit">立即同步</button
           ><button type="button" id="logout">退出账户</button>
         </form>
         <details hidden id="device-panel">
