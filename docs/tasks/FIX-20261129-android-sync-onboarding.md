@@ -59,6 +59,8 @@ Android 登录页现在按可用视口铺满。矮横屏将品牌栏放在左边
 
 首次推送合并后的 `v0.1.6` 标签时，GitHub Actions 的客户端构建全部通过，Server image 因 Docker 构建上下文忽略 `skills/wenote-notes/SKILL.md` 而失败，Release job 因此跳过。补充 Docker 上下文白名单、镜像复制步骤和多架构标签检查，并加入 `tests/release/check-web.py` 回归断言。主工作区没有 Docker 守护进程，结构检查退出 0，实际多架构镜像由 GitHub Actions 验证。保留失败的 `v0.1.6` 标签，修复后的正式发布标签采用 `v0.1.7`。
 
+`v0.1.7` 发布工作流 `46222807930` 已全部成功。Windows、macOS、Linux 和 Android arm64 安装包、服务端双架构镜像检查及 GitHub Release 均完成。发布页为 [WeNote v0.1.7](https://github.com/invokerw/we-note/releases/tag/v0.1.7)。
+
 ## TDD 与自审
 
 | 阶段 | 命令或操作 | 结果 |
@@ -68,7 +70,7 @@ Android 登录页现在按可用视口铺满。矮横屏将品牌栏放在左边
 | 键盘复现 | Android 15 打开系统键盘，再运行对应的 360 × 484 浏览器断言 | 修复前登录按钮超出视口，断言退出 1 |
 | 打包界面回归 | `node apps/web/tests/android-entry.mjs` | 通过。覆盖日夜切换、短屏、首次同步失败重试、空库、多库选择及记忆、手动同步和离线恢复 |
 | 共享入口回归 | `node apps/web/tests/desktop-storage.mjs` 和 `node --test apps/web/tests/auth-design.test.mjs` | 通过。桌面选择目录、同步重试和工作区恢复均可用 |
-| Android 端到端回归 | `node apps/web/tests/android.mjs`，连接 Android 15 专用设备和独立验收服务 | 全部通过，包括登录键盘、后台同步、离线重开、系统分享、冲突恢复、分片图片上传和 ZIP 下载。记录为 `dist/android-acceptance/android-regression.log` |
+| Android 端到端回归 | `node apps/web/tests/android.mjs`，连接 Android 15 专用设备和独立验收服务 | 全部通过，包括登录键盘、后台同步、离线重开、系统分享、冲突恢复、分片图片上传和 ZIP 下载。记录为 `dist/acceptance/FIX-20261129-android-sync-onboarding/android-regression.log` |
 | 自审 | 核对启动、选库、重试、退出和原生后台绑定。复查完整差异和 Git 空白检查 | 只在同步成功后记忆账号的库，忽略 Android 以往残留的桌面目录。将源码文本断言替换为生产前端包的交互回归 |
 | 第二轮失败复现 | 用第一轮的前端产物运行新增的登录态回归，另从 MuMu 强制停止并重启旧 APK | 浏览器断言退出 1。旧包上仅本地库记录就能显示「打开笔记」 |
 | 第二轮界面验证 | `node apps/web/tests/android-entry.mjs`、`node apps/web/tests/sync-conflicts.mjs`、`node apps/web/tests/desktop-storage.mjs`、`node --test apps/web/tests/auth-design.test.mjs` | 全部退出 0。覆盖登录页隐藏和打开动作校验、退出后重启、保留前台会话、旧后台绑定和桌面路径 |
@@ -84,16 +86,16 @@ Android 登录页现在按可用视口铺满。矮横屏将品牌栏放在左边
 | 项目 | 实测结果 |
 | --- | --- |
 | 构建 | 在 `apps/client` 运行 `npm exec -- tauri android build --ci --debug --apk --target aarch64 x86_64`，构建时设置 `CARGO_PROFILE_DEV_DEBUG=0` |
-| 本轮 APK | `dist/android-acceptance/WeNote-Android-login-layout.apk`，支持 arm64-v8a 和 x86_64，Android 调试签名通过 v2 验证 |
+| 本轮 APK | `dist/acceptance/FIX-20261129-android-sync-onboarding/WeNote-Android-login-layout.apk`，支持 arm64-v8a 和 x86_64，Android 调试签名通过 v2 验证 |
 | 本轮 SHA-256 | `cf66c54120d2a2425e803b559a57ae49f5ee3db23a72e590f8cb8324cc99cc62` |
 | MuMu | Android 12、WebView 110。360 × 776 可用视口无横向溢出。账号登录后直接看到并读到服务端的测试笔记 |
 | 同步与账号 | 在设备上验证手动同步、启停后台同步、断开 API 后强制停止并重开、退出重登、空账号首次建库 |
 | 系统键盘 | MuMu 的内置输入法报告零高度，已在 360 × 401 短视口验证滚动。独立 Android 15 的系统键盘将视口从 707 压到 484dp，密码和登录按钮均在键盘上方，收起键盘后恢复原高度 |
-| 证据 | `dist/android-acceptance/` 下的 `03-notebook.png`、`android15-02-keyboard.png`、`mumu-delivery.log` 和 `api35-delivery.log` |
-| 第二轮退出后截图 | `dist/android-acceptance/06-signed-out.png`，MuMu 360dp 竖屏 |
+| 证据 | `dist/acceptance/FIX-20261129-android-sync-onboarding/` 下的 `03-notebook.png`、`android15-02-keyboard.png`、`mumu-delivery.log` 和 `api35-delivery.log` |
+| 第二轮退出后截图 | `dist/acceptance/FIX-20261129-android-sync-onboarding/06-signed-out.png`，MuMu 360dp 竖屏 |
 | 第三轮三种视口 | MuMu 默认横屏 1098 × 594、手机竖屏 360 × 776、矮横屏 800 × 336。键盘收起时，白昼和黑夜的实测滚动距离均为 0px。每个主题选项约 57 × 29px，两侧等宽，触控高度 48px。150% 系统字号下可以看到密码框、登录按钮及长错误提示 |
-| 第三轮证据 | `dist/android-acceptance/layout-before-measurements.json`、`layout-after-measurements.json`、同目录的 `layout-after-*.png`、`layout-system-font.log` 和 `layout-android-regression.log` |
-| 安装 | `adb -s 127.0.0.1:16384 install -r dist/android-acceptance/WeNote-Android-login-layout.apk` |
+| 第三轮证据 | `dist/acceptance/FIX-20261129-android-sync-onboarding/layout-before-measurements.json`、`layout-after-measurements.json`、同目录的 `layout-after-*.png`、`layout-system-font.log` 和 `layout-android-regression.log` |
+| 安装 | `adb -s 127.0.0.1:16384 install -r dist/acceptance/FIX-20261129-android-sync-onboarding/WeNote-Android-login-layout.apk` |
 
 ## 独立验收服务
 
@@ -113,4 +115,14 @@ MuMu 当前停在已退出的登录页，设备保留测试笔记。登录本轮
 | 2026-11-29 | CHANGES_REQUESTED | 检查登录首页滚动和日夜切换控件拉伸 |
 | 2026-11-29 | DELIVERED | 第三轮 APK 已覆盖安装到 MuMu，可直接在登录页切换白昼、黑夜及横竖屏验收。安装包与设备包的 SHA-256 一致，独立验收服务可用 |
 | 2026-11-29 | ACCEPTED | 用户确认第三轮任务分支版本验收通过，授权合并到本地 `main` 并创建新的 release |
-| 2026-11-29 | MERGED | 验收提交已快进合入本地 `main`，任务提交 `0f3cb802cc7ddd43701acd51906b0fd4a712a627` 在主分支可追溯。待 `v0.1.6` 发布工作流完成后清理任务 worktree 与分支 |
+| 2026-11-29 | MERGED | 验收提交已快进合入本地 `main`，任务提交 `0f3cb802cc7ddd43701acd51906b0fd4a712a627` 在主分支可追溯。`v0.1.7` 发布工作流已完成 |
+
+## 验收通过后的清理
+
+| 项目 | 结果 |
+| --- | --- |
+| 合并后的主分支 | `main@c17823a2f679ddcc71467f6791f982c4d4140dd8`，远端 `origin/main` 已同步 |
+| 发布标签 | `v0.1.7`，GitHub Release 已生成。失败的 `v0.1.6` 标签保留作历史记录 |
+| 本地 APK 和证据 | `dist/acceptance/FIX-20261129-android-sync-onboarding/` |
+| 验收服务 | `127.0.0.1:18429` 已停止 |
+| 任务 worktree 与分支 | 待清理 |
