@@ -30,7 +30,9 @@ export function useAndroidBack(enabled: boolean, back: () => void) {
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    const listener = window.__TAURI__.app.onBackButtonPress(() => {
+    const register = window.__TAURI__.app?.onBackButtonPress;
+    if (!register) return;
+    const listener = register(() => {
       if (!active) return;
       if (!window.dispatchEvent(new Event('wenote-assistant-back', {cancelable: true}))) return;
       const modal = Array.from(

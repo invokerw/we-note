@@ -28,21 +28,21 @@
   color: #8a4a22;
 }
 
-.android-client
+:is(.android-client, .ios-client)
   .sync-entry
   :is(button, select, summary, input:not([type="checkbox"])),
-.android-client .sync-entry :is(.checkbox, #background-label),
-.android-client .local-workspace button {
+:is(.android-client, .ios-client) .sync-entry :is(.checkbox, #background-label),
+:is(.android-client, .ios-client) .local-workspace button {
   min-height: 48px;
 }
-.android-client #open-editor {
+:is(.android-client, .ios-client) #open-editor {
   width: 100%;
   background: #426bd0;
   color: white;
   border: 0;
   margin: 0 0 12px;
 }
-.android-client .sync-entry {
+:is(.android-client, .ios-client) .sync-entry {
   width: 100%;
   min-height: 100dvh;
   margin: 0;
@@ -50,52 +50,52 @@
   border-radius: 0;
   box-shadow: none;
 }
-.android-client .sync-entry .cover-panel { min-height: 0; }
-.android-client .sync-entry .entry-form {
+:is(.android-client, .ios-client) .sync-entry .cover-panel { min-height: 0; }
+:is(.android-client, .ios-client) .sync-entry .entry-form {
   padding: clamp(1rem, 3dvh, 3rem) clamp(1.25rem, 4vw, 4rem);
 }
-.android-client .sync-entry.android-authenticated { grid-template-columns: 1fr; }
-.android-client .sync-entry.android-authenticated .cover-panel,
-.android-client .sync-entry.android-authenticated .auth-style-switcher,
-.android-client .android-opening #settings :is(.checkbox, #background-label) {
+:is(.android-client, .ios-client) .sync-entry.android-authenticated { grid-template-columns: 1fr; }
+:is(.android-client, .ios-client) .sync-entry.android-authenticated .cover-panel,
+:is(.android-client, .ios-client) .sync-entry.android-authenticated .auth-style-switcher,
+:is(.android-client, .ios-client) .android-opening #settings :is(.checkbox, #background-label) {
   display: none;
 }
-.android-client .sync-entry.android-authenticated .entry-form {
+:is(.android-client, .ios-client) .sync-entry.android-authenticated .entry-form {
   width: min(100%, 36rem);
   margin-inline: auto;
   justify-content: flex-start;
   padding: 1.5rem 1rem;
   border: 0;
 }
-.android-client .sync-entry.android-authenticated .entry-form h1 {
+:is(.android-client, .ios-client) .sync-entry.android-authenticated .entry-form h1 {
   margin: 0 0 1rem;
   font-size: clamp(1.5rem, 6vw, 2rem);
 }
-.android-client #login input,
-.android-client #settings select {
+:is(.android-client, .ios-client) #login input,
+:is(.android-client, .ios-client) #settings select {
   width: 100%;
   color: var(--auth-ink);
   background: var(--auth-input);
   border-color: var(--auth-line);
 }
-.android-client .auth-style-paper { color-scheme: light; }
-.android-client .auth-style-night { color-scheme: dark; }
-.android-client .android-opening #sync-submit {
+:is(.android-client, .ios-client) .auth-style-paper { color-scheme: light; }
+:is(.android-client, .ios-client) .auth-style-night { color-scheme: dark; }
+:is(.android-client, .ios-client) .android-opening #sync-submit {
   color: white;
   background: var(--auth-button);
 }
-.android-client .auth-style-night :is(.primary, [data-auth-style][aria-pressed="true"]),
-.android-client .android-opening.auth-style-night #sync-submit {
+:is(.android-client, .ios-client) .auth-style-night :is(.primary, [data-auth-style][aria-pressed="true"]),
+:is(.android-client, .ios-client) .android-opening.auth-style-night #sync-submit {
   color: #14243a;
 }
-.android-client .sync-entry .auth-style-switcher { min-height: 48px; }
-.android-client .sync-entry .auth-style-switcher > div {
+:is(.android-client, .ios-client) .sync-entry .auth-style-switcher { min-height: 48px; }
+:is(.android-client, .ios-client) .sync-entry .auth-style-switcher > div {
   display: inline-grid;
   grid-template-columns: repeat(2, 1fr);
   flex: none;
   background: var(--auth-input);
 }
-.android-client .sync-entry button[data-auth-style] {
+:is(.android-client, .ios-client) .sync-entry button[data-auth-style] {
   position: relative;
   min-width: max(48px, 3.8rem);
   min-height: 0;
@@ -105,7 +105,7 @@
   white-space: nowrap;
 }
 /* Keep each tap target at least 48px high around its compact visual segment. */
-.android-client .sync-entry [data-auth-style]::after {
+:is(.android-client, .ios-client) .sync-entry [data-auth-style]::after {
   content: "";
   position: absolute;
   inset-inline: 0;
@@ -113,65 +113,65 @@
   height: max(48px, 100%);
   transform: translateY(-50%);
 }
-.android-client .sync-entry [data-auth-style][aria-pressed="true"] {
+:is(.android-client, .ios-client) .sync-entry [data-auth-style][aria-pressed="true"] {
   background: var(--auth-button);
 }
-.android-client .sync-entry.android-authenticated #settings input[type="checkbox"] {
+:is(.android-client, .ios-client) .sync-entry.android-authenticated #settings input[type="checkbox"] {
   width: 1.2rem;
   height: 1.2rem;
   flex: 0 0 auto;
   padding: 0;
 }
-.android-client .sync-entry.android-authenticated #settings label {
+:is(.android-client, .ios-client) .sync-entry.android-authenticated #settings label {
   margin: 0 0 1rem;
 }
-.android-client .sync-entry.android-authenticated #settings button {
+:is(.android-client, .ios-client) .sync-entry.android-authenticated #settings button {
   width: 100%;
   margin: 0.35rem 0;
 }
-.android-client .sync-entry.android-authenticated #settings :is(.checkbox, #background-label) {
+:is(.android-client, .ios-client) .sync-entry.android-authenticated #settings :is(.checkbox, #background-label) {
   justify-content: flex-start;
   min-height: 48px;
   margin: 0.4rem 0;
 }
 @media (max-width: 720px), (max-width: 960px) and (max-height: 540px) {
-  .android-client .sync-entry {
+  :is(.android-client, .ios-client) .sync-entry {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
-  .android-client .sync-entry .cover-panel {
+  :is(.android-client, .ios-client) .sync-entry .cover-panel {
     padding: 1rem 1.25rem;
   }
-  .android-client .sync-entry .cover-copy { display: none; }
-  .android-client .sync-entry .cover-art { width: 8rem; height: 8rem; right: 1rem; bottom: -4rem; }
-  .android-client .sync-entry .entry-form {
+  :is(.android-client, .ios-client) .sync-entry .cover-copy { display: none; }
+  :is(.android-client, .ios-client) .sync-entry .cover-art { width: 8rem; height: 8rem; right: 1rem; bottom: -4rem; }
+  :is(.android-client, .ios-client) .sync-entry .entry-form {
     width: min(100%, 36rem);
     margin-inline: auto;
     justify-content: flex-start;
     padding: 1rem 1.25rem;
   }
-  .android-client .sync-entry .auth-style-switcher {
+  :is(.android-client, .ios-client) .sync-entry .auth-style-switcher {
     flex-direction: row;
     align-items: center;
     margin-bottom: 0.75rem;
   }
-  .android-client #login label { margin: 0.7rem 0; }
-  .android-client .empty-library header { flex-wrap: wrap; overflow-wrap: anywhere; }
-  .android-client .empty-library form { margin: 1.5rem auto; }
+  :is(.android-client, .ios-client) #login label { margin: 0.7rem 0; }
+  :is(.android-client, .ios-client) .empty-library header { flex-wrap: wrap; overflow-wrap: anywhere; }
+  :is(.android-client, .ios-client) .empty-library form { margin: 1.5rem auto; }
 }
 @media (min-width: 540px) and (orientation: landscape) and (max-height: 540px) {
-  .android-client .sync-entry:not(.android-authenticated) {
+  :is(.android-client, .ios-client) .sync-entry:not(.android-authenticated) {
     grid-template: auto / minmax(0, 1fr) minmax(0, 2fr);
   }
-  .android-client .sync-entry .cover-copy { display: none; }
-  .android-client .sync-entry .cover-art {
+  :is(.android-client, .ios-client) .sync-entry .cover-copy { display: none; }
+  :is(.android-client, .ios-client) .sync-entry .cover-art {
     right: -1rem;
     bottom: -1rem;
     width: min(100%, 18rem);
     height: auto;
     aspect-ratio: 1;
   }
-  .android-client .sync-entry:not(.android-authenticated) .entry-form {
+  :is(.android-client, .ios-client) .sync-entry:not(.android-authenticated) .entry-form {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-content: center;
@@ -180,23 +180,23 @@
     margin-inline: auto;
     padding: 0.75rem clamp(1rem, 2.5vw, 2rem);
   }
-  .android-client .sync-entry #heading { grid-area: 1 / 1; margin: 0; font-size: 1.6rem; }
-  .android-client .sync-entry .auth-style-switcher { grid-area: 1 / 2; margin: 0; }
-  .android-client .sync-entry .auth-style-switcher > span { display: none; }
-  .android-client .sync-entry :is(#login, #network, #status) { grid-column: 1 / -1; }
-  .android-client #login {
+  :is(.android-client, .ios-client) .sync-entry #heading { grid-area: 1 / 1; margin: 0; font-size: 1.6rem; }
+  :is(.android-client, .ios-client) .sync-entry .auth-style-switcher { grid-area: 1 / 2; margin: 0; }
+  :is(.android-client, .ios-client) .sync-entry .auth-style-switcher > span { display: none; }
+  :is(.android-client, .ios-client) .sync-entry :is(#login, #network, #status) { grid-column: 1 / -1; }
+  :is(.android-client, .ios-client) #login {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.55rem 0.8rem;
     margin-top: 0.5rem;
   }
-  .android-client #login label { min-width: 0; margin: 0; gap: 0.2rem; }
-  .android-client #login label:first-child,
-  .android-client #login .primary { grid-column: 1 / -1; margin: 0; }
+  :is(.android-client, .ios-client) #login label { min-width: 0; margin: 0; gap: 0.2rem; }
+  :is(.android-client, .ios-client) #login label:first-child,
+  :is(.android-client, .ios-client) #login .primary { grid-column: 1 / -1; margin: 0; }
 }
 @media (max-width: 539px) and (max-height: 540px) {
-  .android-client .sync-entry:has(#login:focus-within) { grid-template-rows: 1fr; }
-  .android-client .sync-entry:has(#login:focus-within) :is(.cover-panel, .auth-style-switcher) {
+  :is(.android-client, .ios-client) .sync-entry:has(#login:focus-within) { grid-template-rows: 1fr; }
+  :is(.android-client, .ios-client) .sync-entry:has(#login:focus-within) :is(.cover-panel, .auth-style-switcher) {
     display: none;
   }
 }

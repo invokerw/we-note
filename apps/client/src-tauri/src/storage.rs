@@ -4,7 +4,7 @@ use wenote_sync::{storage, Api};
 
 #[tauri::command]
 pub fn account_storage_available() -> bool {
-    cfg!(any(target_os = "macos", windows))
+    cfg!(any(target_os = "macos", target_os = "ios", windows))
 }
 
 #[tauri::command]
@@ -44,7 +44,15 @@ pub async fn choose_storage(window: tauri::Window) -> Result<Option<PathBuf>, St
             .map_err(|e| e.to_string())?;
         rx.await.map_err(|e| e.to_string())?
     }
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(target_os = "ios")]
+    {
+        window
+            .path()
+            .app_data_dir()
+            .map(Some)
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "ios", windows)))]
     {
         let _ = window;
         Err("当前平台未提供笔记库存储位置选择器".into())
@@ -120,8 +128,8 @@ pub async fn account_vaults(
     .map_err(|e| e.to_string())
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, any(windows, target_os = "ios")))]
 #[test]
-fn windows_enters_account_storage_setup() {
+fn account_storage_enters_setup() {
     assert!(account_storage_available());
 }

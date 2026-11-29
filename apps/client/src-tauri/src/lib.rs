@@ -396,6 +396,10 @@ fn mcp_desktop_available() -> bool {
 fn is_android() -> bool {
     cfg!(target_os = "android")
 }
+#[tauri::command]
+fn is_mobile() -> bool {
+    cfg!(mobile)
+}
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -418,6 +422,7 @@ pub fn run() {
             notebook,
             devices,
             is_android,
+            is_mobile,
             mcp_desktop_available,
             print_note,
             mcp::mcp_open,

@@ -54,6 +54,7 @@ type TrashedFile = { external: boolean; batch: string; path: string };
 
 type Binding = {
   android?: boolean;
+  mobile?: boolean;
   vault: string;
   account?: string;
   restoredBinding?: string;
@@ -69,8 +70,8 @@ type Binding = {
 declare global {
   interface Window {
     __TAURI__: {
-      app: {
-        onBackButtonPress: (
+      app?: {
+        onBackButtonPress?: (
           listener: () => void,
         ) => Promise<{ unregister: () => Promise<void> }>;
       };
@@ -169,7 +170,7 @@ function Workspace({
   );
   const [createAnchor, setCreateAnchor] = useState<HTMLElement | null>(null);
   const panes = usePanes();
-  const phone = useAndroidPhone(!!binding.android);
+  const phone = useAndroidPhone(!!binding.mobile || !!binding.android);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const profileRequest = useCallback<ProfileRequest>(async (action, body) => local(binding.vault, "profile", {token: await binding.access(), operation: action, body}), [binding]);
   const profile = useAccountProfile(profileRequest);

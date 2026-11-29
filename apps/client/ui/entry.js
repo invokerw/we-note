@@ -1,8 +1,15 @@
 import "./auth-style.js";
 
 const invoke = window.__TAURI__.core.invoke;
-invoke("account_storage_available")
-  .then(async (supported) => {
+const optional = (command) => invoke(command).catch(() => false);
+Promise.all([
+  invoke("account_storage_available"),
+  optional("is_mobile"),
+  optional("is_android"),
+])
+  .then(async ([supported, mobile, android]) => {
+    if (mobile)
+      document.documentElement.classList.add(android ? "android-client" : "ios-client");
     if (supported) await (await import("./desktop-storage.js")).start();
     else await import("./app.js");
   })

@@ -8,6 +8,7 @@ const read = (key) => JSON.parse(localStorage.getItem(key) || "null");
 let account,
   library,
   session,
+  mobile = false,
   refreshRequest,
   syncing,
   choosing = false;
@@ -107,6 +108,7 @@ function openEditor(id) {
         name: current.name,
         account: account.email,
         owner,
+        mobile,
         books,
         switchBook: openEditor,
         access: () => access(owner),
@@ -266,6 +268,19 @@ async function enter(restoring) {
   try {
     library.root = await invoke("account_location", { owner: who.owner });
   } catch (e) {
+    if (mobile && !library.root) {
+      try {
+        const path = await invoke("choose_storage");
+        if (!path) {
+          if (account === who) setup();
+          return;
+        }
+        await bind(path, false);
+      } catch (error) {
+        if (account === who) setup(String(error));
+      }
+      return;
+    }
     if (account === who) setup(library.root ? String(e) : "");
     return;
   }
@@ -296,6 +311,7 @@ async function logout() {
   el("login").inert = false;
 }
 export async function start() {
+  mobile = await invoke("is_mobile").catch(() => false);
   el("origin").value = localStorage.getItem("origin") || el("origin").value;
   el("login").onsubmit = async (event) => {
     event.preventDefault();
