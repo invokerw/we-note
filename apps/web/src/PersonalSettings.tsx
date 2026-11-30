@@ -5,6 +5,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Button } from "antd";
+import { CloseOutlined, LeftOutlined } from "@ant-design/icons";
 import { checkPicture, pictureTypes } from "./api";
 import FilePickerButton from "./FilePickerButton";
 import AppearanceSettings from "./AppearanceSettings";
@@ -140,6 +142,7 @@ export default function PersonalSettings(props: {
 }) {
   const { profile, phone } = props;
   const dialog = useRef<HTMLDialogElement>(null);
+  const lastCategory = useRef<HTMLButtonElement>(null);
   const [section, setSection] = useState(phone ? "" : "账户与安全");
   const [preview, setPreview] = useState("");
   const [busy, setBusy] = useState(false);
@@ -150,6 +153,9 @@ export default function PersonalSettings(props: {
     el.showModal();
     return () => el.close();
   }, []);
+  useLayoutEffect(() => {
+    if (phone && !section) lastCategory.current?.focus({ preventScroll: true });
+  }, [phone, section]);
   function back() {
     if (!busy) {
       if (phone && section) setSection("");
@@ -180,45 +186,55 @@ export default function PersonalSettings(props: {
     <dialog
       ref={dialog}
       className="personal-settings"
-      aria-labelledby="settings-title"
+      aria-label="个人设置"
       onCancel={(e) => {
         e.preventDefault();
         back();
       }}
     >
-      <header>
-        <h2 id="settings-title">个人设置</h2>
-        <button aria-label="关闭个人设置" disabled={busy} onClick={props.close}>
-          ×
-        </button>
+      <header className={phone ? "settings-phone-header" : undefined}>
+        {phone && section && (
+          <Button
+            type="text"
+            autoFocus
+            icon={<LeftOutlined />}
+            aria-label="返回设置分类"
+            title="返回设置分类"
+            disabled={busy}
+            onClick={back}
+          />
+        )}
+        <h2>{phone && section ? section : "个人设置"}</h2>
+        <Button
+          type="text"
+          icon={<CloseOutlined />}
+          aria-label="关闭个人设置"
+          title="关闭个人设置"
+          disabled={busy}
+          onClick={props.close}
+        />
       </header>
       <div className="settings-layout">
-        {(!phone || !section) && (
-          <nav aria-label="设置分类">
-            {categories.map((name) => (
-              <button
-                key={name}
-                disabled={busy}
-                aria-current={name === section ? "page" : undefined}
-                onClick={() => {
-                  setSection(name);
-                  setMessage("");
-                }}
-              >
-                {name}
-              </button>
-            ))}
-            {props.manage}
-          </nav>
-        )}
+        <nav aria-label="设置分类" hidden={Boolean(phone && section)}>
+          {categories.map((name) => (
+            <button
+              key={name}
+              disabled={busy}
+              aria-current={name === section ? "page" : undefined}
+              onClick={event => {
+                lastCategory.current = event.currentTarget;
+                setSection(name);
+                setMessage("");
+              }}
+            >
+              {name}
+            </button>
+          ))}
+          {props.manage}
+        </nav>
         {section && (
           <section className="settings-detail" key={section}>
-            {phone && (
-              <button disabled={busy} onClick={back}>
-                返回设置分类
-              </button>
-            )}
-            <h3>{section}</h3>
+            {!phone && <h3>{section}</h3>}
             {section === "账户与安全" && (
               <>
                 <div className="profile-heading">

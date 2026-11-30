@@ -11,6 +11,12 @@
 - 针对已确认的样式缺陷留下失败到通过的浏览器回归，在开发流程中补上导致本次漏检的验收步骤。
 - 构建任务前端，交付可复核的测试证据与验收入口。服务端业务逻辑不在本轮改动范围。
 
+### 个人设置返回导航 · 补充验收条件
+
+- 用户补充「还有用户设置的返回上一级也很不好看」。2026-11-30 在原分支记为 `CHANGES_REQUESTED`。
+- 手机分类详情的返回入口放在标题栏左端，中间显示当前分类，右端关闭整个设置。两个图标按钮各有 48 × 48 CSS 像素的触控区域和读屏名称，正文滚动时仍能返回。
+- 分类首页显示「个人设置」，返回后焦点回到刚才的分类。验证点击、键盘、嵌套弹窗逐级关闭、宽屏双栏及深浅主题。
+
 ## 进度
 
 - `IN_PROGRESS` 开始浏览器复现、组件和测试盘点。
@@ -51,3 +57,12 @@ node --test --test-concurrency=2 apps/web/tests/{desktop-storage,android-entry,i
 - `DELIVERED`，2026-11-30。任务分支 `codex/bugfix-ui-controls-20261130`，从该 worktree 交付。网页构建在 `apps/web/dist`，客户端前端在 `apps/client/dist`。
 - 打开 `http://localhost:18273/gm`，使用 `dist/ui-after/preview-login.json` 内的本地测试账户。进入「系统设置」，依次查看端口和保留天数，点击输入、使用上下方向键，再把窗口缩窄复核。
 - 专用 API PID 6613，日志 `dist/local/server.log`，数据 `services/api/data`，验收通过后运行 `./scripts/local.py stop`。等待用户在任务分支验收。
+
+## 第二轮交付 · 个人设置返回导航
+
+- 基于上一轮 `e3ff4fd`。原手机详情同时显示总标题、正文返回按钮和分类标题。现在标题栏两端分别是 Ant Design 返回、关闭图标按钮，中间显示当前分类。返回保留设置弹窗并将焦点恢复至原分类。宽屏保留左右双栏。
+- 红阶段运行 `WENOTE_TEST_ORIGIN=http://127.0.0.1:18273 WENOTE_UI_PREVIEW_DIR=dist/ui-before node --test --test-name-pattern='手机设置详情的返回导航' apps/web/tests/library-ui.mjs`。浅色和深色两例均因分类名位于正文而失败，退出 1。截图在 `dist/ui-before/settings-{light,dark}.png`。
+- `npm run build --prefix apps/web`、`npm run build:desktop --prefix apps/web` 和 `cargo build --locked --offline -p wenote-desktop` 均退出 0。
+- `WENOTE_TEST_ORIGIN=http://127.0.0.1:18273 WENOTE_UI_PREVIEW_DIR=dist/ui-after node --test --test-concurrency=2 apps/web/tests/{library-ui,personal-settings,theme}.mjs` 通过 12 项。`node --test --test-concurrency=2 apps/web/tests/{desktop-storage,android-entry,ios-entry,sync-conflicts}.mjs` 通过 4 项。
+- 自审查看两种主题和键盘聚焦截图后放大图标，复测 48 像素触控区、标题居中、短屏正文滚动、点击和 Escape 返回、焦点恢复、关闭整个设置与嵌套弹窗。`git diff --check` 通过。客户端浏览器测试用模拟原生桥，本轮未在 Android 和 iOS 真机实测。
+- `DELIVERED`。刷新 `http://localhost:18273/`，将浏览器调为手机宽度，点头像 → 外观。截图见 `dist/ui-after/settings-{light,dark}.png`。本机桌面构建为 `target/debug/wenote-desktop`；验收账户、运行目录和停止命令沿用首轮。
