@@ -72,3 +72,5 @@
 - `node apps/web/tests/server-picker.mjs`、`node apps/web/tests/android-entry.mjs`、`node apps/web/tests/ios-entry.mjs` 分别退出 0。`git diff --check` 退出 0，已自审整个本轮差异。
 - 在 `apps/client` 执行 `npm exec -- tauri build --debug --bundles app` 退出 0。使用原验收路径 `target/debug/bundle/macos/WeNote.app`。系统钥匙串弹窗由用户在 macOS 实机验收，自动化测试模拟原生接口。
 - 手工验收：保存当前编辑并退出应用，打开重建的验收包。进入「个人设置 → 账户与安全」，核对服务器地址与重连状态；点击「退出登录」，然后在登录页的「切换服务器」选择默认服务并登录。
+
+本轮受测提交 `52b8fc4`，继续在原任务分支验收。
