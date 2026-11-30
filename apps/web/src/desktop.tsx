@@ -1,6 +1,6 @@
 import { clearCredential } from "./assistant/credentials";
 import { AssistantPanel } from "./assistant/Panel";
-import { Button } from "antd";
+import { Button, Select } from "antd";
 import { useMcp, McpPanel } from './mcp/Connections';
 import { nativeBackend } from './mcp/backend';
 import { SyncConflicts } from "./SyncConflicts";
@@ -159,6 +159,12 @@ function Workspace({
     window.addEventListener("account-vaults-updated", update);
     return () => window.removeEventListener("account-vaults-updated", update);
   }, [binding]);
+  function switchBook(id: string) {
+    if (!books || !leave()) return;
+    setSwitchError("");
+    try { binding.switchBook?.(id, close, books); }
+    catch (error) { setSwitchError(String(error)); }
+  }
   const recentKey = binding.owner ? `mac-note:${binding.owner}:${binding.vault}` : undefined;
   const [revisions, list] = useState<Record<string, string>>({}),
     [path, choose] = useState(""),
@@ -722,12 +728,16 @@ function Workspace({
         open={(p) => run(() => open(p))}
         libraryTitle="本地笔记库"
         vault={books && (!phone || books.length > 1) ? <>
-          <select aria-label="切换笔记库" value={vault} disabled={busy} onChange={e => {
-            if (!leave()) return;
-            setSwitchError("");
-            try { binding.switchBook?.(e.target.value, close, books); }
-            catch (error) { setSwitchError(String(error)); }
-          }}>{books.map(book => <option key={book.id} value={book.id}>{book.name}</option>)}</select>
+          {binding.android || binding.mobile ? (
+            <Select className="mobile-book-select" aria-label="切换笔记库" value={vault}
+              disabled={busy} virtual={false} showSearch={false} onChange={switchBook}
+              getPopupContainer={trigger => trigger.parentElement!}
+              options={books.map(book => ({value: book.id, label: book.name}))} />
+          ) : (
+            <select aria-label="切换笔记库" value={vault} disabled={busy} onChange={e => switchBook(e.target.value)}>
+              {books.map(book => <option key={book.id} value={book.id}>{book.name}</option>)}
+            </select>
+          )}
           {switchError && <p role="alert">{switchError}</p>}
         </> : <strong className="local-vault">{binding.name || "本地笔记库"}</strong>}
         create={setCreateAnchor}

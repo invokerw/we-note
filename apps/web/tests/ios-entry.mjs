@@ -125,7 +125,9 @@ try {
   assert.equal(await page.locator("#login").isVisible(), false);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "打开笔记库目录" }).click();
-  await page.getByLabel("切换笔记库").selectOption("two");
+  const picker = page.locator(".ant-select").filter({ has: page.getByRole("combobox", { name: "切换笔记库" }) });
+  await picker.click();
+  await page.getByRole("option", { name: "读书笔记" }).click();
   await page.waitForFunction(() => window.__binding.vault === "two");
   console.log("iOS entry, mobile layout, login and switching notebooks passed.");
 } finally {

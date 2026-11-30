@@ -138,7 +138,7 @@ body:has(.android-phone) .entry-dialog :is(button, input, select) {
   gap: 0;
   background: #f6f7fa;
 }
-.android-phone .sidebar > select {
+.android-phone .sidebar > .mobile-book-select {
   margin: 8px 16px;
   min-height: 48px;
   width: auto;
