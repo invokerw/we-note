@@ -82,3 +82,10 @@ node --test --test-concurrency=2 apps/web/tests/{desktop-storage,android-entry,i
 在 402 点宽的 iPhone 18 Pro 模拟器聚焦服务器下拉框，关闭按钮右端从 365 放大至 416.83 点，超出可见区域。补充验收为选择器和弹窗完整留在视口，实际展开、选中后能关闭弹窗。修复后重新构建手机端产物。
 
 修复后长地址在服务器选择区内截断，iOS 输入元素使用至少 16 CSS 像素。XCTest 在 402 点宽的设备上测得关闭按钮右缘在聚焦前后均为 365 点，用例通过。服务器选择器浏览器回归修复前失败，修复后通过；重跑 22 个脚本共 34 项通过。设备截图与最终日志在 `dist/ui-mobile/ios-final-evidence` 和 `dist/ui-mobile/regression-final.log`。
+
+## 最终移动包交付
+
+- `DELIVERED`。受测代码 `51c4088`，任务分支 `codex/bugfix-ui-controls-20261130`。公开 CI 的推送审批因包含本机未公开的客户端代码被拒绝，改按仓库三个移动工作流的 Tauri 命令在任务 worktree 本地构建。
+- `dist/ui-mobile/WeNote-android-arm64-v8a-debug.apk` 和 `WeNote-android-x86_64-debug.apk` 各通过 `apksigner verify` 和单一 ABI 检查。新建的 MuMu ARM64 实例 3 成功安装启动前者，实际触控选择服务器、登录任务服务、进入笔记库、打开外观设置并返回分类通过。截图 `android-server.png`、`android-settings.png` 和日志 `android-device.log`。x86_64 本轮只做包级验证。
+- `dist/ui-mobile/WeNote-iphone-unsigned.ipa` 解包核验 `com.wenote.ios`、`iPhoneOS` 和 ARM64。真机安装需要设备签名。`WeNote-ios-simulator-arm64.zip` 是同版模拟器应用，已在 iPhone 18 Pro（iOS 27.2）安装启动，XCTest 实测服务器选择器聚焦后仍可关闭，日志 `ios-final.log`。四个交付文件的校验值在 `dist/ui-mobile/SHA256SUMS`。
+- 网页验收地址 `http://127.0.0.1:18273/`，GM 入口 `/gm`。保留任务服务、worktree 和受测模拟器供验收。
