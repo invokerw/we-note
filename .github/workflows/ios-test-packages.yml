@@ -1,0 +1,49 @@
+name: iOS 模拟器测试包
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/chore-mobile-test-package-20261130]
+    paths: [.github/workflows/ios-test-packages.yml]
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: apps/client
+
+jobs:
+  ios:
+    name: iPhone 模拟器 ARM64
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build simulator app
+        run: |
+          rustup target add aarch64-apple-ios-sim
+          npm ci --prefix ../web
+          npm ci
+          npm exec -- tauri ios build --ci --target aarch64-sim --no-sign
+      - name: Verify and package simulator app
+        run: |
+          shopt -s nullglob
+          apps=(src-tauri/gen/apple/build/*/*.app)
+          [[ ${#apps[@]} == 1 ]]
+          app="${apps[0]}"
+          plist="$app/Info.plist"
+          [[ $(plutil -extract CFBundleIdentifier raw "$plist") == com.wenote.ios ]]
+          [[ $(plutil -extract CFBundleSupportedPlatforms.0 raw "$plist") == iPhoneSimulator ]]
+          binary=$(plutil -extract CFBundleExecutable raw "$plist")
+          lipo "$app/$binary" -verify_arch arm64
+          codesign --force --sign - "$app"
+          codesign --verify --strict "$app"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/WeNote-ios-simulator-arm64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WeNote-ios-simulator-arm64
+          path: ${{ runner.temp }}/WeNote-ios-simulator-arm64.zip
+          if-no-files-found: error
