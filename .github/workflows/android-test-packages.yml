@@ -1,9 +1,5 @@
 name: Android 测试包
-on:
-  workflow_dispatch:
-  push:
-    branches: [codex/chore-mobile-test-package-20261130]
-    paths: [.github/workflows/android-test-packages.yml]
+on: workflow_dispatch
 permissions:
   contents: read
 

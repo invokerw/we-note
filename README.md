@@ -114,6 +114,11 @@ npm run build:desktop --prefix apps/web
 cargo run --locked -p wenote-desktop --release
 ```
 
+**在本地模拟器测试 CI 构建**。需要测试某个平台且本地有对应的模拟器时，在 GitHub Actions 选择「Android 测试包」或「iOS 模拟器测试包」，点击「Run workflow」并选择分支。构建完成后，在该次运行的 Artifacts 区下载对应工件。
+
+- **Android**：Apple Silicon 上的 MuMu 选 `WeNote-android-arm64-v8a-debug`，x86-64 Android 模拟器选 `WeNote-android-x86_64-debug`。解压后把 APK 拖入模拟器。已连接 ADB 的设备可运行 `adb shell getprop ro.product.cpu.abi` 查看架构。测试包使用 CI 调试签名。若覆盖安装时提示签名冲突，可在新的模拟器实例中安装以保留原有数据。
+- **iOS（Apple Silicon）**：解压 `WeNote-ios-simulator-arm64` 工件，再解压其中的 ZIP，把 `.app` 拖进已启动的 Xcode iPhone 模拟器。
+
 **Android** 准备 JDK、Android SDK Platform 36 和 37.0、Build Tools 37 和 NDK，设置 `JAVA_HOME`、`ANDROID_HOME` 与 `NDK_HOME`。在仓库根目录执行以下命令，构建可安装在 ARM64 手机上的调试版。
 
 ```sh
