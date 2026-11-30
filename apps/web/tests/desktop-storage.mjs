@@ -90,6 +90,8 @@ try {
               }
               return { device_id: "local" };
             case "notebook":
+              if (args.operation.action === "library" && args.vault === "one") return {"草稿.txt": "rev"};
+              if (args.operation.action === "read_bytes") return {data: btoa("draft"), hash: "rev"};
               return args.operation.operation === "me"
                 ? { email: `${who}@test.com` }
                 : {};
@@ -134,7 +136,18 @@ try {
     .waitFor();
   await page.getByText("重试未完成的笔记库").click();
   const select = page.getByLabel("切换笔记库");
+  await page.getByRole("button", {name: "草稿.txt", exact: true}).click();
+  const editor = page.locator(".document .cm-content");
+  await editor.focus();
+  await page.keyboard.insertText("保留这次编辑");
   await chooseOption(select, "生活");
+  const confirm = page.locator(".action-dialog");
+  await confirm.getByRole("button", {name: "取消"}).click();
+  assert.match(await editor.innerText(), /保留这次编辑/);
+  assert.deepEqual(await choiceLabels(select, true), ["工作"]);
+  await chooseOption(select, "生活");
+  await confirm.getByRole("button", {name: "放弃编辑"}).click();
+  await page.waitForFunction(() => !document.querySelector(".document .cm-content"));
   assert.deepEqual(
     await page.evaluate(() =>
       window.log

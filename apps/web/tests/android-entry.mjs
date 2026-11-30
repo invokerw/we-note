@@ -42,7 +42,7 @@ try {
             token: "access", refresh: "refresh", expires: new Date(expires).toISOString(),
             vaults: args.email.startsWith("empty") ? [] : args.email.startsWith("multi") ? books : books.slice(0, 1),
           };
-          case "account_vaults": return { id: "new", name: args.create };
+          case "account_vaults": return args.create ? { id: "new", name: args.create } : { vaults: JSON.parse(sessionStorage.getItem("native-session")).vaults };
           case "sync":
             window.syncs.push(args);
             if (sessionStorage.getItem("fail")) throw Error("测试网络中断");
@@ -152,6 +152,13 @@ try {
   await button("打开笔记库").click();
   await workspace.waitFor();
   assert.equal(await page.evaluate(() => window.syncs.at(-1).vault), "two");
+  for (const [name, id] of [["工作笔记", "one"], ["读书笔记", "two"]]) {
+    await workspace.click();
+    const picker = page.getByRole("combobox", {name: "切换笔记库"});
+    await chooseOption(picker, name);
+    await workspace.waitFor();
+    await page.waitForFunction(id => window.syncs.at(-1)?.vault === id, id);
+  }
   await settings();
   await button("退出账户").click();
   await login("multi");
