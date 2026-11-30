@@ -6,7 +6,7 @@
 | 基线 | 2026-11-30，`main` 的 `b50c84b` |
 | 分支 | `codex/feature-host-recovery-20261130` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/feature-host-recovery-20261130` |
-| 状态 | `ACCEPTED`，已通过任务分支验收 |
+| 状态 | `MERGED`，已合入本地 `main` |
 | 验收方式 | 用户确认方式 2，在任务分支验收，通过后合入 main |
 
 ## 用户需求
@@ -66,7 +66,7 @@
 
 实际演练在同一台开发机隔离进程和磁盘目录完成。物理双机、大容量、生产 S3 和掉电故障注入未做实机验证。备份记录保留快照时点的正文与链接；若更换公开域名，旧绝对图片链接需要旧域名继续转发。浏览器用例验证 B 的认证图片读取与像素解码。
 
-## 验收交付
+## 验收时的环境
 
 | 项目 | 位置或操作 |
 | --- | --- |
@@ -77,6 +77,12 @@
 | 服务管理 | `./scripts/local.py start --port 18673`；PID 2814；日志 `dist/local/server.log`；停止 `./scripts/local.py stop` |
 | 可用性 | `/healthz` 返回 `ok`，`/api/v1/admin/bootstrap` 的 `available` 和 `recovery_available` 均为 true |
 
-用户选择方式 2。验收通过后合入 `main`，验收期间保留任务分支与服务。
+用户选择方式 2，在任务分支验收。
 
 2026-11-30，用户确认「验收完毕」，通过任务分支提交 `5c2d520` 的验收。
+
+## 合并归档 · 2026-11-30
+
+本地 `main` 快进至集成提交 `74e3186`，包含验收提交 `5c2d520`。集成时保留账本中的两项任务记录。Go 竞态测试、`go vet`、Web 构建和浏览器双实例恢复演练均通过。
+
+验收服务已停止，端口 `18673` 已释放。验收数据目录、日志、API 程序和测试备份包保存在主工作区的 `dist/acceptance/FEAT-20261130-host-recovery-5c2d520/`。归档的 17 个文件已逐一核对内容。任务 worktree 和分支已清理。
