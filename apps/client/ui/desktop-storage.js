@@ -108,6 +108,7 @@ function openEditor(id) {
         vault: current.id,
         name: current.name,
         account: account.email,
+        origin: account.origin,
         owner,
         mobile,
         books,

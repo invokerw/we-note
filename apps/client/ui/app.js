@@ -326,6 +326,7 @@ function openEditor() {
         name: (token && byId("vault").selectedOptions[0]?.text) || localStorage.getItem("vault-name:" + vault) || vault,
         synchronize: sync,
         account: token ? accountEmail : "local",
+        origin: sessionOrigin,
         restoredBinding: token && !accountEmail ? restoredBinding : "",
         android,
         access: async () => {

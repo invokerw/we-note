@@ -48,6 +48,10 @@ try {
                 vaults: books[who],
               };
             case "refresh":
+              if (sessionStorage.getItem("holdRefresh")) {
+                await new Promise(resolve => { window.releaseRefresh = resolve; });
+              }
+              if (sessionStorage.getItem("offline")) throw Error("连接被拒绝");
               who = JSON.parse(
                 localStorage.getItem("mac-active-account"),
               ).owner;
@@ -117,6 +121,10 @@ try {
       .click();
     await page.getByRole("button", { name: /退出(登录|账户|账号)/ }).click();
   }
+  const oldServer = "http://localhost:18473";
+  await page.getByRole("button", {name: "切换服务器"}).click();
+  await page.getByLabel("服务地址").fill(oldServer);
+  await page.getByRole("button", {name: "添加并使用"}).click();
   await login("alice");
   await choose(true);
   await page
@@ -139,8 +147,33 @@ try {
   await select.waitFor();
   assert.equal(await select.inputValue(), "two");
   assert.equal(await page.evaluate(() => window.log.some(([cmd]) => cmd === "sync")), false);
+  const button = name => page.getByRole("button", {name, exact: true});
+  await button("打开个人设置").click();
+  const settings = page.getByRole("dialog", {name: "个人设置"});
+  await settings.getByText(oldServer, {exact: true}).waitFor();
+  await settings.getByText(/连接被拒绝/).waitFor();
+  await button("退出登录").waitFor();
+  assert.equal(await button("修改密码").isVisible(), false);
+  await page.evaluate(() => {
+    sessionStorage.removeItem("offline");
+    sessionStorage.setItem("holdRefresh", "1");
+  });
+  await button("重新连接").click();
+  await settings.getByRole("status").filter({hasText: "正在连接"}).waitFor();
+  await page.waitForFunction(() => !!window.releaseRefresh);
+  await page.evaluate(() => { sessionStorage.removeItem("holdRefresh"); window.releaseRefresh(); });
+  await button("修改密码").waitFor();
+  assert.equal(await button("重新连接").isVisible(), false);
+  // A failed refresh must still allow a return to the login/server selector.
+  await page.evaluate(() => sessionStorage.setItem("offline", "1"));
+  await page.reload();
+  await button("打开个人设置").click();
+  await settings.getByText(/连接被拒绝/).waitFor();
+  await button("退出登录").click();
+  await button("切换服务器").click();
+  await page.getByLabel("已保存的服务器").selectOption("https://note.home.ergou.vip:2333");
+  await button("使用此服务器").click();
   await page.evaluate(() => sessionStorage.removeItem("offline"));
-  await logout();
   await login("alice");
   await select.waitFor();
   assert.equal(await select.inputValue(), "two");

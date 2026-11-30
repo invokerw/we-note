@@ -20,9 +20,11 @@ export function useAccountProfile(request: ProfileRequest) {
   const [admin, setAdmin] = useState(false);
   const [avatar, setAvatar] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [revision, reload] = useState(0);
   useEffect(() => {
     let active = true;
+    setLoading(true);
     Promise.all([request("me"), request("avatar")])
       .then(([user, image]) => {
         if (active) {
@@ -33,8 +35,13 @@ export function useAccountProfile(request: ProfileRequest) {
         }
       })
       .catch((e) => {
-        if (active) setError(String(e));
-      });
+        if (active) {
+          setError(e instanceof Error ? e.message : String(e));
+          setEmail("");
+          setAdmin(false);
+        }
+      })
+      .finally(() => { if (active) setLoading(false); });
     return () => {
       active = false;
     };
@@ -44,6 +51,7 @@ export function useAccountProfile(request: ProfileRequest) {
     admin,
     avatar,
     error,
+    loading,
     retry: () => reload((r) => r + 1),
     saveAvatar: async (value: string) => {
       await request("saveAvatar", { avatar: value });
@@ -127,6 +135,7 @@ export default function PersonalSettings(props: {
   shares?: ReactNode;
   exportPanel: ReactNode;
   sync?: () => void;
+  serverOrigin?: string;
   manage?: ReactNode;
 }) {
   const { profile, phone } = props;
@@ -220,13 +229,15 @@ export default function PersonalSettings(props: {
                     {profile.email || (props.sync ? "本地使用" : "当前账户")}
                   </strong>
                 </div>
-                {profile.error && (
-                  <p role="status">
-                    {props.sync
-                      ? "连接账号后可修改头像和密码。"
-                      : profile.error}{" "}
+                {props.serverOrigin && <p>当前服务器 <span>{props.serverOrigin}</span></p>}
+                {profile.loading ? (
+                  <p role="status">正在连接账号…</p>
+                ) : profile.error && (
+                  <div role="status">
+                    <p>账号连接失败。{profile.error}</p>
+                    {props.serverOrigin && <p>可以重试，或退出登录后切换服务器。</p>}
                     <button onClick={profile.retry}>重新连接</button>
-                  </p>
+                  </div>
                 )}
                 {profile.email && (
                   <>
@@ -336,15 +347,17 @@ export default function PersonalSettings(props: {
                         {props.audit}
                       </details>
                     )}
-                    <button className="profile-logout"
-                      disabled={busy}
-                      onClick={() => {
-                        if (props.confirmLeave()) props.logout();
-                      }}
-                    >
-                      退出登录
-                    </button>
                   </>
+                )}
+                {(profile.email || props.sync) && (
+                  <button className="profile-logout"
+                    disabled={busy}
+                    onClick={() => {
+                      if (props.confirmLeave()) props.logout();
+                    }}
+                  >
+                    退出登录
+                  </button>
                 )}
               </>
             )}
