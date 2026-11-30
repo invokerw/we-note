@@ -33,6 +33,12 @@ try {
     await page.goto('https://client.test/');
     assert.equal(await page.locator('#origin').inputValue(), official, platform + ' uses the release server on first launch');
     await toggle.click();
+    if (platform === 'ios') {
+      assert.ok(await choices.evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 16), 'iPhone 选择框聚焦时应保持页面缩放');
+      const frame = await page.getByRole('dialog').boundingBox();
+      const field = await choices.locator('xpath=ancestor::*[contains(@class,"wenote-choice")][1]').boundingBox();
+      assert.ok(field.x + field.width <= frame.x + frame.width, '长服务器地址须在弹窗范围内截断');
+    }
     assert.equal((await choiceLabels(choices)).length, 1);
     assert.equal(await button('删除').isDisabled(), true);
     await button('关闭').click();

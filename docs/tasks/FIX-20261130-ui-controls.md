@@ -76,3 +76,9 @@ node --test --test-concurrency=2 apps/web/tests/{desktop-storage,android-entry,i
 - 11 个共享前端入口和两个静态启动页选择器使用 Ant Design Select。选择列表挂到所在模态框，长列表保留滚动。修复了键盘 Escape 和 Android 系统返回同时关闭外层设置的问题。
 - 危险动作使用应用确认框，支持取消和确认。手机同步冲突显示当前版本，正文工具名称与「笔记信息」面板一致，注册验证邮件按实际投递结果分别显示状态或错误。UI 流程新增嵌套选择器分层返回检查。
 - `npm run build --prefix apps/web` 和 `npm run build:desktop --prefix apps/web` 退出 0。22 个浏览器测试脚本共 34 项通过，含 GM、窄屏设置、Android 返回回调、分享、同步冲突、注册、导入导出及两个启动页选择器。日志 `dist/ui-after/final-regression.log`。自审核对各确认动作的异步调用、静态客户端切换服务器状态和选择器内部样式，`git diff --check` 通过。
+
+### 设备复测补充
+
+在 402 点宽的 iPhone 18 Pro 模拟器聚焦服务器下拉框，关闭按钮右端从 365 放大至 416.83 点，超出可见区域。补充验收为选择器和弹窗完整留在视口，实际展开、选中后能关闭弹窗。修复后重新构建手机端产物。
+
+修复后长地址在服务器选择区内截断，iOS 输入元素使用至少 16 CSS 像素。XCTest 在 402 点宽的设备上测得关闭按钮右缘在聚焦前后均为 365 点，用例通过。服务器选择器浏览器回归修复前失败，修复后通过；重跑 22 个脚本共 34 项通过。设备截图与最终日志在 `dist/ui-mobile/ios-final-evidence` 和 `dist/ui-mobile/regression-final.log`。

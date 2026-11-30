@@ -294,3 +294,9 @@
 .wenote-choice { min-width: 5em; max-width: 100%; }
 .settings-detail .wenote-choice, .assistant-reference-options .wenote-choice { width: 100%; }
 .vault .wenote-choice { min-width: 0; flex: 1; }
+
+/* A smaller focused input makes iOS zoom and moves dialog actions off screen. */
+@supports (-webkit-touch-callout: none) {
+  .wenote-choice input.ant-select-input { font-size: max(16px, 1em); }
+}
+.ios-client .wenote-choice input.ant-select-input { font-size: max(16px, 1em); }
