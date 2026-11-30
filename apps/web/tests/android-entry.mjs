@@ -41,13 +41,15 @@ try {
             token: "access", refresh: "refresh", expires: new Date(expires).toISOString(),
             vaults: args.email.startsWith("empty") ? [] : args.email.startsWith("multi") ? books : books.slice(0, 1),
           };
-          case "account_vaults": return { id: "new", name: args.create };
+          case "account_vaults": return args.create ? { id: "new", name: args.create } : { vaults: books };
           case "sync":
             window.syncs.push(args);
             if (sessionStorage.getItem("fail")) throw Error("测试网络中断");
             localStorage.setItem("native-recent", JSON.stringify({ vault: args.vault, origin: args.origin }));
             return { uploaded: 0, downloaded: 1, revision: 1, conflicts: [], device_id: "android" };
-          case "notebook": return args.operation.operation === "me" ? { email: "one@test.invalid" } : {};
+          case "notebook":
+            if (args.operation.action === "library") return { [args.vault + ".md"]: "revision" };
+            return args.operation.operation === "me" ? { email: "one@test.invalid" } : {};
           default: return null;
         }
       }},
@@ -141,11 +143,28 @@ try {
   await button("打开笔记库").click();
   await workspace.waitFor();
   assert.equal(await page.evaluate(() => window.syncs.at(-1).vault), "two");
+  await workspace.click();
+  const switcher = page.getByRole("combobox", { name: "切换笔记库" });
+  await switcher.waitFor();
+  assert.equal(await switcher.inputValue(), "two");
+  await page.evaluate(() => sessionStorage.setItem("fail", "1"));
+  await switcher.selectOption("one");
+  await button("重试同步").waitFor();
+  assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem("native-session")).vault), "two");
+  await page.evaluate(() => sessionStorage.removeItem("fail"));
+  await button("重试同步").click();
+  await button("one.md").waitFor();
+  assert.equal(await button("two.md").count(), 0);
+  assert.equal(await page.evaluate(() => window.syncs.at(-1).vault), "one");
+  await page.reload();
+  await workspace.click();
+  assert.equal(await switcher.inputValue(), "one");
+  await button("返回笔记列表").click();
   await settings();
   await button("退出账户").click();
   await login("multi");
   await workspace.waitFor();
-  assert.equal(await page.evaluate(() => window.syncs.at(-1).vault), "two");
+  assert.equal(await page.evaluate(() => window.syncs.at(-1).vault), "one");
   // Previous APKs stored a native session only for background sync and omitted the background flag.
   await page.evaluate(() => sessionStorage.setItem("native-session", JSON.stringify({
     origin:"http://localhost:8080/", vault:"one", name:"工作笔记", token:"access",
@@ -154,6 +173,14 @@ try {
   await page.reload();
   await workspace.waitFor();
   assert.deepEqual(await page.evaluate(() => window.syncs), [], "restore opens the local notebook offline");
+  await workspace.click();
+  await switcher.waitFor();
+  assert.equal(await switcher.inputValue(), "one");
+  await switcher.selectOption("two");
+  await workspace.waitFor();
+  const restored = await page.evaluate(() => JSON.parse(sessionStorage.getItem("native-session")));
+  assert.equal(restored.vault, "two");
+  assert.equal(restored.vaults.length, 2);
   await settings();
   assert.equal(await page.getByLabel("Android 后台同步").isChecked(), true);
   await page.getByLabel("Android 后台同步").click();

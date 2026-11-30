@@ -51,6 +51,7 @@ import "./phone.css";
 import "./workspace.css";
 
 type TrashedFile = { external: boolean; batch: string; path: string };
+type Book = {id: string; name: string};
 
 type Binding = {
   android?: boolean;
@@ -60,8 +61,9 @@ type Binding = {
   origin?: string;
   restoredBinding?: string;
   owner?: string;
-  books?: {id: string; name: string}[];
-  switchBook?: (id: string) => void;
+  books?: Book[];
+  refreshBooks?: () => Promise<Book[]>;
+  switchBook?: (id: string, closeEditor: () => void, books: Book[]) => void;
   settings?: () => void;
   logout?: () => void;
   name?: string;
@@ -148,6 +150,7 @@ function Workspace({
 }) {
   const local = useMemo(() => notebookCommand(binding.owner), [binding.owner]);
   const [books, setBooks] = useState(binding.books);
+  const [switchError, setSwitchError] = useState("");
   useEffect(() => {
     function update(event: Event) {
       const detail = (event as CustomEvent<Pick<Binding, "owner" | "books">>).detail;
@@ -171,6 +174,16 @@ function Workspace({
   );
   const [createAnchor, setCreateAnchor] = useState<HTMLElement | null>(null);
   const panes = usePanes();
+  useEffect(() => {
+    if (panes.pane !== "nav" || !binding.refreshBooks || !navigator.onLine) return;
+    let active = true;
+    binding.refreshBooks().then(available => {
+      if (!active) return;
+      const current = binding.books?.find(book => book.id === binding.vault);
+      setBooks(current && !available.some(book => book.id === current.id) ? [current, ...available] : available);
+    }).catch(() => { /* The cached list remains usable offline. */ });
+    return () => { active = false; };
+  }, [binding, panes.pane]);
   const phone = useAndroidPhone(!!binding.mobile || !!binding.android);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const profileRequest = useCallback<ProfileRequest>(async (action, body) => local(binding.vault, "profile", {token: await binding.access(), operation: action, body}), [binding]);
@@ -708,9 +721,15 @@ function Workspace({
         busy={busy}
         open={(p) => run(() => open(p))}
         libraryTitle="本地笔记库"
-        vault={books ? <select aria-label="切换笔记库" value={vault} disabled={busy} onChange={e => {
-          if (leave()) binding.switchBook?.(e.target.value);
-        }}>{books.map(book => <option key={book.id} value={book.id}>{book.name}</option>)}</select> : <strong className="local-vault">本地笔记库</strong>}
+        vault={books && (!phone || books.length > 1) ? <>
+          <select aria-label="切换笔记库" value={vault} disabled={busy} onChange={e => {
+            if (!leave()) return;
+            setSwitchError("");
+            try { binding.switchBook?.(e.target.value, close, books); }
+            catch (error) { setSwitchError(String(error)); }
+          }}>{books.map(book => <option key={book.id} value={book.id}>{book.name}</option>)}</select>
+          {switchError && <p role="alert">{switchError}</p>}
+        </> : <strong className="local-vault">{binding.name || "本地笔记库"}</strong>}
         create={setCreateAnchor}
         avatar={<SettingsButton avatar={profile.avatar} open={() => {originalHandler.current = handlerKey(path);setSettingsOpen(true);}}/>}
         allNotes={() => {if (!leave()) return false; setView("笔记");choose("");setPluginBytes(null);setPluginDirty(false);setSaved(text);return true;}}

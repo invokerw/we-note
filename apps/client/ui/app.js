@@ -40,6 +40,7 @@ function toggleSettings(on, preparing = false) {
   entry.classList.toggle("android-authenticated", android && on);
   if (!android) return;
   entry.classList.toggle("android-opening", opening);
+  byId("vault").disabled = background && !opening;
   byId("heading").textContent = opening ? "打开笔记库" : on ? "设备与同步" : "登录 WeNote";
   byId("vault-label").hidden = opening && byId("vault").length < 2;
   byId("sync-submit").textContent = opening ? "打开笔记库" : "立即同步";
@@ -91,7 +92,7 @@ const initialized = initialize().catch((e) => status(String(e)))
   .finally(() => { byId("login").inert = false; });
 function network() {
   byId("network").hidden = navigator.onLine;
-  if (navigator.onLine && byId("auto").checked) sync();
+  if (!opening && navigator.onLine && byId("auto").checked) sync();
 }
 window.addEventListener("online", network);
 window.addEventListener("offline", network);
@@ -138,10 +139,13 @@ byId("login").onsubmit = async (event) => {
   }
   await enterLibrary();
 };
+function accountBooks() {
+  return Array.from(byId("vault").options, option => ({id: option.value, name: option.text}));
+}
 function saveVaults(selection = {}) {
   return mobile("updateVaults", {
     origin: sessionOrigin,
-    vaults: Array.from(byId("vault").options, option => ({id: option.value, name: option.text})),
+    vaults: accountBooks(),
     ...selection,
   });
 }
@@ -246,7 +250,7 @@ async function sync() {
     byId("diagnostic").textContent = String(error) + "\n" + lastReport();
     return false;
   } finally {
-    byId("vault").disabled = background;
+    byId("vault").disabled = background && !opening;
     byId("sync-submit").disabled = false;
     busy = false;
   }
@@ -287,7 +291,7 @@ byId("logout").onclick = async () => {
   status("");
 };
 setInterval(() => {
-  if (byId("auto").checked) sync();
+  if (!opening && byId("auto").checked) sync();
 }, 15000);
 
 let renewal;
@@ -329,6 +333,12 @@ function openEditor() {
         origin: sessionOrigin,
         restoredBinding: token && !accountEmail ? restoredBinding : "",
         android,
+        books: android ? accountBooks() : undefined,
+        refreshBooks: android ? async () => {
+          const { vaults } = await invoke("account_vaults", {origin: sessionOrigin, token: await access()});
+          return vaults;
+        } : undefined,
+        switchBook: android ? switchAndroidBook : undefined,
         access: async () => {
           if (vault !== byId("vault").value)
             throw Error("请登录这个笔记库以访问在线资源");
@@ -337,6 +347,14 @@ function openEditor() {
       },
     }),
   );
+}
+function switchAndroidBook(id, closeEditor, books) {
+  if (busy) throw Error("正在同步，请稍后再切换笔记库。");
+  closeEditor();
+  byId("vault").replaceChildren(...books.map(book => new Option(book.name, book.id)));
+  byId("vault").value = id;
+  toggleSettings(true, true);
+  void openSelected();
 }
 byId("open-editor").onclick = () => {
   void initialized
