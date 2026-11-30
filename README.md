@@ -32,9 +32,9 @@ WeNote 是一款可自托管的跨设备笔记应用。你可以在网页上写 
 
 网页会在这台设备保存 Markdown 和纯文本的未提交草稿。重新打开笔记时，可以核对已保存版本，选择「恢复到编辑器」或放弃草稿。恢复后点击「保存」才会产生新的服务端版本。
 
-## 在电脑和 Android 手机上同步
+## 在电脑和 Android、iPhone 手机上同步
 
-从项目的 [GitHub Releases](https://github.com/invokerw/we-note/releases) 选择对应平台的安装包。Windows x64 使用 `.exe`，macOS 使用通用 `.dmg`，Linux x64 使用 `.deb`，Android ARM64 使用 `.apk`。文件名以 `-unsigned.apk` 结尾的包需要先签名才能安装。
+从项目的 [GitHub Releases](https://github.com/invokerw/we-note/releases) 选择对应平台的安装包。Windows x64 使用 `.exe`，macOS 使用通用 `.dmg`，Linux x64 使用 `.deb`，Android ARM64 使用 `.apk`，iPhone 使用未签名 `.ipa`。文件名以 `-unsigned` 结尾的包需要先签名才能安装。
 
 桌面端和移动端首次打开时预选 `https://note.home.ergou.vip:2333/`，可直接使用该服务器的账号登录。使用自建或测试服务器时，在登录页点击「切换服务器」，填写服务地址并选择「添加并使用」。客户端会记住上次成功登录的地址。
 
@@ -149,7 +149,7 @@ node tests/protocol/mutation-check.mjs
 
 在专用 Android 模拟器上安装调试 APK，设置 `ANDROID_SERIAL` 为该模拟器的序列号，然后执行 `WENOTE_API=/tmp/wenote-api node tests/e2e/desktop.mjs --android`。该用例使用临时 API 验证断网重启、保存、后台同步和冲突恢复。
 
-**发布安装包**。推送 `v主版本.次版本.修订号` 格式的 Git 标签会触发发布。Windows 和 macOS 安装包未配置发行者签名或公证。要生成可直接安装并覆盖升级的 Android APK，请在仓库 Actions secrets 中配置 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEY_ALIAS`、`ANDROID_KEYSTORE_PASSWORD` 和 `ANDROID_KEY_PASSWORD`，后续版本沿用同一密钥。详见[发布工作流](.github/workflows/release.yml)。
+**发布安装包**。推送 `v主版本.次版本.修订号` 格式的 Git 标签会触发发布。Release 会生成 Windows、macOS、Linux、Android 和 iPhone 客户端资产，并发布包含 Web 的 `linux/amd64` 与 `linux/arm64` 服务端镜像。Windows 和 macOS 安装包未配置发行者签名或公证，iPhone IPA 未配置 Apple 签名。要生成可直接安装并覆盖升级的 Android APK，请在仓库 Actions secrets 中配置 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEY_ALIAS`、`ANDROID_KEYSTORE_PASSWORD` 和 `ANDROID_KEY_PASSWORD`，后续版本沿用同一密钥。详见[发布工作流](.github/workflows/release.yml)。
 
 </details>
 

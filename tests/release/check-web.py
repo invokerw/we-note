@@ -25,6 +25,17 @@ class ReleaseWebTest(unittest.TestCase):
             text,
         )
 
+    def test_release_publishes_iphone_with_other_clients(self):
+        workflow = Path(__file__).resolve().parents[2] / '.github/workflows/release.yml'
+        text = workflow.read_text()
+        self.assertIn('  ios:', text)
+        self.assertIn('needs: [client, ios, server]', text)
+        self.assertIn('npm run ios -- --build-number', text)
+        self.assertIn('CFBundleSupportedPlatforms.0', text)
+        self.assertIn('CFBundleShortVersionString', text)
+        self.assertIn('WeNote-$GITHUB_REF_NAME-ios-iphone-unsigned.ipa', text)
+        self.assertIn('name: client-ios-iphone', text)
+
     def probe(self, health, page):
         attempts = []
 

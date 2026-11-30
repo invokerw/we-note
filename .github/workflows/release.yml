@@ -118,6 +118,60 @@ jobs:
           path: release-assets/*
           if-no-files-found: error
 
+  ios:
+    name: Client (ios-iphone)
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/client
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install iOS build dependencies
+        run: |
+          rustup target add aarch64-apple-ios
+          npm ci --prefix ../web
+          npm ci
+      - name: Set iPhone release version
+        run: |
+          cat > release.json <<JSON
+          {
+            "version": "${GITHUB_REF_NAME#v}",
+            "bundle": {
+              "active": true,
+              "shortDescription": "WeNote iPhone client"
+            }
+          }
+          JSON
+          mkdir -p ../../release-assets
+      - name: Build unsigned iPhone IPA
+        run: npm run ios -- --build-number "$GITHUB_RUN_NUMBER" --config release.json
+      - name: Verify iPhone bundle
+        run: |
+          shopt -s nullglob
+          packages=(src-tauri/gen/apple/build/arm64/*.ipa)
+          [[ ${#packages[@]} == 1 ]]
+          dest="$RUNNER_TEMP/iphone-package"
+          unzip -q "${packages[0]}" -d "$dest"
+          apps=("$dest"/Payload/*.app)
+          [[ ${#apps[@]} == 1 ]]
+          plist="${apps[0]}/Info.plist"
+          [[ $(plutil -extract CFBundleIdentifier raw "$plist") == com.wenote.ios ]]
+          [[ $(plutil -extract CFBundleSupportedPlatforms.0 raw "$plist") == iPhoneOS ]]
+          [[ $(plutil -extract CFBundleShortVersionString raw "$plist") == "${GITHUB_REF_NAME#v}" ]]
+          binary=$(plutil -extract CFBundleExecutable raw "$plist")
+          lipo "${apps[0]}/$binary" -verify_arch arm64
+          cp "${packages[0]}" "../../release-assets/WeNote-$GITHUB_REF_NAME-ios-iphone-unsigned.ipa"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: client-ios-iphone
+          path: release-assets/*
+          if-no-files-found: error
+
   server:
     name: Server image
     runs-on: ubuntu-24.04
@@ -166,7 +220,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [client, server]
+    needs: [client, ios, server]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
