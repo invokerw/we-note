@@ -1,0 +1,53 @@
+# FIX-20261130-ui-controls · UI 控件排查
+
+用户反馈「再检测一下所有的ui，看看哪里还有问题」，特别指出 GM 端口输入框像两个输入框重合，并要求评估 UI 开发流程需要的补充。
+
+2026-11-30 从 `main` 的 `39a5e22` 登记为 `PLANNED`，在 `.worktrees/bugfix-ui-controls-20261130` 的 `codex/bugfix-ui-controls-20261130` 分支验收。
+
+## 验收条件
+
+- 在真实 GM 设置页验证端口和回收站保留天数，检查内外边框、聚焦、数字编辑和调整。
+- 盘点 Web、共享客户端和静态启动页控件与样式，检查有代表性的真实入口，列出遗漏、可复现问题和验证边界。
+- 针对已确认的样式缺陷留下失败到通过的浏览器回归，在开发流程中补上导致本次漏检的验收步骤。
+- 构建任务前端，交付可复核的测试证据与验收入口。服务端业务逻辑不在本轮改动范围。
+
+## 进度
+
+- `IN_PROGRESS` 开始浏览器复现、组件和测试盘点。
+
+## 实际发现
+
+| 入口 | 证据与用户影响 | 处理 |
+| --- | --- | --- |
+| GM → 系统设置 → 邮件服务端口、个人回收站保留天数 | Chrome 在 390 和 1280 像素宽均测得 Ant Design 外框 1px，内部输入框又有 1px 边框和白底。端口的旧局部 CSS 优先级不足，保留天数又位于另一种表单布局。 | 本轮修复。全局明暗表单样式避开 `InputNumber` 内层，去掉 GM 数字框冗余的局部补丁，让组件负责边框和内边距。 |
+| 手机客户端 → 同步冲突 | 实际打开冲突并切换到「原笔记」。两个按钮都无 `aria-pressed`，背景都透明、文字颜色与字重相同。比较内容已切换，用户无法从按钮辨认当前版本。 | 优先处理。对应旧清单 13，截图 `dist/ui-after/conflict-mobile.png`。 |
+| 共享 React 界面原生下拉 | `main.tsx` 和 `desktop.tsx` 选库各 1，`Editor.tsx` 分享有效期 1，`Sharing.tsx` 分享文件 1，`Resources.tsx` 导出范围和图片链接 2，`markdown/Settings.tsx` 默认模式和字号 2，`HeadingEditor.tsx` 目标标题 1，`MindMenu.tsx` 目标节点 1，`NoteSender.tsx` 引用笔记 1。共 11 个 JSX 调用点。 | 待迁移。选库使用频率高。嵌套在原生模态对话框中的选择器需验证弹出列表能点选、Escape 只关闭一层。 |
+| 客户端启动与同步页 | `apps/client/ui/index.html` 的已保存服务器和笔记库各 1 处原生下拉，合计上述 11 处共有 13 处。这是静态 HTML 入口。 | 单独核对系统选择器与启动页主题的一致性。 |
+| 危险操作和离开确认 | 分享停用、恢复默认头像、永久删除或清空回收站、放弃编辑、丢弃 MCP 待同步修改、清除助手会话、移除设备仍调用系统 `confirm()`。其他文件动作已经使用应用内对话框。 | 待按动作迁移，保留现有取消、草稿和返回行为。 |
+| 正文标题栏 | `NoteInfo.tsx` 的触发按钮名称是「反向链接」，打开的整个面板名称是「笔记信息」。现有编辑器端到端测试按这两个不同名称定位。 | 待统一标题和入口命名。 |
+| 登录注册 | `main.tsx` 把「请查收验证邮件后登录」和 SMTP 投递失败放入同一 `role="alert"` 反馈区。 | 待区分成功通知与失败反馈。 |
+
+GM 八个导航页面（总览、用户、邀请、附件与存储、备份、存储配置、操作记录、系统设置）分别在 390 和 1280 像素宽截图。16 次测量均无整页横向溢出，已渲染的数字框、带前后缀输入框、下拉框内部输入元素均无额外边框。表格自身允许横向滚动。
+
+普通用户的登录注册、笔记库、编辑器、搜索、菜单、历史、回收站、设置、主题、导入导出、分享、插件、助手和 MCP 按已有真实浏览器场景抽查。桌面与移动客户端启动、同步和冲突路径使用打包前端及测试原生桥。它们能验证显示和前端行为；物理设备系统选择器、软键盘、Safari / WebKit 和全部错误状态仍待设备验收。旧清单各行只对已实际核验的子项负责。
+
+## 测试与自审
+
+- 红阶段，`npm ci --offline --no-audit --no-fund --prefix apps/web`、`npm run build --prefix apps/web`、在 `services/api` 的 `go build -mod=readonly -o ../../dist/local/wenote-api ./cmd/wenote-api` 均通过。`WENOTE_GM_PREVIEW_DIR=dist/ui-before node apps/web/tests/gm.mjs` 退出 1，在两个宽度、两个字段都出现内外双边框，截图留在任务 worktree。
+- 绿阶段，`./scripts/local.py start --port 18273` 和 `npm run build:desktop --prefix apps/web` 退出 0。`WENOTE_API=./dist/local/wenote-api WENOTE_GM_PREVIEW_DIR=dist/ui-after node apps/web/tests/gm.mjs` 退出 0。数字框的聚焦、透明内层、单外框、键盘双向步进以及端口填写、保存、邮件投递通过。宽屏和手机截图与修复前同位对照。
+- 流程差距：风格规范已写明要检查计算样式，但常规浏览器入口没有执行 GM 和笔记库 UI 验收，GM 原测试也只填写端口。新增了两套脚本的常规入口，GM 可读取 CI 已构建的 API 路径。运行时还发现旧 GM 夹具上传 TXT/PDF 被当前图片接口拒绝（415），换成笔记内图片，在待上传阶段验证库存操作，完成后仍验证备份恢复字节。
+- 在仓库根目录，设置 `WENOTE_TEST_ORIGIN=http://127.0.0.1:18273`，分别运行下列命令，均退出 0。日志保存在 `dist/ui-after/`。
+
+```sh
+node --test --test-concurrency=2 apps/web/tests/{library-ui,theme,personal-settings,native-editors,assistant-browser,phase5}.mjs
+node --test --test-concurrency=2 apps/web/tests/{phase1,phase2,phase4,client-mcp,entry-menu,library-search,recovery,sync-conflicts,trash,starred-notes,host-recovery}.mjs
+node --test --test-concurrency=2 apps/web/tests/{desktop-storage,android-entry,ios-entry,server-picker}.mjs
+```
+
+- 三组分别通过 13、11 和 4 项，GM 单独通过。复核完整差异及两张端口对照截图，通过 `git diff --check`。已在本机单跑新增的综合入口子脚本，跨操作系统 CI 和整套 Rust 集成任务本轮未运行。
+
+## 分支验收
+
+- `DELIVERED`，2026-11-30。任务分支 `codex/bugfix-ui-controls-20261130`，从该 worktree 交付。网页构建在 `apps/web/dist`，客户端前端在 `apps/client/dist`。
+- 打开 `http://localhost:18273/gm`，使用 `dist/ui-after/preview-login.json` 内的本地测试账户。进入「系统设置」，依次查看端口和保留天数，点击输入、使用上下方向键，再把窗口缩窄复核。
+- 专用 API PID 6613，日志 `dist/local/server.log`，数据 `services/api/data`，验收通过后运行 `./scripts/local.py stop`。等待用户在任务分支验收。

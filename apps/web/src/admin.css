@@ -406,15 +406,11 @@
 }
 .gm-entry .ant-input-affix-wrapper input.ant-input,
 .gm-settings .ant-input-affix-wrapper input.ant-input,
-.gm-fields input.ant-input-number-input,
 .gm-fields .ant-select input {
   border: 0;
   padding: 0;
   background: transparent;
   border-radius: 0;
-}
-.gm-fields .ant-input-number-input-wrap {
-  padding-inline: 10px;
 }
 .gm-heading .ant-btn,
 .gm-main .ant-card,
