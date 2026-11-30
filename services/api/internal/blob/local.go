@@ -21,6 +21,8 @@ type LocalStore struct {
 	root string
 }
 
+func (s *LocalStore) Directory() string { return s.root }
+
 func NewLocalStore(root string) (*LocalStore, error) {
 	if root == "" {
 		return nil, errors.New("blob root is required")

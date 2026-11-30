@@ -13,6 +13,7 @@ export type Settings = {
   trash_retention_days: number;
   registration_mode: string;
   require_email_verification: boolean;
+  backup_encrypted: boolean;
   backup_root: string;
   backup_schedule: string;
   smtp: {

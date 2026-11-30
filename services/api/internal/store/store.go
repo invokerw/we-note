@@ -36,6 +36,8 @@ type Repository struct {
 	Cleaning      atomic.Bool
 	startupStore  blob.Store
 	backupMu      sync.Mutex
+	recovery      *HostRecoveryPreview
+	recoveryTimer *time.Timer
 	mailBase      string
 	exportMu      sync.Mutex
 	exportRunning bool

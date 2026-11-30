@@ -30,7 +30,7 @@ export function rememberSession(s: Session) {
   );
 }
 let pending: Promise<string> | undefined;
-async function accessToken(original: string) {
+export async function accessToken(original: string) {
   const info = JSON.parse(sessionStorage.getItem("wenote-renewal") || "null");
   if (!info || Date.parse(info.expires_at) > Date.now() + 60000)
     return sessionStorage.getItem("wenote-session") || original;
