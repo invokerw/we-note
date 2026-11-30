@@ -8,7 +8,7 @@
 | 类型 | `bugfix` |
 | 登记日期 | `2026-11-30` |
 | 影响端 | `android` / `iOS` |
-| 状态 | `CHANGES_REQUESTED` |
+| 状态 | `DELIVERED` |
 | 验收方式 | 任务分支验收 |
 | 基线分支 | `main` |
 | 基线提交 | `95d0d1cefa67a35680490f3780b12b86b68aff50` |
@@ -83,3 +83,7 @@ Android 多库账号登录后打开一个库，进入笔记列表右上角的「
 对 `17c0654` 的 APK 执行 `python3 apps/web/tests/android-assistant-header.py`，退出 1。900 像素宽的屏幕上，助手按钮横向范围为 0–39，目录按钮为 796–890。Android 12 自带的 WebView 95 忽略工作区样式中的 `:has()`，按钮的定位变量随之失效。改用工作区上的助手状态属性选择布局，手机和桌面共用同一份开合状态。`npm run build:desktop --prefix apps/web` 与 `node --check apps/web/tests/android.mjs` 均退出 0。
 
 用户补充，旧版 Android 特有的问题可以跳过。收到反馈时修复已进入打包流程，本轮验收集中在已修改的助手按钮位置与开合。
+
+受测提交 `bd40350`。[Android 打包记录](https://github.com/invokerw/we-note/actions/runs/46392178429) 已生成两种 ABI 的 APK 并通过签名检查。通过 adb 在 Android 12、WebView 95 的独立 MuMu 实例安装 ARM64 产物，下载文件与设备 APK 的 SHA-256 一致。APK、设备日志与截图位于 `dist/acceptance/assistant-header/`。
+
+在工作和读书两个笔记库运行 `android-assistant-header.py` 均退出 0。在 900 像素宽的屏幕上，目录按钮的横向范围是 699 至 793，助手是 796 至 890，两者垂直居中。点按头像打开个人设置，点按助手全屏展开，收起后恢复原列表。点按目录能切库，打开笔记后助手显示在更多操作右侧。自审复查了工作区属性的更新和卸载清理，桌面和窄屏共用的 `assistant-browser.mjs` 回归通过。验收实例停留在读书笔记列表。
