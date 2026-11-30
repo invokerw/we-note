@@ -89,3 +89,7 @@ node --test --test-concurrency=2 apps/web/tests/{desktop-storage,android-entry,i
 - `dist/ui-mobile/WeNote-android-arm64-v8a-debug.apk` 和 `WeNote-android-x86_64-debug.apk` 各通过 `apksigner verify` 和单一 ABI 检查。新建的 MuMu ARM64 实例 3 成功安装启动前者，实际触控选择服务器、登录任务服务、进入笔记库、打开外观设置并返回分类通过。截图 `android-server.png`、`android-settings.png` 和日志 `android-device.log`。x86_64 本轮只做包级验证。
 - `dist/ui-mobile/WeNote-iphone-unsigned.ipa` 解包核验 `com.wenote.ios`、`iPhoneOS` 和 ARM64。真机安装需要设备签名。`WeNote-ios-simulator-arm64.zip` 是同版模拟器应用，已在 iPhone 18 Pro（iOS 27.2）安装启动，XCTest 实测服务器选择器聚焦后仍可关闭，日志 `ios-final.log`。四个交付文件的校验值在 `dist/ui-mobile/SHA256SUMS`。
 - 网页验收地址 `http://127.0.0.1:18273/`，GM 入口 `/gm`。保留任务服务、worktree 和受测模拟器供验收。
+
+## 验收与合入
+
+2026-11-30 用户确认验收完毕，状态更新为 `ACCEPTED`。已将验收版本的移动包、校验清单、设备测试证据和网页对比截图保存至主工作区的 `dist/ui-mobile`、`dist/ui-before` 和 `dist/ui-after`。
