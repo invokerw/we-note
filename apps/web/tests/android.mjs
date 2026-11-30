@@ -1,3 +1,4 @@
+import { choose as chooseOption } from "./choices.mjs";
 // Run against a disposable emulator with the debug APK installed.
 import { fileURLToPath } from "node:url";
 import { pack } from "../plugin-sdk/pack.mjs";
@@ -498,7 +499,7 @@ try {
   await tap(button("完成"));
   await page.getByText("已保存到本地目录").waitFor();
   await openSettings("导出/导入");
-  await page.getByLabel("图片链接").selectOption("portable");
+  await chooseOption(page.getByLabel("图片链接"), "离线便携（使用包内图片）");
   await button("创建导出").click();
   const portableRow = page.locator(".row").filter({ hasText: "离线便携" });
   await portableRow.getByRole("button", { name: "下载 ZIP" }).click();

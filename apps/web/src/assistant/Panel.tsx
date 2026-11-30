@@ -1,3 +1,4 @@
+import { askAction } from "../actionDialog";
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import {
   clearHistory,
@@ -679,8 +680,8 @@ export function AssistantPanel(props: Props) {
               }}
             />
             <button
-              onClick={() => {
-                if (confirm("清除本机当前库的全部助手对话？"))
+              onClick={async () => {
+                if ((await askAction("清除本机当前库的全部助手对话？", "清除对话")))
                   void clearHistory(scope)
                     .then(fresh)
                     .catch((e) => showError(String(e)));

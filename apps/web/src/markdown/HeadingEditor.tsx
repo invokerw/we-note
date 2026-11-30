@@ -1,3 +1,4 @@
+import Choice from "../Choice";
 import { useMemo, useState } from "react";
 import { markdownHeadings, headingText } from "./document";
 export default function HeadingEditor({
@@ -41,19 +42,9 @@ export default function HeadingEditor({
       <fieldset>
         <label>
           目标标题
-          <select
-            value={index}
-            onChange={(e) => {
-              select(Number(e.target.value));
-              setTitle(null);
-            }}
-          >
-            {headings.map((h, i) => (
-              <option key={i} value={i}>
-                {"#".repeat(h.level)} {h.title}
-              </option>
-            ))}
-          </select>
+          <Choice aria-label="目标标题" value={index}
+            options={headings.map((h, i) => ({ value: i, label: `${"#".repeat(h.level)} ${h.title}` }))}
+            onChange={i => { select(i); setTitle(null); }} />
         </label>
         <label>
           标题文本

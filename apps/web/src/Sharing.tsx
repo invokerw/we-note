@@ -1,3 +1,5 @@
+import { askAction } from "./actionDialog";
+import Choice from "./Choice";
 import { download } from "./Resources";
 import { ShareSaveDialog } from "./ShareSaveDialog";
 import { MarkdownView } from "./markdown/Markdown";
@@ -101,7 +103,7 @@ export function Sharing({ token, vaults }: { token: string; vaults: Vault[] }) {
   }, [links]);
 
   async function stop(link: Link) {
-    if (!confirm(`停止分享「${link.title}」？已保存的副本可继续使用。`)) return;
+    if (!(await askAction(`停止分享「${link.title}」？已保存的副本可继续使用。`, "停止分享"))) return;
     await request(token, `${endpoint}/${link.id}`, "DELETE");
     setLinks(current => current.filter(item => item.id !== link.id));
   }
@@ -327,16 +329,9 @@ export function PublicShare({
           {snap.files.length > 1 && (
             <label>
               分享中的文件
-              <select
-                value={version}
-                onChange={(e) => setSelected(e.target.value)}
-              >
-                {snap.files.map((f) => (
-                  <option key={f.version_id} value={f.version_id}>
-                    {f.path}
-                  </option>
-                ))}
-              </select>
+              <Choice aria-label="分享中的文件" value={version}
+                options={snap.files.map(f => ({ value: f.version_id, label: f.path }))}
+                onChange={setSelected} />
             </label>
           )}
           <div className="share-actions">

@@ -1,3 +1,4 @@
+import { askAction } from "./actionDialog";
 import {
   useEffect,
   useLayoutEffect,
@@ -128,7 +129,7 @@ export default function PersonalSettings(props: {
   request: ProfileRequest;
   phone: boolean;
   close: () => void;
-  confirmLeave: () => boolean;
+  confirmLeave: () => Promise<boolean>;
   logout: () => void;
   preferences: UserPreferences;
   updatePluginSetting: (id: string, value: unknown) => void;
@@ -284,8 +285,8 @@ export default function PersonalSettings(props: {
                       )}
                       {profile.avatar && (
                         <button
-                          onClick={() => {
-                            if (confirm("恢复默认头像？"))
+                          onClick={async () => {
+                            if ((await askAction("恢复默认头像？", "恢复默认头像")))
                               void run(async () => {
                                 await profile.saveAvatar("");
                                 setPreview("");
@@ -313,12 +314,12 @@ export default function PersonalSettings(props: {
                             const next = String(form.get("new"));
                             if (next !== form.get("confirm"))
                               throw Error("两次输入的新密码不一致");
-                            if (!props.confirmLeave()) return;
+                            if (!await props.confirmLeave()) return;
                             await props.request("password", {
                               current_password: String(form.get("current")),
                               new_password: next,
                             });
-                            alert("密码已修改，请重新登录。");
+                            await askAction("密码已修改，请重新登录。", "重新登录", true);
                             props.logout();
                           });
                         }}
@@ -368,8 +369,8 @@ export default function PersonalSettings(props: {
                 {(profile.email || props.sync) && (
                   <button className="profile-logout"
                     disabled={busy}
-                    onClick={() => {
-                      if (props.confirmLeave()) props.logout();
+                    onClick={async () => {
+                      if (await props.confirmLeave()) props.logout();
                     }}
                   >
                     退出登录
@@ -389,8 +390,8 @@ export default function PersonalSettings(props: {
             {section === "我的分享" && props.shares}
             {section === "设备与同步" && (
               <button
-                onClick={() => {
-                  if (props.confirmLeave()) props.sync?.();
+                onClick={async () => {
+                  if (await props.confirmLeave()) props.sync?.();
                 }}
               >
                 返回同步

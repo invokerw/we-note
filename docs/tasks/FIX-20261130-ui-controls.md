@@ -17,11 +17,15 @@
 - 手机分类详情的返回入口放在标题栏左端，中间显示当前分类，右端关闭整个设置。两个图标按钮各有 48 × 48 CSS 像素的触控区域和读屏名称，正文滚动时仍能返回。
 - 分类首页显示「个人设置」，返回后焦点回到刚才的分类。验证点击、键盘、嵌套弹窗逐级关闭、宽屏双栏及深浅主题。
 
+### 第三轮范围与验收
+
+用户要求「先把所有问题都处理完」，随后用打包流程构建 APK、IPA 测试。范围为本次复核表中的全部遗留项。验证 11 个共享前端选择器及 2 个启动页选择器、模态弹窗中的键盘与返回、危险动作的取消与确认、手机冲突选择态、信息入口命名和注册成功/失败提示。在最终提交运行 Android 双架构、iPhone IPA 与本机可测的模拟器流程。`CHANGES_REQUESTED`。
+
 ## 进度
 
 - `IN_PROGRESS` 开始浏览器复现、组件和测试盘点。
 
-## 实际发现
+## 首轮排查时的发现
 
 | 入口 | 证据与用户影响 | 处理 |
 | --- | --- | --- |
@@ -66,3 +70,9 @@ node --test --test-concurrency=2 apps/web/tests/{desktop-storage,android-entry,i
 - `WENOTE_TEST_ORIGIN=http://127.0.0.1:18273 WENOTE_UI_PREVIEW_DIR=dist/ui-after node --test --test-concurrency=2 apps/web/tests/{library-ui,personal-settings,theme}.mjs` 通过 12 项。`node --test --test-concurrency=2 apps/web/tests/{desktop-storage,android-entry,ios-entry,sync-conflicts}.mjs` 通过 4 项。
 - 自审查看两种主题和键盘聚焦截图后放大图标，复测 48 像素触控区、标题居中、短屏正文滚动、点击和 Escape 返回、焦点恢复、关闭整个设置与嵌套弹窗。`git diff --check` 通过。客户端浏览器测试用模拟原生桥，本轮未在 Android 和 iOS 真机实测。
 - `DELIVERED`。刷新 `http://localhost:18273/`，将浏览器调为手机宽度，点头像 → 外观。截图见 `dist/ui-after/settings-{light,dark}.png`。本机桌面构建为 `target/debug/wenote-desktop`；验收账户、运行目录和停止命令沿用首轮。
+
+## 第三轮修复和回归
+
+- 11 个共享前端入口和两个静态启动页选择器使用 Ant Design Select。选择列表挂到所在模态框，长列表保留滚动。修复了键盘 Escape 和 Android 系统返回同时关闭外层设置的问题。
+- 危险动作使用应用确认框，支持取消和确认。手机同步冲突显示当前版本，正文工具名称与「笔记信息」面板一致，注册验证邮件按实际投递结果分别显示状态或错误。UI 流程新增嵌套选择器分层返回检查。
+- `npm run build --prefix apps/web` 和 `npm run build:desktop --prefix apps/web` 退出 0。22 个浏览器测试脚本共 34 项通过，含 GM、窄屏设置、Android 返回回调、分享、同步冲突、注册、导入导出及两个启动页选择器。日志 `dist/ui-after/final-regression.log`。自审核对各确认动作的异步调用、静态客户端切换服务器状态和选择器内部样式，`git diff --check` 通过。

@@ -1,3 +1,5 @@
+import { askAction } from "./actionDialog";
+import Choice from "./Choice";
 import { clearCredential } from "./assistant/credentials";
 import { AssistantPanel } from "./assistant/Panel";
 import { Button } from "antd";
@@ -85,6 +87,7 @@ function Auth({ login, compact = false }: { login: (s: string) => void; compact?
   const [register, setRegister] = useState(false),
     [mode, setMode] = useState(""),
     [error, setError] = useState(""),
+    [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [authStyle, setAuthStyle] = useState<AuthStyle>(loadAuthStyle);
   useEffect(() => {
@@ -112,6 +115,8 @@ function Auth({ login, compact = false }: { login: (s: string) => void; compact?
                 password: data.get("password"),
               };
             setBusy(true);
+            setError("");
+            setNotice("");
             try {
               if (register) {
                 const registration = await (
@@ -119,11 +124,8 @@ function Auth({ login, compact = false }: { login: (s: string) => void; compact?
                 ).json();
                 if (registration.verification_required) {
                   setRegister(false);
-                  setError(
-                    registration.delivery_status === "sent"
-                      ? "请查收验证邮件后登录。"
-                      : "请联系管理员检查 SMTP，再重发验证邮件。",
-                  );
+                  if (registration.delivery_status === "sent") setNotice("请查收验证邮件后登录。");
+                  else setError("请联系管理员检查 SMTP，再重发验证邮件。");
                   return;
                 }
               }
@@ -165,6 +167,7 @@ function Auth({ login, compact = false }: { login: (s: string) => void; compact?
           <button
             onClick={() => {
               setRegister(!register);
+              setNotice("");
               setError("");
             }}
           >
@@ -174,6 +177,7 @@ function Auth({ login, compact = false }: { login: (s: string) => void; compact?
         <p>
           <a href="/#forgot">找回密码</a> · <a href="/#resend">重发验证邮件</a>
         </p>
+        {notice && <p role="status">{notice}</p>}
         {error && <p role="alert">{error}</p>}
       </div>
     </div>
@@ -251,9 +255,9 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     }
   }
   useEffect(() => { dirty.current = false; setMcpDirty(false); }, [vault, note?.file_id, note?.path, editorRevision]);
-  function leave() {
+  async function leave() {
     if (!dirty.current) return true;
-    if (!confirm("放弃尚未保存的编辑？")) return false;
+    if (!(await askAction("放弃尚未保存的编辑？", "放弃编辑"))) return false;
     discardOnLeave.current = note?.file_id ?? null;
     return true;
   }
@@ -352,8 +356,8 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     }).catch(e => { if (live) setTrashError(String(e)); });
     return () => { live = false; };
   }, [token, base, view, trashRevision]);
-  function openTrash() {
-    if (!leave()) return;
+  async function openTrash() {
+    if (!await leave()) return;
     setNote(null);
     setTrash(undefined);
     setTrashSelected("");
@@ -381,8 +385,8 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     (await request(token,`${base}/trash/files/${entry.key}/content`)).arrayBuffer()),[token,base]);
   async function changeTrash(operation: 'restore' | 'purge' | 'empty', entry?: TrashEntry) {
     if (trashBusy || !trash) return;
-    if (operation === 'empty' && !confirm('彻底清空这个笔记库的回收站？仍被引用的项目将保留。')) return;
-    if (operation === 'purge' && entry && !confirm(`永久删除「${entryName(entry.path)}」及其内容？`)) return;
+    if (operation === 'empty' && !(await askAction('彻底清空这个笔记库的回收站？仍被引用的项目将保留。', "清空回收站"))) return;
+    if (operation === 'purge' && entry && !(await askAction(`永久删除「${entryName(entry.path)}」及其内容？`, "永久删除"))) return;
     setTrashBusy(true);
     try {
       const file = entry && trash.files.find(f => f.file_id === entry.key);
@@ -418,12 +422,12 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     setNote(f);
     panes.setPane("doc");
   }
-  function select(n: Note) {
+  async function select(n: Note) {
     if (view === "files" && note?.file_id === n.file_id) {
       panes.setPane("doc");
       return;
     }
-    if (leave()) {
+    if (await leave()) {
       setView("files");
       setNote(n);
       panes.setPane("doc");
@@ -436,7 +440,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   }
   const newVault = () => setNameDialog("vault");
   async function createVault(name: string) {
-    if (!leave()) return;
+    if (!await leave()) return;
     const response = await request(token, "/api/v1/vaults", "POST", { name });
     const vault = await response.json();
     await listVaults();
@@ -521,22 +525,9 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         libraryTitle="笔记库"
         vault={
           <div className="vault">
-            <select
-              aria-label="笔记库"
-              value={vault}
-              onChange={(e) => {
-                if (leave()) {
-                  setVault(e.target.value);
-                  panes.setPane("doc");
-                }
-              }}
-            >
-              {vaults.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
+            <Choice aria-label="笔记库" value={vault}
+              options={vaults.map(v => ({ value: v.id, label: v.name }))}
+              onChange={async value => { if (await leave()) { setVault(value); panes.setPane("doc"); } }} />
             <button aria-label="新建笔记库" onClick={newVault}>
               ＋
             </button>
@@ -562,17 +553,17 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         initialValue={nameDialog === "vault" ? "" : nameDialog.name} action={nameDialog === "vault" ? "创建" : "上传"}
         close={() => setNameDialog(null)} save={nameDialog === "vault" ? createVault : async path => {
           if (nameDialog.size > 16 << 20) throw Error("笔记超过 16 MiB");
-          if (leave()) await create(path, new Uint8Array(await nameDialog.arrayBuffer()));
+          if (await leave()) await create(path, new Uint8Array(await nameDialog.arrayBuffer()));
         }} />}
       {fileCommand && <EntryDialog command={fileCommand} paths={paths} io={entries}
         onChange={(_, destination) => panes.browse(destination)} close={() => setFileCommand(null)} />}
       {createAnchor && vault && <CreateNoteWindow anchor={createAnchor} phone={phone} folder={panes.folder || ""}
         paths={paths} io={entries} close={() => setCreateAnchor(null)}
-        createAtPath={async (path, bytes) => { if (leave()) await create(path, bytes); }}
+        createAtPath={async (path, bytes) => { if (await leave()) await create(path, bytes); }}
         browse={folder => { setView("files"); panes.browse(folder); }} />}
       {settingsOpen && <PersonalSettings mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={logout} preferences={preferences} updatePluginSetting={updatePluginSetting}
-        exportPanel={vault ? <LibraryResources vaultName={vaults.find(v => v.id === vault)?.name || vault} base={base} token={token} onImported={list} viewFolder={folder => { if (!leave()) return; setNote(null); setView("files"); panes.browse(folder ? folder + "/" : null); closeSettings(); }}/> : <p>请先选择笔记库。</p>}
-        audit={<Audit token={token}/>} manage={profile.admin && <a href="/gm" onClick={e => {if(!leave()) e.preventDefault();}}>服务端管理</a>}
+        exportPanel={vault ? <LibraryResources vaultName={vaults.find(v => v.id === vault)?.name || vault} base={base} token={token} onImported={list} viewFolder={async folder => { if (!await leave()) return; setNote(null); setView("files"); panes.browse(folder ? folder + "/" : null); closeSettings(); }}/> : <p>请先选择笔记库。</p>}
+        audit={<Audit token={token}/>} manage={profile.admin && <a href="/gm" onClick={async e => { if (!dirty.current) return; e.preventDefault(); if (await leave()) location.assign("/gm"); }}>服务端管理</a>}
         shares={<Sharing token={token} vaults={vaults}/>}/>}
       <AppShell.Main className="workspace">
         {phone && (view !== "files" || !note) && (

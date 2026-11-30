@@ -290,3 +290,7 @@
 
 .danger-action { color: var(--danger, #a33439); }
 [data-color-scheme="dark"] .danger-action { color: #ffabae; }
+
+.wenote-choice { min-width: 5em; max-width: 100%; }
+.settings-detail .wenote-choice, .assistant-reference-options .wenote-choice { width: 100%; }
+.vault .wenote-choice { min-width: 0; flex: 1; }

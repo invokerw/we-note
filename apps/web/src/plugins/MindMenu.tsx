@@ -1,3 +1,4 @@
+import Choice from "../Choice";
 import { useLayoutEffect, useRef, useState } from "react";
 import MindElixir from "mind-elixir";
 
@@ -208,19 +209,9 @@ export function MindDetailDialog({
         <label>
           {kind}
           {pickTarget ? (
-            <select
-              autoFocus
-              required
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-            >
-              <option value="">选择主题</option>
-              {targets.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.topic}
-                </option>
-              ))}
-            </select>
+            <Choice aria-label={kind} value={value || undefined} autoFocus placeholder="选择主题"
+              options={targets.map(t => ({ value: t.id, label: t.topic }))}
+              onChange={setValue} />
           ) : (
             <input
               autoFocus
@@ -234,7 +225,7 @@ export function MindDetailDialog({
           <button type="button" onClick={close}>
             取消
           </button>
-          <button className="primary">确定</button>
+          <button disabled={pickTarget && !value} className="primary">确定</button>
         </footer>
       </form>
     </dialog>

@@ -180,6 +180,20 @@ for (const dark of [false, true]) {
     assert.equal(await dialog.isVisible(), false);
   });
 }
+test('库选择和设置内选择支持键盘分层返回', async t => {
+  const page = await open(t);
+  const vault = page.getByRole('combobox', {name:'笔记库', exact:true});
+  assert.equal(await vault.evaluate(el => el.tagName === 'SELECT'), false);
+  await button(page, '打开个人设置').click();
+  await button(page, '导出/导入').click();
+  const scope = page.getByRole('combobox', {name:'导出范围'});
+  await scope.click();
+  await page.getByRole('listbox').waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('listbox').waitFor({state:'hidden'});
+  assert.ok(await page.getByRole('dialog', {name:'个人设置'}).isVisible());
+});
+
 test('从正文重命名使用同一个文件表单，取消与提交都可用', async t => {
   const page=await open(t);
   await button(page,'示例.md').click();
@@ -192,3 +206,20 @@ test('从正文重命名使用同一个文件表单，取消与提交都可用',
     await button(page,confirm?'重命名.md':'示例.md').waitFor();
   }
 });
+
+
+for (const sent of [true, false]) {
+  test(`注册验证邮件${sent ? '发出后显示状态' : '失败后提示错误'}`, async t => {
+    const page = await browser.newPage();
+    t.after(() => page.close());
+    await page.route('**/api/v1/auth/registration', route => route.fulfill({json:{registration_mode:'open'}}));
+    await page.route('**/api/v1/auth/register', route => route.fulfill({json:{verification_required:true, delivery_status:sent ? 'sent' : 'failed'}}));
+    await page.goto(origin);
+    await button(page, '创建账户').click();
+    await page.getByLabel('邮箱').fill('ui@example.invalid');
+    await page.getByLabel('密码').fill('registration-ui');
+    await button(page, '注册并登录').click();
+    await page.getByRole(sent ? 'status' : 'alert').filter({hasText:sent ? '请查收验证邮件' : '请联系管理员'}).waitFor();
+    assert.equal(await page.getByRole(sent ? 'alert' : 'status').count(), 0);
+  });
+}

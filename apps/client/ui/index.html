@@ -69,7 +69,7 @@
         </form>
         <dialog id="server-dialog" aria-labelledby="server-title">
           <header><h2 id="server-title">切换服务器</h2><button type="button" id="close-servers">关闭</button></header>
-          <label>已保存的服务器<select id="server-list"></select></label>
+          <label>已保存的服务器<span id="server-choice"></span></label>
           <div class="server-actions">
             <button type="button" id="use-server">使用此服务器</button>
             <button type="button" id="delete-server">删除</button>
@@ -91,7 +91,7 @@
           <button type="button" id="mac-logout">退出账号</button>
         </section>
         <form id="settings" hidden>
-          <label id="vault-label">笔记库<select id="vault"></select></label
+          <label id="vault-label">笔记库<span id="vault-choice"></span></label
           ><label id="folder-label"
             >本地笔记目录<input
               id="root"

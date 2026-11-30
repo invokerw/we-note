@@ -1,3 +1,4 @@
+import { choose as chooseOption, labels as choiceLabels } from "./choices.mjs";
 // Drive the production bundle with deterministic native dialog and sync replies.
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -133,7 +134,7 @@ try {
     .waitFor();
   await page.getByText("重试未完成的笔记库").click();
   const select = page.getByLabel("切换笔记库");
-  await select.selectOption("two");
+  await chooseOption(select, "生活");
   assert.deepEqual(
     await page.evaluate(() =>
       window.log
@@ -145,7 +146,7 @@ try {
   await page.evaluate(() => sessionStorage.setItem("offline", "1"));
   await page.reload();
   await select.waitFor();
-  assert.equal(await select.inputValue(), "two");
+  assert.equal((await choiceLabels(select, true))[0], "生活");
   assert.equal(await page.evaluate(() => window.log.some(([cmd]) => cmd === "sync")), false);
   const button = name => page.getByRole("button", {name, exact: true});
   await button("打开个人设置").click();
@@ -171,12 +172,12 @@ try {
   await settings.getByText(/连接被拒绝/).waitFor();
   await button("退出登录").click();
   await button("切换服务器").click();
-  await page.getByLabel("已保存的服务器").selectOption("https://note.home.ergou.vip:2333");
+  await chooseOption(page.getByLabel("已保存的服务器"), /WeNote 默认服务器/);
   await button("使用此服务器").click();
   await page.evaluate(() => sessionStorage.removeItem("offline"));
   await login("alice");
   await select.waitFor();
-  assert.equal(await select.inputValue(), "two");
+  assert.equal((await choiceLabels(select, true))[0], "生活");
   assert.equal(
     await page.evaluate(
       () => window.log.filter(([cmd]) => cmd === "choose_storage").length,
@@ -189,7 +190,7 @@ try {
   await choose();
   await page.getByRole("button", { name: "创建第一个笔记库" }).click();
   await select.waitFor();
-  assert.deepEqual(await select.locator("option").allTextContents(), [
+  assert.deepEqual(await choiceLabels(select), [
     "我的笔记",
   ]);
   console.log(

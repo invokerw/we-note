@@ -1,3 +1,4 @@
+import Choice from "./Choice";
 import { DraftDialog, useNoteDraft } from "./NoteDraft";
 import { NoteHistory } from "./NoteHistory";
 import { StarButton, type NoteStars } from "./StarredNotes";
@@ -386,12 +387,9 @@ export default function Editor({
           </form>
         </> : <>
           <label className="share-duration">分享有效期
-            <select value={shareDays} disabled={busy} onChange={event => {
-              pendingShare.current = null;
-              setShareDays(Number(event.target.value));
-            }}>
-              {[1, 3, 7, 0].map(days => <option key={days} value={days}>{days ? `${days} 天` : "永久"}</option>)}
-            </select>
+            <Choice aria-label="分享有效期" value={shareDays} disabled={busy}
+              options={[1, 3, 7, 0].map(days => ({ value: days, label: days ? `${days} 天` : "永久" }))}
+              onChange={days => { pendingShare.current = null; setShareDays(days); }} />
           </label>
           <p>{draftShare ? "有尚未保存的修改。" : "持链接者可查看、保存或下载当前版本。"}</p>
           <div className="share-actions">

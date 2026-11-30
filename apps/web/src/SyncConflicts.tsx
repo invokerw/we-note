@@ -122,8 +122,8 @@ export function SyncConflicts({
         <>
           <h3>{preview.target}</h3>
           <div className="conflict-switch">
-            <button onClick={() => setSide("local")}>本地副本</button>
-            <button onClick={() => setSide("remote")}>原笔记</button>
+            <button aria-pressed={side === "local"} onClick={() => setSide("local")}>本地副本</button>
+            <button aria-pressed={side === "remote"} onClick={() => setSide("remote")}>原笔记</button>
           </div>
           <div className="recovery-columns" data-side={side}>
             <section data-side="local">

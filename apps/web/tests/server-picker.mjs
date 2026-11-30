@@ -1,3 +1,4 @@
+import { choose as chooseOption, labels as choiceLabels } from "./choices.mjs";
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -32,13 +33,13 @@ try {
     await page.goto('https://client.test/');
     assert.equal(await page.locator('#origin').inputValue(), official, platform + ' uses the release server on first launch');
     await toggle.click();
-    assert.equal(await choices.locator('option').count(), 1);
+    assert.equal((await choiceLabels(choices)).length, 1);
     assert.equal(await button('删除').isDisabled(), true);
     await button('关闭').click();
     await page.evaluate(value => localStorage.setItem('origin', value + '/'), legacy);
     await page.reload();
     await toggle.click();
-    assert.equal(await choices.inputValue(), legacy);
+    assert.ok((await choiceLabels(choices, true))[0].includes(legacy));
     await button('关闭').click();
     await page.getByLabel('密码').fill('for-legacy-only');
     await toggle.click();
@@ -50,11 +51,11 @@ try {
       assert.match(await page.locator('#server-summary').innerText(), /测试服.*qa\.test:9443/s);
       await toggle.click();
     }
-    assert.equal(await choices.locator('option').count(), 3);
+    assert.equal((await choiceLabels(choices)).length, 3);
     await page.getByLabel('服务地址').fill('https://qa.test/path');
     await button('添加并使用').click();
     assert.equal(await page.getByRole('dialog').isVisible(), true);
-    assert.equal(await choices.locator('option').count(), 3);
+    assert.equal((await choiceLabels(choices)).length, 3);
     await button('关闭').click();
     async function login() {
       await page.getByLabel('邮箱').fill('qa@example.invalid');
@@ -66,8 +67,8 @@ try {
     await page.getByText(/测试登录失败/).waitFor();
     await page.reload();
     await toggle.click();
-    assert.equal(await choices.inputValue(), legacy);
-    await choices.selectOption(custom);
+    assert.ok((await choiceLabels(choices, true))[0].includes(legacy));
+    await chooseOption(choices, /qa\.test:9443/);
     await button('使用此服务器').click();
     await page.evaluate(() => sessionStorage.setItem('allowLogin', '1'));
     await login();
@@ -76,9 +77,9 @@ try {
     // Desktop and iOS restore the stored account. Return to the login page via logout.
     if (platform === 'desktop' || platform === 'ios') await page.locator('#mac-logout').click();
     await toggle.click();
-    assert.equal(await choices.inputValue(), custom);
+    assert.ok((await choiceLabels(choices, true))[0].includes(custom));
     await button('删除').click();
-    assert.equal(await choices.locator('option').count(), 2);
+    assert.equal((await choiceLabels(choices)).length, 2);
     await button('关闭').click();
     await page.reload();
     assert.equal(await page.locator('#origin').inputValue(), official);

@@ -34,6 +34,7 @@ export function useAndroidBack(enabled: boolean, back: () => void) {
     if (!register) return;
     const listener = register(() => {
       if (!active) return;
+      if (!window.dispatchEvent(new Event('wenote-choice-back', {cancelable: true}))) return;
       if (!window.dispatchEvent(new Event('wenote-assistant-back', {cancelable: true}))) return;
       const modal = Array.from(
         document.querySelectorAll<HTMLDialogElement>("dialog[open]"),

@@ -1,3 +1,4 @@
+import { choose as chooseOption } from "./choices.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID, createHash } from "node:crypto";
@@ -321,7 +322,7 @@ try {
     valid,
   );
   await user.goto(origin + "/");
-  await user.getByLabel("笔记库", { exact: true }).selectOption(vault.id);
+  await chooseOption(user.getByLabel("笔记库", { exact: true }), "恢复验收");
   await button(user, "回收站").click();
   for (const name of ["sample.png", "pending.gif"]) {
     const item = user.locator(".note-list-pane .entry-row").filter({ hasText: name });
@@ -342,16 +343,16 @@ try {
   }
   await button(user, "回收站").click();
   const discard = button(user,"discard-a.md");
-  user.once("dialog", (d) => d.dismiss());
   await discard.click({button:"right"});
   await user.getByRole("menuitem",{name:"永久删除"}).click();
+  await user.locator(".action-dialog").getByRole("button", {name:"取消", exact:true}).click();
   await discard.waitFor();
-  user.once("dialog", (d) => d.accept());
   await discard.click({button:"right"});
   await user.getByRole("menuitem",{name:"永久删除"}).click();
+  await user.locator(".action-dialog").getByRole("button", {name:"永久删除", exact:true}).click();
   await discard.waitFor({ state: "hidden" });
-  user.once("dialog", (d) => d.accept());
   await button(user, "清空回收站").click();
+  await user.locator(".action-dialog").getByRole("button", {name:"清空回收站", exact:true}).click();
   await user.getByText("回收站为空。").waitFor();
   await button(gm, "刷新").click();
   await sample.waitFor();

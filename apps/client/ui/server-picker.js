@@ -1,8 +1,11 @@
+import { mountClientChoice } from "../../web/src/clientChoice";
 const el = id => document.getElementById(id);
 const originField = el("origin");
 const defaultOrigin = originField.defaultValue;
 const storageKey = "wenote-custom-servers";
-const list = el("server-list");
+const list = mountClientChoice(el("server-choice"), "server-list", "已保存的服务器", () => {
+  el("delete-server").disabled = list.value === defaultOrigin;
+});
 const dialog = el("server-dialog");
 const address = el("server-url");
 const servers = new Map([[defaultOrigin, { address: defaultOrigin, name: "WeNote 默认服务器" }]]);
@@ -55,9 +58,9 @@ export function rememberServer(value) {
 }
 
 function showChoices() {
-  list.replaceChildren(...Array.from(servers, ([origin, { name }]) =>
-    new Option(name ? `${name} · ${origin}` : origin, origin)));
-  list.value = serviceOrigin(originField.value);
+  list.setOptions(Array.from(servers, ([origin, { name }]) => ({
+    label: name ? `${name} · ${origin}` : origin, value: origin,
+  })), serviceOrigin(originField.value));
   el("delete-server").disabled = list.value === defaultOrigin;
 }
 
@@ -81,7 +84,6 @@ export function initServerPicker() {
     dialog.showModal();
   };
   el("close-servers").onclick = () => dialog.close();
-  list.onchange = () => { el("delete-server").disabled = list.value === defaultOrigin; };
   el("use-server").onclick = () => {
     select(list.value);
     dialog.close();

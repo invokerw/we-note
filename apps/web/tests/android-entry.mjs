@@ -1,3 +1,4 @@
+import { choose as chooseOption, labels as choiceLabels } from "./choices.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
@@ -20,7 +21,7 @@ try {
     const expires = Date.now() + 3600000;
     window.syncs = [];
     window.__TAURI__ = {
-      app: { onBackButtonPress: async () => ({ unregister: async () => {} }) },
+      app: { onBackButtonPress: async callback => { window.androidBack = callback; return { unregister: async () => {} }; } },
       core: { invoke: async (command, args = {}) => {
         switch (command) {
           case "is_android": return true;
@@ -122,6 +123,16 @@ try {
   await page.reload();
   await workspace.waitFor();
   assert.deepEqual(await page.evaluate(() => window.syncs), [], "foreground session reopens its local vault");
+  await button("打开个人设置").click();
+  await button("编辑与插件").click();
+  await button("Markdown 设置").click();
+  await page.getByRole("combobox", {name:"正文字号"}).click();
+  await page.getByRole("listbox").waitFor();
+  await page.evaluate(() => window.androidBack());
+  await page.getByRole("listbox").waitFor({state:"hidden"});
+  await page.getByRole("combobox", {name:"正文字号"}).waitFor();
+  await button("关闭 Markdown 设置").click();
+  await button("关闭个人设置").click();
   await settings();
   await button("立即同步").click();
   await page.locator("#status").getByText(/上次同步/).waitFor();
@@ -137,7 +148,7 @@ try {
   await settings();
   await button("退出账户").click();
   await login("multi");
-  await page.getByRole("combobox", {name: /笔记库/}).selectOption("two");
+  await chooseOption(page.getByRole("combobox", {name: /笔记库/}), "读书笔记");
   await button("打开笔记库").click();
   await workspace.waitFor();
   assert.equal(await page.evaluate(() => window.syncs.at(-1).vault), "two");
@@ -167,7 +178,7 @@ try {
   assert.equal(await page.evaluate(() => localStorage.getItem("origin")), "http://localhost:8080/",
     "the existing notebook and assistant scopes keep their original server string");
   await button("切换服务器").click();
-  assert.equal(await page.getByLabel("已保存的服务器").inputValue(), "http://localhost:8080",
+  assert.ok((await choiceLabels(page.getByLabel("已保存的服务器"), true))[0].endsWith("http://localhost:8080"),
     "restoring an existing native session preserves its server after logout");
   await button("使用此服务器").click();
   await login("one");

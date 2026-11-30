@@ -1,3 +1,4 @@
+import Choice from "../Choice";
 import { markdownModes, type MarkdownMode } from "./modes";
 import { MarkdownView } from "./MarkdownView";
 import type { MarkdownFontSize, MarkdownPreferences } from "../preferences";
@@ -28,31 +29,15 @@ export default function MarkdownSettings({
     <div className="settings-panel">
       <label>
         默认打开模式
-        <select
-          value={value.defaultMode}
-          onChange={(e) =>
-            update("defaultMode", e.target.value as MarkdownMode)
-          }
-        >
-          {markdownModes.map(([id, label]) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <Choice aria-label="默认打开模式" value={value.defaultMode}
+          options={markdownModes.map(([value, label]) => ({ value, label }))}
+          onChange={mode => update("defaultMode", mode)} />
       </label>
       <label>
         正文字号
-        <select
-          value={value.fontSize}
-          onChange={(e) =>
-            update("fontSize", e.target.value as MarkdownFontSize)
-          }
-        >
-          <option value="small">小</option>
-          <option value="medium">标准</option>
-          <option value="large">大</option>
-        </select>
+        <Choice aria-label="正文字号" value={value.fontSize}
+          options={[{ value: "small", label: "小" }, { value: "medium", label: "标准" }, { value: "large", label: "大" }]}
+          onChange={size => update("fontSize", size)} />
       </label>
       <label className="settings-check">
         <input

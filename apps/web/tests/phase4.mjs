@@ -1,3 +1,4 @@
+import { choose as chooseOption, labels as choiceLabels } from "./choices.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -95,7 +96,7 @@ try {
       page.waitForResponse((r) =>
         r.url().endsWith("/me/plugin-settings/" + pluginId) && r.request().method() === "PUT",
       ),
-      page.getByRole("combobox", { name: label }).selectOption(value),
+      chooseOption(page.getByRole("combobox", { name: label }), value),
     ]);
     assert.equal(saved.status(), 204);
   }
@@ -117,7 +118,7 @@ try {
     });
     assert.ok(contrast.every(ratio => ratio >= 4.5), String(contrast));
   }
-  await setRule("默认打开模式", "split");
+  await setRule("默认打开模式", "分屏编辑");
   await page.keyboard.press("Escape");
   await pluginSettings.waitFor({state:"hidden"});
   assert.ok(await button("Markdown 设置").evaluate(el => el === document.activeElement));
@@ -214,7 +215,7 @@ try {
   await click("Markdown 设置");
   assert.equal(await page.getByRole("combobox", { name: "主题" }).count(), 0);
   assert.equal(await page.getByLabel("分屏编辑同步滚动").isChecked(), false);
-  assert.equal(await pluginSettings.getByLabel("默认打开模式").inputValue(), "split");
+  assert.equal((await choiceLabels(pluginSettings.getByLabel("默认打开模式"), true))[0], "分屏编辑");
   await click("关闭 Markdown 设置");
   await click("关闭个人设置");
   await click("values.json");
@@ -251,8 +252,8 @@ try {
     .waitFor();
   assert.match(await plainValue(), /draft/);
   assert.equal((await content(jsonId)).toString(), '{"remote":true}');
-  page.once("dialog", (d) => d.accept());
   await click("prefixed.txt");
+  await page.locator(".action-dialog").getByRole("button", {name:"放弃编辑", exact:true}).click();
   const upload = async (name, buffer) => {
     await page
       .locator("main.workspace > input[type=file]")
@@ -345,7 +346,7 @@ try {
   async function checkHeadingOrder() {
     const buttons = page.locator('.document-head:visible, .phone-document-head:visible').getByRole('button');
     const labels = await buttons.evaluateAll(items => items.map(el => el.getAttribute('aria-label') || el.textContent.trim()));
-    assert.deepEqual(labels.slice(-5), ['保存', '加星', '分享', '反向链接', '更多操作']);
+    assert.deepEqual(labels.slice(-5), ['保存', '加星', '分享', '笔记信息', '更多操作']);
   }
   const pluginText = page.getByLabel("插件文档");
   await pluginText.fill("修改abc");

@@ -1,3 +1,4 @@
+import Choice from "../Choice";
 import { Sender, Suggestion, type SenderProps } from "@ant-design/x";
 import type { SenderRef } from "@ant-design/x/es/sender/interface";
 import { useState, type Ref } from "react";
@@ -67,22 +68,9 @@ export function NoteSender({
           onOpenChange={setChoosing}
           content={
             <div className="assistant-reference-options">
-              <select
-                aria-label="引用笔记"
-                value=""
-                disabled={locked}
-                onChange={(e) => {
-                  if (e.target.value) {
-                    references([...refs, e.target.value], all);
-                    setChoosing(false);
-                  }
-                }}
-              >
-                <option value="">选择笔记</option>
-                {availableRefs.map((path) => (
-                  <option key={path}>{path}</option>
-                ))}
-              </select>
+              <Choice<string> aria-label="引用笔记" value={undefined} disabled={locked} placeholder="选择笔记"
+                options={availableRefs.map(path => ({ value: path, label: path }))}
+                onChange={path => { references([...refs, path], all); setChoosing(false); }} />
               <Checkbox
                 checked={all}
                 disabled={locked}

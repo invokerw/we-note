@@ -1,3 +1,4 @@
+import { askAction } from "../../web/src/actionDialog";
 import { rememberServer } from "./server-picker.js";
 import { encryptRefresh, decryptRefresh } from "./session.js";
 
@@ -373,7 +374,7 @@ export async function start() {
             const button = document.createElement("button");
             button.textContent = "移除";
             button.onclick = async () => {
-              if (account === who && confirm(`移除设备 ${d.name}？`)) {
+              if (account === who && (await askAction(`移除设备 ${d.name}？`, "移除设备"))) {
                 try {
                   await invoke("devices", { ...args, remove: d.id });
                   li.remove();

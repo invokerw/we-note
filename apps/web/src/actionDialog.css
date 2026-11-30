@@ -1,0 +1,7 @@
+.action-dialog { width: min(360px, 90vw); box-sizing: border-box; padding: 20px; background: var(--paper, Canvas); color: var(--ink, CanvasText); border: 1px solid var(--line, #c5cad1); border-radius: 12px; box-shadow: 0 12px 40px #0003; }
+.action-dialog::backdrop { background: #161c2d66; }
+.action-dialog p { margin: 0 0 18px; overflow-wrap: anywhere; }
+.action-dialog form { display: flex; justify-content: flex-end; gap: 8px; }
+.action-dialog button { font: inherit; padding: 6px 14px; border: 1px solid var(--line, #c5cad1); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.action-dialog button.destructive { color: #fff; background: #ae3440; }
+.action-dialog button.acknowledge { color: #fff; background: #314e85; }

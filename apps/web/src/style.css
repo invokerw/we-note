@@ -465,7 +465,7 @@ body:has(.auth.auth-style-night) {
   font-size: 0.88rem;
   font-weight: 650;
 }
-.entry-form input {
+.entry-form input:not(.ant-select-input) {
   width: 100%;
   border-color: var(--auth-line);
   border-radius: 12px;
@@ -473,7 +473,7 @@ body:has(.auth.auth-style-night) {
   color: var(--auth-ink);
   padding: 0.72rem 0.85rem;
 }
-.entry-form input:focus {
+.entry-form input:not(.ant-select-input):focus {
   border-color: var(--auth-button);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--auth-button) 17%, transparent);
   outline: none;
@@ -2511,7 +2511,7 @@ body:has(.auth.auth-style-night) {
   background: var(--paper, Canvas);
 }
 .note-share-dialog::backdrop { background: rgb(0 0 0 / 30%); }
-.note-share-dialog input { width: 100%; margin-bottom: 1rem; }
+.note-share-dialog input:not(.ant-select-input) { width: 100%; margin-bottom: 1rem; }
 .note-share-dialog form, .share-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 .share-duration { display: flex; align-items: center; gap: .75rem; }

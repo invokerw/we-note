@@ -1,3 +1,4 @@
+import Choice from "./Choice";
 import { PortableImport, type ImportJob } from "./PortableImport";
 import { useEffect, useState, useMemo } from "react";
 import { request, type Note } from "./api";
@@ -144,24 +145,16 @@ export function Resources({
         <h3>导出</h3>
         <label>
           导出范围
-          <select value={scope} onChange={(e) => setScope(e.target.value)}>
-            {Object.entries(scopes).map(([v, s]) => (
-              <option key={v} value={v}>
-                {s}
-              </option>
-            ))}
-          </select>
+          <Choice aria-label="导出范围" value={scope}
+            options={Object.entries(scopes).map(([value, label]) => ({ value, label }))}
+            onChange={setScope} />
         </label>
         {scope === "all" && (
           <label>
             图片链接
-            <select
-              value={portable ? "portable" : "online"}
-              onChange={(e) => setPortable(e.target.value === "portable")}
-            >
-              <option value="online">保留在线链接</option>
-              <option value="portable">离线便携（使用包内图片）</option>
-            </select>
+            <Choice aria-label="图片链接" value={portable ? "portable" : "online"}
+              options={[{ value: "online", label: "保留在线链接" }, { value: "portable", label: "离线便携（使用包内图片）" }]}
+              onChange={value => setPortable(value === "portable")} />
           </label>
         )}
         <button
