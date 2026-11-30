@@ -8,7 +8,7 @@
 | 类型 | `chore` |
 | 登记日期 | `2026-11-30` |
 | 影响端 | `server / web / desktop / android / iOS` |
-| 状态 | `IN_PROGRESS` |
+| 状态 | `DELIVERED` |
 | 验收方式 | 任务分支验收 |
 | 基线分支 | `main` |
 | 基线提交 | `6f6f6c7` |
@@ -43,11 +43,11 @@
 
 ## 验收条件
 
-- [ ] 发布工作流包含 Windows、macOS、Linux、Android 和 iPhone 客户端构建，并将各平台产物汇总到同一个 GitHub Release。
-- [ ] iPhone 构建校验 `com.wenote.ios`、iPhoneOS、ARM64 和发布版本号，产物为未签名 IPA。
-- [ ] 服务端镜像构建并推送 `linux/amd64`、`linux/arm64`，两个架构均通过 `/healthz` 与内置 Web 启动检查。
-- [ ] `v0.1.8` GitHub Release 生成并包含全平台客户端资产及服务端镜像引用。
-- [ ] 相关测试、构建和 `git diff --check` 通过，任务记录保存实际命令和结果。
+- [x] 发布工作流包含 Windows、macOS、Linux、Android 和 iPhone 客户端构建，并将各平台产物汇总到同一个 GitHub Release。
+- [x] iPhone 构建校验 `com.wenote.ios`、iPhoneOS、ARM64 和发布版本号，产物为未签名 IPA。
+- [x] 服务端镜像构建并推送 `linux/amd64`、`linux/arm64`，两个架构均通过 `/healthz` 与内置 Web 启动检查。
+- [x] `v0.1.8` GitHub Release 生成并包含全平台客户端资产及服务端镜像引用。
+- [x] 相关测试、构建和 `git diff --check` 通过，任务记录保存实际命令和结果。
 
 ## 需求变更记录
 
@@ -87,13 +87,13 @@
 - [x] `git diff --check`
 - [x] 影响模块回归测试
 - [x] 发布工作流 YAML 与静态检查
-- [ ] 完成正式标签发布后的 GitHub Actions 验收
+- [x] 完成正式标签发布后的 GitHub Actions 验收
 
 ## 每轮自审与交付
 
 | 轮次 / 对应反馈 | 自审发现及优化处理 | 复测命令和结果 | 验收分支及受测提交号 | 验收入口 |
 | --- | --- | --- | --- | --- |
-| 首次交付 | 自审确认 iOS job 使用现有 iPhone 构建入口，并补充 bundle identifier、平台、版本号和 ARM64 校验。当前主机没有 Xcode，iOS IPA 留待 macOS runner 验收。 | 本地静态检查、Web/桌面构建、服务端 Go 测试、Rust 测试和移动入口回归均通过。 | 待提交 | 标签 `v0.1.8` 触发的 `Release` 工作流 |
+| 首次交付 | 自审确认 iOS job 使用现有 iPhone 构建入口，并补充 bundle identifier、平台、版本号和 ARM64 校验。当前主机没有 Xcode，iOS IPA 交由 macOS runner 验收。 | 本地静态检查、Web/桌面构建、服务端 Go 测试、Rust 测试和移动入口回归均通过。GitHub Actions run `46427539796` 全部成功。 | `codex/chore-release-v018-20261130` · `d064e3a` | [WeNote v0.1.8 Release](https://github.com/invokerw/we-note/releases/tag/v0.1.8) |
 
 ## 独立服务端
 
@@ -101,7 +101,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 镜像引用 | 待填写 |
+| 镜像引用 | `ghcr.io/invokerw/we-note:v0.1.8` |
 | 架构 | `linux/amd64`、`linux/arm64` |
 | 启动检查 | `bash scripts/check-release-web.sh http://127.0.0.1:8080` |
 | 服务地址 | GitHub Actions 运行期间的本地容器 `127.0.0.1:8080` |
@@ -110,17 +110,18 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 构建命令 | GitHub Actions `Release` 工作流，标签 `v0.1.8` |
+| 构建命令 | GitHub Actions `Release` 工作流，标签 `v0.1.8`，run `46427539796` |
 | 启动或安装命令 | 从 GitHub Release 下载对应平台资产。iPhone IPA 需要 Apple 签名后安装 |
-| 产物路径 | 待填写 |
-| 使用的服务端地址 | 发布镜像对应的 GHCR 标签 |
-| 已验证功能 | 待填写 |
+| 产物路径 | `WeNote-v0.1.8-windows-x64.exe`、`WeNote-v0.1.8-macos-universal.dmg`、`WeNote-v0.1.8-linux-x64.deb`、`WeNote-v0.1.8-android-arm64.apk`、`WeNote-v0.1.8-ios-iphone-unsigned.ipa` |
+| 使用的服务端地址 | `ghcr.io/invokerw/we-note:v0.1.8` |
+| 已验证功能 | 五个平台客户端构建和工件收集通过，服务端 `linux/amd64` 与 `linux/arm64` 启动检查通过 |
 
 ## 状态变更记录
 
 | 时间 | 状态 | 依据 | 下一步 |
 | --- | --- | --- | --- |
 | 2026-11-30 | `IN_PROGRESS` | 已从 `main@6f6f6c7` 创建任务 worktree，用户要求开始发布 | 补齐 iPhone Release 资产并执行全平台发布 |
+| 2026-11-30 | `DELIVERED` | `v0.1.8` Release 已创建，GitHub Actions run `46427539796` 的客户端、服务端和发布 job 全部成功 | 用户确认后将任务分支合入本地 `main` |
 
 ## 用户验收
 
