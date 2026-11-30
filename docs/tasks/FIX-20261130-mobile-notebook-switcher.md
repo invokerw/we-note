@@ -52,4 +52,4 @@ Android 多库账号登录后打开一个库，进入笔记列表右上角的「
 - 预览可从任务根目录用 `python3 -m http.server 18543 --bind 127.0.0.1 --directory dist/acceptance/mobile-notebook-switcher` 重启。
 - 本机缺少 Android SDK 构建工具和 NDK，以及两端的 Rust 交叉编译目标。本轮交付共用客户端前端与交互预览。APK、iOS 安装包与真机验收待完成。
 
-2026-11-30 转为 `DELIVERED`，保留任务分支、worktree 和本机预览，等待用户验收。
+2026-11-30 受测提交 `a264dd2`。转为 `DELIVERED`，保留任务分支、worktree 和本机预览，等待用户验收。
