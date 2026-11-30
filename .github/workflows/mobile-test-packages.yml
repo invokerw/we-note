@@ -1,0 +1,84 @@
+name: 移动端测试包
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/chore-mobile-test-package-20261130]
+    paths: [.github/workflows/mobile-test-packages.yml]
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: apps/client
+
+jobs:
+  android:
+    name: Android ARM64 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: ./.github/actions/setup-android-sdk
+      - name: Build debug APK
+        run: |
+          rustup target add aarch64-linux-android
+          npm ci --prefix ../web
+          npm ci
+          npm run android -- --ci --debug
+      - name: Verify APK signature and ABI
+        run: |
+          shopt -s nullglob
+          packages=(src-tauri/gen/android/app/build/outputs/apk/*/debug/*-debug.apk)
+          [[ ${#packages[@]} == 1 ]]
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/apksigner" verify "${packages[0]}"
+          "$tools/aapt" dump badging "${packages[0]}" | grep -Fx "native-code: 'arm64-v8a'"
+          cp "${packages[0]}" "$RUNNER_TEMP/WeNote-android-arm64-debug.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WeNote-android-arm64-debug
+          path: ${{ runner.temp }}/WeNote-android-arm64-debug.apk
+          if-no-files-found: error
+
+  ios:
+    name: iPhone 模拟器 ARM64
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build simulator app
+        run: |
+          rustup target add aarch64-apple-ios-sim
+          npm ci --prefix ../web
+          npm ci
+          npm exec -- tauri ios build --ci --target aarch64-sim --no-sign
+      - name: Verify and package simulator app
+        run: |
+          shopt -s nullglob
+          apps=(src-tauri/gen/apple/build/*/*.app)
+          [[ ${#apps[@]} == 1 ]]
+          app="${apps[0]}"
+          plist="$app/Info.plist"
+          [[ $(plutil -extract CFBundleIdentifier raw "$plist") == com.wenote.ios ]]
+          [[ $(plutil -extract CFBundleSupportedPlatforms.0 raw "$plist") == iPhoneSimulator ]]
+          binary=$(plutil -extract CFBundleExecutable raw "$plist")
+          lipo "$app/$binary" -verify_arch arm64
+          codesign --force --sign - "$app"
+          codesign --verify --strict "$app"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/WeNote-ios-simulator-arm64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WeNote-ios-simulator-arm64
+          path: ${{ runner.temp }}/WeNote-ios-simulator-arm64.zip
+          if-no-files-found: error
