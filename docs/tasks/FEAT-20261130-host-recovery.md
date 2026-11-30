@@ -6,7 +6,7 @@
 | 基线 | 2026-11-30，`main` 的 `b50c84b` |
 | 分支 | `codex/feature-host-recovery-20261130` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/feature-host-recovery-20261130` |
-| 状态 | `DELIVERED`，等待任务分支验收 |
+| 状态 | `ACCEPTED`，已通过任务分支验收 |
 | 验收方式 | 用户确认方式 2，在任务分支验收，通过后合入 main |
 
 ## 用户需求
@@ -78,3 +78,5 @@
 | 可用性 | `/healthz` 返回 `ok`，`/api/v1/admin/bootstrap` 的 `available` 和 `recovery_available` 均为 true |
 
 用户选择方式 2。验收通过后合入 `main`，验收期间保留任务分支与服务。
+
+2026-11-30，用户确认「验收完毕」，通过任务分支提交 `5c2d520` 的验收。
