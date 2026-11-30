@@ -14,7 +14,18 @@ defaults:
 
 jobs:
   android:
-    name: Android ARM64 APK
+    name: Android ${{ matrix.abi }} APK
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64
+            abi: arm64-v8a
+          - target: x86_64
+            abi: x86_64
+    env:
+      ANDROID_TARGET: ${{ matrix.target }}
+      ANDROID_ABI: ${{ matrix.abi }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -29,10 +40,10 @@ jobs:
       - uses: ./.github/actions/setup-android-sdk
       - name: Build debug APK
         run: |
-          rustup target add aarch64-linux-android
+          rustup target add "$ANDROID_TARGET-linux-android"
           npm ci --prefix ../web
           npm ci
-          npm run android -- --ci --debug
+          npm exec -- tauri android build --ci --apk --debug --target "$ANDROID_TARGET"
       - name: Verify APK signature and ABI
         run: |
           shopt -s nullglob
@@ -40,12 +51,13 @@ jobs:
           [[ ${#packages[@]} == 1 ]]
           tools="$ANDROID_HOME/build-tools/37.0.0"
           "$tools/apksigner" verify "${packages[0]}"
-          "$tools/aapt" dump badging "${packages[0]}" | grep -Fx "native-code: 'arm64-v8a'"
-          cp "${packages[0]}" "$RUNNER_TEMP/WeNote-android-arm64-debug.apk"
+          abis=$(unzip -Z1 "${packages[0]}" | awk -F/ '$1 == "lib" && $3 ~ /\.so$/ { print $2 }' | sort -u)
+          [[ "$abis" == "$ANDROID_ABI" ]]
+          cp "${packages[0]}" "$RUNNER_TEMP/WeNote-android-$ANDROID_ABI-debug.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: WeNote-android-arm64-debug
-          path: ${{ runner.temp }}/WeNote-android-arm64-debug.apk
+          name: WeNote-android-${{ matrix.abi }}-debug
+          path: ${{ runner.temp }}/WeNote-android-${{ matrix.abi }}-debug.apk
           if-no-files-found: error
 
   ios:
