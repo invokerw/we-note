@@ -8,7 +8,7 @@
 | 类型 | `bugfix` |
 | 登记日期 | `2026-11-30` |
 | 影响端 | `android` / `iOS` |
-| 状态 | `CHANGES_REQUESTED` |
+| 状态 | `DELIVERED` |
 | 验收方式 | 任务分支验收 |
 | 基线分支 | `main` |
 | 基线提交 | `95d0d1cefa67a35680490f3780b12b86b68aff50` |
@@ -45,7 +45,7 @@ Android 多库账号登录后打开一个库，进入笔记列表右上角的「
 
 自审核对了切库重试时的自动同步、后台绑定的下次同步目标和账号退出。选择页等待用户操作期间暂停前台定时同步。原生持久化和系统调度在浏览器回归中使用模拟接口。
 
-## 客户端交付与用户验收
+## 第一轮客户端交付记录
 
 - 前端产物在本 worktree 的 `apps/client/dist/`。独立的本机验收预览在 `dist/acceptance/mobile-notebook-switcher/`，使用模拟原生响应与示例数据。
 - 打开 `http://127.0.0.1:18543/`，点右上角文件夹图标，再在目录顶部从「工作笔记」切到「读书笔记」。Playwright 已核验列表从「周会记录.md」变为「读书摘录.md」。
@@ -57,3 +57,21 @@ Android 多库账号登录后打开一个库，进入笔记列表右上角的「
 ## 第二轮验收要求
 
 用户反馈「修复，还有，测试安卓不能使用网页，使用打包流程打出apk然后使用adb进行测试」。工作区手机目录使用 Ant Design Select，保留当前笔记库、单库展示及未保存编辑确认。在任务代码上运行 Android 打包工作流，用 adb 将得到的 APK 安装并启动，在安装包中验证多库切换、笔记内容和重启恢复，交付 APK 及实测记录。
+
+## 第二轮交付与 Android APK 实测
+
+2026-11-30 在任务分支交付受测提交 `17c0654`。手机目录切库控件使用 Ant Design `Select`。移入 Android 安装包回归用例的场景覆盖登录后账号新增笔记库、切换、列表隔离和冷启动。共用组件的 iOS 入口测试在旧构建上因找不到组合框而失败，修改后 `npm run build:desktop --prefix apps/web`、`node apps/web/tests/ios-entry.mjs` 和 `node apps/web/tests/desktop-storage.mjs` 均退出 0。自审复查了弹层挂载位置、单库显示和移动端点击区域。
+
+仓库 Android 测试包工作流成功构建 `arm64-v8a` 和 `x86_64` 两个 debug APK，并通过签名与 ABI 检查。设备实测使用本地 `dist/acceptance/android-switch/WeNote-android-arm64-v8a-debug.apk`。下载文件与设备中 `com.wenote.desktop` 的 `base.apk` SHA-256 均为 `a20bc3bc0dd2e7dd4439bb12defb2133c845cf26305036e270e9a506923b880e`。[CI 构建记录](https://github.com/invokerw/we-note/actions/runs/46388429756)
+
+在专用 MuMu 模拟器（Android 12，ARM64）用旧 APK 复现了目录仅有「本地笔记库」。新旧 CI 调试签名不同，卸载该实例中的旧包后用 `adb install` 安装新包，使用 `adb shell input`、UI Automator 和 `adb exec-out screencap -p` 完成以下验收。
+
+| 操作 | APK 中的结果 |
+| --- | --- |
+| 登录测试账号并打开「工作笔记」，点击右上角「笔记库目录」和顶部库名 | 列表显示「周会记录.md」。展开菜单同时显示「工作笔记」和「读书笔记」。 |
+| 在菜单选择「读书笔记」 | 列表显示「读书摘录.md」，原库的「周会记录.md」消失。 |
+| 执行 `adb shell am force-stop com.wenote.desktop`，再执行 `adb shell am start -W -n com.wenote.desktop/.MainActivity` | 应用恢复「读书笔记」，仍只显示该库笔记。 |
+| 展开菜单，用 `adb reverse --remove` 断开测试服务，选择「工作笔记」 | 界面显示「重试同步」。 |
+| 用 `adb reverse` 恢复测试服务，点击「重试同步」 | 列表恢复「周会记录.md」，「读书摘录.md」消失。 |
+
+本地截图与设备日志保存在 `dist/acceptance/android-switch/`，可查看 `old-directory.png`、`notebook-options.png`、`reading-after-restart.png`、`retry-screen.png`、`work-after-retry.png` 和 `adb-verification.log`。验收期间保留已登录的模拟器与当前任务服务。本机服务地址、进程、测试账号及停止命令保存在同一目录的 `environment.txt`。
