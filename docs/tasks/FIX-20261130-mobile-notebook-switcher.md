@@ -8,7 +8,7 @@
 | 类型 | `bugfix` |
 | 登记日期 | `2026-11-30` |
 | 影响端 | `android` / `iOS` |
-| 状态 | `DELIVERED` |
+| 状态 | `CHANGES_REQUESTED` |
 | 验收方式 | 任务分支验收 |
 | 基线分支 | `main` |
 | 基线提交 | `95d0d1cefa67a35680490f3780b12b86b68aff50` |
@@ -75,3 +75,9 @@ Android 多库账号登录后打开一个库，进入笔记列表右上角的「
 | 用 `adb reverse` 恢复测试服务，点击「重试同步」 | 列表恢复「周会记录.md」，「读书摘录.md」消失。 |
 
 本地截图与设备日志保存在 `dist/acceptance/android-switch/`，可查看 `old-directory.png`、`notebook-options.png`、`reading-after-restart.png`、`retry-screen.png`、`work-after-retry.png` 和 `adb-verification.log`。验收期间保留已登录的模拟器与当前任务服务。本机服务地址、进程、测试账号及停止命令保存在同一目录的 `environment.txt`。
+
+## 第三轮验收要求
+
+用户截图中，手机笔记列表左上角多出一个侧栏图标，压住个人设置按钮。设备界面树显示它是「展开笔记助手」。按原有设计，列表、目录和笔记的标题行右侧应给助手留出独立触摸区域。展开后助手占据手机工作区，右上角可收起并回到原页。使用复现问题的 Android WebView 和打包流程生成的 APK 通过 adb 验收。
+
+对 `17c0654` 的 APK 执行 `python3 apps/web/tests/android-assistant-header.py`，退出 1。900 像素宽的屏幕上，助手按钮横向范围为 0–39，目录按钮为 796–890。Android 12 自带的 WebView 95 忽略工作区样式中的 `:has()`，按钮的定位变量随之失效。改用工作区上的助手状态属性选择布局，手机和桌面共用同一份开合状态。`npm run build:desktop --prefix apps/web` 与 `node --check apps/web/tests/android.mjs` 均退出 0。

@@ -130,6 +130,7 @@ try {
   await page.getByLabel("密码").fill(password);
   await button("登录").click();
   await button("打开笔记库目录").waitFor();
+  execFileSync("python3", [fileURLToPath(new URL("./android-assistant-header.py", import.meta.url))], { stdio: "inherit" });
   const second = await (await api("/api/v1/vaults", "POST", { name: "读书笔记" })).json();
   await api(`/api/v1/vaults/${second.id}/files`, "POST", {
     path: "读书摘录.md", content: Buffer.from("第二个笔记库").toString("base64"),
