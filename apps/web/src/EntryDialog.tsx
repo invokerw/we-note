@@ -8,6 +8,7 @@ import {
   containsEntry,
   entryName,
   formats,
+  marker,
   isFolder,
   newContent,
   parentFolder,
@@ -47,13 +48,14 @@ export function EntryDialog({
   const { label, source, expected } = command,
     folder = isFolder(source),
     container = folder ? source : parentFolder(source),
-    format = Object.hasOwn(formats, label) ? (label as Format) : null;
+    format = Object.hasOwn(formats, label) ? (label as Format) : null,
+    folderFormat = format === "新建文件夹";
   const destination = label === "移动到" || label === "复制",
     upload = uploads.includes(label),
     pdf = label === "导出为PDF";
   const [name, setName] = useState(
       format
-        ? (createAtPath ? container : "") + formats[format]
+        ? (createAtPath && !folderFormat ? container : "") + formats[format]
         : label === "复制"
           ? copyName(source)
           : entryName(source),
@@ -161,20 +163,22 @@ export function EntryDialog({
         onChange("", container);
       } else if (format) {
         const value = name.trim();
-        const parts = createAtPath ? value.split("/") : [value];
+        const parts = createAtPath && !folderFormat ? value.split("/") : [value];
         parts.forEach(checkName);
-        let path = createAtPath ? value : container + value;
+        const target = folderFormat || !createAtPath ? container + value : value,
+          folderPath = target + "/";
+        let path = folderFormat ? folderPath + marker : target;
         const ext = formats[format].slice(formats[format].indexOf("."));
-        if (ext && !path.toLowerCase().endsWith(ext)) path += ext;
-        checkFree(path);
+        if (!folderFormat && ext && !path.toLowerCase().endsWith(ext)) path += ext;
+        checkFree(folderFormat ? folderPath : path);
         const bytes = await newContent(path);
-        if (createAtPath) {
-          await createAtPath(path, bytes);
-        } else {
+        if (folderFormat || !createAtPath) {
           await io.write(path, bytes);
           await io.refresh();
           onChange("", container);
-          await io.openCreated(path);
+          if (!folderFormat) await io.openCreated(path);
+        } else {
+          await createAtPath(path, bytes);
         }
       } else {
         const op =
@@ -223,7 +227,7 @@ export function EntryDialog({
         }}
       >
         <h2 id="entry-dialog-title">
-          {format ? "新建" + format : label}
+          {format ? (folderFormat ? format : "新建" + format) : label}
         </h2>
         <p className="entry-location">
           {format || upload
@@ -260,7 +264,7 @@ export function EntryDialog({
         )}
         {(format || destination || label === "重命名") && (
           <label>
-            {format && createAtPath ? "新笔记路径" : "名称"}
+            {format && createAtPath && !folderFormat ? "新笔记路径" : "名称"}
             <Input
               autoFocus
               required

@@ -191,6 +191,7 @@ try {
   await button("思维导图").waitFor();
   await button("上传文件").waitFor();
   await button("上传文件夹").waitFor();
+  await button("新建文件夹").waitFor();
   systemBack();
   await tap(button("资料 6 篇笔记"));
   await tap(button("上一级目录"));
@@ -198,6 +199,7 @@ try {
   await tap(button("原稿.md 的操作"));
   await tap(item("新建"));
   await item("Markdown").waitFor();
+  await item("新建文件夹").waitFor();
   systemBack();
   await item("复制").waitFor();
   systemBack();

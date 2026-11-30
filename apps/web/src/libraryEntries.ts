@@ -3,6 +3,7 @@ import type { MarkdownIO } from "./markdown/Markdown";
 import { type ExportFile } from "./plugins/archive";
 
 export const marker = ".wenote-folder.json";
+const markerBytes = new TextEncoder().encode('{"wenote":"directory","version":1}');
 // Match both name and content so existing user-authored JSON remains visible.
 export function entryPath(path: string, hash?: string) {
   return path.endsWith("/" + marker) &&
@@ -44,9 +45,11 @@ export type EntryIO = {
 export const formats = {
   Markdown: "未命名.md",
   思维导图: "未命名.mind.json",
+  新建文件夹: "新建文件夹",
 } as const;
 export type Format = keyof typeof formats;
 export async function newContent(path: string) {
+  if (path.endsWith("/" + marker)) return markerBytes;
   if (isMindMap(path)) {
     const { default: MindElixir } = await import("mind-elixir");
     return new TextEncoder().encode(JSON.stringify(MindElixir.new(entryName(path).slice(0, -mindSuffix.length) || "中心主题")));

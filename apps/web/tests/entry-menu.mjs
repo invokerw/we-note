@@ -108,6 +108,28 @@ try {
   assert.equal(await page.getByLabel("笔记源码").innerText(), "待保存草稿");
   await context("参考/内部/", "nav");
   await item("新建").click();
+  assert.deepEqual(
+    await page
+      .getByRole("menu", { name: "新建", exact: true })
+      .getByRole("menuitem")
+      .allTextContents(),
+    ["Markdown", "思维导图", "上传文件", "上传文件夹", "新建文件夹"],
+  );
+  await item("新建文件夹").click();
+  await dialog.getByLabel("名称").fill("嵌套目录");
+  await done("创建");
+  await button("嵌套目录").waitFor();
+  const folderFiles = (await api(base + "/files")).files;
+  assert(folderFiles.some(f => f.path === "参考/内部/嵌套目录/.wenote-folder.json"));
+  await context("参考/内部/", "nav");
+  await item("新建").click();
+  await item("新建文件夹").click();
+  await dialog.getByLabel("名称").fill("嵌套目录");
+  await dialog.getByRole("button", { name: "创建", exact: true }).click();
+  await dialog.getByText("目标位置已存在同名项目", { exact: true }).waitFor();
+  await done("取消");
+  await context("参考/内部/", "nav");
+  await item("新建").click();
   await item("Markdown").click();
   await dialog.getByLabel("名称").fill("嵌套");
   await done("创建");
@@ -128,7 +150,7 @@ try {
       .getByRole("menu", { name: "新建", exact: true })
       .getByRole("menuitem")
       .allTextContents(),
-    ["Markdown", "思维导图", "上传文件", "上传文件夹"],
+    ["Markdown", "思维导图", "上传文件", "上传文件夹", "新建文件夹"],
   );
   await item("上传文件").click();
   await dialog

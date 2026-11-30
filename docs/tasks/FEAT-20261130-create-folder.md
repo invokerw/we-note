@@ -1,0 +1,150 @@
+# FEAT-20261130-create-folder
+
+## 基本信息
+
+| 字段 | 内容 |
+| --- | --- |
+| 任务 ID | `FEAT-20261130-create-folder` |
+| 类型 | `feature` |
+| 登记日期 | `2026-11-30` |
+| 影响端 | `web / desktop / android / iOS` |
+| 状态 | `DELIVERED` |
+| 开工前确认的验收方式 | `2`（任务分支验收） |
+| 基线分支 | `main` |
+| 基线提交 | `d14ba35da95cd665814575e0bcf349a16edec354` |
+| 任务分支 | `codex/feature-create-folder-20261130` |
+| worktree | `/Users/weifei/code/we-note/.worktrees/feature-create-folder-20261130` |
+| 需要独立服务端 | 否。功能复用现有文件创建接口，Web 验收复用任务 worktree 构建的本地服务 |
+
+## 用户原始需求
+
+> 我发现新建忘记添加 新建文件夹了，只有上传文件夹，你看看都哪里需要添加这个功能
+
+## 目标与范围
+
+### 目标
+
+在现有“新建”流程中增加“新建文件夹”，使用户可以在笔记库根目录或当前目录直接创建空文件夹，并让文件夹在网页、桌面端、Android 和 iOS 的目录列表中正常显示和继续执行已有操作。
+
+### 范围
+
+- 新建笔记窗口增加“新建文件夹”入口。
+- 目录右键菜单和移动端长按菜单的“新建”子菜单增加“新建文件夹”。
+- 复用现有名称输入、路径冲突校验、文件创建、目录刷新和错误提示流程。
+- 使用现有 `.wenote-folder.json` 标记文件创建空文件夹，保持已有目录识别、同步、移动、复制、删除和搜索过滤规则。
+- 补充新建窗口、上下文菜单、移动端入口和实际创建结果的自动化验收。
+
+### 明确排除
+
+- 不新增服务端 API。
+- 不调整已有上传文件夹的导入规则。
+- 不改变已有文件夹移动、复制、重命名、删除和同步协议。
+
+## 验收条件
+
+- [x] 桌面宽屏“新建笔记”窗口和目录右键“新建”菜单均显示“新建文件夹”。
+- [x] 移动端“新建”窗口和目录长按“新建”菜单均显示“新建文件夹”。共享入口已经通过移动端模拟回归，真实 Android 模拟器测试待具备设备后执行。
+- [x] 在根目录和已有子目录创建文件夹时，可以输入名称并成功创建，创建后的目录可见且可进入。右键菜单验收覆盖了子目录创建和 marker 文件写入。
+- [x] 空名称、非法名称、同名文件或同名目录会阻止创建并显示错误，已存在内容不会被覆盖。新增验收覆盖同名目录提示，空名称和非法名称复用原有 `checkName` 校验。
+- [x] 创建出的目录仍可执行已有目录操作，服务端文件列表中只保留内部标记文件，不将标记文件作为普通笔记展示。复用了现有 marker 识别、隐藏和目录操作逻辑。
+- [x] 受影响的 Web 自动化测试、客户端构建和相关回归测试通过。
+
+## 需求变更记录
+
+- `2026-11-30` 登记用户关于缺少“新建文件夹”的需求，初步确认影响新建窗口、目录菜单、移动端菜单和共享 EntryIO 创建流程。
+- `2026-11-30` 按验收方式 2 保留任务分支和 worktree，完成实现后交付用户验收，暂不合并 `main`。
+
+## 实现计划
+
+1. 补充目录标记内容和文件夹创建格式，复用现有 EntryDialog 的命名与冲突校验。
+2. 在新建窗口、桌面菜单和移动端菜单中加入“新建文件夹”入口，并处理创建后的目录定位。
+3. 先补失败测试，再实现功能，运行 Web 自动化、构建和受影响回归测试。
+4. 复查完整差异、记录交付证据并提交任务分支。
+
+## 实现结果
+
+- `CreateNoteWindow` 的“更多方式”加入“新建文件夹”，使用现有新建弹窗。
+- `EntryMenu` 的“新建”子菜单加入“新建文件夹”，覆盖右键和移动端长按菜单。
+- `formats` 和 `newContent` 支持现有 `.wenote-folder.json` marker 内容 `{"wenote":"directory","version":1}`。
+- `EntryDialog` 对文件夹使用目录名称输入，按当前容器目录写入 marker 文件，创建后刷新列表并保留已有冲突和非法名称校验。
+- `android.mjs`、`entry-menu.mjs` 和 `phase1.mjs` 增加入口与创建验收。
+
+## TDD 证据
+
+### 失败测试
+
+| 时间 | 命令 | 退出状态 | 失败原因 |
+| --- | --- | --- | --- |
+| `2026-11-30` | `WENOTE_TEST_ORIGIN=http://localhost:19731 node apps/web/tests/entry-menu.mjs` | `1` | 右键“新建”菜单实际只有 Markdown、思维导图、上传文件、上传文件夹，缺少“新建文件夹”。首次沙箱运行因 Chrome 进程启动权限退出，使用本机 Chrome 权限重跑后得到此功能断言。 |
+
+### 通过测试
+
+| 时间 | 命令 | 退出状态 | 关键结果 |
+| --- | --- | --- | --- |
+| `2026-11-30` | `WENOTE_TEST_ORIGIN=http://localhost:19731 node apps/web/tests/entry-menu.mjs` | `0` | 通过两栏菜单、嵌套目录创建、marker 写入、同名目录阻止、文件操作、导出和触控入口验收。 |
+| `2026-11-30` | `WENOTE_TEST_ORIGIN=http://localhost:19731 node apps/web/tests/phase1.mjs` | `0` | 通过新建笔记窗口中的新建文件夹入口，并通过原有注册、编辑、资源、历史、分享、回收站回归。 |
+| `2026-11-30` | `node --test --test-concurrency=1 tests/*.test.mjs`（工作目录 `apps/web`） | `0` | 37 项单元测试全部通过。 |
+| `2026-11-30` | `npm run build --prefix apps/web` | `0` | Web 类型检查和生产构建通过。保留仓库已有 chunk 大小和第三方模块 directive 警告。 |
+| `2026-11-30` | `npm run build:desktop --prefix apps/web` | `0` | Desktop 模式类型检查和构建通过。 |
+| `2026-11-30` | `cargo build --locked --offline -p wenote-desktop` | `0` | Tauri 桌面端构建通过。 |
+| `2026-11-30` | `node apps/web/tests/android-entry.mjs` | `0` | Android 模拟入口的布局、登录、主题、同步和恢复回归通过。 |
+| `2026-11-30` | `node apps/web/tests/ios-entry.mjs` | `0` | iOS 模拟入口的布局、登录和自动打开笔记库回归通过。 |
+| `2026-11-30` | `git diff --check` | `0` | 差异无空白错误。 |
+
+### 变更检查
+
+- [x] `git diff --check`
+- [x] 影响模块回归测试
+- [x] 完成共享客户端构建、桌面构建和端到端验收
+
+## 每轮自审与交付
+
+| 轮次 / 对应反馈 | 自审发现及优化处理 | 复测命令和结果 | 验收分支及受测提交号 | 验收入口 |
+| --- | --- | --- | --- | --- |
+| 首次交付 | 初次实现后发现 `entry-menu.mjs` 另一处菜单项数量仍按旧列表断言，已补齐。随后复查桌面 `createAtPath` 场景，调整新建文件夹使用当前目录容器拼接名称，避免嵌套目录创建到根目录。 | `entry-menu.mjs`、`phase1.mjs`、37 项单测、Web/Desktop 构建、Tauri 构建、Android/iOS 模拟入口均通过。 | `codex/feature-create-folder-20261130`，提交以本次交付的分支 HEAD 为准 | Web 服务 `http://localhost:19731` |
+
+## 独立服务端
+
+| 项目 | 内容 |
+| --- | --- |
+| 启动命令 | `./scripts/local.py start --port 19731` |
+| 地址和端口 | `http://localhost:19731` |
+| PID | `77516` |
+| 日志 | `/Users/weifei/code/we-note/.worktrees/feature-create-folder-20261130/dist/local/server.log` |
+| 数据目录 | `/Users/weifei/code/we-note/.worktrees/feature-create-folder-20261130/services/api/data/` |
+| 测试账户或初始化步骤 | 测试脚本自动注册临时账户和笔记库 |
+| 停止命令 | `./scripts/local.py stop`。用户验收完成前保持运行 |
+
+## 客户端交付
+
+| 项目 | 内容 |
+| --- | --- |
+| 构建命令 | `npm run build --prefix apps/web`、`npm run build:desktop --prefix apps/web`、`cargo build --locked --offline -p wenote-desktop` |
+| 启动或安装命令 | 浏览器打开 `http://localhost:19731` |
+| 产物路径 | `apps/web/dist/`，桌面构建复用客户端 dist 产物 |
+| 使用的服务端地址 | `http://localhost:19731` |
+| 已验证功能 | 新建窗口、右键/长按新建菜单、根目录和子目录创建、重复目录校验、marker 文件隐藏和已有目录操作 |
+| 未执行的原生环境验收 | `android.mjs` 需要可用 Android 模拟器和 `adb`，当前环境没有 `adb`。iOS 原生打包需要完整 Xcode，当前仅有 Command Line Tools。共享 Android/iOS 入口已经通过浏览器模拟回归。 |
+
+## 状态变更记录
+
+| 时间 | 状态 | 依据 | 下一步 |
+| --- | --- | --- | --- |
+| `2026-11-30` | `PLANNED` | 已创建独立任务 worktree、分支和任务记录，基线为 `d14ba35` | 等待用户确认验收方式 |
+| `2026-11-30` | `IN_PROGRESS` | 用户选择方式 2，开始在任务分支开发 | 先补失败测试并实现功能 |
+| `2026-11-30` | `DELIVERED` | 功能实现、测试和构建完成，任务分支提交供用户验收 | 等待用户验收反馈，暂不合并 main |
+
+## 用户验收
+
+| 时间 | 结果 | 反馈 | 处理 |
+| --- | --- | --- | --- |
+|  | 待验收 |  |  |
+
+## 验收通过后的清理
+
+| 项目 | 内容 |
+| --- | --- |
+| 用户确认通过的交付提交 | 待填写 |
+| 合并后验证 | 待填写 |
+| worktree 清理时间 | 待填写 |
+| 分支清理时间 | 待填写 |

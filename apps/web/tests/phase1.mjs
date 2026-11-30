@@ -53,6 +53,12 @@ try {
   assert(await upload.getByLabel("选择文件夹").evaluate(el => el.webkitdirectory));
   await button(upload, "取消").click();
   await button(a, "新建笔记").click();
+  await button(picker, "新建文件夹").click();
+  const folder = a.getByRole("dialog", {name: "新建文件夹"});
+  await folder.getByLabel("名称").fill("验收目录");
+  await button(folder, "创建").click();
+  await button(a, "验收目录").waitFor();
+  await button(a, "新建笔记").click();
   await button(picker, "Markdown").click();
   const markdown = a.getByRole("dialog", { name: "新建Markdown" });
   await markdown.getByLabel("新笔记路径").fill("daily/验收.md");

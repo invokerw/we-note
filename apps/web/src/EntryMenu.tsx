@@ -29,6 +29,7 @@ const creationItems = [
   "思维导图",
   "上传文件",
   "上传文件夹",
+  "新建文件夹",
 ] as const;
 function MenuPanel({
   label,
