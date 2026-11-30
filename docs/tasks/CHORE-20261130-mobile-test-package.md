@@ -4,7 +4,7 @@
 | --- | --- |
 | 任务 ID | `CHORE-20261130-mobile-test-package` |
 | 类型、影响端 | `chore`，Android 与 iOS |
-| 状态 | `DELIVERED` |
+| 状态 | `MERGED` |
 | 基线 | `main`，`d14ba35da95cd665814575e0bcf349a16edec354` |
 | 分支 | `codex/chore-mobile-test-package-20261130` |
 | worktree | `$CODEX_HOME/worktrees/mobile-test-package/we-note` |
@@ -57,3 +57,9 @@
 另一个桌面/Web 工作流 `46371033447` 的 macOS 浏览器端到端步骤失败。两个移动工作流均成功。本轮模拟器验证至登录页。
 
 2026-11-30 转为 `DELIVERED`，保留本地任务分支、模拟器和安装包供用户验收。
+
+## 验收与合并
+
+2026-11-30 用户确认“验收完毕”。本地 `main` 从 `d14ba35` 快进至已验收提交 `97dcfb6`，`git merge-base --is-ancestor` 核验通过。
+
+验收用 Android APK 和 iOS 模拟器包已保存在主工作区的 `dist/mobile-test/android/` 和 `dist/mobile-test/ios/`，逐目录比对通过。iPhone 模拟器已关闭，MuMu 实例已停止。本地任务分支已删除。任务 worktree 已切换至已验收提交的 detached HEAD，Codex 将它作为当前聊天的主工作区，归档操作返回 `The task's primary checkout cannot be removed.`。
