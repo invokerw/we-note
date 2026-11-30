@@ -1,5 +1,8 @@
 import "./auth-style.js";
 
+import { initServerPicker } from "./server-picker.js";
+
+initServerPicker();
 const invoke = window.__TAURI__.core.invoke;
 const optional = (command) => invoke(command).catch(() => false);
 Promise.all([

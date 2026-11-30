@@ -34,7 +34,7 @@ export async function checkLoginLayout(page) {
       if (doc.scrollHeight > innerHeight + 1 || doc.scrollWidth > innerWidth + 1) {
         problems.push(`document ${doc.scrollWidth} × ${doc.scrollHeight}, viewport ${innerWidth} × ${innerHeight}`);
       }
-      const submit = document.querySelector("#login button").getBoundingClientRect();
+      const submit = document.querySelector("#login .primary").getBoundingClientRect();
       if (submit.bottom > innerHeight + 1) problems.push("login button below the viewport");
       const boxes = Array.from(document.querySelectorAll("[data-auth-style]"), el => {
         const { x, y, width, height } = el.getBoundingClientRect();

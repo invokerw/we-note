@@ -123,7 +123,9 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   adb("shell", "input", "keyevent", "KEYCODE_BACK");
   await page.waitForFunction(height => visualViewport.height >= height - 4, loginHeight);
+  await page.getByRole("button", { name: "切换服务器", exact: true }).click();
   await page.getByLabel("服务地址").fill(origin);
+  await page.getByRole("button", { name: "添加并使用", exact: true }).click();
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码").fill(password);
   await button("登录").click();
@@ -514,7 +516,9 @@ try {
   assert.equal(await button("打开笔记").isVisible(), false);
   assert.equal(await button(conflict.path).isVisible(), false);
   adb("reverse", port, port);
+  await page.getByRole("button", { name: "切换服务器", exact: true }).click();
   await page.getByLabel("服务地址").fill(origin);
+  await page.getByRole("button", { name: "添加并使用", exact: true }).click();
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码").fill(password);
   await button("登录").click();

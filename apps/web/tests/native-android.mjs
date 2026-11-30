@@ -57,7 +57,9 @@ export async function verifyAndroid(origin, email, password) {
       } finally { await cdp.detach(); }
       await page.getByRole("menuitem", { name: label, exact: true }).click();
     }
+    await page.getByRole("button", { name: "切换服务器", exact: true }).click();
     await page.getByLabel("服务地址").fill(origin);
+    await page.getByRole("button", { name: "添加并使用", exact: true }).click();
     await page.getByLabel("邮箱").fill(email);
     await page.getByLabel("密码").fill(password);
     await button("登录").click();

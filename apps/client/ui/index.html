@@ -47,14 +47,13 @@
         <p id="network" role="status" hidden>
           当前离线，可以继续编辑本地笔记。
         </p>
-        <form id="login">
+        <form id="login" inert>
+          <div class="server-row">
+            <input id="origin" type="hidden" value="https://note.home.ergou.vip:2333" />
+            <div id="server-summary" aria-live="polite"></div>
+            <button id="switch-server" type="button" aria-haspopup="dialog">切换服务器</button>
+          </div>
           <label
-            >服务地址<input
-              id="origin"
-              type="url"
-              value="http://localhost:8080"
-              required /></label
-          ><label
             >邮箱<input
               id="email"
               type="email"
@@ -68,6 +67,20 @@
               required /></label
           ><button class="primary">登录</button>
         </form>
+        <dialog id="server-dialog" aria-labelledby="server-title">
+          <header><h2 id="server-title">切换服务器</h2><button type="button" id="close-servers">关闭</button></header>
+          <label>已保存的服务器<select id="server-list"></select></label>
+          <div class="server-actions">
+            <button type="button" id="use-server">使用此服务器</button>
+            <button type="button" id="delete-server">删除</button>
+          </div>
+          <form id="add-server">
+            <h3>添加服务器</h3>
+            <label>服务地址<input id="server-url" type="url" placeholder="https://" autocapitalize="none" spellcheck="false" required /></label>
+            <label>名称（选填）<input id="server-name"/></label>
+            <button class="primary">添加并使用</button>
+          </form>
+        </dialog>
         <section id="storage-setup" hidden>
           <p id="storage-description"></p>
           <button type="button" class="primary" id="pick-storage" hidden>选择文件夹…</button>
