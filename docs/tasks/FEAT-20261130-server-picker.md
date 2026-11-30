@@ -4,7 +4,7 @@
 | --- | --- |
 | 任务 ID | `FEAT-20261130-server-picker` |
 | 类型与影响端 | `feature` · desktop / android / iOS |
-| 登记日期与状态 | 2026-11-30 · `ACCEPTED` |
+| 登记日期与状态 | 2026-11-30 · `MERGED` |
 | 验收方式 | 2 · 任务分支验收 |
 | 基线 | `main` · `ae4c6e9b0bd38e49a71e29867d8912de3e18e438` |
 | 分支 | `codex/feature-server-picker-20261130` |
@@ -76,3 +76,5 @@
 本轮受测提交 `52b8fc4`，继续在原任务分支验收。
 
 2026-11-30 用户确认验收完毕，受测提交 `52b8fc4`。集成本地 `main` 后，核对客户端、测试与该提交一致。macOS 验收包保存在主工作区 `dist/acceptance/FEAT-20261130-server-picker-52b8fc4/WeNote.app`，已逐文件比对。
+
+2026-11-30 已合入本地 `main`（`6d66c78`），已核验 `52b8fc4` 是其祖先。已删除任务 worktree 和本地任务分支。
