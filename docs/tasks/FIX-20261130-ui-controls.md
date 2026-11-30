@@ -97,3 +97,5 @@ node --test --test-concurrency=2 apps/web/tests/{desktop-storage,android-entry,i
 集成本地主线 `c0387ab` 时，Android 启动页与客户端工作区的切库代码发生冲突。工作区沿用共用 Ant Design 选择器、手机目录弹层以及主线的笔记库刷新逻辑。切库会等待用户确认是否放弃草稿。新增 Android 双向切库回归先在旧验收构建上因目录缺少组合框失败，集成后通过。桌面测试分别验证取消保留草稿和确认后切库。
 
 `npm run build --prefix apps/web`、`npm run build:desktop --prefix apps/web` 均成功。合入回归运行 22 个浏览器脚本，34 项全部通过，另单跑补充后的 `desktop-storage.mjs` 通过。合入测试日志与先前设备验收包一同保存在主工作区 `dist/ui-mobile/`。四个移动包按验收代码 `51c4088` 原样留存，均通过 `shasum -a 256 -c dist/ui-mobile/SHA256SUMS`。
+
+`MERGED`，2026-11-30。合入本地 `main` 的提交为 `197967b`。独立验收服务与模拟器已停止，任务 worktree 和本地任务分支已清理。先前交付的桌面可执行文件归档在主工作区 `dist/ui-after/wenote-desktop`。
