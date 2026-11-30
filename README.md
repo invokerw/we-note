@@ -36,7 +36,7 @@ WeNote 是一款可自托管的跨设备笔记应用。你可以在网页上写 
 
 从项目的 [GitHub Releases](https://github.com/invokerw/we-note/releases) 选择对应平台的安装包。Windows x64 使用 `.exe`，macOS 使用通用 `.dmg`，Linux x64 使用 `.deb`，Android ARM64 使用 `.apk`。文件名以 `-unsigned.apk` 结尾的包需要先签名才能安装。
 
-在客户端填写服务地址，用网页端的账号登录。跨设备使用时，填写各设备都能访问的 HTTPS 地址。
+桌面端和移动端首次打开时预选 `https://note.home.ergou.vip:2333/`，可直接使用该服务器的账号登录。使用自建或测试服务器时，在登录页点击「切换服务器」，填写服务地址并选择「添加并使用」。客户端会记住上次成功登录的地址。
 
 **Windows 和 macOS** 首次登录后点击「选择文件夹…」，为该账号选择笔记库存储位置。客户端会同步所有笔记库并打开编辑器，可在侧栏切换库。再次登录会复用原位置；换账号时会载入该账号自己的位置。没有笔记库的账号可以直接创建第一个库。
 
@@ -128,7 +128,7 @@ npm ci --prefix apps/client
 npm run android --prefix apps/client -- --debug
 ```
 
-APK 位于 `apps/client/src-tauri/gen/android/app/build/outputs/apk/`。调试本地服务时，可运行 `adb reverse tcp:8080 tcp:8080`，在模拟器中填写 `http://127.0.0.1:8080`。
+APK 位于 `apps/client/src-tauri/gen/android/app/build/outputs/apk/`。调试本地服务时，可运行 `adb reverse tcp:8080 tcp:8080`，在模拟器的「切换服务器」中添加 `http://127.0.0.1:8080`。
 
 **运行验收**
 

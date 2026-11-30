@@ -191,7 +191,7 @@
     margin-top: 0.5rem;
   }
   :is(.android-client, .ios-client) #login label { min-width: 0; margin: 0; gap: 0.2rem; }
-  :is(.android-client, .ios-client) #login label:first-child,
+  :is(.android-client, .ios-client) #login .server-row,
   :is(.android-client, .ios-client) #login .primary { grid-column: 1 / -1; margin: 0; }
 }
 @media (max-width: 539px) and (max-height: 540px) {
@@ -500,3 +500,29 @@ body:has(.auth.auth-style-night) {
   .auth-style-night .entry-form { border-left: 0; border-top: 1px solid var(--auth-line); }
   .auth-style-switcher { align-items: flex-start; flex-direction: column; gap: 0.55rem; margin-bottom: 1.5rem; }
 }
+
+.server-row, #server-dialog header, .server-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.server-row { padding-block: 0.4rem; }
+#server-summary { min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; }
+#server-summary small { display: block; color: var(--auth-muted); }
+.server-row button { flex-shrink: 0; color: var(--auth-button); }
+#server-dialog {
+  width: min(26rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.25rem;
+  border: 1px solid var(--auth-line);
+  border-radius: 16px;
+  color: var(--auth-ink);
+  background: var(--auth-form);
+  overflow: auto;
+}
+#server-dialog::backdrop { background: #101a2a80; }
+#server-dialog :is(h2, h3) { margin: 0; }
+#server-dialog select { width: 100%; color: var(--auth-ink); background: var(--auth-input); }
+#server-dialog label { margin-block: 0.75rem; }
+#server-dialog #add-server { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--auth-line); }

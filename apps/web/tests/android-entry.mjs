@@ -148,7 +148,7 @@ try {
   assert.equal(await page.evaluate(() => window.syncs.at(-1).vault), "two");
   // Previous APKs stored a native session only for background sync and omitted the background flag.
   await page.evaluate(() => sessionStorage.setItem("native-session", JSON.stringify({
-    origin:"http://localhost:8080", vault:"one", name:"工作笔记", token:"access",
+    origin:"http://localhost:8080/", vault:"one", name:"工作笔记", token:"access",
     refresh:"refresh", expires:Date.now()+3600000, generation:"legacy",
   })));
   await page.reload();
@@ -164,6 +164,16 @@ try {
   assert.equal(await page.getByLabel("Android 后台同步").isChecked(), false);
   await button("退出账户").click();
   await signedOut();
+  assert.equal(await page.evaluate(() => localStorage.getItem("origin")), "http://localhost:8080/",
+    "the existing notebook and assistant scopes keep their original server string");
+  await button("切换服务器").click();
+  assert.equal(await page.getByLabel("已保存的服务器").inputValue(), "http://localhost:8080",
+    "restoring an existing native session preserves its server after logout");
+  await button("使用此服务器").click();
+  await login("one");
+  await workspace.waitFor();
+  assert.equal(await page.evaluate(() => window.syncs.at(-1).origin), "http://localhost:8080/",
+    "logging in again must use the exact origin recorded in existing Android sync bindings");
   console.log("Android bundled entry passed phone layout, theme, retry, empty and multiple vaults, settings and restored session.");
 } finally {
   await browser.close();

@@ -1,3 +1,4 @@
+import { rememberServer } from "./server-picker.js";
 const byId = (id) => document.getElementById(id);
 const invoke = window.__TAURI__.core.invoke;
 let android = false,
@@ -6,6 +7,7 @@ const mobile = (action, payload = {}) =>
   invoke("mobile_control", { action, payload });
 let refreshToken = "",
   expires = 0;
+let sessionOrigin = "";
 let accountEmail = "", restoredBinding = "";
 let token = "",
   busy = false;
@@ -16,8 +18,7 @@ const entry = document.querySelector(".sync-entry");
 let opening = false;
 let readyVault = "";
 const preferredVaultKey = () =>
-  "android-vault:" + JSON.stringify([byId("origin").value.trim(), accountEmail]);
-byId("origin").value = localStorage.getItem("origin") || byId("origin").value;
+  "android-vault:" + JSON.stringify([sessionOrigin, accountEmail]);
 function restoreFolder() {
   byId("root").value = android ? "" : localStorage.getItem("folder:" + byId("vault").value) || "";
 }
@@ -27,7 +28,7 @@ byId("vault").onchange = () => {
 };
 const reportKey = () =>
   "sync-report:" +
-  JSON.stringify([byId("origin").value.trim(), byId("vault").value]);
+  JSON.stringify([sessionOrigin, byId("vault").value]);
 const lastReport = () => localStorage.getItem(reportKey()) || "尚无同步记录";
 function toggleSettings(on, preparing = false) {
   opening = preparing;
@@ -57,7 +58,7 @@ async function initialize() {
     const recent = await invoke("recent_notebook");
     if (recent) {
       localStorage.setItem("last-notebook", recent.vault);
-      if (!localStorage.getItem("origin")) byId("origin").value = recent.origin;
+      if (!localStorage.getItem("origin")) rememberServer(recent.origin);
     }
     byId("open-editor").hidden = !localStorage.getItem("last-notebook");
     return;
@@ -71,8 +72,8 @@ async function initialize() {
   toggleSettings(false);
   const session = await mobile("restore");
   if (!session?.token) return;
-  byId("origin").value = session.origin;
-  localStorage.setItem("origin", session.origin);
+  sessionOrigin = session.origin;
+  rememberServer(sessionOrigin);
   token = session.token;
   accountEmail = session.account || "";
   restoredBinding = session.generation || "";
@@ -86,7 +87,8 @@ async function initialize() {
     openEditor();
   } else await enterLibrary();
 }
-const initialized = initialize().catch((e) => status(String(e)));
+const initialized = initialize().catch((e) => status(String(e)))
+  .finally(() => { byId("login").inert = false; });
 function network() {
   byId("network").hidden = navigator.onLine;
   if (navigator.onLine && byId("auto").checked) sync();
@@ -99,8 +101,9 @@ byId("login").onsubmit = async (event) => {
   await initialized;
   if (busy || token) return;
   busy = true;
+  byId("login").inert = true;
   try {
-    const origin = byId("origin").value.trim();
+    const origin = byId("origin").value;
     const email = byId("email").value.trim();
     const session = await invoke("login", {
       origin,
@@ -119,8 +122,8 @@ byId("login").onsubmit = async (event) => {
     }
     token = session.token;
     accountEmail = email.toLowerCase();
-    byId("origin").value = origin;
-    localStorage.setItem("origin", origin);
+    sessionOrigin = origin;
+    rememberServer(origin);
     byId("password").value = "";
     byId("vault").replaceChildren(
       ...session.vaults.map((v) => new Option(v.name, v.id)),
@@ -130,13 +133,14 @@ byId("login").onsubmit = async (event) => {
     status(String(error));
     return;
   } finally {
+    byId("login").inert = false;
     busy = false;
   }
   await enterLibrary();
 };
 function saveVaults(selection = {}) {
   return mobile("updateVaults", {
-    origin: byId("origin").value.trim(),
+    origin: sessionOrigin,
     vaults: Array.from(byId("vault").options, option => ({id: option.value, name: option.text})),
     ...selection,
   });
@@ -157,7 +161,7 @@ async function enterLibrary() {
         logout: () => byId("logout").click(),
         create: async (name) => {
           const book = await invoke("account_vaults", {
-            origin: byId("origin").value.trim(),
+            origin: sessionOrigin,
             token: await access(),
             create: name,
           });
@@ -211,7 +215,7 @@ async function sync() {
   status("正在同步…");
   try {
     const result = await invoke("sync", {
-      origin: byId("origin").value.trim(),
+      origin: sessionOrigin,
       token: await access(),
       vault,
       root,
@@ -267,10 +271,11 @@ byId("logout").onclick = async () => {
       busy = false;
     }
   }
-  void invoke("logout", { origin: byId("origin").value.trim(), token }).catch(
+  void invoke("logout", { origin: sessionOrigin, token }).catch(
     () => {},
   );
   token = "";
+  sessionOrigin = "";
   refreshToken = "";
   readyVault = "";
   restoredBinding = "";
@@ -293,7 +298,7 @@ async function access() {
   if (!renewal) {
     const original = refreshToken;
     renewal = invoke("refresh", {
-      origin: byId("origin").value.trim(),
+      origin: sessionOrigin,
       token: original,
     })
       .then((s) => {
@@ -356,7 +361,7 @@ byId("background").onchange = async () => {
     if (enable) {
       await mobile("enable", {
         vault: byId("vault").value,
-        origin: byId("origin").value.trim(),
+        origin: sessionOrigin,
       });
     } else {
       await mobile("disable");
@@ -370,7 +375,7 @@ byId("background").onchange = async () => {
 };
 byId("devices").onclick = async () => {
   async function show(remove) {
-    const origin = byId("origin").value.trim();
+    const origin = sessionOrigin;
     const { devices } = await invoke("devices", {
       origin,
       token: await access(),
