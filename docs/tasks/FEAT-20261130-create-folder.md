@@ -51,8 +51,10 @@
 - [x] 创建出的目录仍可执行已有目录操作，服务端文件列表中只保留内部标记文件，不将标记文件作为普通笔记展示。复用了现有 marker 识别、隐藏和目录操作逻辑。
 - [x] 受影响的 Web 自动化测试、客户端构建和相关回归测试通过。
 - [x] 合入最新 `main` 后，按仓库现有 Android、iOS 测试入口重新完成可运行范围内的验收。Android 和 iOS bundled entry 已通过，原生设备包因当前机器缺少 `adb` 和完整 Xcode 未执行。
-- [ ] Android 测试包 CI 成功产出与 MuMu ABI 匹配的 debug APK，安装到 MuMu 后完成原生启动、登录和新建文件夹验收。
+- [x] Android 测试包 CI 成功产出与 MuMu ABI 匹配的 debug APK，安装到 MuMu 后完成原生启动、登录和新建文件夹验收。
 - [ ] iOS 模拟器测试包 CI 成功产出 ARM64 `.app`，安装到 Xcode iPhone 模拟器后完成原生启动、登录和新建文件夹验收。
+
+- [ ] iOS 首次登录应能绑定独立于应用数据的笔记目录，并进入笔记库完成创建。
 
 ## 需求变更记录
 
@@ -119,6 +121,10 @@
 | `2026-12-01` | `node --check apps/web/tests/android.mjs && node --check apps/web/tests/native-android.mjs && node --check apps/web/tests/ios-entry.mjs` | `0` | 合并后的 Android、原生 Android 和 iOS 测试脚本语法通过。 |
 | `2026-12-01` | `cargo build --locked --offline -p wenote-desktop` | `0` | 合并后的 Tauri 桌面端构建通过。 |
 | `2026-12-01` | `git diff --check` | `0` | 合并后的任务差异无空白错误。 |
+
+### 原生验收复现
+
+受测提交 `b4843f1`。MuMu 实例 5 在 Android 12 上登录任务服务，创建并进入了 `MuMuFolder`。Xcode XCTest 在 iPhone 18 Pro 上登录后，界面停在“请选择与应用数据独立的文件夹”。原生 `choose_storage` 返回了 `storage::bind` 明确拒绝的应用数据目录。
 
 ### 变更检查
 

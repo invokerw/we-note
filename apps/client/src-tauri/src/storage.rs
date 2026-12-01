@@ -48,7 +48,7 @@ pub async fn choose_storage(window: tauri::Window) -> Result<Option<PathBuf>, St
     {
         window
             .path()
-            .app_data_dir()
+            .document_dir()
             .map(Some)
             .map_err(|e| e.to_string())
     }

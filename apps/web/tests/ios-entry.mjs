@@ -17,6 +17,8 @@ const [entry, storage, desktopStorage, desktop, iosWorkflow, packageJson, iosCon
 
 assert.match(entry, /ios-client/, "the native iOS entry must expose its mobile class");
 assert.match(storage, /target_os\s*=\s*"ios"/, "iOS must use account storage");
+const iosPicker = storage.split('#[cfg(target_os = "ios")]')[1]?.split("#[cfg(")[0];
+assert.match(iosPicker, /\.document_dir\(\)/, "iOS must select Documents so storage::bind can keep notebooks separate from app data");
 assert.match(desktopStorage, /mobile/, "opened iOS notebooks must carry a mobile binding");
 assert.match(desktop, /binding\.mobile/, "the web workspace must honor the mobile binding");
 assert.match(iosWorkflow, /npm run ios/, "iOS CI must use the client iOS build script");
@@ -81,9 +83,9 @@ try {
             case "account_location":
               if (!args.path && !bound) throw Error("请选择位置");
               if (args.path) bound = true;
-              return "/var/mobile/Library/Application Support/WeNote";
+              return "/var/mobile/Documents";
             case "choose_storage":
-              return "/var/mobile/Library/Application Support/WeNote";
+              return "/var/mobile/Documents";
             case "account_vaults":
               return { vaults: books };
             case "sync":
