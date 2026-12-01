@@ -138,7 +138,7 @@ func (a *API) register(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "could not create email verification")
 			return
 		}
-		delivery := a.deliverEmail(r.Context(), "verification", user.Email, "验证你的 WeNote 邮箱", "请打开以下地址验证邮箱。\n\n"+a.repository.MailBase()+"/#verify="+verificationToken)
+		delivery := a.deliverEmail(r.Context(), "verification", user.Email, "验证你的 WeNote 邮箱", "请打开以下地址验证邮箱。\n\n", "/#verify="+verificationToken)
 		writeJSON(w, 201, map[string]any{"verification_required": true, "delivery_status": delivery})
 		return
 	}

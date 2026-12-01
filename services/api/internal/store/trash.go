@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"slices"
 	"strings"
 )
 
@@ -67,8 +66,14 @@ func (r *Repository) noteUsesAsset(ctx context.Context, q interface {
 		refs := r.assetReferences(data)
 		digest := strings.TrimPrefix(asset.Hash, "sha256:")
 		scopedFullURL := asset.URL[:strings.LastIndexByte(asset.URL, '/')+1] + digest
-		if slices.Contains(refs, asset.URL) || slices.Contains(refs, asset.LegacyURL) || slices.Contains(refs, scopedFullURL) || slices.Contains(refs, r.publicBase+"/assets/"+asset.CreatedAt.UTC().Format(assetDateLayout)+"/"+digest) {
-			return true, nil
+		canonicalPath, _ := r.assetPath(asset.URL)
+		fullPath, _ := r.assetPath(scopedFullURL)
+		datedPath := asset.CreatedAt.UTC().Format(assetDateLayout) + "/" + digest
+		for _, ref := range refs {
+			path, _ := r.assetPath(ref)
+			if path == canonicalPath || path == asset.ID || path == fullPath || path == datedPath {
+				return true, nil
+			}
 		}
 	}
 	return false, rows.Err()

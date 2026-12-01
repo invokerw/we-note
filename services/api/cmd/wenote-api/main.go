@@ -29,8 +29,8 @@ func main() {
 	s3Endpoint := flag.String("s3-endpoint", "", "S3 compatible endpoint")
 	s3Region := flag.String("s3-region", "us-east-1", "S3 region")
 	s3Prefix := flag.String("s3-prefix", "", "S3 object key prefix")
-	publicBase := flag.String("public-url", "https://localhost:8443", "public HTTPS origin for asset links")
-	mailBase := flag.String("mail-url", "", "origin for account emails (defaults to public-url)")
+	publicBase := flag.String("public-url", envOrDefault("WENOTE_PUBLIC_URL", "https://localhost:8443"), "deployment public origin for links")
+	flag.String("mail-url", "", "deprecated and ignored; account emails use the site public URL")
 	tlsCert := flag.String("tls-cert", "", "TLS certificate file")
 	tlsKey := flag.String("tls-key", "", "TLS key file")
 	webDir := flag.String("web-dir", "", "built React web app directory")
@@ -79,13 +79,8 @@ func main() {
 	if err := repository.LoadOnlineStorage(ctx); err != nil {
 		log.Fatalf("load online storage: %v", err)
 	}
-	if err := repository.SetPublicBase(*publicBase); err != nil {
+	if err := repository.SetPublicBase(ctx, *publicBase); err != nil {
 		log.Fatal(err)
-	}
-	if *mailBase != "" {
-		if err := repository.SetMailBase(*mailBase); err != nil {
-			log.Fatal(err)
-		}
 	}
 	initialized, err := repository.HasAdmin(ctx)
 	if err != nil {

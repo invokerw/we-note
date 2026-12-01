@@ -30,7 +30,8 @@ type Repository struct {
 	owners        *sync.Map
 	db            *sqlite.Database
 	blobStore     blob.Store
-	publicBase    string
+	origins       atomic.Pointer[publicOrigins]
+	publicURLMu   sync.Mutex
 	settingsKey   []byte
 	Maintenance   sync.RWMutex
 	Cleaning      atomic.Bool
@@ -38,7 +39,6 @@ type Repository struct {
 	backupMu      sync.Mutex
 	recovery      *HostRecoveryPreview
 	recoveryTimer *time.Timer
-	mailBase      string
 	exportMu      sync.Mutex
 	exportRunning bool
 }
@@ -50,7 +50,9 @@ func NewRepository(db *sqlite.Database, blobStores ...blob.Store) *Repository {
 	}
 	key := make([]byte, 32)
 	_, _ = rand.Read(key)
-	r := &Repository{owners: new(sync.Map), db: db, blobStore: blobStore, startupStore: blobStore, publicBase: "https://localhost:8443", settingsKey: key}
+	r := &Repository{owners: new(sync.Map), db: db, blobStore: blobStore, startupStore: blobStore, settingsKey: key}
+	const defaultOrigin = "https://localhost:8443"
+	r.origins.Store(&publicOrigins{deployment: defaultOrigin, known: []string{defaultOrigin}})
 	_ = r.bindOwners(context.Background(), blobStore)
 	return r
 }
