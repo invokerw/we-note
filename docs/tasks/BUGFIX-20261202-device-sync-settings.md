@@ -92,3 +92,5 @@ Android、iOS 和桌面本地客户端在头像 → 设备与同步中只有“�
 ## 用户验收
 
 2026-12-02 用户确认“验收完毕”。受测功能提交 `c7781ee`，交付记录提交 `83889b5`，状态 `ACCEPTED`。
+
+2026-12-02 07:36 CST `MERGED`。验收记录 `de555c3` 已快进合入本地 `main`，并核实受测提交 `c7781ee` 是 `main` 的祖先。最终 APK、iOS 模拟器包、macOS 应用及亮暗色截图归档到 `dist/acceptance/BUGFIX-20261202-device-sync-settings-c7781ee/`，APK 的 SHA-256 与交付记录一致。18542 验收服务和任务模拟器已停止，任务 worktree 与本地任务分支已移除。
