@@ -22,17 +22,27 @@ func (r *Repository) writeExportSnapshot(ctx context.Context, z *zip.Writer, vau
 	var checksums strings.Builder
 	targets := map[string]string{}
 	if snap.Mode == "portable" {
+		known := r.origins.Load().known
 		for _, a := range snap.Assets {
 			targets[a.URL] = a.Path
-			if i := strings.Index(a.URL, "/assets/"); i >= 0 {
-				p := strings.Split(a.URL[i+len("/assets/"):], "/")
-				if len(p) == 6 {
-					p[5] = strings.TrimPrefix(a.Hash, "sha256:")
-					targets[a.URL[:i]+"/assets/"+strings.Join(p, "/")] = a.Path
-					targets[a.URL[:i]+"/assets/"+strings.Join(p[2:], "/")] = a.Path
+			savedBase, assetPath, ok := strings.Cut(a.URL, "/assets/")
+			paths := []string{a.ID}
+			if ok {
+				paths = append(paths, assetPath)
+				parts := strings.Split(assetPath, "/")
+				if len(parts) == 6 {
+					parts[5] = strings.TrimPrefix(a.Hash, "sha256:")
+					paths = append(paths, strings.Join(parts, "/"), strings.Join(parts[2:], "/"))
 				}
 			}
-			targets[r.publicBase+"/assets/"+a.ID] = a.Path
+			for _, p := range paths {
+				if ok {
+					targets[savedBase+"/assets/"+p] = a.Path
+				}
+				for _, origin := range known {
+					targets[origin+"/assets/"+p] = a.Path
+				}
+			}
 		}
 	}
 	for i := range snap.Files {

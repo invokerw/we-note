@@ -99,7 +99,7 @@ func (r *Repository) ApplyBackup(ctx context.Context, actor, id string) (string,
 	if err = r.bindOwners(ctx, r.blobStore); err != nil {
 		return "", err
 	}
-	return safety.ID, nil
+	return safety.ID, r.SetPublicBase(ctx, r.origins.Load().deployment)
 }
 func installSnapshot(ctx context.Context, dest *sql.Conn, stage *sqlite.Database) error {
 	src, err := stage.Conn(ctx)
@@ -159,7 +159,7 @@ func keepRecoveryCatalog(ctx context.Context, conn *sql.Conn, filename, owner, a
 	for _, stmt := range []string{
 		`DELETE FROM recovered.backup_locations`,
 		`DELETE FROM recovered.backup_jobs`,
-		`DELETE FROM recovered.system_settings WHERE key GLOB 'storage_*' OR key GLOB 'backup_*'`,
+		`DELETE FROM recovered.system_settings WHERE key GLOB 'storage_*' OR key GLOB 'backup_*' OR key='public_url'`,
 		`UPDATE recovered.users SET status='disabled',disabled_at=CURRENT_TIMESTAMP,disabled_reason='从未完成的清理任务恢复，请管理员核实' WHERE status='purging'`,
 		`DELETE FROM recovered.account_cleanup`,
 		`DELETE FROM recovered.garbage_objects`,
@@ -182,7 +182,7 @@ func keepRecoveryCatalog(ctx context.Context, conn *sql.Conn, filename, owner, a
 	if _, err = tx.ExecContext(ctx, `INSERT INTO recovered.backup_locations SELECT * FROM main.backup_locations`); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO recovered.system_settings SELECT s.key,s.value,CASE WHEN s.updated_by IS NULL THEN NULL ELSE COALESCE(u.id,?) END,s.updated_at FROM main.system_settings s LEFT JOIN recovered.users u ON u.id=s.updated_by WHERE s.key GLOB 'storage_*' OR s.key GLOB 'backup_*'`, owner); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO recovered.system_settings SELECT s.key,s.value,CASE WHEN s.updated_by IS NULL THEN NULL ELSE COALESCE(u.id,?) END,s.updated_at FROM main.system_settings s LEFT JOIN recovered.users u ON u.id=s.updated_by WHERE s.key GLOB 'storage_*' OR s.key GLOB 'backup_*' OR s.key='public_url' OR s.key GLOB 'public_origin:*'`, owner); err != nil {
 		return err
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO recovered.admin_audit_events SELECT a.* FROM main.admin_audit_events a JOIN recovered.users u ON a.actor_user_id=u.id`); err != nil {

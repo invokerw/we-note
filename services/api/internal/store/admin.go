@@ -86,8 +86,8 @@ type PublicSMTPConfig struct {
 }
 
 type AdminSettings struct {
-	MailLinkOrigin           string           `json:"mail_link_origin"`
-	DefaultMailLinkOrigin    string           `json:"default_mail_link_origin"`
+	PublicURL                string           `json:"public_url"`
+	DefaultPublicURL         string           `json:"default_public_url"`
 	BackupEncrypted          bool             `json:"backup_encrypted"`
 	TrashDays                int              `json:"trash_retention_days"`
 	RegistrationMode         string           `json:"registration_mode"`
@@ -192,14 +192,6 @@ func (r *Repository) RegistrationPolicy(ctx context.Context) (RegistrationPolicy
 	return p, err
 }
 
-func (r *Repository) MailLinkOverride(ctx context.Context) (string, error) {
-	origin, err := r.Setting(ctx, "mail_link_origin")
-	if errors.Is(err, ErrNotFound) {
-		return "", nil
-	}
-	return origin, err
-}
-
 func (r *Repository) AdminSettings(ctx context.Context) (AdminSettings, error) {
 	policy, err := r.RegistrationPolicy(ctx)
 	if err != nil {
@@ -227,12 +219,8 @@ func (r *Repository) AdminSettings(ctx context.Context) (AdminSettings, error) {
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return AdminSettings{}, err
 	}
-	mailOrigin, err := r.MailLinkOverride(ctx)
-	if err != nil {
-		return AdminSettings{}, err
-	}
-	return AdminSettings{
-		MailLinkOrigin: mailOrigin, DefaultMailLinkOrigin: r.MailBase(),
+	origins := r.origins.Load()
+	return AdminSettings{PublicURL: origins.override, DefaultPublicURL: origins.deployment,
 		BackupEncrypted: cipher != "", TrashDays: days,
 		RegistrationMode:         policy.RegistrationMode,
 		RequireEmailVerification: policy.RequireEmailVerification,
@@ -274,6 +262,18 @@ func (r *Repository) SaveAdminSettings(ctx context.Context, actor string, values
 		return err
 	}
 	values["smtp"] = string(data)
+	var nextOrigins *publicOrigins
+	if value, ok := values["public_url"]; ok {
+		// Keep commit and publication ordered across concurrent settings saves.
+		r.publicURLMu.Lock()
+		defer r.publicURLMu.Unlock()
+		previous := r.PublicBase()
+		nextOrigins = r.origins.Load().withOverride(value)
+		values["public_origin:"+previous] = previous
+		if value != "" {
+			values["public_origin:"+value] = value
+		}
+	}
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -291,7 +291,13 @@ func (r *Repository) SaveAdminSettings(ctx context.Context, actor string, values
 	if _, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_events(actor_user_id,action,object_type,object_id,created_at) VALUES(?,'settings.update','system','settings',?)`, actor, now); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if nextOrigins != nil {
+		r.origins.Store(nextOrigins)
+	}
+	return nil
 }
 
 func (r *Repository) encryptSetting(value string) (string, error) {

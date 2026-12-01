@@ -27,3 +27,16 @@
 服务日志 `dist/local/server.log`，数据 `services/api/data/`，网页 `apps/web/dist/`。在任务 worktree 运行 `./scripts/local.py status` 查看状态，验收结束后以 `./scripts/local.py stop` 停止。
 
 本轮受测实现提交 `8cf9ed3`，验收分支 `codex/bugfix-email-domain-20261201`。
+
+## 2026-12-01 第二轮验收反馈（CHANGES_REQUESTED）
+
+用户指出应设置 `WENOTE_PUBLIC_URL` 的值，邮件读取该配置。原 worktree 基于已同步的 main 继续返工。GM 的站点设置管理公开地址，以部署值为默认，覆盖值随服务端数据持久化，清空恢复部署值。新发账号邮件、公开配置接口和新生成的附件地址使用同一有效值。验证管理员修改、刷新和重启后的效果、旧设置表单和已存笔记中的附件引用。Compose 宿主机 `.env` 仍由部署方管理。
+
+### 第二轮验证与交付
+
+- 红阶段 `go test ./internal/httpapi -run TestAdminPublicURL` 退出 1，旧 GM 接口只返回邮件专用字段。
+- 本轮将 GM 输入移至「系统设置 → 站点设置 → 站点公开地址」。显示部署默认值，设置覆盖值保存在既有 `system_settings` 表。发信、客户端公开配置和附件共用有效源站，兼容接收旧 `-mail-url` 命令行参数。正式版 v1.0.0 可沿用其 `-public-url` 和数据卷；从此前验收分支升级时，以前专用于邮件的覆盖值不自动扩大为全站配置。回滚到旧镜像前应将期望地址填入 Compose `.env`。
+- 自审复查了并发保存、重启、备份恢复与原笔记的附件依赖。使用事务提交设置后发布只读快照，保留历史站点识别旧附件引用。客户端旧表单省略此字段时保留原设置。补充重启、历史站点和外站链接回归。
+- `go test ./...`、`go vet ./...`、`go test -race ./internal/store ./internal/httpapi`、`npm run build --prefix apps/web`、`node apps/web/tests/gm.mjs` 和 `git diff --check` 均退出 0。浏览器在 GM 中保存 HTTPS 域名，验证真实 SMTP 中的邀请、验证与重置链接以及 `/api/v1/config` 和新附件的 URL。390 和 1280 像素下检查浅深色设置表单均通过。
+- `python3 tests/release/client-upgrade.py dist/local/previous/wenote-v1.0.0 dist/local/wenote-api` 退出 0，旧笔记和会话在升级与重启后可用。独立实例保存地址、重启读回，再清空，确认 `/api/v1/config` 恢复部署值。本轮使用本机 API 与浏览器，未更新生产 Compose 实例。
+- 状态 `DELIVERED`。本轮 GM 在 `http://127.0.0.1:19281/gm`，PID 38470。账号在 `dist/local/gm-login.json`，数据、日志及启停命令同上。在「站点设置」保存后打开 `/api/v1/config` 核对生效值。

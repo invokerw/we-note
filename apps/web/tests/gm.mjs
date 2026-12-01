@@ -63,7 +63,7 @@ async function start(args = []) {
       `127.0.0.1:${port}`,
       "-web-dir",
       join(root, "apps/web/dist"),
-      "-mail-url",
+      "-public-url",
       origin,
       ...args,
     ],
@@ -87,14 +87,14 @@ async function start(args = []) {
   throw Error("test server did not start");
 }
 const button = (page, name) => page.getByRole("button", { name, exact: true });
-const publicMailOrigin = "https://notes.example.test:8443";
+const publicOrigin = "https://notes.example.test:8443";
 function mailLink(kind, origin) {
   const match = messages
     .at(-1)
     ?.match(new RegExp(`https?://[^\\s]+/#${kind}=[0-9a-f]+`));
   assert.ok(match, `missing ${kind} email`);
   const link = new URL(match[0]);
-  assert.equal(link.origin, publicMailOrigin);
+  assert.equal(link.origin, publicOrigin);
   // Open the verified link on the local instance serving this test site.
   return origin + link.pathname + link.hash;
 }
@@ -181,7 +181,7 @@ try {
   await gm.getByRole("combobox", { name: "注册模式" }).click();
   await gm.getByText("仅邀请注册", { exact: true }).click();
   await gm.getByText("必须验证邮箱", { exact: true }).check();
-  await gm.getByLabel("邮件链接地址", { exact: true }).fill(publicMailOrigin);
+  await gm.getByLabel("站点公开地址", { exact: true }).fill(publicOrigin);
   await gm.getByLabel("主机", { exact: true }).fill("127.0.0.1");
   await gm.getByLabel("端口").fill(String(port));
   await gm.getByRole("combobox", { name: "安全方式" }).click();
@@ -189,6 +189,7 @@ try {
   await gm.getByLabel("发件人地址").fill(owner);
   await button(gm, "保存设置").click();
   await gm.getByText("系统设置已保存", { exact: true }).waitFor();
+  assert.equal((await json(origin, "config")).public_url, publicOrigin);
   await button(gm, "发送测试邮件").click();
   const testMail = gm.getByRole("dialog", { name: "发送测试邮件" });
   await testMail.getByLabel("收件人邮箱").fill(owner);
@@ -296,6 +297,7 @@ try {
   );
   // Leave the uploads pending for the inventory. Completed note images follow the note's lifetime.
   const asset = await beginImage("sample.png", "image/png", bytes);
+  assert.equal(new URL(asset.canonical_url).origin, publicOrigin);
   await beginImage("pending.gif", "image/gif", Buffer.from("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==", "base64"));
   await button(gm, "附件与存储").click();
   const assetRow = (name) => gm.getByRole("row").filter({ hasText: name });

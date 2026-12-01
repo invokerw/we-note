@@ -340,7 +340,7 @@ func (r *Repository) snapshotAssets(ctx context.Context, tx *sql.Tx, vault strin
 	assets := []Asset{}
 	refs := make([]string, 0, len(assetIDs))
 	for _, id := range assetIDs {
-		refs = append(refs, r.publicBase+"/assets/"+id)
+		refs = append(refs, r.PublicBase()+"/assets/"+id)
 	}
 	for _, f := range files {
 		if f.Version == "" || !strings.HasSuffix(strings.ToLower(f.Path), ".md") {
@@ -378,7 +378,7 @@ func (r *Repository) importSnapshot(ctx context.Context, tx *sql.Tx, source, tar
 			return nil, nil, err
 		}
 		links[a.URL] = dest
-		links[r.publicBase+"/assets/"+a.ID] = dest
+		links[r.PublicBase()+"/assets/"+a.ID] = dest
 		if a.LegacyURL != "" {
 			links[a.LegacyURL] = dest
 		}

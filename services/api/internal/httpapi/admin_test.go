@@ -515,7 +515,7 @@ func TestAdminAssetBatchAtomic(t *testing.T) {
 	}
 }
 
-func TestAdminMailLinkOrigin(t *testing.T) {
+func TestAdminPublicURL(t *testing.T) {
 	mux := testMux(t)
 	t.Setenv("WENOTE_SETUP_TOKEN", "test-setup-token")
 	owner := map[string]string{"email": "owner@example.test", "password": "owner password", "setup_token": "test-setup-token"}
@@ -542,15 +542,24 @@ func TestAdminMailLinkOrigin(t *testing.T) {
 	} {
 		input := map[string]any{"registration_mode": "open"}
 		if step.value != nil {
-			input["mail_link_origin"] = *step.value
+			input["public_url"] = *step.value
 		}
 		if res := requestJSON(t, mux, "PUT", path, token, input); res.Code != step.status {
 			t.Fatalf("settings PUT: %d %s", res.Code, res.Body.String())
 		}
 		var settings map[string]any
 		decodeResponse(t, requestJSON(t, mux, "GET", path, token, nil), &settings)
-		if settings["mail_link_origin"] != step.want || settings["default_mail_link_origin"] != "https://localhost:8443" {
-			t.Fatalf("unexpected origins: %v, %v", settings["mail_link_origin"], settings["default_mail_link_origin"])
+		var client map[string]string
+		decodeResponse(t, requestJSON(t, mux, "GET", "/api/v1/config", "", nil), &client)
+		want := step.want
+		if want == "" {
+			want = "https://localhost:8443"
+		}
+		if client["public_url"] != want {
+			t.Fatalf("site config = %v, want %s", client, want)
+		}
+		if settings["public_url"] != step.want || settings["default_public_url"] != "https://localhost:8443" {
+			t.Fatalf("unexpected origins: %v, %v", settings["public_url"], settings["default_public_url"])
 		}
 	}
 }

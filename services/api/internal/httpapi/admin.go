@@ -362,7 +362,7 @@ func (a *API) adminSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		MailLinkOrigin           *string `json:"mail_link_origin"`
+		PublicURL                *string `json:"public_url"`
 		TrashDays                *int    `json:"trash_retention_days"`
 		RegistrationMode         string  `json:"registration_mode"`
 		RequireEmailVerification bool    `json:"require_email_verification"`
@@ -412,17 +412,17 @@ func (a *API) adminSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	values := map[string]string{"registration_mode": input.RegistrationMode, "require_email_verification": strconv.FormatBool(input.RequireEmailVerification), "backup_schedule": input.BackupSchedule}
-	if input.MailLinkOrigin != nil {
-		origin := strings.TrimSpace(*input.MailLinkOrigin)
+	if input.PublicURL != nil {
+		origin := strings.TrimSpace(*input.PublicURL)
 		if origin != "" {
-			normalized, err := store.NormalizeMailOrigin(origin)
+			normalized, err := store.NormalizePublicOrigin(origin)
 			if err != nil {
-				writeError(w, 400, "INVALID_REQUEST", "邮件链接地址须为 HTTPS 站点地址，只包含协议、主机和可选端口。本机可用 HTTP。")
+				writeError(w, 400, "INVALID_REQUEST", "站点公开地址须为 HTTPS 站点地址，只包含协议、主机和可选端口。本机可用 HTTP。")
 				return
 			}
 			origin = normalized
 		}
-		values["mail_link_origin"] = origin
+		values["public_url"] = origin
 	}
 	if input.TrashDays != nil {
 		if *input.TrashDays < 1 || *input.TrashDays > 3650 {
@@ -691,13 +691,7 @@ func (a *API) deliverEmail(ctx context.Context, kind, recipient, subject, body, 
 		_ = a.repository.RecordEmailDelivery(ctx, kind, recipient, "not_configured", "SMTP is not configured")
 		return "not_configured"
 	}
-	origin, err := a.repository.MailLinkOverride(ctx)
-	if err == nil {
-		if origin == "" {
-			origin = a.repository.MailBase()
-		}
-		err = a.mailer.Send(ctx, config, recipient, subject, body+origin+linkPath)
-	}
+	err = a.mailer.Send(ctx, config, recipient, subject, body+a.repository.PublicBase()+linkPath)
 	if err != nil {
 		_ = a.repository.RecordEmailDelivery(ctx, kind, recipient, "failed", err.Error())
 		return "failed"

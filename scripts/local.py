@@ -25,7 +25,7 @@ LOG = RUN / 'server.log'
 
 
 def command(port):
-    return [str(BINARY), '-addr', f'127.0.0.1:{port}', '-mail-url', f'http://localhost:{port}', '-public-url', f'http://localhost:{port}', '-web-dir', str(WEB / 'dist')]
+    return [str(BINARY), '-addr', f'127.0.0.1:{port}', '-web-dir', str(WEB / 'dist')]
 
 
 def running():
@@ -39,9 +39,11 @@ def running():
                         capture_output=True, text=True)
     if ps.stderr or ps.returncode not in (0, 1):
         raise RuntimeError(f'无法核对进程 {pid}：{ps.stderr.strip()}')
-    legacy = [str(BINARY), '-addr', f'127.0.0.1:{port}', '-web-dir', str(WEB / 'dist')]
-    previous = legacy[:3] + ['-mail-url', f'http://localhost:{port}'] + legacy[3:]
-    if ps.stdout.strip() in (' '.join(command(port)), ' '.join(previous), ' '.join(legacy)):
+    current = command(port)
+    local_url = f'http://localhost:{port}'
+    previous = current[:3] + ['-mail-url', local_url] + current[3:]
+    previous_public = previous[:5] + ['-public-url', local_url] + current[3:]
+    if ps.stdout.strip() in (' '.join(current), ' '.join(previous), ' '.join(previous_public)):
         return pid, port
     STATE.unlink()
     return None
@@ -81,7 +83,9 @@ def start(port):
             raise
     build()
     with LOG.open('ab') as log:
+        public_url = os.environ.get('WENOTE_PUBLIC_URL', '').strip() or f'http://localhost:{port}'
         child = subprocess.Popen(command(port), cwd=API, start_new_session=True,
+                                 env={**os.environ, 'WENOTE_PUBLIC_URL': public_url},
                                  stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
     try:
         pending = STATE.with_suffix('.tmp')

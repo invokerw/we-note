@@ -10,8 +10,8 @@ import {
 } from "antd";
 import { MailOutlined } from "@ant-design/icons";
 export type Settings = {
-  mail_link_origin: string;
-  default_mail_link_origin: string;
+  public_url: string;
+  default_public_url: string;
   trash_retention_days: number;
   registration_mode: string;
   require_email_verification: boolean;
@@ -60,6 +60,15 @@ export function SettingsPanel({
         if (await save(value)) form.setFieldValue(["smtp", "password"], "");
       }}
     >
+      <Card title="站点设置">
+        <Form.Item
+          name="public_url"
+          label="站点公开地址"
+          extra={`账号邮件和附件链接使用此地址。留空使用部署配置 WENOTE_PUBLIC_URL（${settings.default_public_url}）。`}
+        >
+          <Input type="url" placeholder={settings.default_public_url} />
+        </Form.Item>
+      </Card>
       <Card title="注册与验证">
         <div className="gm-fields">
           <Form.Item name="registration_mode" label="注册模式">
@@ -93,13 +102,6 @@ export function SettingsPanel({
         }
       >
         <div className="gm-fields">
-          <Form.Item
-            name="mail_link_origin"
-            label="邮件链接地址"
-            extra={`邀请、邮箱验证和密码重置邮件使用此地址。留空使用部署地址 ${settings.default_mail_link_origin}。`}
-          >
-            <Input type="url" placeholder="https://notes.example.com" />
-          </Form.Item>
           <Form.Item name={["smtp", "host"]} label="主机">
             <Input placeholder="smtp.example.com" />
           </Form.Item>
