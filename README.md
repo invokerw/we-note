@@ -155,4 +155,4 @@ node tests/protocol/mutation-check.mjs
 
 </details>
 
-相关文档：[服务端 API](services/api/README.md) · [插件 SDK](apps/web/plugin-sdk/README.md) · [开发工作流](docs/开发工作流.md) · [开发账本](docs/开发账本.md)
+相关文档：[服务端 API](services/api/README.md) · [插件 SDK](apps/web/plugin-sdk/README.md) · [开发工作流](docs/开发工作流.md) · [发布与升级](docs/发布与升级.md) · [开发账本](docs/开发账本.md)
