@@ -8,7 +8,7 @@
 | 类型 | `feature` |
 | 登记日期 | `2026-11-30` |
 | 影响端 | `web / desktop / android / iOS` |
-| 状态 | `IN_PROGRESS` |
+| 状态 | `DELIVERED` |
 | 开工前确认的验收方式 | `2`（任务分支验收） |
 | 基线分支 | `main` |
 | 基线提交 | `d14ba35da95cd665814575e0bcf349a16edec354` |
@@ -45,16 +45,16 @@
 ## 验收条件
 
 - [x] 桌面宽屏“新建笔记”窗口和目录右键“新建”菜单均显示“新建文件夹”。
-- [x] 移动端“新建”窗口和目录长按“新建”菜单均显示“新建文件夹”。共享入口已经通过移动端模拟回归，真实 Android 模拟器测试待具备设备后执行。
+- [x] 移动端“新建”窗口和目录长按“新建”菜单均显示“新建文件夹”。MuMu 实例 5 已实测根目录新建窗口与现有目录长按菜单。
 - [x] 在根目录和已有子目录创建文件夹时，可以输入名称并成功创建，创建后的目录可见且可进入。右键菜单验收覆盖了子目录创建和 marker 文件写入。
 - [x] 空名称、非法名称、同名文件或同名目录会阻止创建并显示错误，已存在内容不会被覆盖。新增验收覆盖同名目录提示，空名称和非法名称复用原有 `checkName` 校验。
 - [x] 创建出的目录仍可执行已有目录操作，服务端文件列表中只保留内部标记文件，不将标记文件作为普通笔记展示。复用了现有 marker 识别、隐藏和目录操作逻辑。
 - [x] 受影响的 Web 自动化测试、客户端构建和相关回归测试通过。
-- [x] 合入最新 `main` 后，按仓库现有 Android、iOS 测试入口重新完成可运行范围内的验收。Android 和 iOS bundled entry 已通过，原生设备包因当前机器缺少 `adb` 和完整 Xcode 未执行。
+- [x] 合入最新 `main` 后，按仓库现有 Android、iOS 测试入口重新完成可运行范围内的验收。合并时的本地 `main` 为 `6f6f6c7`，Android 和 iOS bundled entry 均通过。
 - [x] Android 测试包 CI 成功产出与 MuMu ABI 匹配的 debug APK，安装到 MuMu 后完成原生启动、登录和新建文件夹验收。
-- [ ] iOS 模拟器测试包 CI 成功产出 ARM64 `.app`，安装到 Xcode iPhone 模拟器后完成原生启动、登录和新建文件夹验收。
+- [x] iOS 模拟器测试包 CI 成功产出 ARM64 `.app`，安装到 Xcode iPhone 模拟器后完成原生启动、登录和新建文件夹验收。
 
-- [ ] iOS 首次登录应能绑定独立于应用数据的笔记目录，并进入笔记库完成创建。
+- [x] iOS 首次登录应能绑定独立于应用数据的笔记目录，并进入笔记库完成创建。
 
 ## 需求变更记录
 
@@ -126,6 +126,18 @@
 
 受测提交 `b4843f1`。MuMu 实例 5 在 Android 12 上登录任务服务，创建并进入了 `MuMuFolder`。Xcode XCTest 在 iPhone 18 Pro 上登录后，界面停在“请选择与应用数据独立的文件夹”。原生 `choose_storage` 返回了 `storage::bind` 明确拒绝的应用数据目录。
 
+#### Android 原生结果
+
+- [Android 测试包 CI](https://github.com/invokerw/we-note/actions/runs/46547368298) 对 `b4843f1` 的 ARM64 和 x86_64 APK 均通过签名与 ABI 检查。实例 5 使用 ARM64 包，Android 12，ADB 为 `127.0.0.1:16544`。x86_64 仅做包级验收。
+- 登录任务服务后，从“新建”创建并打开 `MuMuFolder`，在上级长按该行，经“新建”菜单创建 `Nested`。两个目录标记均在应用本地找到。点击“立即同步”后，任务服务返回了两份标记，路径和内容逐一校验通过。
+
+#### iOS 原生结果
+
+- [首轮 iOS CI](https://github.com/invokerw/we-note/actions/runs/46547367595) 生成了可安装的包。iPhone 18 Pro（iOS 27.2）登录后无法绑定笔记库存储位置。修复提交 `32d866d` 在 iOS 使用 Documents 作为默认位置，保留已有的独立目录校验和绑定流程。
+- [修复后的 iOS CI](https://github.com/invokerw/we-note/actions/runs/46555616475) 完成模拟器平台、架构和签名校验。覆盖安装后，界面提示重新登录。重新登录任务服务后打开笔记库，通过 Xcode XCTest 从“新建”选择“新建文件夹”，命名、提交并进入目录。检查 Documents 中的文件，`IOSFolder新建文件夹/.wenote-folder.json` 内容正确，也能读到来自 MuMu 的两级目录标记。
+- Web 37 项单测、目录菜单端到端验收、iOS 共享入口、受改 Rust 文件格式检查和 `git diff --check` 通过。全仓 `cargo fmt --all -- --check` 另报既有 `mobile.rs`、`notebook.rs` 格式差异。
+- 任务 worktree 的 `dist/native-folder/` 包含两个 Android APK、修复后的 `WeNote-ios-simulator-arm64.zip`、`android-folder.png` 和 `ios-folder.png`。iOS XCTest 的成功日志为 `ios-ui/submit.log`。
+
 ### 变更检查
 
 - [x] `git diff --check`
@@ -161,7 +173,7 @@
 | 产物路径 | `apps/web/dist/`，桌面构建复用客户端 dist 产物 |
 | 使用的服务端地址 | `http://localhost:19731` |
 | 已验证功能 | 新建窗口、右键/长按新建菜单、根目录和子目录创建、重复目录校验、marker 文件隐藏和已有目录操作 |
-| 本轮原生环境验收 | 待触发 Android 和 iOS 测试包 CI，并将产物安装到 MuMu 与 Xcode 模拟器后记录结果。main 新增的 Android/iOS bundled entry 已通过浏览器模拟回归。 |
+| 本轮原生环境验收 | MuMu 实例 5、Xcode iPhone 18 Pro，均已安装 CI 产物。详见上方 Android 和 iOS 原生结果。 |
 
 ## 状态变更记录
 
@@ -171,6 +183,7 @@
 | `2026-11-30` | `IN_PROGRESS` | 用户选择方式 2，开始在任务分支开发 | 先补失败测试并实现功能 |
 | `2026-11-30` | `DELIVERED` | 功能实现、测试和构建完成，任务分支提交供用户验收 | 等待用户验收反馈，暂不合并 main |
 | `2026-12-01` | `IN_PROGRESS` | 用户要求使用 CI 产物在 MuMu 和 Xcode 模拟器中完成原生验收 | 触发两个测试包工作流，安装产物并运行原生验收 |
+| `2026-12-01` | `DELIVERED` | 两端 CI 产物已完成模拟器验收，iOS 存储阻塞已修复 | 在原任务分支等待用户验收 |
 
 ## 用户验收
 
