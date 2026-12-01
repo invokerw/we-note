@@ -565,7 +565,7 @@ func (a *API) registerInvitation(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "could not register invitation")
 		return
 	}
-	if !policy.RequireEmailVerification {
+	if user.EmailVerifiedAt != nil || !policy.RequireEmailVerification {
 		writeJSON(w, 201, map[string]any{"user": user, "verification_required": false})
 		return
 	}

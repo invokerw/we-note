@@ -90,7 +90,7 @@ const button = (page, name) => page.getByRole("button", { name, exact: true });
 function mailLink(kind, origin) {
   const match = messages
     .at(-1)
-    ?.match(new RegExp(`https?://[^\\s]+/#${kind}=[0-9a-f]+`));
+    ?.match(new RegExp(`https?://[^\\s]+/#${kind}=[A-Za-z0-9_-]+`));
   assert.ok(match, `missing ${kind} email`);
   assert.equal(new URL(match[0]).origin, origin);
   return match[0];
@@ -197,12 +197,16 @@ try {
     .getByRole("dialog", { name: "创建邀请" })
     .getByLabel("受邀邮箱")
     .fill(email);
+  const creation = gm.waitForResponse(r => r.url().endsWith("/admin/invitations") && r.request().method() === "POST");
   await button(gm.getByRole("dialog"), "发送邀请").click();
+  assert.equal((await (await creation).json()).invitation.token, undefined);
   await gm.getByRole("cell", { name: email, exact: true }).waitFor();
   const invited = gm.getByRole("row").filter({ hasText: email });
   const original = mailLink("invite", origin);
+  const resend = gm.waitForResponse(r => r.url().endsWith("/resend") && r.request().method() === "POST");
   await invited.getByRole("button", { name: "重发", exact: true }).click();
   await gm.getByText("邮件投递状态 sent", { exact: true }).waitFor();
+  assert.equal((await (await resend).json()).invitation.token, undefined);
   const renewed = mailLink("invite", origin);
   assert.notEqual(renewed, original);
   const useInvite = (url) =>
@@ -229,17 +233,17 @@ try {
   await withdrawn.getByRole("button", { name: "撤销", exact: true }).click();
   await withdrawn.getByText("已撤销", { exact: true }).waitFor();
   assert.equal((await useInvite(revoked)).status, 404);
+  const messagesBeforeAcceptance = messages.length;
   await user.goto(renewed);
   await user.getByLabel("新密码").fill(first);
   await button(user, "接受邀请").click();
-  await user.getByText(/请查收验证邮件/).waitFor();
+  await user.getByText("账户已创建，可以登录。", { exact: true }).waitFor();
+  assert.equal(messages.length, messagesBeforeAcceptance);
   const login = (password, host = origin) =>
     api(host, "auth/login", "", "POST", { email, password });
-  assert.equal((await login(first)).status, 403);
-  await user.goto(mailLink("verify", origin));
-  await button(user, "验证邮箱").click();
-  await user.getByText(/邮箱已验证/).waitFor();
-  const session = await (await login(first)).json();
+  const signedIn = await login(first);
+  assert.equal(signedIn.status, 200);
+  const session = await signedIn.json();
   assert.ok(session.access_token);
   const member = session.access_token;
   assert.equal((await api(origin, "admin/overview", member)).status, 403);
