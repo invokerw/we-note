@@ -61,8 +61,9 @@ def rehearse(old, new):
             files = '/vaults/' + vault + '/files'
             note = call(api, files, token=token, method='POST', body={'path': 'previous.md', 'content': base64.b64encode(old_content).decode()})
         path = files + '/' + note['file_id'] + '/content'
-        flags = ('-min-client-version', '1.0.0', '-server-version', '1.1.0')
+        flags = ('-min-client-version', '1.0.0', '-server-version', '1.0.0')
         with server(new, data, env, *flags) as api:
+            assert call(api, '/auth/login', version='1.0.0', method='POST', body=account)['access_token']
             write = {'base_version_id': note['version_id'], 'content': base64.b64encode(new_content).decode()}
             try:
                 call(api, path, token=token, method='PUT', body=write)
