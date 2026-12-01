@@ -55,3 +55,7 @@
 
 - 浏览器打开 `http://localhost:24864`，注册普通测试账号并建库，在助手里授权只读、启用网络搜索，发送原问题或公开文章 URL。服务 PID 66125，日志 `dist/local/server.log`，数据库/附件 `services/api/data/`，健康检查 `/healthz` 为 ok。停止命令 `./scripts/local.py stop`。
 - macOS 验收包 `target/debug/bundle/macos/WeNote.app`，Android 验收包 `apps/client/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk`，iOS 模拟器包 `apps/client/src-tauri/gen/apple/build/arm64-sim/WeNote.app`。可沿用现有模型设置，移动及桌面读取网页在设备上完成。分支保留，等待验收。
+
+## 用户验收
+
+2026-12-01，用户确认“验收完毕”，通用网页读取版本 `183fb94` 进入 `ACCEPTED`。
