@@ -30,3 +30,7 @@
 - 实例 `http://localhost:18361/gm`，PID `35328`。数据在本工作区 `services/api/data/`，日志在 `dist/local/server.log`。`curl -fsS http://127.0.0.1:18361/healthz` 返回 `{"status":"ok"}`。
 - 首次访问 GM，在初始化表单中使用本工作区 `services/api/data/setup.token` 创建管理员。在系统设置中配置测试 SMTP，选中「必须验证邮箱」，创建邀请。用另一个浏览器会话打开收件箱中的链接，设置密码后返回登录，预期无额外验证邮件且可直接进入笔记库。也可运行上述 GM 测试，自动使用本地测试邮箱。
 - 状态 `DELIVERED`，等待用户在本分支验收。停止命令为任务工作区内 `./scripts/local.py stop`。
+
+## 验收与合并
+
+- 2026-12-01 用户确认「验收完毕」，任务分支提交 `9f2a218` 验收通过，状态 `ACCEPTED`。
