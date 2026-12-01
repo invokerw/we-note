@@ -40,3 +40,5 @@
 - `go test ./...`、`go vet ./...`、`go test -race ./internal/store ./internal/httpapi`、`npm run build --prefix apps/web`、`node apps/web/tests/gm.mjs` 和 `git diff --check` 均退出 0。浏览器在 GM 中保存 HTTPS 域名，验证真实 SMTP 中的邀请、验证与重置链接以及 `/api/v1/config` 和新附件的 URL。390 和 1280 像素下检查浅深色设置表单均通过。
 - `python3 tests/release/client-upgrade.py dist/local/previous/wenote-v1.0.0 dist/local/wenote-api` 退出 0，旧笔记和会话在升级与重启后可用。独立实例保存地址、重启读回，再清空，确认 `/api/v1/config` 恢复部署值。本轮使用本机 API 与浏览器，未更新生产 Compose 实例。
 - 状态 `DELIVERED`。本轮 GM 在 `http://127.0.0.1:19281/gm`，PID 38470。账号在 `dist/local/gm-login.json`，数据、日志及启停命令同上。在「站点设置」保存后打开 `/api/v1/config` 核对生效值。
+
+第二轮受测实现提交 `4b94304`，验收分支 `codex/bugfix-email-domain-20261201`。
