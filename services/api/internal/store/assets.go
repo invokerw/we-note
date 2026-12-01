@@ -11,6 +11,7 @@ import (
 	"mime"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -371,16 +372,32 @@ func (r *Repository) ListAssets(ctx context.Context, vault string) ([]Asset, err
 	return assets, rows.Err()
 }
 
-func (r *Repository) SetMailBase(raw string) error {
+func NormalizeMailOrigin(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
 	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.Trim(u.Path, "/") != "" {
-		return errors.New("invalid mail URL")
+	if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(raw, "?#") || strings.Trim(u.EscapedPath(), "/") != "" {
+		return "", errors.New("invalid mail URL")
+	}
+	if port := u.Port(); port != "" {
+		value, err := strconv.ParseUint(port, 10, 16)
+		if err != nil || value == 0 {
+			return "", errors.New("invalid mail URL port")
+		}
 	}
 	local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"
 	if u.Scheme != "https" && !(local && u.Scheme == "http") {
-		return errors.New("mail URL requires HTTPS or loopback HTTP")
+		return "", errors.New("mail URL requires HTTPS or loopback HTTP")
 	}
-	r.mailBase = strings.TrimRight(raw, "/")
+	u.Path, u.RawPath = "", ""
+	return u.String(), nil
+}
+
+func (r *Repository) SetMailBase(raw string) error {
+	origin, err := NormalizeMailOrigin(raw)
+	if err != nil {
+		return err
+	}
+	r.mailBase = origin
 	return nil
 }
 func (r *Repository) MailBase() string {

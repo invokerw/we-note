@@ -86,7 +86,7 @@ docker compose up -d
 curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:8080/healthz
 ```
 
-服务就绪后，本机可打开 `http://localhost:8080`，其他设备使用配置的 HTTPS 地址。`docker compose logs -f wenote` 可查看日志，`docker compose down` 可停止服务并保留 `wenote-data` 卷中的数据库、附件和设置密钥。管理员可从 `/gm` 管理注册方式、存储位置和备份。
+服务就绪后，本机可打开 `http://localhost:8080`，其他设备使用配置的 HTTPS 地址。`docker compose logs -f wenote` 可查看日志，`docker compose down` 可停止服务并保留 `wenote-data` 卷中的数据库、附件和设置密钥。管理员可从 `/gm` 管理注册方式、存储位置和备份。若账号邮件指向 `localhost`，在 GM → 系统设置 → 邮件服务中，将「邮件链接地址」填为收件人可访问的 HTTPS 站点地址并保存，再重发邀请、验证或密码重置邮件。清空此项会恢复部署配置的邮件地址（`-mail-url`，默认使用 `-public-url`）。
 
 </details>
 

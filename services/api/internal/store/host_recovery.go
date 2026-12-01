@@ -319,7 +319,7 @@ func (r *Repository) ApplyHostRecovery(ctx context.Context, id string) error {
 	}
 	if _, err = stage.ExecContext(ctx, `
         UPDATE user_assistant_settings SET key_cipher='' WHERE key_cipher!='';
-        DELETE FROM system_settings WHERE key='smtp'; DELETE FROM portable_imports;DELETE FROM retired_object_keys;`); err != nil {
+        DELETE FROM system_settings WHERE key IN ('smtp','mail_link_origin'); DELETE FROM portable_imports;DELETE FROM retired_object_keys;`); err != nil {
 		return err
 	}
 	dest, err := r.db.Conn(ctx)

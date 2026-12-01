@@ -87,13 +87,16 @@ async function start(args = []) {
   throw Error("test server did not start");
 }
 const button = (page, name) => page.getByRole("button", { name, exact: true });
+const publicMailOrigin = "https://notes.example.test:8443";
 function mailLink(kind, origin) {
   const match = messages
     .at(-1)
     ?.match(new RegExp(`https?://[^\\s]+/#${kind}=[0-9a-f]+`));
   assert.ok(match, `missing ${kind} email`);
-  assert.equal(new URL(match[0]).origin, origin);
-  return match[0];
+  const link = new URL(match[0]);
+  assert.equal(link.origin, publicMailOrigin);
+  // Open the verified link on the local instance serving this test site.
+  return origin + link.pathname + link.hash;
 }
 async function api(origin, path, token, method = "GET", body) {
   const headers = { "Idempotency-Key": randomUUID() };
@@ -178,6 +181,7 @@ try {
   await gm.getByRole("combobox", { name: "注册模式" }).click();
   await gm.getByText("仅邀请注册", { exact: true }).click();
   await gm.getByText("必须验证邮箱", { exact: true }).check();
+  await gm.getByLabel("邮件链接地址", { exact: true }).fill(publicMailOrigin);
   await gm.getByLabel("主机", { exact: true }).fill("127.0.0.1");
   await gm.getByLabel("端口").fill(String(port));
   await gm.getByRole("combobox", { name: "安全方式" }).click();

@@ -514,3 +514,43 @@ func TestAdminAssetBatchAtomic(t *testing.T) {
 		t.Fatalf("expected four committed audit rows, got %d", events)
 	}
 }
+
+func TestAdminMailLinkOrigin(t *testing.T) {
+	mux := testMux(t)
+	t.Setenv("WENOTE_SETUP_TOKEN", "test-setup-token")
+	owner := map[string]string{"email": "owner@example.test", "password": "owner password", "setup_token": "test-setup-token"}
+	if got := requestJSON(t, mux, "POST", "/api/v1/admin/bootstrap", "", owner); got.Code != 201 {
+		t.Fatal(got.Body.String())
+	}
+	token := loginUser(t, mux, owner["email"], owner["password"])
+	const path = "/api/v1/admin/settings"
+	const origin = "https://notes.example.test:8443"
+	for _, step := range []struct {
+		value  *string
+		status int
+		want   string
+	}{
+		{nil, 200, ""},
+		{new(origin + "/"), 200, origin},
+		{nil, 200, origin},
+		{new("http://notes.example.test"), 400, origin},
+		{new("https://notes.example.test/gm"), 400, origin},
+		{new("https://notes.example.test:65536"), 400, origin},
+		{new("https://user@notes.example.test"), 400, origin},
+		{new("https://notes.example.test?key=value"), 400, origin},
+		{new(""), 200, ""},
+	} {
+		input := map[string]any{"registration_mode": "open"}
+		if step.value != nil {
+			input["mail_link_origin"] = *step.value
+		}
+		if res := requestJSON(t, mux, "PUT", path, token, input); res.Code != step.status {
+			t.Fatalf("settings PUT: %d %s", res.Code, res.Body.String())
+		}
+		var settings map[string]any
+		decodeResponse(t, requestJSON(t, mux, "GET", path, token, nil), &settings)
+		if settings["mail_link_origin"] != step.want || settings["default_mail_link_origin"] != "https://localhost:8443" {
+			t.Fatalf("unexpected origins: %v, %v", settings["mail_link_origin"], settings["default_mail_link_origin"])
+		}
+	}
+}

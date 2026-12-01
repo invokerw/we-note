@@ -10,6 +10,8 @@ import {
 } from "antd";
 import { MailOutlined } from "@ant-design/icons";
 export type Settings = {
+  mail_link_origin: string;
+  default_mail_link_origin: string;
   trash_retention_days: number;
   registration_mode: string;
   require_email_verification: boolean;
@@ -91,6 +93,13 @@ export function SettingsPanel({
         }
       >
         <div className="gm-fields">
+          <Form.Item
+            name="mail_link_origin"
+            label="邮件链接地址"
+            extra={`邀请、邮箱验证和密码重置邮件使用此地址。留空使用部署地址 ${settings.default_mail_link_origin}。`}
+          >
+            <Input type="url" placeholder="https://notes.example.com" />
+          </Form.Item>
           <Form.Item name={["smtp", "host"]} label="主机">
             <Input placeholder="smtp.example.com" />
           </Form.Item>

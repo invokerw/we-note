@@ -86,6 +86,8 @@ type PublicSMTPConfig struct {
 }
 
 type AdminSettings struct {
+	MailLinkOrigin           string           `json:"mail_link_origin"`
+	DefaultMailLinkOrigin    string           `json:"default_mail_link_origin"`
 	BackupEncrypted          bool             `json:"backup_encrypted"`
 	TrashDays                int              `json:"trash_retention_days"`
 	RegistrationMode         string           `json:"registration_mode"`
@@ -189,6 +191,15 @@ func (r *Repository) RegistrationPolicy(ctx context.Context) (RegistrationPolicy
 	err := r.db.QueryRowContext(ctx, `SELECT (SELECT value FROM system_settings WHERE key='registration_mode'),(SELECT value='true' FROM system_settings WHERE key='require_email_verification')`).Scan(&p.RegistrationMode, &p.RequireEmailVerification)
 	return p, err
 }
+
+func (r *Repository) MailLinkOverride(ctx context.Context) (string, error) {
+	origin, err := r.Setting(ctx, "mail_link_origin")
+	if errors.Is(err, ErrNotFound) {
+		return "", nil
+	}
+	return origin, err
+}
+
 func (r *Repository) AdminSettings(ctx context.Context) (AdminSettings, error) {
 	policy, err := r.RegistrationPolicy(ctx)
 	if err != nil {
@@ -216,7 +227,13 @@ func (r *Repository) AdminSettings(ctx context.Context) (AdminSettings, error) {
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return AdminSettings{}, err
 	}
-	return AdminSettings{BackupEncrypted: cipher != "", TrashDays: days,
+	mailOrigin, err := r.MailLinkOverride(ctx)
+	if err != nil {
+		return AdminSettings{}, err
+	}
+	return AdminSettings{
+		MailLinkOrigin: mailOrigin, DefaultMailLinkOrigin: r.MailBase(),
+		BackupEncrypted: cipher != "", TrashDays: days,
 		RegistrationMode:         policy.RegistrationMode,
 		RequireEmailVerification: policy.RequireEmailVerification,
 		BackupRoot:               backupRoot, BackupSchedule: schedule,

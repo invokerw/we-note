@@ -270,7 +270,7 @@ func (a *API) adminResetPassword(w http.ResponseWriter, r *http.Request) {
 		resourceError(w, err)
 		return
 	}
-	status := a.deliverEmail(r.Context(), "password_reset", user.Email, "重置你的 WeNote 密码", "请打开以下地址设置密码。\n\n"+a.repository.MailBase()+"/#reset="+token)
+	status := a.deliverEmail(r.Context(), "password_reset", user.Email, "重置你的 WeNote 密码", "请打开以下地址设置密码。\n\n", "/#reset="+token)
 	_ = a.repository.RecordAdminAudit(r.Context(), admin.ID, "user.password_reset", "user", user.ID, status)
 	writeJSON(w, http.StatusAccepted, map[string]string{"delivery_status": status})
 }
@@ -309,7 +309,7 @@ func (a *API) adminCreateInvitation(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "INVALID_REQUEST", err.Error())
 		return
 	}
-	status := a.deliverEmail(r.Context(), "invitation", item.Email, "加入 WeNote", "请打开以下地址接受邀请。\n\n"+a.repository.MailBase()+"/#invite="+item.Token)
+	status := a.deliverEmail(r.Context(), "invitation", item.Email, "加入 WeNote", "请打开以下地址接受邀请。\n\n", "/#invite="+item.Token)
 	_ = a.repository.RecordAdminAudit(r.Context(), admin.ID, "invitation.create", "invitation", item.ID, status)
 	writeJSON(w, http.StatusCreated, map[string]any{"invitation": item, "delivery_status": status})
 }
@@ -342,7 +342,7 @@ func (a *API) adminResendInvitation(w http.ResponseWriter, r *http.Request) {
 		resourceError(w, err)
 		return
 	}
-	status := a.deliverEmail(r.Context(), "invitation", item.Email, "加入 WeNote", "请打开以下地址接受邀请。\n\n"+a.repository.MailBase()+"/#invite="+item.Token)
+	status := a.deliverEmail(r.Context(), "invitation", item.Email, "加入 WeNote", "请打开以下地址接受邀请。\n\n", "/#invite="+item.Token)
 	_ = a.repository.RecordAdminAudit(r.Context(), admin.ID, "invitation.resend", "invitation", item.ID, status)
 	writeJSON(w, http.StatusCreated, map[string]any{"invitation": item, "delivery_status": status})
 }
@@ -362,11 +362,12 @@ func (a *API) adminSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		TrashDays                *int   `json:"trash_retention_days"`
-		RegistrationMode         string `json:"registration_mode"`
-		RequireEmailVerification bool   `json:"require_email_verification"`
-		BackupSchedule           string `json:"backup_schedule"`
-		BackupRoot               string `json:"backup_root"`
+		MailLinkOrigin           *string `json:"mail_link_origin"`
+		TrashDays                *int    `json:"trash_retention_days"`
+		RegistrationMode         string  `json:"registration_mode"`
+		RequireEmailVerification bool    `json:"require_email_verification"`
+		BackupSchedule           string  `json:"backup_schedule"`
+		BackupRoot               string  `json:"backup_root"`
 		SMTP                     struct {
 			Host     string `json:"host"`
 			Port     int    `json:"port"`
@@ -411,6 +412,18 @@ func (a *API) adminSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	values := map[string]string{"registration_mode": input.RegistrationMode, "require_email_verification": strconv.FormatBool(input.RequireEmailVerification), "backup_schedule": input.BackupSchedule}
+	if input.MailLinkOrigin != nil {
+		origin := strings.TrimSpace(*input.MailLinkOrigin)
+		if origin != "" {
+			normalized, err := store.NormalizeMailOrigin(origin)
+			if err != nil {
+				writeError(w, 400, "INVALID_REQUEST", "邮件链接地址须为 HTTPS 站点地址，只包含协议、主机和可选端口。本机可用 HTTP。")
+				return
+			}
+			origin = normalized
+		}
+		values["mail_link_origin"] = origin
+	}
 	if input.TrashDays != nil {
 		if *input.TrashDays < 1 || *input.TrashDays > 3650 {
 			writeError(w, 400, "INVALID_REQUEST", "回收站保留天数必须在 1 至 3650 之间")
@@ -574,7 +587,7 @@ func (a *API) registerInvitation(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "could not create email verification")
 		return
 	}
-	status := a.deliverEmail(r.Context(), "verification", user.Email, "验证你的 WeNote 邮箱", "请打开以下地址验证邮箱。\n\n"+a.repository.MailBase()+"/#verify="+verificationToken)
+	status := a.deliverEmail(r.Context(), "verification", user.Email, "验证你的 WeNote 邮箱", "请打开以下地址验证邮箱。\n\n", "/#verify="+verificationToken)
 	response := map[string]any{"user": user, "verification_required": true, "delivery_status": status}
 
 	writeJSON(w, http.StatusCreated, response)
@@ -641,7 +654,7 @@ func (a *API) requestPasswordReset(w http.ResponseWriter, r *http.Request) {
 	if err == nil && user.Status == "active" && user.EmailVerifiedAt != nil {
 		token, tokenErr := a.repository.CreatePasswordResetToken(r.Context(), user.ID, time.Hour)
 		if tokenErr == nil {
-			a.deliverEmail(r.Context(), "password_reset", user.Email, "重置你的 WeNote 密码", "请打开以下地址设置密码。\n\n"+a.repository.MailBase()+"/#reset="+token)
+			a.deliverEmail(r.Context(), "password_reset", user.Email, "重置你的 WeNote 密码", "请打开以下地址设置密码。\n\n", "/#reset="+token)
 		}
 	}
 	w.WriteHeader(http.StatusAccepted)
@@ -672,13 +685,20 @@ func (a *API) resetPassword(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) deliverEmail(ctx context.Context, kind, recipient, subject, body string) string {
+func (a *API) deliverEmail(ctx context.Context, kind, recipient, subject, body, linkPath string) string {
 	config, err := a.repository.SMTPConfig(ctx)
 	if err != nil || config.Host == "" || config.From == "" {
 		_ = a.repository.RecordEmailDelivery(ctx, kind, recipient, "not_configured", "SMTP is not configured")
 		return "not_configured"
 	}
-	if err := a.mailer.Send(ctx, config, recipient, subject, body); err != nil {
+	origin, err := a.repository.MailLinkOverride(ctx)
+	if err == nil {
+		if origin == "" {
+			origin = a.repository.MailBase()
+		}
+		err = a.mailer.Send(ctx, config, recipient, subject, body+origin+linkPath)
+	}
+	if err != nil {
 		_ = a.repository.RecordEmailDelivery(ctx, kind, recipient, "failed", err.Error())
 		return "failed"
 	}
@@ -703,7 +723,7 @@ func (a *API) resendVerification(w http.ResponseWriter, r *http.Request) {
 			resourceError(w, err)
 			return
 		}
-		if a.deliverEmail(r.Context(), "verification", u.Email, "验证 WeNote 邮箱", a.repository.MailBase()+"/#verify="+t) != "sent" {
+		if a.deliverEmail(r.Context(), "verification", u.Email, "验证 WeNote 邮箱", "", "/#verify="+t) != "sent" {
 			writeError(w, 502, "MAIL_FAILED", "邮件发送失败，请联系管理员检查 SMTP")
 			return
 		}
