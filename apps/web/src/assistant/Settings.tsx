@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Modal, Form, Input, Checkbox, Select } from "antd";
 import { checkedConfig, type Config } from "./policy";
-import { loadCredential, readConfig, saveModel } from "./credentials";
+import { readCredential, readConfig, saveModel } from "./credentials";
 export const missingKeyHint =
   "请打开笔记助手右上角的模型设置，填写 API Key 并保存，然后重新发送。";
 export function gatewayNeedsKey(error: unknown, key: string) {
@@ -25,29 +25,9 @@ export function ModelSettings({
     [api, setApi] = useState(initial.api),
     [webSearch, setWebSearch] = useState(initial.webSearch === true),
     [webSearchModel, setWebSearchModel] = useState(initial.webSearchModel ?? "");
-  const [key, setKey] = useState(""),
-    [remember, setRemember] = useState(false);
-  const [busy, setBusy] = useState(true),
+  const [key, setKey] = useState(() => readCredential(owner, initial.baseUrl));
+  const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  useEffect(() => {
-    let live = true;
-    loadCredential(owner, initial.baseUrl)
-      .then((saved) => {
-        if (live) {
-          setKey(saved.key);
-          setRemember(saved.remembered);
-        }
-      })
-      .catch((e) => {
-        if (live) setError(String(e));
-      })
-      .finally(() => {
-        if (live) setBusy(false);
-      });
-    return () => {
-      live = false;
-    };
-  }, [owner, initial]);
   async function submit() {
     if (busy) return;
     setBusy(true);
@@ -65,7 +45,7 @@ export function ModelSettings({
       );
       if (connection.baseUrl === initial.baseUrl)
         connection.model = readConfig(owner).model;
-      await saveModel(owner, connection, key.trim(), remember, saveConfig);
+      await saveModel(owner, connection, key.trim(), saveConfig);
       window.dispatchEvent(new Event("wenote-model"));
       close();
     } catch (e) {
@@ -107,7 +87,6 @@ export function ModelSettings({
             onChange={(e) => {
               setUrl(e.target.value);
               setKey("");
-              setRemember(false);
               setError("");
             }}
           />
@@ -120,12 +99,6 @@ export function ModelSettings({
             onChange={(e) => setKey(e.target.value)}
           />
         </Form.Item>
-        <Checkbox
-          checked={remember}
-          onChange={(e) => setRemember(e.target.checked)}
-        >
-          在本机记住密钥
-        </Checkbox>
         <Checkbox
           checked={webSearch}
           onChange={(e) => setWebSearch(e.target.checked)}

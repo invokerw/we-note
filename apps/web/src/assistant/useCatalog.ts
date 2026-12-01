@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { baseModels, withEfforts, type ModelOption } from "./catalog";
 import { catalogVersion } from "./clientVersion";
-import { loadCredential } from "./credentials";
+import { readCredential } from "./credentials";
 import { modelFetch } from "./modelFetch";
 import { checkedConfig, type Config } from "./policy";
 import { missingKeyHint } from "./Settings";
@@ -32,7 +32,7 @@ export function useCatalog(
     if (!open || !config.baseUrl) return;
     async function load() {
       const { baseUrl } = checkedConfig(config, false);
-      const { key } = await loadCredential(owner, baseUrl);
+      const key = readCredential(owner, baseUrl);
       signal.throwIfAborted();
       if (config.usesApiKey && !key) throw Error(missingKeyHint);
       const get = modelFetch(baseUrl, key);

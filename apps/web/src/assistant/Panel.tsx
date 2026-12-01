@@ -28,7 +28,7 @@ import {
   restoreAssistantSettings,
   saveSelection,
   readConfig,
-  loadCredential,
+  readCredential,
   modelSettingsKey,
   type AssistantSettingsStore,
   type RemoteAssistantSettings,
@@ -99,11 +99,11 @@ export function AssistantPanel(props: Props) {
     setRemoteReady(!store);
     if (!store || !open || !props.credentialOwner) return;
     let live = true;
-    async function load(remote: RemoteAssistantSettings | null) {
+    function load(remote: RemoteAssistantSettings | null) {
       if (!live) return;
       hasRemoteSettings.current = !!remote;
-      if (remote) await restoreAssistantSettings(props.credentialOwner, remote, () => live);
-      if (live) refresh(readConfig(props.credentialOwner));
+      if (remote) restoreAssistantSettings(props.credentialOwner, remote);
+      refresh(readConfig(props.credentialOwner));
     }
     void selectionWrites.current
       .then(() => store.load())
@@ -364,7 +364,7 @@ export function AssistantPanel(props: Props) {
     let key = "";
     try {
       const config = checkedConfig({ ...model, effort: effectiveEffort });
-      key = (await loadCredential(props.credentialOwner, config.baseUrl)).key;
+      key = readCredential(props.credentialOwner, config.baseUrl);
       ctrl.signal.throwIfAborted();
       if (config.usesApiKey && !key) throw Error(missingKeyHint);
       const { runTurn } = await import("./turn").catch(() => {
@@ -583,10 +583,7 @@ export function AssistantPanel(props: Props) {
     setStatus("正在验证工具调用…");
     try {
       const config = checkedConfig({ ...model, effort: effectiveEffort });
-      const { key } = await loadCredential(
-        props.credentialOwner,
-        config.baseUrl,
-      );
+      const key = readCredential(props.credentialOwner, config.baseUrl);
       if (config.usesApiKey && !key) throw Error(missingKeyHint);
       const { testModel } = await import("./runtime");
       await testModel(config, key, ctrl.signal);
@@ -686,6 +683,7 @@ export function AssistantPanel(props: Props) {
         </header>
         {settings && (
           <ModelSettings
+            key={props.credentialOwner}
             owner={props.credentialOwner}
             close={() => setSettings(false)}
             saveConfig={props.accountSettings && (async (config, key) => {
