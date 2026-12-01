@@ -38,3 +38,5 @@ Android、iOS 和桌面本地客户端在头像 → 设备与同步中只有“�
 本机专属服务使用 `./scripts/local.py start --port 18542` 启动，PID 6177，日志 `dist/local/server.log`，数据 `services/api/data`。客户端登录页 → 切换服务器 → `http://127.0.0.1:18542`，Android 通过 USB 调试使用 `adb reverse tcp:18542 tcp:18542`。普通验收账户 `device-sync@example.invalid` 已通过登录接口校验并建库“同步验收”。停止命令 `./scripts/local.py stop`。
 
 验收时进入头像 → 个人设置 → 设备与同步，操作同步及查看设备；切换外观后再次打开详情。手机从详情返回应先显示设置分类，关闭设置后回到原笔记；桌面可在有未保存文字时进行上述操作并核对原稿。
+
+2026-12-02 `DELIVERED`。受测功能提交 `2ed0154`，在任务分支及上述环境等待用户验收。
