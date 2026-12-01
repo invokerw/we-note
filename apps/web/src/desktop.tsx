@@ -6,6 +6,7 @@ import { AssistantPanel } from "./assistant/Panel";
 import { Button } from "antd";
 import { useMcp, McpPanel } from './mcp/Connections';
 import { nativeBackend } from './mcp/backend';
+import DeviceSyncSettings, { type SyncSettings } from "./DeviceSyncSettings";
 import { SyncConflicts } from "./SyncConflicts";
 import { CreateNoteWindow } from "./CreateNoteWindow";
 import { StarButton, useNoteStars } from "./StarredNotes";
@@ -67,7 +68,7 @@ type Binding = {
   books?: Book[];
   refreshBooks?: () => Promise<Book[]>;
   switchBook?: (id: string, closeEditor: () => void, books: Book[]) => void;
-  settings?: () => void;
+  syncSettings?: SyncSettings;
   logout?: () => void;
   name?: string;
   synchronize?: () => Promise<boolean | undefined>;
@@ -307,7 +308,7 @@ function Workspace({
       panes.browse(panes.folder ? parentFolder(panes.folder) : null);
       return;
     }
-    if (await leave()) close();
+    setSettingsOpen(true);
   }
   useAndroidBack(phone, back);
   const client = useMemo<ResourceClient>(
@@ -805,7 +806,10 @@ function Workspace({
           await load();
         }}
         browse={folder => { setView("笔记"); panes.browse(folder); }} />}
-      {settingsOpen && <PersonalSettings serverOrigin={binding.origin} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={close} exportPanel={<Resources vaultName={binding.name || vault} client={client} unavailable={binding.account === "local"} viewFolder={async folder => {
+      {settingsOpen && <PersonalSettings serverOrigin={binding.origin} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
+        settings={binding.syncSettings} name={binding.name || vault} allBooks={!!binding.owner} refreshLibrary={load}
+        devices={async remove => window.__TAURI__.core.invoke("devices", { origin: binding.origin, token: await binding.access(), remove })}
+      /> : <Button onClick={async () => { if (await leave()) close(); }}>登录以同步笔记库</Button>} exportPanel={<Resources vaultName={binding.name || vault} client={client} unavailable={binding.account === "local"} viewFolder={async folder => {
         if (!await leave()) return;
         if (!await binding.synchronize?.()) throw Error("请完成同步后查看导入的笔记");
         await load(); setSettingsOpen(false); setView("笔记"); choose(""); setSaved(text); setPluginDirty(false); setPluginBytes(null); panes.browse(folder ? folder + "/" : null);
@@ -970,7 +974,6 @@ window.addEventListener("open-notebook", (e) => {
       close={() => {
         root.render(null);
         settings.hidden = false;
-        binding.settings?.();
       }}
     />,
   );

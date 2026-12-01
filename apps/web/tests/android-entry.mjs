@@ -50,6 +50,7 @@ try {
             if (sessionStorage.getItem("fail")) throw Error("测试网络中断");
             localStorage.setItem("native-recent", JSON.stringify({ vault: args.vault, origin: args.origin }));
             return { uploaded: 0, downloaded: 1, revision: 1, conflicts: [], device_id: "android" };
+          case "devices": return {devices: args.remove ? [{id:"android", name:"手机"}] : [{id:"android", name:"手机"}, {id:"other", name:"平板"}]};
           case "notebook": return args.operation.operation === "me" ? { email: "one@test.invalid" } : {};
           default: return null;
         }
@@ -61,8 +62,14 @@ try {
   const settings = async () => {
     await button("打开个人设置").click();
     await button("设备与同步").click();
-    await button("返回同步").click();
+    await page.getByRole("dialog", {name:"个人设置"}).getByRole("button", {name:"立即同步"}).waitFor();
+    assert.equal(await page.locator("main.sync-entry").isVisible(), false);
   };
+  async function logout() {
+    await page.evaluate(() => window.androidBack());
+    await button("账户与安全").click();
+    await button("退出登录").click();
+  }
   async function login(user) {
     await page.getByLabel("邮箱").fill(user + "@test.invalid");
     await page.getByLabel("密码").fill("test-password");
@@ -160,11 +167,25 @@ try {
   await button("关闭 Markdown 设置").click();
   await button("关闭个人设置").click();
   await settings();
-  await expectBars(false, 0xfbfdff, false);
+  await page.emulateMedia({colorScheme: "dark"});
+  await expectBars(true, 0x111720, true);
+  const detail = page.getByRole("dialog", {name:"个人设置"});
+  assert.equal(await detail.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(17, 23, 32)");
+  await page.emulateMedia({colorScheme: "light"});
+  await expectBars(false, 0xffffff, true);
+  assert.equal(await detail.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(255, 255, 255)");
   await button("立即同步").click();
-  await page.locator("#status").getByText(/上次同步/).waitFor();
+  await detail.getByText(/上次同步/).waitFor();
+  await detail.getByRole("button", {name:"查看已注册设备"}).click();
+  await detail.getByText(/手机 · android · 当前设备/).waitFor();
+  await detail.getByRole("button", {name:"移除"}).click();
+  const confirm = page.getByRole("dialog", {name:"移除设备"});
+  await confirm.getByRole("button", {name:"取消"}).click();
+  await detail.getByRole("button", {name:"移除"}).click();
+  await confirm.getByRole("button", {name:"移除设备"}).click();
+  await detail.getByText(/平板/).waitFor({state:"hidden"});
   assert.equal(await button("立即同步").isVisible(), true);
-  await button("退出账户").click();
+  await logout();
   await signedOut();
   await page.reload();
   await signedOut();
@@ -173,7 +194,7 @@ try {
   await button("创建第一个笔记库").click();
   await workspace.waitFor();
   await settings();
-  await button("退出账户").click();
+  await logout();
   await login("multi");
   await chooseOption(page.getByRole("combobox", {name: /笔记库/}), "读书笔记");
   await button("打开笔记库").click();
@@ -187,7 +208,7 @@ try {
     await page.waitForFunction(id => window.syncs.at(-1)?.vault === id, id);
   }
   await settings();
-  await button("退出账户").click();
+  await logout();
   await login("multi");
   await workspace.waitFor();
   assert.equal(await page.evaluate(() => window.syncs.at(-1).vault), "two");
@@ -200,14 +221,14 @@ try {
   await workspace.waitFor();
   assert.deepEqual(await page.evaluate(() => window.syncs), [], "restore opens the local notebook offline");
   await settings();
-  assert.equal(await page.getByLabel("Android 后台同步").isChecked(), true);
-  await page.getByLabel("Android 后台同步").click();
-  await page.waitForFunction(() => !document.querySelector("#vault").disabled);
+  assert.equal(await page.getByRole("checkbox", {name:"Android 后台同步"}).isChecked(), true);
+  await page.getByRole("checkbox", {name:"Android 后台同步"}).click();
+  await page.waitForFunction(() => !JSON.parse(sessionStorage.getItem("native-session")).background);
   await page.reload();
   await workspace.waitFor();
   await settings();
-  assert.equal(await page.getByLabel("Android 后台同步").isChecked(), false);
-  await button("退出账户").click();
+  assert.equal(await page.getByRole("checkbox", {name:"Android 后台同步"}).isChecked(), false);
+  await logout();
   await signedOut();
   assert.equal(await page.evaluate(() => localStorage.getItem("origin")), "http://localhost:8080/",
     "the existing notebook and assistant scopes keep their original server string");

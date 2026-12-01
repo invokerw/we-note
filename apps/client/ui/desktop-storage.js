@@ -21,6 +21,7 @@ const persist = () =>
   localStorage.setItem(settingsKey(account.owner), JSON.stringify(library));
 const status = (message) => {
   el("status").textContent = message;
+  window.dispatchEvent(new Event("sync-settings-updated"));
 };
 const available = () =>
   library.vaults.filter((v) => library.ready.includes(v.id));
@@ -126,9 +127,17 @@ function openEditor(id) {
         logout,
         synchronize: () =>
           syncAll({ open: false }).then((ok) => ok && account?.owner === owner),
-        settings: () => {
-          editor = false;
-          dashboard();
+        syncSettings: {
+          read: () => ({
+            root: displayStoragePath(library.root),
+            automatic: !!library.auto,
+            currentDevices: Object.values(library.devices || {}),
+            busy: !!syncing,
+            report: syncing ? el("status").textContent : library.report || "尚无同步记录",
+            retry: !!failures.length,
+          }),
+          setAutomatic(enabled) { library.auto = enabled; persist(); },
+          sync: () => syncAll({open: false, onlyMissing: !!failures.length}),
         },
       },
     }),
@@ -240,10 +249,12 @@ async function syncAll({
     return !failures.length;
   })();
   syncing = job;
+  window.dispatchEvent(new Event("sync-settings-updated"));
   try {
     return await job;
   } finally {
     syncing = null;
+    window.dispatchEvent(new Event("sync-settings-updated"));
   }
 }
 async function bind(path, separate) {

@@ -153,8 +153,7 @@ try {
   console.log("Installed APK passed Ant Design notebook switching, file isolation and cold restart");
   await button("打开个人设置").click();
   await button("设备与同步").click();
-  await button("返回同步").click();
-  await page.getByLabel("Android 后台同步").click();
+  await page.getByRole("checkbox", {name:"Android 后台同步"}).click();
   await page.waitForFunction(
     () =>
       document.querySelector("#background").checked &&
@@ -444,7 +443,6 @@ try {
   }
   adb("shell", "input", "keyevent", "KEYCODE_BACK");
   await openSettings("设备与同步");
-  await button("返回同步").click();
   await api(base + "/files/" + note.file_id + "/content", "PUT", {
     base_version_id: note.version_id,
     content: Buffer.from("网页同时编辑").toString("base64"),
@@ -485,7 +483,7 @@ try {
     await (await api(base + "/files/" + note.file_id + "/content")).text(),
     "网页同时编辑",
   );
-  await button("打开笔记").click();
+  await button("关闭个人设置").click();
   await button("原稿.md").click();
   await editMarkdownSource();
   const image = await page.getByLabel("笔记源码").evaluate(async (el) => {
@@ -526,9 +524,8 @@ try {
   const portableRow = page.locator(".row").filter({ hasText: "离线便携" });
   await portableRow.getByRole("button", { name: "下载 ZIP" }).click();
   await page.getByText(/已保存到 .*\.zip/).waitFor();
-  await openSettings("设备与同步");
-  await button("返回同步").click();
-  await button("退出账户").click();
+  await openSettings("账户与安全");
+  await button("退出登录").click();
   await button("登录").waitFor();
   assert.equal(await button("打开笔记").isVisible(), false);
   await page.evaluate(() => localStorage.clear());

@@ -300,3 +300,8 @@
   .wenote-choice input.ant-select-input { font-size: max(16px, 1em); }
 }
 .ios-client .wenote-choice input.ant-select-input { font-size: max(16px, 1em); }
+
+.device-sync-settings { display: grid; justify-items: start; gap: 12px; overflow-wrap: anywhere; }
+.device-sync-settings :is(p, ul), .settings-detail .device-sync-settings label { margin: 0; }
+.settings-detail .device-sync-settings .ant-checkbox-wrapper { display: inline-flex; }
+.device-sync-settings output { white-space: pre-wrap; }

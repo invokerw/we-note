@@ -141,6 +141,13 @@ try {
   const editor = page.locator(".document .cm-content");
   await editor.focus();
   await page.keyboard.insertText("保留这次编辑");
+  await page.getByRole("button", {name:"打开个人设置"}).click();
+  const dialog = page.getByRole("dialog", {name:"个人设置"});
+  await dialog.getByRole("button", {name:"设备与同步"}).click();
+  await dialog.getByRole("button", {name:"同步所有笔记库"}).waitFor();
+  await dialog.getByText(String.raw`C:\Users\测试\Documents\alice`, {exact:true}).waitFor();
+  await dialog.getByRole("button", {name:"关闭个人设置"}).click();
+  assert.match(await editor.innerText(), /保留这次编辑/);
   await chooseOption(select, "生活");
   const confirm = page.locator(".action-dialog");
   await confirm.getByRole("button", {name: "取消"}).click();

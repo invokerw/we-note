@@ -137,7 +137,7 @@ export default function PersonalSettings(props: {
   audit?: ReactNode;
   shares?: ReactNode;
   exportPanel: ReactNode;
-  sync?: () => void;
+  sync?: ReactNode;
   serverOrigin?: string;
   manage?: ReactNode;
 }) {
@@ -388,15 +388,7 @@ export default function PersonalSettings(props: {
             {section === "MCP 连接" && props.mcp}
             {section === "导出/导入" && props.exportPanel}
             {section === "我的分享" && props.shares}
-            {section === "设备与同步" && (
-              <button
-                onClick={async () => {
-                  if (await props.confirmLeave()) props.sync?.();
-                }}
-              >
-                返回同步
-              </button>
-            )}
+            {section === "设备与同步" && props.sync}
             {message && <p role="status">{message}</p>}
           </section>
         )}
