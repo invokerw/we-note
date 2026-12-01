@@ -1,4 +1,5 @@
 import "./auth-style.js";
+import { syncMobileBars } from "./mobile-bars.js";
 
 import { initServerPicker } from "./server-picker.js";
 
@@ -11,8 +12,10 @@ Promise.all([
   optional("is_android"),
 ])
   .then(async ([supported, mobile, android]) => {
-    if (mobile)
+    if (mobile) {
       document.documentElement.classList.add(android ? "android-client" : "ios-client");
+      syncMobileBars(invoke);
+    }
     if (supported) await (await import("./desktop-storage.js")).start();
     else await import("./app.js");
   })

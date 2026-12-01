@@ -4587,6 +4587,7 @@ dependencies = [
  "jni",
  "objc2",
  "objc2-app-kit",
+ "objc2-ui-kit",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
