@@ -32,3 +32,5 @@
 在 `http://localhost:19545` 注册账号、创建笔记库，展开笔记助手并打开「模型设置」。填写模型服务地址和 API Key 后保存，在无痕窗口用同一账号重新打开，检查密钥已恢复。清空并保存后，在第一个窗口重新展开助手核对结果。
 
 独立服务 PID `47141`，健康检查 `curl -fsS http://localhost:19545/healthz` 返回 `ok`。日志 `dist/local/server.log`，数据目录 `services/api/data`，可在任务 worktree 运行 `./scripts/local.py stop` 停止服务。
+
+2026-12-01 `DELIVERED`。受测提交 `8e447c6`，任务分支和独立服务保留，等待用户验收。
