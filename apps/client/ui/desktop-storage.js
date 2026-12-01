@@ -72,7 +72,7 @@ function dashboard() {
     displayStoragePath(library.root),
     actions,
   );
-  el("mac-auto").checked = !!library.auto;
+  el("mac-auto").checked = library.auto !== false;
   el("diagnostic").textContent = library.report || "尚无同步记录";
   status(failures.join("\n"));
 }
@@ -130,7 +130,7 @@ function openEditor(id) {
         syncSettings: {
           read: () => ({
             root: displayStoragePath(library.root),
-            automatic: !!library.auto,
+            automatic: library.auto !== false,
             currentDevices: Object.values(library.devices || {}),
             busy: !!syncing,
             report: syncing ? el("status").textContent : library.report || "尚无同步记录",
@@ -217,6 +217,7 @@ async function syncAll({
             root: "",
           });
           if (account !== who) return false;
+          window.dispatchEvent(new CustomEvent("notebook-synced", {detail: vault.id}));
           library.devices ||= {};
           library.devices[vault.id] = report.device_id;
           if (!library.ready.includes(vault.id)) library.ready.push(vault.id);
@@ -420,7 +421,7 @@ export async function start() {
   });
   window.addEventListener("offline", online);
   setInterval(() => {
-    if (editor && library?.auto && navigator.onLine)
+    if (editor && library.auto !== false && navigator.onLine && !document.hidden)
       void syncAll({ open: false });
   }, 15000);
   online();

@@ -153,7 +153,7 @@ try {
   console.log("Installed APK passed Ant Design notebook switching, file isolation and cold restart");
   await button("打开个人设置").click();
   await button("设备与同步").click();
-  await page.getByRole("checkbox", {name:"Android 后台同步"}).click();
+  await page.getByRole("switch", {name:"Android 后台同步"}).click();
   await page.waitForFunction(
     () =>
       document.querySelector("#background").checked &&

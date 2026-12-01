@@ -20,6 +20,12 @@ try {
     const books = [{ id: "one", name: "工作笔记" }, { id: "two", name: "读书笔记" }];
     const expires = Date.now() + 3600000;
     window.syncs = [];
+    const interval = window.setInterval.bind(window);
+    window.setInterval = (fn, delay, ...args) => {
+      if (delay === 15000) { window.tickSync = fn; return 0; }
+      return interval(fn, delay, ...args);
+    };
+    Object.defineProperty(navigator, "onLine", {get: () => !sessionStorage.getItem("test-offline")});
     window.__TAURI__ = {
       app: { onBackButtonPress: async callback => { window.androidBack = callback; return { unregister: async () => {} }; } },
       core: { invoke: async (command, args = {}) => {
@@ -47,6 +53,7 @@ try {
           case "account_vaults": return args.create ? { id: "new", name: args.create } : { vaults: JSON.parse(sessionStorage.getItem("native-session")).vaults };
           case "sync":
             window.syncs.push(args);
+            if (window.holdSync) await new Promise(resolve => { window.releaseSync = resolve; });
             if (sessionStorage.getItem("fail")) throw Error("测试网络中断");
             localStorage.setItem("native-recent", JSON.stringify({ vault: args.vault, origin: args.origin }));
             return { uploaded: 0, downloaded: 1, revision: 1, conflicts: [], device_id: "android" };
@@ -155,7 +162,7 @@ try {
   assert.deepEqual(await page.evaluate(() => window.syncs.map(s => [s.vault, s.root])), [["one",""],["one",""]]);
   await page.reload();
   await workspace.waitFor();
-  assert.deepEqual(await page.evaluate(() => window.syncs), [], "foreground session reopens its local vault");
+  await page.waitForFunction(() => window.syncs.length === 1);
   await button("打开个人设置").click();
   await button("编辑与插件").click();
   await button("Markdown 设置").click();
@@ -174,10 +181,45 @@ try {
   await page.emulateMedia({colorScheme: "light"});
   await expectBars(false, 0xffffff, true);
   assert.equal(await detail.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(255, 255, 255)");
+  assert.equal(await detail.getByRole("combobox").count(), 0);
+  const automatic = detail.getByRole("switch", {name:"前台自动同步"});
+  assert.equal(await automatic.isChecked(), true);
+  assert.equal(await page.evaluate(() => window.syncs.length), 2, "opening the section syncs once");
+  await page.evaluate(() => { window.holdSync = true; window.tickSync(); });
+  await page.waitForFunction(() => window.releaseSync);
+  await page.evaluate(() => window.tickSync());
+  assert.equal(await page.evaluate(() => window.syncs.length), 3, "a slow request outlives a timer tick without overlapping");
+  await page.evaluate(() => { window.holdSync = false; window.releaseSync(); });
+  await automatic.click();
+  await page.evaluate(() => window.tickSync());
+  assert.equal(await page.evaluate(() => window.syncs.length), 3);
+  await page.reload();
+  await workspace.waitFor();
+  await settings();
+  assert.equal(await automatic.isChecked(), false, "remember the user's foreground setting");
+  assert.equal(await page.evaluate(() => window.syncs.length), 2, "the foreground switch only controls the interval");
   await button("立即同步").click();
   await detail.getByText(/上次同步/).waitFor();
   await detail.getByRole("button", {name:"查看已注册设备"}).click();
-  await detail.getByText(/手机 · android · 当前设备/).waitFor();
+  const currentDevice = detail.getByRole("listitem").filter({hasText:"手机"});
+  await currentDevice.getByText("当前设备", {exact:true}).waitFor();
+  assert.equal(await currentDevice.getByText("android", {exact:true}).isVisible(), false);
+  const switchBounds = await automatic.boundingBox();
+  assert.ok(switchBounds.height <= 26 && switchBounds.width >= 40, "mobile button sizing preserves the switch track");
+  if (process.env.WENOTE_SYNC_SCREENSHOTS) {
+    await page.setViewportSize({width: 360, height: 780});
+    await automatic.click();
+    for (const scheme of ["dark", "light"]) {
+      await page.emulateMedia({colorScheme: scheme});
+      await page.waitForFunction(s => document.documentElement.dataset.colorScheme === s, scheme);
+      await detail.locator(".settings-detail").evaluate(el => el.scrollTop = 0);
+      await page.screenshot({path: `${process.env.WENOTE_SYNC_SCREENSHOTS}/sync-${scheme}.png`, animations: "disabled"});
+    }
+    await automatic.click();
+    await page.setViewportSize({width:360, height:640});
+  }
+  await currentDevice.getByText("手机", {exact:true}).click();
+  await currentDevice.getByText("android", {exact:true}).waitFor();
   await detail.getByRole("button", {name:"移除"}).click();
   const confirm = page.getByRole("dialog", {name:"移除设备"});
   await confirm.getByRole("button", {name:"取消"}).click();
@@ -194,6 +236,7 @@ try {
   await button("创建第一个笔记库").click();
   await workspace.waitFor();
   await settings();
+  assert.equal(await automatic.isChecked(), true, "each account starts with its own preference");
   await logout();
   await login("multi");
   await chooseOption(page.getByRole("combobox", {name: /笔记库/}), "读书笔记");
@@ -217,17 +260,20 @@ try {
     origin:"http://localhost:8080/", vault:"one", name:"工作笔记", token:"access",
     refresh:"refresh", expires:Date.now()+3600000, generation:"legacy",
   })));
+  await page.evaluate(() => sessionStorage.setItem("test-offline", "1"));
   await page.reload();
   await workspace.waitFor();
   assert.deepEqual(await page.evaluate(() => window.syncs), [], "restore opens the local notebook offline");
   await settings();
-  assert.equal(await page.getByRole("checkbox", {name:"Android 后台同步"}).isChecked(), true);
-  await page.getByRole("checkbox", {name:"Android 后台同步"}).click();
+  assert.equal(await page.evaluate(() => window.syncs.length), 0);
+  await page.evaluate(() => sessionStorage.removeItem("test-offline"));
+  assert.equal(await page.getByRole("switch", {name:"Android 后台同步"}).isChecked(), true);
+  await page.getByRole("switch", {name:"Android 后台同步"}).click();
   await page.waitForFunction(() => !JSON.parse(sessionStorage.getItem("native-session")).background);
   await page.reload();
   await workspace.waitFor();
   await settings();
-  assert.equal(await page.getByRole("checkbox", {name:"Android 后台同步"}).isChecked(), false);
+  assert.equal(await page.getByRole("switch", {name:"Android 后台同步"}).isChecked(), false);
   await logout();
   await signedOut();
   assert.equal(await page.evaluate(() => localStorage.getItem("origin")), "http://localhost:8080/",

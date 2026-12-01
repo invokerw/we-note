@@ -30,6 +30,15 @@ const bookOptions = books => books.map(book => ({value: book.id, label: book.nam
 function restoreFolder() {
   byId("root").value = android ? "" : localStorage.getItem("folder:" + vaultPicker.value) || "";
 }
+const autoKey = () => "foreground-sync:" + JSON.stringify([sessionOrigin, accountEmail || restoredBinding]);
+function restoreAutomatic() {
+  byId("auto").checked = localStorage.getItem(autoKey()) !== "false";
+}
+function setAutomatic(enabled) {
+  byId("auto").checked = enabled;
+  localStorage.setItem(autoKey(), String(enabled));
+}
+byId("auto").onchange = () => setAutomatic(byId("auto").checked);
 const reportKey = () =>
   "sync-report:" +
   JSON.stringify([sessionOrigin, vaultPicker.value]);
@@ -82,6 +91,7 @@ async function initialize() {
   token = session.token;
   accountEmail = session.account || "";
   restoredBinding = session.generation || "";
+  restoreAutomatic();
   const books = session.vaults || [{ id: session.vault, name: session.name }];
   vaultPicker.setOptions(bookOptions(books));
   backgroundMode(session.background ?? true);
@@ -90,13 +100,14 @@ async function initialize() {
     toggleSettings(true);
     byId("diagnostic").textContent = session.diagnostic || lastReport();
     openEditor();
+    if (navigator.onLine) void sync();
   } else await enterLibrary();
 }
 const initialized = initialize().catch((e) => status(String(e)))
   .finally(() => { byId("login").inert = false; });
 function network() {
   byId("network").hidden = navigator.onLine;
-  if (!opening && navigator.onLine && byId("auto").checked) sync();
+  syncInForeground();
 }
 window.addEventListener("online", network);
 window.addEventListener("offline", network);
@@ -128,6 +139,7 @@ byId("login").onsubmit = async (event) => {
     token = session.token;
     accountEmail = email.toLowerCase();
     sessionOrigin = origin;
+    restoreAutomatic();
     rememberServer(origin);
     byId("password").value = "";
     vaultPicker.setOptions(bookOptions(session.vaults));
@@ -204,7 +216,12 @@ async function openSelected() {
   if (opening) toggleSettings(true);
   openEditor();
 }
-async function sync() {
+let pendingSync;
+function sync() {
+  if (!pendingSync) pendingSync = synchronize().finally(() => { pendingSync = undefined; });
+  return pendingSync;
+}
+async function synchronize() {
   if (
     busy ||
     !token ||
@@ -246,6 +263,7 @@ async function sync() {
     localStorage.setItem(reportKey(), report);
     localStorage.setItem(reportKey() + ":device", result.device_id);
     byId("diagnostic").textContent = report;
+    window.dispatchEvent(new CustomEvent("notebook-synced", {detail: vault}));
     return true;
   } catch (error) {
     status(String(error));
@@ -264,6 +282,7 @@ byId("settings").onsubmit = (event) => {
   else void sync();
 };
 byId("logout").onclick = async () => {
+  await pendingSync;
   if (busy || !token) return;
   if (android) {
     busy = true;
@@ -293,9 +312,10 @@ byId("logout").onclick = async () => {
   byId("login").hidden = false;
   status("");
 };
-setInterval(() => {
-  if (!opening && byId("auto").checked) sync();
-}, 15000);
+function syncInForeground() {
+  if (entry.hidden && token && navigator.onLine && !document.hidden && byId("auto").checked) void sync();
+}
+setInterval(syncInForeground, 15000);
 
 let renewal;
 async function access() {
@@ -342,7 +362,7 @@ function openEditor() {
             report: byId("status").textContent || byId("diagnostic").textContent || lastReport(),
           }),
           setRoot: android ? undefined : value => { byId("root").value = value; },
-          setAutomatic: enabled => { byId("auto").checked = enabled; },
+          setAutomatic,
           setBackground: android ? setBackground : undefined,
           diagnostics: android ? async () => background ? (await mobile("restore"))?.diagnostic : "" : undefined,
           sync,

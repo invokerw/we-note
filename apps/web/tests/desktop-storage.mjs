@@ -146,6 +146,10 @@ try {
   await dialog.getByRole("button", {name:"设备与同步"}).click();
   await dialog.getByRole("button", {name:"同步所有笔记库"}).waitFor();
   await dialog.getByText(String.raw`C:\Users\测试\Documents\alice`, {exact:true}).waitFor();
+  const auto = dialog.getByRole("switch", {name:"前台自动同步"});
+  assert.equal(await auto.isChecked(), true);
+  await auto.click();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mac-library:alice")).auto), false);
   await dialog.getByRole("button", {name:"关闭个人设置"}).click();
   assert.match(await editor.innerText(), /保留这次编辑/);
   await chooseOption(select, "生活");
@@ -162,7 +166,7 @@ try {
         .filter(([cmd]) => cmd === "sync")
         .map(([, args]) => args.vault),
     ),
-    ["one", "two", "two"],
+    ["one", "two", "two", "one", "two"],
   );
   await page.evaluate(() => sessionStorage.setItem("offline", "1"));
   await page.reload();
