@@ -6,7 +6,7 @@ import {
   type AssistantSettingsStore,
 } from "./assistant/credentials";
 import { AssistantPanel } from "./assistant/Panel";
-import { Button } from "antd";
+import { Button, Modal } from "antd";
 import { LibraryNameDialog } from "./LibraryNameDialog";
 import { EntryDialog, type EntryCommand } from "./EntryDialog";
 import { useMcp, McpPanel } from './mcp/Connections';
@@ -40,7 +40,7 @@ import { PhoneIcon } from "./PhoneUI";
 import { AppShell } from "@mantine/core";
 import { WorkspaceShell } from "./WorkspaceShell";
 import { LibraryResources } from "./Resources";
-import { rememberSession, base64, Note, request, Vault } from "./api";
+import { rememberSession, base64, Note, request, upgradeEvent, type UpgradeNotice, Vault } from "./api";
 import { authStyleOptions, Cover, LibraryPanes, usePanes, type AuthStyle } from "./LibraryUI";
 import {
   loadLocalPreferences,
@@ -659,6 +659,21 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     </WorkspaceShell>
   );
 }
+function UpgradeDialog() {
+  const [notice, setNotice] = useState<UpgradeNotice>();
+  useEffect(() => {
+    const show = (event: Event) => setNotice((event as CustomEvent<UpgradeNotice>).detail);
+    window.addEventListener(upgradeEvent, show);
+    return () => window.removeEventListener(upgradeEvent, show);
+  }, []);
+  if (!notice) return null;
+  return <Modal open title="需要升级 WeNote" onCancel={() => setNotice(undefined)} footer={[
+    notice.url && /^https?:\/\//i.test(notice.url) && <Button key="download" href={notice.url} target="_blank" rel="noopener noreferrer">下载新版客户端</Button>,
+    <Button key="reload" type="primary" onClick={() => location.reload()}>刷新网页版</Button>,
+  ]}>
+    <p>{notice.minimum ? `此服务器需要 WeNote ${notice.minimum} 或更高版本。` : "请更新 WeNote 后再连接服务器。"}</p>
+  </Modal>;
+}
 function App() {
   const [action, setAction] = useState(accountAction);
   const [shared, setShared] = useState(readShareLocation);
@@ -734,4 +749,4 @@ function App() {
   );
 }
 void catalogVersion();
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<><UpgradeDialog /><App /></>);

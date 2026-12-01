@@ -65,6 +65,8 @@ jobs:
         run: rustup target add aarch64-linux-android
       - name: Set installer version and icons
         run: |
+          echo "WENOTE_CLIENT_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          echo "VITE_WENOTE_CLIENT_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           npm exec -- tauri icon src-tauri/icons/icon.png --output src-tauri/release-icons
           cat > release.json <<JSON
           {
@@ -128,6 +130,9 @@ jobs:
       image: ${{ steps.image.outputs.ref }}
     steps:
       - uses: actions/checkout@v7
+      - name: Resolve release version
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
       - name: Test startup probe
         run: python3 tests/release/check-web.py
       - id: image
@@ -148,6 +153,9 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.image.outputs.ref }}
+          build-args: |
+            WENOTE_VERSION=${{ steps.version.outputs.version }}
+            WENOTE_UPGRADE_URL=https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}

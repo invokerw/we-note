@@ -77,6 +77,8 @@ WENOTE_VERSION=vX.Y.Z
 # WENOTE_PUBLIC_URL=https://notes.example.com
 ```
 
+首次部署版本检查时，可以留空 `WENOTE_MIN_CLIENT_VERSION`，先让用户取得新版客户端。需要停止支持旧协议时，在 `.env` 写入最低支持版本（例如 `WENOTE_MIN_CLIENT_VERSION=1.2.0`），再执行 `docker compose up -d`。此后，客户端版本低于门槛或缺少版本号时，服务器在读写前返回 HTTP 426 和 `CLIENT_UPGRADE_REQUIRED`。正式镜像给出该版本的下载页。自建服务可用 `-upgrade-url` 设置自己的下载地址。清空门槛并重新部署即可恢复过渡模式。
+
 在部署目录执行以下命令。若镜像为私有，先用具有 `read:packages` 权限的账号登录 `ghcr.io`。
 
 ```sh

@@ -23,6 +23,10 @@ func NewAPI(repository *store.Repository) *API {
 }
 
 func NewMux(repository *store.Repository) *http.ServeMux {
+	return NewMuxWithClientVersionPolicy(repository, ClientVersionPolicy{})
+}
+
+func NewMuxWithClientVersionPolicy(repository *store.Repository, policy ClientVersionPolicy) *http.ServeMux {
 	api := NewAPI(repository)
 	mux := http.NewServeMux()
 	mux.Handle("GET /healthz", HealthHandler{})
@@ -85,7 +89,14 @@ func NewMux(repository *store.Repository) *http.ServeMux {
 	api.linkRoutes(mux)
 	mux.HandleFunc("GET /api/v1/audit", api.audit)
 	api.adminRoutes(mux)
-	return api.maintenanceMux(mux)
+	routes := api.maintenanceMux(mux)
+	if policy.minimum == "" {
+		return routes
+	}
+	outer := http.NewServeMux()
+	outer.Handle("/api/v1/", policy.handler(routes))
+	outer.Handle("/", routes)
+	return outer
 }
 
 func (a *API) register(w http.ResponseWriter, r *http.Request) {

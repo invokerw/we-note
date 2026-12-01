@@ -25,6 +25,15 @@ class ReleaseWebTest(unittest.TestCase):
             text,
         )
 
+    def test_release_injects_the_same_version_into_clients_and_server(self):
+        root = Path(__file__).resolve().parents[2]
+        dockerfile = (root / 'Dockerfile').read_text()
+        workflow = (root / '.github/workflows/release.yml').read_text()
+        self.assertIn('VITE_WENOTE_CLIENT_VERSION="$WENOTE_VERSION"', dockerfile)
+        self.assertNotIn('WENOTE_MIN_CLIENT_VERSION="$WENOTE_VERSION"', dockerfile)
+        self.assertIn('WENOTE_VERSION=${{ steps.version.outputs.version }}', workflow)
+        self.assertIn('WENOTE_CLIENT_VERSION=${GITHUB_REF_NAME#v}', workflow)
+
     def probe(self, health, page):
         attempts = []
 

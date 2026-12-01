@@ -35,7 +35,15 @@ func main() {
 	tlsKey := flag.String("tls-key", "", "TLS key file")
 	webDir := flag.String("web-dir", "", "built React web app directory")
 	settingsKeyFile := flag.String("settings-key-file", "./data/settings.key", "persistent key for encrypted server settings")
+	serverVersion := flag.String("server-version", envOrDefault("WENOTE_SERVER_VERSION", "0.1.0"), "server version reported to clients")
+	minimumClientVersion := flag.String("min-client-version", os.Getenv("WENOTE_MIN_CLIENT_VERSION"), "minimum client version for API requests (empty allows unversioned clients)")
+	upgradeURL := flag.String("upgrade-url", os.Getenv("WENOTE_UPGRADE_URL"), "client upgrade page or download URL")
 	flag.Parse()
+
+	clientVersionPolicy, err := httpapi.NewClientVersionPolicy(*serverVersion, *minimumClientVersion, *upgradeURL)
+	if err != nil {
+		log.Fatalf("configure client version policy: %v", err)
+	}
 
 	if err := os.MkdirAll("./data", 0o750); err != nil {
 		log.Fatalf("create data directory: %v", err)
@@ -125,7 +133,7 @@ func main() {
 		log.Printf("publish vault directories: %v", err)
 	}
 	repository.RunExports()
-	mux := httpapi.NewMux(repository)
+	mux := httpapi.NewMuxWithClientVersionPolicy(repository, clientVersionPolicy)
 	if *webDir != "" {
 		web := http.FileServer(http.Dir(*webDir))
 		mux.Handle("GET /{$}", web)
@@ -196,4 +204,11 @@ func writeNewSecret(path string, data []byte) error {
 		return err
 	}
 	return closeErr
+}
+
+func envOrDefault(name, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(name)); value != "" {
+		return value
+	}
+	return fallback
 }

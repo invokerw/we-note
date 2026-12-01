@@ -27,7 +27,12 @@ jobs:
           npm ci --prefix ../web
           npm ci
       - name: Build unsigned iPhone IPA
-        run: npm run ios -- --build-number "$GITHUB_RUN_NUMBER"
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            export WENOTE_CLIENT_VERSION="${GITHUB_REF_NAME#v}"
+            export VITE_WENOTE_CLIENT_VERSION="$WENOTE_CLIENT_VERSION"
+          fi
+          npm run ios -- --build-number "$GITHUB_RUN_NUMBER"
       - name: Verify iPhone bundle
         shell: bash
         run: |

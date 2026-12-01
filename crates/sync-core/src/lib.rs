@@ -90,7 +90,7 @@ impl Sync<'_> {
             Ok(delta) => delta,
             Err(e)
                 if e.downcast_ref::<api::HttpError>()
-                    .is_some_and(|e| matches!(e.0, 404 | 405 | 409)) =>
+                    .is_some_and(|e| matches!(e.status, 404 | 405 | 409)) =>
             {
                 return full()
             }
@@ -272,7 +272,7 @@ impl Sync<'_> {
             Err(err) => {
                 if err
                     .downcast_ref::<api::HttpError>()
-                    .is_some_and(|e| matches!(e.0, 400 | 403 | 404 | 409 | 413))
+                    .is_some_and(|e| matches!(e.status, 400 | 403 | 404 | 409 | 413))
                 {
                     self.state.pending = None;
                     self.save()?;
@@ -518,7 +518,7 @@ impl Sync<'_> {
                     Err(err)
                         if err
                             .downcast_ref::<api::HttpError>()
-                            .is_some_and(|e| e.0 == 404) =>
+                            .is_some_and(|e| e.status == 404) =>
                     {
                         None
                     }

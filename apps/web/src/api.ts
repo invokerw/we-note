@@ -1,4 +1,5 @@
 import { multipart, multipartThreshold } from "./multipart";
+import { CLIENT_VERSION, CLIENT_VERSION_HEADER } from "./clientVersion";
 export type Vault = { id: string; name: string };
 export type Note = {
   file_id: string;
@@ -38,10 +39,16 @@ export async function accessToken(original: string) {
     pending = (async () => {
       const response = await fetch("/api/v1/auth/refresh", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
+        },
         body: JSON.stringify({ refresh_token: info.refresh_token }),
       });
-      if (!response.ok) throw Error("会话已过期，请重新登录");
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw requestError(response.status, error, "会话已过期，请重新登录");
+      }
       const next = await response.json();
       rememberSession(next);
       return next.access_token as string;
@@ -50,6 +57,43 @@ export async function accessToken(original: string) {
     });
   return pending;
 }
+export const upgradeEvent = "wenote-client-upgrade-required";
+export type UpgradeNotice = { minimum?: string; url?: string };
+
+type ErrorResponse = {
+  code?: string;
+  message?: string;
+  error?: {
+    code?: string;
+    message?: string;
+    client_version?: string;
+    min_client_version?: string;
+    server_version?: string;
+    upgrade_url?: string;
+  };
+};
+function requestError(status: number, details: ErrorResponse, fallback?: string) {
+  const code = details?.error?.code || details?.code;
+  let message =
+    code === "FILE_VERSION_CONFLICT"
+      ? "文件已有新版本。请保留当前草稿，查看新版本后再保存。"
+      : (code !== "CLIENT_UPGRADE_REQUIRED" && fallback) || details?.error?.message || details?.message || `请求失败 (${status})`;
+  if (code === "CLIENT_UPGRADE_REQUIRED") {
+    const minimum = details?.error?.min_client_version;
+    const upgradeURL = details?.error?.upgrade_url;
+    if (minimum && !message.includes(minimum)) message += `（最低支持版本：${minimum}）`;
+    if (upgradeURL && !message.includes(upgradeURL)) message += ` 下载地址：${upgradeURL}`;
+    window.dispatchEvent(new CustomEvent<UpgradeNotice>(upgradeEvent, { detail: { minimum, url: upgradeURL } }));
+  }
+  return Object.assign(new Error(message), {
+    code,
+    status,
+    clientVersion: details?.error?.client_version,
+    minClientVersion: details?.error?.min_client_version,
+    serverVersion: details?.error?.server_version,
+    upgradeURL: details?.error?.upgrade_url,
+  });
+}
 export async function request(
   token: string,
   path: string,
@@ -57,7 +101,9 @@ export async function request(
   body?: unknown,
   extraHeaders: Record<string, string> = {},
 ) {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = {
+    [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
+  };
   if (token) headers.Authorization = "Bearer " + (await accessToken(token));
   const raw = body instanceof Blob;
   if (body !== undefined && !raw) headers["Content-Type"] = "application/json";
@@ -69,12 +115,7 @@ export async function request(
   });
   if (!response.ok) {
     const e = await response.json().catch(() => ({}));
-    const error = new Error(
-      e.error?.code === "FILE_VERSION_CONFLICT"
-        ? "文件已有新版本。请保留当前草稿，查看新版本后再保存。"
-        : e.error?.message || e.message || `请求失败 (${response.status})`,
-    );
-    throw Object.assign(error, { code: e.error?.code, status: response.status });
+    throw requestError(response.status, e);
   }
   return response;
 }
