@@ -20,6 +20,8 @@ const status = (s) => {
 const entry = document.querySelector(".sync-entry");
 let opening = false;
 let readyVault = "";
+let cachedVaults = new Set();
+let devicesByVault = {};
 const preferredVaultKey = () =>
   "android-vault:" + JSON.stringify([sessionOrigin, accountEmail]);
 const vaultPicker = mountClientChoice(byId("vault-choice"), "vault", "笔记库", () => {
@@ -92,11 +94,16 @@ async function initialize() {
   accountEmail = session.account || "";
   restoredBinding = session.generation || "";
   restoreAutomatic();
+  cachedVaults = new Set(session.ready || (session.vault ? [session.vault] : []));
+  devicesByVault = session.devices || {};
   const books = session.vaults || [{ id: session.vault, name: session.name }];
   vaultPicker.setOptions(bookOptions(books));
   backgroundMode(session.background ?? true);
-  if (session.vault && books.some(book => book.id === session.vault)) {
-    vaultPicker.value = readyVault = session.vault;
+  const selected = books.find(book => book.id === session.vault && cachedVaults.has(book.id))
+    || books.find(book => cachedVaults.has(book.id));
+  if (selected) {
+    vaultPicker.value = readyVault = selected.id;
+    if (selected.id !== session.vault) await saveVaults({vault: selected.id, name: selected.name});
     toggleSettings(true);
     byId("diagnostic").textContent = session.diagnostic || lastReport();
     openEditor();
@@ -198,8 +205,7 @@ async function enterLibrary() {
   }
   if (vault.options.length > 1) {
     const previous = localStorage.getItem(preferredVaultKey());
-    if (![...vault.options].some(option => option.value === previous)) return;
-    vault.value = previous;
+    if (vault.options.some(option => option.value === previous)) vault.value = previous;
   }
   await openSelected();
 }
@@ -207,7 +213,7 @@ async function openSelected() {
   if (busy || !token || !vaultPicker.value) return;
   if (readyVault !== vaultPicker.value) {
     const ok = await sync();
-    if (!ok) {
+    if (!ok && !cachedVaults.has(vaultPicker.value)) {
       if (!navigator.onLine) status("当前离线，请联网后重试同步。");
       if (opening) byId("sync-submit").textContent = "重试同步";
       return;
@@ -221,11 +227,46 @@ function sync() {
   if (!pendingSync) pendingSync = synchronize().finally(() => { pendingSync = undefined; });
   return pendingSync;
 }
+async function syncAndroidAccount() {
+  const current = vaultPicker.value;
+  const {vaults, reports, errors} = await invoke("sync_android_account", {origin: sessionOrigin, token: await access()});
+  const ready = vaults.filter(book => reports[book.id] || cachedVaults.has(book.id));
+  const readyIds = new Set(ready.map(book => book.id));
+  const messages = [];
+  let uploaded = 0, downloaded = 0;
+  for (const book of vaults) {
+    const result = reports[book.id];
+    if (!result) { messages.push(`${book.name} · ${errors[book.id]}`); continue; }
+    uploaded += result.uploaded;
+    downloaded += result.downloaded;
+    devicesByVault[book.id] = result.device_id;
+    for (const path of result.conflicts) messages.push(`${book.name} · 已保留冲突副本 ${path}`);
+    window.dispatchEvent(new CustomEvent("notebook-synced", {detail: book.id}));
+  }
+  // A refresh must not switch an open editor, even if its access has just changed.
+  const selected = opening && !readyIds.has(current) && ready.length ? ready[0].id : current;
+  const selectedBook = ready.find(book => book.id === selected);
+  const selection = selectedBook ? {vault: selected, name: selectedBook.name} : {};
+  await saveVaults({...selection, vaults, ready: [...readyIds], devices: devicesByVault});
+  cachedVaults = readyIds;
+  vaultPicker.setOptions(bookOptions(vaults), selected);
+  if (selection.vault) {
+    readyVault = selected;
+    localStorage.setItem(preferredVaultKey(), selected);
+  }
+  window.dispatchEvent(new CustomEvent("account-vaults-updated", {detail: {books: ready}}));
+  const summary = `上次同步 ${new Date().toLocaleTimeString()} · ${Object.keys(reports).length}/${vaults.length} 个笔记库 · 上传 ${uploaded} · 下载 ${downloaded}`;
+  const report = [summary, ...messages].join("\n");
+  status(report);
+  byId("diagnostic").textContent = report;
+  localStorage.setItem(reportKey(), report);
+  return Object.keys(errors).length === 0 && !!selection.vault;
+}
 async function synchronize() {
   if (
     busy ||
     !token ||
-    !vaultPicker.value
+    (!android && !vaultPicker.value)
   )
     return;
   if (!android && !byId("root").value.trim()) { status("请输入本地笔记目录。"); return false; }
@@ -237,6 +278,7 @@ async function synchronize() {
   byId("sync-submit").disabled = true;
   status("正在同步…");
   try {
+    if (android) return await syncAndroidAccount();
     const result = await invoke("sync", {
       origin: sessionOrigin,
       token: await access(),
@@ -244,14 +286,8 @@ async function synchronize() {
       root,
     });
     localStorage.setItem("vault-name:" + vault, vaultPicker.label);
-    if (android) {
-      if (readyVault !== vault) await saveVaults({vault, name: vaultPicker.label});
-      readyVault = vault;
-      localStorage.setItem(preferredVaultKey(), vault);
-    } else {
-      localStorage.setItem("folder:" + vault, root);
-      localStorage.setItem("last-notebook", vault);
-    }
+    localStorage.setItem("folder:" + vault, root);
+    localStorage.setItem("last-notebook", vault);
     byId("open-editor").hidden = opening;
     const report =
       `上次同步 ${new Date().toLocaleTimeString()} · 上传 ${result.uploaded} · 下载 ${result.downloaded}` +
@@ -304,6 +340,8 @@ byId("logout").onclick = async () => {
   sessionOrigin = "";
   refreshToken = "";
   readyVault = "";
+  cachedVaults.clear();
+  devicesByVault = {};
   restoredBinding = "";
   accountEmail = "";
   if (android) vaultPicker.setOptions([]);
@@ -357,7 +395,7 @@ function openEditor() {
             root: android ? "此设备的应用存储空间" : byId("root").value,
             automatic: byId("auto").checked,
             background,
-            currentDevices: [localStorage.getItem(reportKey() + ":device")],
+            currentDevices: [...Object.values(devicesByVault), localStorage.getItem(reportKey() + ":device")],
             busy,
             report: byId("status").textContent || byId("diagnostic").textContent || lastReport(),
           }),
@@ -371,10 +409,12 @@ function openEditor() {
         origin: sessionOrigin,
         restoredBinding: token && !accountEmail ? restoredBinding : "",
         android,
-        books: token ? accountBooks() : undefined,
+        books: token ? accountBooks().filter(book => !android || cachedVaults.has(book.id)) : undefined,
         refreshBooks: android ? async () => {
-          const { vaults } = await invoke("account_vaults", {origin: sessionOrigin, token: await access()});
-          return vaults;
+          const {vaults} = await invoke("account_vaults", {origin: sessionOrigin, token: await access()});
+          const known = accountBooks();
+          if (vaults.length !== known.length || vaults.some((book, index) => book.id !== known[index].id || book.name !== known[index].name)) await sync();
+          return accountBooks().filter(book => cachedVaults.has(book.id));
         } : undefined,
         switchBook: android ? switchAndroidBook : (id, closeEditor) => {
           if (busy) throw Error("正在同步，请稍后再切换笔记库。");
@@ -393,12 +433,15 @@ function openEditor() {
     }),
   );
 }
-function switchAndroidBook(id, closeEditor, books) {
-  if (busy) throw Error("正在同步，请稍后再切换笔记库。");
-  closeEditor();
-  vaultPicker.setOptions(bookOptions(books), id);
-  toggleSettings(true, true);
-  void openSelected();
+async function switchAndroidBook(id) {
+  await pendingSync;
+  if (!token || !cachedVaults.has(id)) throw Error("笔记库尚未同步到此设备");
+  const book = accountBooks().find(book => book.id === id);
+  if (!book) throw Error("笔记库已不可用");
+  await saveVaults({vault: id, name: book.name});
+  vaultPicker.value = readyVault = id;
+  localStorage.setItem(preferredVaultKey(), id);
+  openEditor();
 }
 byId("open-editor").onclick = () => {
   void initialized
@@ -410,19 +453,10 @@ byId("background").onchange = () => setBackground(byId("background").checked);
 async function setBackground(enable) {
   backgroundMode(background);
   if (busy) return;
-  if (enable) {
-    const vault = vaultPicker.value;
-    if (
-      !(await sync()) ||
-      readyVault !== vault
-    )
-      return;
-  }
   busy = true;
   try {
     if (enable) {
       await mobile("enable", {
-        vault: vaultPicker.value,
         origin: sessionOrigin,
       });
     } else {

@@ -449,6 +449,11 @@ try {
   });
   adb("reverse", port, port);
   adb("shell", "input", "keyevent", "KEYCODE_HOME");
+  const added = await (await api("/api/v1/vaults", "POST", {name:"后台新增库"})).json();
+  const backgroundFile = `后台-${randomUUID()}.md`;
+  await api(`/api/v1/vaults/${added.id}/files`, "POST", {
+    path:backgroundFile, content:Buffer.from("后台任务下载").toString("base64"),
+  });
   adb("shell", "cmd", "jobscheduler", "run", "-f", pkg, "103");
   // A conflict copy becomes an independent file on the next scan.
   for (let i = 0; i < 60; i++) {
@@ -461,13 +466,14 @@ try {
       "-name",
       "*conflict*",
     );
-    if (content.includes("conflict")) break;
+    const downloaded = adb("shell", "run-as", pkg, "find", ".", "-name", backgroundFile);
+    if (content.includes("conflict") && downloaded.includes(added.id)) break;
     if (i === 59)
       throw Error("Background sync did not preserve an offline conflict copy");
     await delay(500);
   }
   adb("shell", "am", "start", "-n", pkg + "/.MainActivity");
-  await button("立即同步").click();
+  await button("同步所有笔记库").click();
   let conflict;
   for (let i = 0; i < 40 && !conflict; i++) {
     const files = await (await api(base + "/files")).json();

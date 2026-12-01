@@ -166,7 +166,7 @@ function Workspace({
   async function switchBook(id: string) {
     if (!books || !await leave()) return;
     setSwitchError("");
-    try { binding.switchBook?.(id, close, books); }
+    try { await binding.switchBook?.(id, close, books); }
     catch (error) { setSwitchError(String(error)); }
   }
   const recentKey = binding.owner ? `mac-note:${binding.owner}:${binding.vault}` : undefined;
@@ -814,7 +814,7 @@ function Workspace({
         }}
         browse={folder => { setView("笔记"); panes.browse(folder); }} />}
       {settingsOpen && <PersonalSettings serverOrigin={binding.origin} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
-        settings={binding.syncSettings} name={binding.name || vault} allBooks={!!binding.owner}
+        settings={binding.syncSettings} name={binding.name || vault} allBooks={!!binding.owner || !!binding.android}
         devices={async remove => window.__TAURI__.core.invoke("devices", { origin: binding.origin, token: await binding.access(), remove })}
       /> : <Button onClick={async () => { if (await leave()) close(); }}>登录以同步笔记库</Button>} exportPanel={<Resources vaultName={binding.name || vault} client={client} unavailable={binding.account === "local"} viewFolder={async folder => {
         if (!await leave()) return;

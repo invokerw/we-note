@@ -10,7 +10,10 @@ use tauri::{
     plugin::{PluginHandle, TauriPlugin},
     Manager, Wry,
 };
-use wenote_sync::{synchronize_while, Api};
+use wenote_sync::{
+    android_account::{sync_account, AccountReport},
+    Api,
+};
 static JOB: AtomicI64 = AtomicI64::new(0);
 #[no_mangle]
 pub extern "system" fn Java_com_wenote_mobile_NativeSync_generation(
@@ -23,6 +26,19 @@ pub extern "system" fn Java_com_wenote_mobile_NativeSync_generation(
     } else {
         JOB.load(Ordering::SeqCst)
     }
+}
+
+#[tauri::command]
+pub async fn sync_android_account(
+    app: tauri::AppHandle,
+    origin: String,
+    token: String,
+) -> Result<AccountReport, String> {
+    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || sync_account(&origin, &token, &data, || true))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("{e:#}"))
 }
 
 pub fn plugin() -> TauriPlugin<Wry> {
@@ -42,12 +58,22 @@ pub async fn mobile_control(
 ) -> Result<Value, String> {
     if !matches!(
         action.as_str(),
-        "restore" | "startSession" | "updateVaults" | "signOut" | "enable" | "disable"
-            | "access" | "share" | "exportDocument" | "printNote"
+        "restore"
+            | "startSession"
+            | "updateVaults"
+            | "signOut"
+            | "enable"
+            | "disable"
+            | "access"
+            | "share"
+            | "exportDocument"
+            | "printNote"
     ) {
         return Err("未知移动端操作".into());
     }
-    if action == "enable" || (action == "updateVaults" && !payload["vault"].is_null()) {
+    if action == "enable" {
+        payload["directory"] = json!(app.path().app_data_dir().map_err(|e| e.to_string())?);
+    } else if action == "updateVaults" && !payload["vault"].is_null() {
         let vault = payload["vault"].as_str().ok_or("missing vault")?;
         let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
         let book =
@@ -89,18 +115,14 @@ pub extern "system" fn Java_com_wenote_mobile_NativeSync_execute(
                 session
             }
             "sync" => {
-                let vault = field("vault")?;
-                let dir = Path::new(field("directory")?);
                 let job = args["job"].as_i64().ok_or("missing job")?;
-                json!(synchronize_while(
+                json!(sync_account(
                     origin,
                     field("token")?,
-                    vault,
-                    &dir.join("notebooks").join(vault),
-                    &dir.join(vault),
+                    Path::new(field("directory")?),
                     || JOB.load(Ordering::SeqCst) == job
                 )
-                .map_err(|e| e.to_string())?)
+                .map_err(|e| format!("{e:#}"))?)
             }
             _ => return Err("unknown job".into()),
         };

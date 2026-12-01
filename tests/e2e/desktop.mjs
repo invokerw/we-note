@@ -68,6 +68,8 @@ try {
         "wenote-sync",
         "--test",
         "two_devices",
+        "--test",
+        "android_account",
         "--",
         "--ignored",
         "--nocapture",

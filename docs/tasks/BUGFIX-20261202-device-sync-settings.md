@@ -57,3 +57,19 @@ Android、iOS 和桌面本地客户端在头像 → 设备与同步中只有“�
 - `npm run build:desktop --prefix apps/web`、`WENOTE_SYNC_SCREENSHOTS=dist/acceptance node apps/web/tests/android-entry.mjs`、`node apps/web/tests/desktop-storage.mjs`、`node apps/web/tests/ios-entry.mjs` 全部退出 0。视觉检查在 360 × 780 截取亮暗色页面，窄屏按钮的通用高度曾覆盖开关轨道，修正后用计算尺寸验证并保留 `dist/acceptance/sync-light.png` 与 `sync-dark.png`。
 - 自审补上同步成功后只更新文件列表、退出时等待在途同步、离线与隐藏页面跳过周期同步，确保编辑中的内容得以保留。核对旧版账号配置、系统后台调度及多库首次选择。`git diff --check` 通过。
 - 沿用上列三端构建命令更新全部验收包。APK 签名通过，SHA-256 为 `320602b0840aff565f747ad4c33b5dfd6bda8d57758f41de8636e60ccbb24392`。iOS 与 macOS 本机签名校验退出 0，iPhone 17 模拟器安装并启动本轮包。Android 交互使用生产前端与受控原生接口，Windows 通过桌面入口回归。任务服务 18542 的普通账号登录再次验证返回 200。分支、原工作区和验收服务保留。
+
+## 第三轮需求及验收条件（2026-12-02）
+
+用户要求“Android 和其他平台一样吧，同步账号下的全部笔记库”。本轮修订第二轮的 Android 范围约定。
+
+- Android 在线初始化、打开设置、手动同步、前台周期同步和系统后台任务均按当前账号全部可访问库执行，能发现新增库。
+- 阅读库的选择和同步范围独立，当前库与草稿在同步期间保留，旧设备绑定可继续使用。部分库失败时能看到错误并再次同步其余库。
+- 验证多库、离线、前后台实现及账号边界，重新交付 Android 安装包。
+
+### 第三轮自审与交付
+
+- Android 前台与系统后台任务共用 Rust 账号同步入口，每轮读取服务端库列表并逐库同步，分别记录成功和错误。兼容旧版已下载的库与设备绑定，离线可在已下载的库之间切换。同步详情显示全库范围，工作区保留阅读库和编辑草稿。
+- 红阶段在旧实现上运行 `node apps/web/tests/android-entry.mjs` 等待全库同步范围超时，Rust 多库用例因缺少账号同步入口未能编译。实现后重跑 `npm run build:desktop --prefix apps/web` 及 `android-entry.mjs`、`desktop-storage.mjs`、`ios-entry.mjs` 均通过，覆盖默认定时、旧账户恢复、部分失败、发现新库、保留当前阅读位置与离线切库。
+- `cargo test --locked --offline -p wenote-sync --lib` 通过 5 项。连接任务服务运行 `cargo test --locked --offline -p wenote-sync --test android_account --test two_devices -- --ignored` 通过 3 项，验证跨设备文件同步、新增库、单库失败及重试、取消和冲突副本。自审核对旧目录和设备 ID 的复用、同步互斥、后台取消与账号切换、各库独立报错及 UI 状态更新。macOS 客户端 Rust 构建和 `git diff --check` 通过。
+- 在任务 worktree 使用 Tauri 构建 Android ARM64 debug APK，`apksigner verify` 通过。验收产物 `dist/acceptance/WeNote-android-arm64-all-vaults.apk`，SHA-256 为 `58cebbf5a2c9c3e10db46a0d46beb353173a1888c2591a9422d865525f754e6e`。已补充通过 Android JobScheduler 发现新增库的回归脚本，本轮 `adb devices` 未列出设备，系统后台调度仍待设备验收。
+- 本机任务服务 `http://127.0.0.1:18542`，普通验收账号 `device-sync@example.invalid`，密码 `DeviceSync-18542`，已验证登录。Android USB 调试运行 `adb reverse tcp:18542 tcp:18542` 后连接。账号已有“同步验收”和“多库同步验收”两个库，后者含“另一库的笔记.md”。在前一个库进入个人设置 → 设备与同步，点击立即同步，完成后断网切换到后一个库并打开该笔记。
