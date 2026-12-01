@@ -72,7 +72,7 @@ try {
               if (args.path && !args.separate)
                 throw Error("所选文件夹已有文件");
               if (args.separate)
-                localStorage.setItem(key, `${args.path}/${args.owner}`);
+                localStorage.setItem(key, `\\\\?\\${args.path}\\${args.owner}`);
               if (!localStorage.getItem(key)) throw Error("请选择位置");
               return localStorage.getItem(key);
             }
@@ -134,6 +134,7 @@ try {
     .locator("#status")
     .filter({ hasText: "生活：Error: 网络中断" })
     .waitFor();
+  assert.equal(await page.locator("#storage-description").innerText(), String.raw`C:\Users\测试\Documents\alice`);
   await page.getByText("重试未完成的笔记库").click();
   const select = page.getByLabel("切换笔记库");
   await page.getByRole("button", {name: "草稿.txt", exact: true}).click();
@@ -201,6 +202,22 @@ try {
   assert.equal(await page.locator("#open-editor").isVisible(), false);
   await login("bob");
   await choose();
+  const locationLabel = page.locator(".empty-library form p");
+  const persistedRoot = () => page.evaluate(() => JSON.parse(localStorage.getItem("mac-library:bob")).root);
+  assert.equal(await locationLabel.innerText(), "笔记库存储位置\n" + String.raw`C:\Users\测试\Documents\bob`);
+  assert.equal(await persistedRoot(), String.raw`\\?\C:\Users\测试\Documents\bob`);
+  for (const [root, display] of [
+    [String.raw`\\?\Volume{example}\笔记`, String.raw`\\?\Volume{example}\笔记`],
+    ["/Users/test/笔记", "/Users/test/笔记"],
+    [String.raw`D:\dir`, String.raw`D:\dir`],
+    [String.raw`\\?\UNC\server\share\笔记`, String.raw`\\server\share\笔记`],
+  ]) {
+    await button("退出账号").click();
+    await page.evaluate(path => localStorage.setItem("location:bob", path), root);
+    await login("bob");
+    assert.equal(await locationLabel.innerText(), "笔记库存储位置\n" + display);
+    assert.equal(await persistedRoot(), root);
+  }
   await page.getByRole("button", { name: "创建第一个笔记库" }).click();
   await select.waitFor();
   assert.deepEqual(await choiceLabels(select), [

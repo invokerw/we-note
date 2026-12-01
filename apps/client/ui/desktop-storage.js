@@ -41,8 +41,16 @@ function page(heading, description, actions = []) {
     el(id).hidden = !actions.includes(id);
   status("");
 }
+function displayStoragePath(path) {
+  const prefix = "\\\\?\\";
+  if (!path.startsWith(prefix)) return path;
+  const suffix = path.slice(prefix.length);
+  if (/^[a-z]:\\/i.test(suffix)) return suffix;
+  if (/^UNC\\/i.test(suffix)) return "\\\\" + suffix.slice(4);
+  return path;
+}
 function setup(message = "") {
-  const previous = library.root ? `上次使用的位置：${library.root}\n` : "";
+  const previous = library.root ? `上次使用的位置：${displayStoragePath(library.root)}\n` : "";
   page(
     "选择笔记库存储位置",
     previous +
@@ -60,7 +68,7 @@ function dashboard() {
     : "同步所有笔记库";
   page(
     library.vaults.length ? "笔记库同步" : "创建第一个笔记库",
-    library.root,
+    displayStoragePath(library.root),
     actions,
   );
   el("mac-auto").checked = !!library.auto;
@@ -80,7 +88,7 @@ function openEditor(id) {
       new CustomEvent("empty-notebooks", {
         detail: {
           email: who.email,
-          root: library.root,
+          root: displayStoragePath(library.root),
           logout,
           create: async (name) => {
             const created = await invoke("account_vaults", {
@@ -170,7 +178,7 @@ async function syncAll({
   if (!editor) library.complete = false;
   persist();
   const job = (async () => {
-    if (!editor) page("正在同步笔记库", library.root);
+    if (!editor) page("正在同步笔记库", displayStoragePath(library.root));
     failures = [];
     try {
       if (refresh) {
