@@ -25,3 +25,4 @@
 - 自审检查了目录绑定、持久化、建库和同步调用。只有文本描述和建库页显示参数使用格式化结果。测试核对了客户端保存的原路径和同步结果页文字。`git diff --check` 通过。
 - `RUSTC_BOOTSTRAP=1 CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc cargo build --offline --locked --release --target x86_64-pc-windows-gnu -Zbuild-std=std,panic_abort -p wenote-desktop --bin wenote-desktop` 退出 0。`file` 确认 EXE 和 WebView2Loader.dll 均为 Windows x64，`unzip -t` 退出 0。
 - 验收时解压 `dist/acceptance/WeNote-Windows-x64.zip` 并运行 `WeNote.exe`，连接原有 WeNote 服务，以空账号选择本地目录或网络共享，核对页面上的目录后创建第一个笔记库。包 SHA-256 为 `3d0e2e25f09775f93bad86224c6a6f9ca3439111c692348fdc491dec24778bc0`。原生 Windows 文件选择器和 WebView2 仍待真机验收。
+- 2026-12-01 `DELIVERED`。受测提交 `066df1a`。分支、worktree 和 Windows 验收包已保留，等待用户验收。
