@@ -49,7 +49,7 @@
 - [x] 空名称、非法名称、同名文件或同名目录会阻止创建并显示错误，已存在内容不会被覆盖。新增验收覆盖同名目录提示，空名称和非法名称复用原有 `checkName` 校验。
 - [x] 创建出的目录仍可执行已有目录操作，服务端文件列表中只保留内部标记文件，不将标记文件作为普通笔记展示。复用了现有 marker 识别、隐藏和目录操作逻辑。
 - [x] 受影响的 Web 自动化测试、客户端构建和相关回归测试通过。
-- [ ] 合入最新 `main` 后，按仓库现有 Android、iOS 测试入口重新完成可运行范围内的验收。
+- [x] 合入最新 `main` 后，按仓库现有 Android、iOS 测试入口重新完成可运行范围内的验收。Android 和 iOS bundled entry 已通过，原生设备包因当前机器缺少 `adb` 和完整 Xcode 未执行。
 
 ## 需求变更记录
 
@@ -71,6 +71,7 @@
 - `formats` 和 `newContent` 支持现有 `.wenote-folder.json` marker 内容 `{"wenote":"directory","version":1}`。
 - `EntryDialog` 对文件夹使用目录名称输入，按当前容器目录写入 marker 文件，创建后刷新列表并保留已有冲突和非法名称校验。
 - `android.mjs`、`entry-menu.mjs` 和 `phase1.mjs` 增加入口与创建验收。
+- 合入最新 `main`，保留其 Android、iOS bundled entry、原生测试脚本和移动测试包工作流。
 
 ## TDD 证据
 
@@ -103,6 +104,17 @@
 | `2026-12-01` | `node apps/web/tests/android-entry.mjs` | `0` | Android 共享入口模拟回归通过。 |
 | `2026-12-01` | `node apps/web/tests/ios-entry.mjs` | `0` | iOS 共享入口模拟回归通过。 |
 | `2026-12-01` | `git diff --check` | `0` | 任务记录更新后的差异无空白错误。 |
+| `2026-12-01` | `git merge main` | `0` | 合入本地 `main`，仅开发账本存在冲突，已保留双方任务条目并提交合并结果。 |
+| `2026-12-01` | `./scripts/local.py start --port 19731` | `0` | 使用合并后的 Web 和 API 产物重建并启动独立服务，服务地址为 `http://localhost:19731`。 |
+| `2026-12-01` | `npm run build:desktop --prefix apps/web` | `0` | 合并后的桌面和移动共享前端构建通过。 |
+| `2026-12-01` | `WENOTE_TEST_ORIGIN=http://localhost:19731 node apps/web/tests/entry-menu.mjs` | `0` | 合并 main 后复测新建文件夹入口、嵌套目录创建、冲突拦截和触控菜单通过。 |
+| `2026-12-01` | `WENOTE_TEST_ORIGIN=http://localhost:19731 node apps/web/tests/phase1.mjs` | `0` | 合并 main 后复测新建窗口入口及 Web 回归通过。 |
+| `2026-12-01` | `node --test --test-concurrency=1 tests/*.test.mjs`（工作目录 `apps/web`） | `0` | 合并 main 后 37 项单元测试全部通过。 |
+| `2026-12-01` | `node apps/web/tests/android-entry.mjs` | `0` | main 新增的 Android bundled entry 通过登录页、多库、主题、同步、重试和旧会话恢复验收。 |
+| `2026-12-01` | `node apps/web/tests/ios-entry.mjs` | `0` | main 新增的 iOS entry 通过登录页、移动布局、登录和切换笔记库验收。 |
+| `2026-12-01` | `node --check apps/web/tests/android.mjs && node --check apps/web/tests/native-android.mjs && node --check apps/web/tests/ios-entry.mjs` | `0` | 合并后的 Android、原生 Android 和 iOS 测试脚本语法通过。 |
+| `2026-12-01` | `cargo build --locked --offline -p wenote-desktop` | `0` | 合并后的 Tauri 桌面端构建通过。 |
+| `2026-12-01` | `git diff --check` | `0` | 合并后的任务差异无空白错误。 |
 
 ### 变更检查
 
@@ -116,6 +128,7 @@
 | --- | --- | --- | --- | --- |
 | 首次交付 | 初次实现后发现 `entry-menu.mjs` 另一处菜单项数量仍按旧列表断言，已补齐。随后复查桌面 `createAtPath` 场景，调整新建文件夹使用当前目录容器拼接名称，避免嵌套目录创建到根目录。 | `entry-menu.mjs`、`phase1.mjs`、37 项单测、Web/Desktop 构建、Tauri 构建、Android/iOS 模拟入口均通过。 | `codex/feature-create-folder-20261130`，提交以本次交付的分支 HEAD 为准 | Web 服务 `http://localhost:19731` |
 | `2026-12-01` 复测 | 复查入口调用方、目录标记哈希、根目录和嵌套目录路径拼接，未发现需要追加的代码改动。任务分支基于 `d14ba35`，主分支后续提交未纳入本轮，避免把无关改动带入验收。 | `entry-menu.mjs`、`phase1.mjs`、37 项单测、Web/Desktop 构建、Tauri 构建、Android/iOS 模拟入口和服务健康检查均通过。 | `codex/feature-create-folder-20261130`，待本轮文档记录提交 | Web 服务 `http://localhost:19731` |
+| `2026-12-01` 合入 main 后 | 解决 `docs/开发账本.md` 冲突，保留 main 的最新任务记录并补回新建文件夹任务条目。复查 Android、iOS bundled entry 和原生测试脚本入口，未发现与新建文件夹实现冲突的调用方。 | Web 重新构建，`entry-menu.mjs`、`phase1.mjs`、37 项单测、Android/iOS bundled entry、脚本语法检查、桌面端构建和 Tauri 构建均通过。 | `codex/feature-create-folder-20261130`，合并提交 `2b18248`，待本轮文档记录提交 | Web 服务 `http://localhost:19731` |
 
 ## 独立服务端
 
@@ -138,7 +151,7 @@
 | 产物路径 | `apps/web/dist/`，桌面构建复用客户端 dist 产物 |
 | 使用的服务端地址 | `http://localhost:19731` |
 | 已验证功能 | 新建窗口、右键/长按新建菜单、根目录和子目录创建、重复目录校验、marker 文件隐藏和已有目录操作 |
-| 未执行的原生环境验收 | `android.mjs` 需要可用 Android 模拟器和 `adb`，当前环境没有 `adb`。iOS 原生打包需要完整 Xcode，当前仅有 Command Line Tools。共享 Android/iOS 入口已经通过浏览器模拟回归。 |
+| 未执行的原生环境验收 | `android.mjs` 和 `native-android.mjs` 需要可用 Android 模拟器和 `adb`，当前环境没有 `adb`。iOS 原生打包需要完整 Xcode，当前仅有 Command Line Tools。main 新增的 Android/iOS bundled entry 已通过浏览器模拟回归，Android 调试包和 iOS 模拟器包工作流已随 main 合入。 |
 
 ## 状态变更记录
 
