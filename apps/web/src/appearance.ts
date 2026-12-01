@@ -85,6 +85,7 @@ function subscribe(fn: () => void) {
 function refresh() {
   const now = new Date();
   scheme = resolveScheme(preference, media?.matches ?? false, now);
+  document.documentElement.dataset.appearanceMode = preference.mode;
   document.documentElement.dataset.colorScheme = scheme;
   document.documentElement.style.colorScheme = scheme;
   window.clearTimeout(timer);

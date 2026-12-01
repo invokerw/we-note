@@ -135,6 +135,17 @@ class MobilePlugin(private val host: Activity) : Plugin(host) {
     }
 
     @Command
+    fun setSystemBars(invoke: Invoke) {
+        val args = invoke.getArgs()
+        val background = android.graphics.Color.BLACK or args.getInt("background")
+        val dark = args.getBoolean("dark")
+        host.runOnUiThread {
+            (host as com.wenote.desktop.MainActivity).setSystemBars(dark, background)
+            invoke.resolve()
+        }
+    }
+
+    @Command
     fun printNote(invoke: Invoke) {
         val name = invoke.getArgs().getString("name")
         host.runOnUiThread {

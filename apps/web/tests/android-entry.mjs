@@ -24,6 +24,8 @@ try {
       app: { onBackButtonPress: async callback => { window.androidBack = callback; return { unregister: async () => {} }; } },
       core: { invoke: async (command, args = {}) => {
         switch (command) {
+          case "set_mobile_bars": window.barStyle = args; return null;
+          case "is_mobile": return true;
           case "is_android": return true;
           case "recent_notebook": return JSON.parse(localStorage.getItem("native-recent"));
           case "mobile_control": {
@@ -68,6 +70,14 @@ try {
   }
   await page.goto("https://android.test/");
   await page.locator("html.android-client").waitFor({state:"attached"});
+  const expectBars = (dark, background, followSystem) => page.waitForFunction(
+    expected => Object.entries(expected).every(([key, value]) => window.barStyle?.[key] === value),
+    {dark, background, followSystem}, {timeout: 3500},
+  );
+  await page.getByRole("button", {name: "黑夜", exact: true}).click();
+  await expectBars(true, 0x121b2b, false);
+  await page.getByRole("button", {name: "白昼", exact: true}).click();
+  await expectBars(false, 0xfbfdff, false);
   async function signedOut() {
     await button("登录").waitFor();
     assert.equal(await button("打开笔记").isVisible(), false, "signed-out Android must hide cached notebooks");
@@ -119,6 +129,22 @@ try {
   await page.evaluate(() => sessionStorage.removeItem("fail"));
   await button("重试同步").click();
   await workspace.waitFor();
+  await expectBars(false, 0xffffff, true);
+  await page.emulateMedia({colorScheme: "dark"});
+  await expectBars(true, 0x111720, true);
+  await page.emulateMedia({colorScheme: "light"});
+  await button("打开个人设置").click();
+  await button("外观").click();
+  const mode = name => page.getByRole("radio", {name, exact: true});
+  await mode("深色").check();
+  await expectBars(true, 0x111720, false);
+  await mode("浅色").check();
+  await expectBars(false, 0xffffff, false);
+  await mode("按时间切换").check();
+  const scheduledDark = await page.evaluate(() => document.documentElement.dataset.colorScheme === "dark");
+  await expectBars(scheduledDark, scheduledDark ? 0x111720 : 0xffffff, false);
+  await mode("跟随系统").check();
+  await button("关闭个人设置").click();
   assert.deepEqual(await page.evaluate(() => window.syncs.map(s => [s.vault, s.root])), [["one",""],["one",""]]);
   await page.reload();
   await workspace.waitFor();
@@ -134,6 +160,7 @@ try {
   await button("关闭 Markdown 设置").click();
   await button("关闭个人设置").click();
   await settings();
+  await expectBars(false, 0xfbfdff, false);
   await button("立即同步").click();
   await page.locator("#status").getByText(/上次同步/).waitFor();
   assert.equal(await button("立即同步").isVisible(), true);

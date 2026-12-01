@@ -58,6 +58,7 @@ try {
       core: {
         invoke: async (command, args = {}) => {
           switch (command) {
+            case "set_mobile_bars": window.barStyle = args; return null;
             case "account_storage_available":
               return true;
             case "is_mobile":
@@ -103,6 +104,14 @@ try {
   });
   await page.goto("https://ios.test/");
   await page.locator("html.ios-client").waitFor({ state: "attached" });
+  const expectBars = (dark, background, followSystem) => page.waitForFunction(
+    expected => Object.entries(expected).every(([key, value]) => window.barStyle?.[key] === value),
+    {dark, background, followSystem}, {timeout: 3500},
+  );
+  await page.getByRole("button", {name: "黑夜", exact: true}).click();
+  await expectBars(true, 0x121b2b, false);
+  await page.getByRole("button", {name: "白昼", exact: true}).click();
+  await expectBars(false, 0xfbfdff, false);
   assert.equal(
     await page.locator("#open-editor").isVisible(),
     false,

@@ -1,3 +1,4 @@
+mod bars;
 mod mcp;
 mod model;
 mod storage;
@@ -423,6 +424,8 @@ pub fn run() {
             devices,
             is_android,
             is_mobile,
+            #[cfg(mobile)]
+            bars::set_mobile_bars,
             mcp_desktop_available,
             print_note,
             mcp::mcp_open,
