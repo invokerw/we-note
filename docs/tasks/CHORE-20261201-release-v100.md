@@ -22,3 +22,11 @@
 - `VITE_WENOTE_CLIENT_VERSION=1.0.0 WENOTE_SERVER_VERSION=1.0.0 WENOTE_MIN_CLIENT_VERSION=1.0.0 WENOTE_UPGRADE_URL=https://github.com/invokerw/we-note/releases/tag/v1.0.0 ./scripts/local.py start --port 18190` 通过。独立实例 http://localhost:18190，PID 21358。数据与初始管理令牌在 `services/api/data/`，日志 `dist/local/server.log`，停止命令 `./scripts/local.py stop`。
 - `python3 tests/release/check-login.py http://127.0.0.1:18190 1.0.0` 与 `WENOTE_TEST_ORIGIN=http://localhost:18190 node apps/web/tests/client-upgrade.mjs` 退出 0，验证无版本、旧版本和新版的边界，Chrome 升级提示、下载入口与刷新恢复。
 - 自审发现 main 上独立 iOS 工作流仅上传 Actions 工件，调整为 Release 调用该工作流，检查包内版本并随其他客户端发布。Compose 示例保留显式覆盖，默认门槛与发布镜像一致。发布说明见 `docs/releases/v1.0.0.md`。
+
+## 发布交付
+
+2026-12-01 15:18（上海时间）公开发布 `v1.0.0`，发布及受测提交 `52cce25`，状态 DELIVERED，待任务分支验收。
+
+- [GitHub Release](https://github.com/invokerw/we-note/releases/tag/v1.0.0) 已公开五个安装包。`gh release download v1.0.0` 下载到任务 worktree 的 `dist/v1.0.0/`，逐件核对字节数与 GitHub 登记的 SHA-256，全部一致。Android APK 已签名，iPhone IPA 未签名，包内版本为 1.0.0。
+- [发布工作流](https://github.com/invokerw/we-note/actions/runs/46595385093) 七项成功。`ghcr.io/invokerw/we-note:v1.0.0` 的索引摘要为 `sha256:3702c731c9f3e3e240ed0506f1606914bb62612f753922c03775a4fb01ee825f`。已复核公开索引含 linux/amd64 和 linux/arm64，CI 在两个架构启动正式镜像并通过首页、健康端点与最低版本检查。
+- [桌面与 Web 验收](https://github.com/invokerw/we-note/actions/runs/46595384930) 在 Windows、macOS、Ubuntu 均通过。本地可在 http://localhost:18190 验收，原任务 worktree 保留至确认。
