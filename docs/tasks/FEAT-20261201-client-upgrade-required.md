@@ -2,7 +2,7 @@
 
 | 项目 | 记录 |
 | --- | --- |
-| 登记与交付 | 2026-12-01，`feature`，`DELIVERED`，任务分支验收 |
+| 登记与交付 | 2026-12-01，`feature`，`ACCEPTED`，任务分支验收 |
 | 影响端 | 服务端、Web、桌面、Android、iOS |
 | 基线 | `main` 的 `8fe98f696769ac24352ecd5476cb6fdb863a26a4` |
 | 分支 | `codex/feature-client-upgrade-required-20261201` |
@@ -48,4 +48,4 @@
 | macOS 客户端 | 运行 `./target/debug/wenote-desktop`，选择自定义服务地址 `http://localhost:18181` |
 | 停止 | `./scripts/local.py stop` |
 
-2026-12-01 已登记 `PLANNED`，收到实施要求后转为 `IN_PROGRESS`，测试和自审后在任务分支交付 `DELIVERED`。等待用户验收后合并和清理。
+2026-12-01 已登记 `PLANNED`，收到实施要求后转为 `IN_PROGRESS`，测试和自审后在任务分支交付 `DELIVERED`。用户于当日确认“验收完毕”，受测实现 `a388cea` 验收通过，记为 `ACCEPTED`。
