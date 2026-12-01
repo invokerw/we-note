@@ -51,3 +51,5 @@
 
 - 2026-12-01 `PLANNED` → `IN_PROGRESS`。建立独立 worktree 和任务分支，记录原始需求与 API Key 补充要求，执行 TDD。
 - 2026-12-01 `DELIVERED`。受测实现提交 `dd4a7f8`。服务端、客户端构建和浏览器回归均通过，`git diff --check` 通过。在任务分支和上述独立环境等待用户验收。
+- 2026-12-01 `ACCEPTED`。用户确认验收完成。iPhone 17 模拟器的原生客户端恢复账号设置后，使用 `gpt-6.2-sol` 收到真实模型回复。Android 12 模拟器的 WebView 95 缺少 `URL.canParse`，助手界面恢复配置失败。单独验证 Android 原生网络层时，成功读取账号配置并收到模型回复。临时测试账号的 API Key 已清空。
+- 2026-12-01 `MERGED`。本地 `main` 快进至 `f3ba6d7`，合入后 Go 全量测试及 20 项助手单测通过。端口 19534 的验收服务已停止，任务分支和工作树已清理。Android 和 iOS 模拟器验收包保存在主工作区 `dist/assistant-server-config/`。
