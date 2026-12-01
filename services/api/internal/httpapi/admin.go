@@ -2,11 +2,11 @@ package httpapi
 
 import (
 	"context"
-	"crypto/subtle"
+
 	"errors"
 	"net/http"
 	"net/mail"
-	"os"
+
 	"strconv"
 	"strings"
 	"time"
@@ -27,6 +27,11 @@ func (a *API) adminRoutes(m *http.ServeMux) {
 	})
 	m.HandleFunc("GET /api/v1/admin/bootstrap", a.adminBootstrapStatus)
 	m.HandleFunc("POST /api/v1/admin/bootstrap", a.adminBootstrap)
+	m.HandleFunc("POST "+recoveryPrefix+"preview", a.hostRecovery)
+	m.HandleFunc("POST "+recoveryPrefix+"apply", a.hostRecovery)
+	m.HandleFunc("POST /api/v1/admin/backups/{backup_id}/download", a.downloadBackup)
+	m.HandleFunc("GET /api/v1/admin/backups/{backup_id}/download", a.downloadBackup)
+	m.HandleFunc("PUT /api/v1/admin/backup-passphrase", a.backupPassphrase)
 	m.HandleFunc("GET /api/v1/admin/overview", a.adminOverview)
 	m.HandleFunc("GET /api/v1/admin/users", a.adminUsers)
 	m.HandleFunc("POST /api/v1/admin/assets/{asset_id}/restore", a.adminDeleteAsset)
@@ -72,7 +77,12 @@ func (a *API) adminBootstrapStatus(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "could not inspect admin bootstrap")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"available": !available})
+	empty, err := a.repository.HostRecoveryAvailable(r.Context())
+	if err != nil {
+		resourceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"available": !available, "recovery_available": empty})
 }
 
 func validEmail(raw string) bool {
@@ -90,8 +100,7 @@ func (a *API) adminBootstrap(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "INVALID_REQUEST", "email and a password of at least 8 characters are required")
 		return
 	}
-	secret := os.Getenv("WENOTE_SETUP_TOKEN")
-	if secret == "" || subtle.ConstantTimeCompare([]byte(secret), []byte(input.SetupToken)) != 1 {
+	if !validSetupToken(input.SetupToken) {
 		writeError(w, 403, "SETUP_TOKEN_REQUIRED", "请输入服务器上的初始化令牌")
 		return
 	}

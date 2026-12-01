@@ -1,3 +1,4 @@
+import { choose as chooseOption } from "./choices.mjs";
 // Run against a disposable emulator with the debug APK installed.
 import { fileURLToPath } from "node:url";
 import { pack } from "../plugin-sdk/pack.mjs";
@@ -123,11 +124,33 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   adb("shell", "input", "keyevent", "KEYCODE_BACK");
   await page.waitForFunction(height => visualViewport.height >= height - 4, loginHeight);
+  await page.getByRole("button", { name: "切换服务器", exact: true }).click();
   await page.getByLabel("服务地址").fill(origin);
+  await page.getByRole("button", { name: "添加并使用", exact: true }).click();
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码").fill(password);
   await button("登录").click();
   await button("打开笔记库目录").waitFor();
+  execFileSync("python3", [fileURLToPath(new URL("./android-assistant-header.py", import.meta.url))], { stdio: "inherit" });
+  const second = await (await api("/api/v1/vaults", "POST", { name: "读书笔记" })).json();
+  await api(`/api/v1/vaults/${second.id}/files`, "POST", {
+    path: "读书摘录.md", content: Buffer.from("第二个笔记库").toString("base64"),
+  });
+  async function switchBook(name) {
+    await tap(button("打开笔记库目录"));
+    await tap(page.locator(".ant-select").filter({has: page.getByRole("combobox", {name: "切换笔记库"})}));
+    await tap(page.getByRole("option", { name, exact: true }));
+  }
+  await switchBook("读书笔记");
+  await button("读书摘录.md").waitFor();
+  assert.equal(await button("原稿.md").count(), 0);
+  adb("shell", "am", "force-stop", pkg);
+  page = await launch();
+  await button("读书摘录.md").waitFor();
+  await switchBook("Android 验收");
+  await button("原稿.md").waitFor();
+  assert.equal(await button("读书摘录.md").count(), 0);
+  console.log("Installed APK passed Ant Design notebook switching, file isolation and cold restart");
   await button("打开个人设置").click();
   await button("设备与同步").click();
   await button("返回同步").click();
@@ -498,7 +521,7 @@ try {
   await tap(button("完成"));
   await page.getByText("已保存到本地目录").waitFor();
   await openSettings("导出/导入");
-  await page.getByLabel("图片链接").selectOption("portable");
+  await chooseOption(page.getByLabel("图片链接"), "离线便携（使用包内图片）");
   await button("创建导出").click();
   const portableRow = page.locator(".row").filter({ hasText: "离线便携" });
   await portableRow.getByRole("button", { name: "下载 ZIP" }).click();
@@ -516,7 +539,9 @@ try {
   assert.equal(await button("打开笔记").isVisible(), false);
   assert.equal(await button(conflict.path).isVisible(), false);
   adb("reverse", port, port);
+  await page.getByRole("button", { name: "切换服务器", exact: true }).click();
   await page.getByLabel("服务地址").fill(origin);
+  await page.getByRole("button", { name: "添加并使用", exact: true }).click();
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码").fill(password);
   await button("登录").click();

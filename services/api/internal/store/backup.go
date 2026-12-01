@@ -18,9 +18,10 @@ import (
 )
 
 type backupManifest struct {
-	Version   int       `json:"version"`
-	CreatedAt time.Time `json:"created_at"`
-	Blobs     int       `json:"blobs"`
+	Version      int       `json:"version"`
+	CreatedAt    time.Time `json:"created_at"`
+	DatabaseHash string    `json:"database_sha256,omitempty"`
+	Blobs        int       `json:"blobs"`
 }
 
 func (r *Repository) CreateBackup(ctx context.Context, actor string) (BackupJob, error) {
@@ -61,7 +62,15 @@ func (r *Repository) createBackup(ctx context.Context, actor, purpose string) (B
 	temporaryPath := temporary.Name()
 	defer os.Remove(temporaryPath)
 
-	gzipWriter := gzip.NewWriter(temporary)
+	encrypted, err := r.backupWriter(ctx, actor, id, temporary)
+	if err != nil {
+		return r.failBackup(ctx, job, actor, temporary, nil, nil, err)
+	}
+	var output io.Writer = temporary
+	if encrypted != nil {
+		output = encrypted
+	}
+	gzipWriter := gzip.NewWriter(output)
 	tarWriter := tar.NewWriter(gzipWriter)
 	manifest := backupManifest{Version: 1, CreatedAt: now}
 	dir, err := os.MkdirTemp("", "wenote-snapshot-")
@@ -71,6 +80,10 @@ func (r *Repository) createBackup(ctx context.Context, actor, purpose string) (B
 	defer os.RemoveAll(dir)
 	snapshot := filepath.Join(dir, "wenote.db")
 	if err := r.writeDatabaseSnapshot(ctx, tarWriter, snapshot); err != nil {
+		return r.failBackup(ctx, job, actor, temporary, gzipWriter, tarWriter, err)
+	}
+	manifest.DatabaseHash, err = fileChecksum(snapshot)
+	if err != nil {
 		return r.failBackup(ctx, job, actor, temporary, gzipWriter, tarWriter, err)
 	}
 	db, err := sql.Open("sqlite3", snapshot)
@@ -141,6 +154,11 @@ func (r *Repository) createBackup(ctx context.Context, actor, purpose string) (B
 	if err := gzipWriter.Close(); err != nil {
 		return r.failBackup(ctx, job, actor, temporary, gzipWriter, nil, err)
 	}
+	if encrypted != nil {
+		if err = encrypted.Close(); err != nil {
+			return r.failBackup(ctx, job, actor, temporary, nil, nil, err)
+		}
+	}
 	if err := temporary.Sync(); err != nil {
 		return r.failBackup(ctx, job, actor, temporary, nil, nil, err)
 	}
@@ -158,15 +176,15 @@ func (r *Repository) createBackup(ctx context.Context, actor, purpose string) (B
 	if err != nil {
 		return r.failBackup(ctx, job, actor, temporary, nil, nil, err)
 	}
-	completed := time.Now().UTC()
 	job.Status = "completed"
 	job.Path = path
 	job.Size = info.Size()
 	job.Checksum = checksum
-	job.CompletedAt = &completed
 	if err := r.publishBackup(ctx, job, purpose); err != nil {
 		return r.failBackup(ctx, job, actor, nil, nil, nil, err)
 	}
+	completed := time.Now().UTC()
+	job.CompletedAt = &completed
 	if _, err := r.db.ExecContext(context.WithoutCancel(ctx), `UPDATE backup_jobs SET status=?,path=?,size=?,checksum=?,completed_at=? WHERE id=?`, job.Status, job.Path, job.Size, job.Checksum, formatTime(completed), job.ID); err != nil {
 		return job, err
 	}
@@ -249,7 +267,7 @@ func (r *Repository) VerifyBackup(ctx context.Context, id string) error {
 		return err
 	}
 	defer file.Close()
-	gzipReader, err := gzip.NewReader(file)
+	gzipReader, err := r.localArchiveReader(ctx, id, file)
 	if err != nil {
 		return err
 	}
@@ -321,7 +339,7 @@ func (r *Repository) RestoreBackup(ctx context.Context, id string) (string, erro
 		return "", err
 	}
 	defer file.Close()
-	gzipReader, err := gzip.NewReader(file)
+	gzipReader, err := r.localArchiveReader(ctx, id, file)
 	if err != nil {
 		return "", err
 	}

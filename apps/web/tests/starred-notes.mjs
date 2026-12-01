@@ -1,3 +1,4 @@
+import { choose as chooseOption } from "./choices.mjs";
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright-core';
@@ -65,10 +66,10 @@ try {
   await stars.click();
   await row('工作/计划.md').waitFor();
   assert.equal(await button(list,'计划.md').count(), 1);
-  await page.getByLabel('笔记库', {exact:true}).selectOption(other.id);
+  await chooseOption(page.getByLabel('笔记库', {exact:true}), "另一个库");
   await stars.click();
   await list.getByText('还没有加星的笔记', {exact:false}).waitFor();
-  await page.getByLabel('笔记库', {exact:true}).selectOption(id);
+  await chooseOption(page.getByLabel('笔记库', {exact:true}), "加星验收");
   await stars.click();
   await menu('工作/计划.md','取消加星');
   await list.getByText('还没有加星的笔记', {exact:false}).waitFor();

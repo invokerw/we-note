@@ -1,3 +1,5 @@
+import { askAction } from "../../web/src/actionDialog";
+import { rememberServer } from "./server-picker.js";
 import { encryptRefresh, decryptRefresh } from "./session.js";
 
 const el = (id) => document.getElementById(id);
@@ -107,6 +109,7 @@ function openEditor(id) {
         vault: current.id,
         name: current.name,
         account: account.email,
+        origin: account.origin,
         owner,
         mobile,
         books,
@@ -312,22 +315,20 @@ async function logout() {
 }
 export async function start() {
   mobile = await invoke("is_mobile").catch(() => false);
-  el("origin").value = localStorage.getItem("origin") || el("origin").value;
   el("login").onsubmit = async (event) => {
     event.preventDefault();
     if (el("login").inert) return;
     el("login").inert = true;
     try {
-      const address = el("origin").value.trim();
-      const origin = new URL(address).origin;
+      const origin = el("origin").value;
       const email = el("email").value.trim().toLowerCase();
       const result = await invoke("login", {
-        origin: address,
+        origin,
         email,
         password: el("password").value,
       });
-      account = { owner: result.owner, email, origin };
-      localStorage.setItem("origin", origin);
+      account = { owner: result.owner, email, origin: new URL(origin).origin };
+      rememberServer(account.origin);
       el("password").value = "";
       session = {
         token: result.token,
@@ -373,7 +374,7 @@ export async function start() {
             const button = document.createElement("button");
             button.textContent = "移除";
             button.onclick = async () => {
-              if (account === who && confirm(`移除设备 ${d.name}？`)) {
+              if (account === who && (await askAction(`移除设备 ${d.name}？`, "移除设备"))) {
                 try {
                   await invoke("devices", { ...args, remove: d.id });
                   li.remove();
@@ -405,10 +406,12 @@ export async function start() {
   }, 15000);
   online();
   account = read(activeKey);
-  if (account && (library = read(settingsKey(account.owner))))
+  if (account && (library = read(settingsKey(account.owner)))) {
+    rememberServer(account.origin);
     await enter(true);
-  else {
+  } else {
     account = null;
     page("登录 WeNote", "");
   }
+  el("login").inert = false;
 }

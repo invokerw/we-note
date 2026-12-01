@@ -75,6 +75,8 @@ try {
     await dialog.getByRole("button", { name: "note.md · copy.md" }).click();
     if (phone) {
       await dialog.getByRole("button", { name: "原笔记", exact: true }).click();
+      assert.equal(await dialog.getByRole("button", { name: "原笔记", exact: true, pressed: true }).count(), 1);
+      assert.equal(await dialog.getByRole("button", { name: "本地副本", exact: true, pressed: false }).count(), 1);
       assert(!(await dialog.locator("section[data-side=local]").isVisible()));
     }
     await dialog.getByLabel("合并正文").fill("combined");

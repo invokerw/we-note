@@ -44,7 +44,7 @@ import { SettingsPanel, type Settings } from "./AdminSettings";
 import { StorageConfigPanel, storageNames } from "./AdminStorageConfig";
 import { Inventory } from "./AdminInventory";
 import { Logs } from "./AdminDetails";
-import { request } from "./api";
+import { request, accessToken } from "./api";
 type Overview = {
   users: number;
   active_users: number;
@@ -168,6 +168,17 @@ function Dashboard({ token, logout }: Pick<Props, "token" | "logout">) {
     [dialog, setDialog] = useState<"invite" | "mail" | null>(null),
     [emailForm] = Form.useForm<{ address: string }>();
   const [restoreTarget, setRestoreTarget] = useState<Backup>();
+  const [passphrase, setPassphrase] = useState("");
+  const [editPass, setEditPass] = useState(false);
+  const remoteBackup = backups
+    .filter(
+      (b) =>
+        b.status === "completed" &&
+        (b.destination === "s3" || b.destination === "webdav"),
+    )
+    .sort(
+      (a, b) => Date.parse(b.completed_at!) - Date.parse(a.completed_at!),
+    )[0];
   const [safetyID, setSafetyID] = useState("");
   const active = pages.find((p) => p.id === tab)!;
   async function data(path: string) {
@@ -584,6 +595,62 @@ function Dashboard({ token, logout }: Pick<Props, "token" | "logout">) {
                 </Button>
               }
             >
+              <p>
+                {remoteBackup
+                  ? `最近一次异机备份成功于 ${formatDate(remoteBackup.completed_at)}（${storageNames[remoteBackup.destination!]}）`
+                  : "尚无已校验的远程备份。可在存储配置中选择异机 S3 或 WebDAV，也可下载备份包另行保存。"}
+              </p>
+              <p>
+                新备份加密{settings?.backup_encrypted ? "已开启" : "已关闭"}{" "}
+                <Button
+                  type="link"
+                  onClick={() => {
+                    setPassphrase("");
+                    setEditPass(true);
+                  }}
+                >
+                  设置恢复口令
+                </Button>
+              </p>
+              <Modal
+                title="设置恢复口令"
+                open={editPass}
+                onCancel={() => {
+                  setEditPass(false);
+                  setPassphrase("");
+                }}
+                okText="保存"
+                confirmLoading={busy}
+                okButtonProps={{
+                  disabled:
+                    !!passphrase &&
+                    new TextEncoder().encode(passphrase).length < 12,
+                }}
+                onOk={() =>
+                  run(async () => {
+                    await request(
+                      token,
+                      "/api/v1/admin/backup-passphrase",
+                      "PUT",
+                      { passphrase },
+                    );
+                    setEditPass(false);
+                    setPassphrase("");
+                    await refresh();
+                  })
+                }
+              >
+                <p>
+                  输入至少 12
+                  字节的口令并另行保管。留空保存将关闭新备份加密。已有备份仍使用创建时的口令。
+                </p>
+                <Input.Password
+                  aria-label="新备份恢复口令"
+                  value={passphrase}
+                  onChange={(e) => setPassphrase(e.target.value)}
+                  autoComplete="new-password"
+                />
+              </Modal>
               <DataTable<Backup>
                 rowKey="id"
                 dataSource={backups}
@@ -622,6 +689,26 @@ function Dashboard({ token, logout }: Pick<Props, "token" | "logout">) {
                     render: (_, b) =>
                       b.status === "completed" && (
                         <Space size={0}>
+                          <Button
+                            type="link"
+                            onClick={() =>
+                              run(async () => {
+                                const form = document.createElement("form");
+                                form.method = "post";
+                                form.action = `/api/v1/admin/backups/${b.id}/download`;
+                                const field = document.createElement("input");
+                                field.type = "hidden";
+                                field.name = "access_token";
+                                field.value = await accessToken(token);
+                                form.append(field);
+                                document.body.append(form);
+                                form.submit();
+                                form.remove();
+                              })
+                            }
+                          >
+                            下载备份包
+                          </Button>
                           <Button
                             type="link"
                             onClick={() =>

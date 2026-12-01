@@ -57,7 +57,9 @@ export async function verifyAndroid(origin, email, password) {
       } finally { await cdp.detach(); }
       await page.getByRole("menuitem", { name: label, exact: true }).click();
     }
+    await page.getByRole("button", { name: "切换服务器", exact: true }).click();
     await page.getByLabel("服务地址").fill(origin);
+    await page.getByRole("button", { name: "添加并使用", exact: true }).click();
     await page.getByLabel("邮箱").fill(email);
     await page.getByLabel("密码").fill(password);
     await button("登录").click();
@@ -71,12 +73,12 @@ export async function verifyAndroid(origin, email, password) {
     const canvas = await mapSurface().boundingBox();
     assert.ok(Math.abs(doc.x - canvas.x) <= 1 && Math.abs(doc.width - canvas.width) <= 1);
     assert.ok(Math.abs(header.y + header.height - canvas.y) <= 1 && Math.abs(doc.y + doc.height - canvas.y - canvas.height) <= 1);
-    await button("反向链接").click();
+    await button("笔记信息").click();
     const info = page.getByRole("complementary", {name: "笔记信息"});
     await info.getByRole("button", {name:"链接索引.md"}).waitFor();
     const dock = await info.boundingBox(), reduced = await mapSurface().boundingBox();
     assert.ok(Math.abs(reduced.y + reduced.height - dock.y) <= 1);
-    await button("反向链接").click();
+    await button("笔记信息").click();
     await page.locator(".phone-document-head").getByRole("button", { name: "保存", exact: true }).click();
     await page.getByText("已保存到本地目录").waitFor();
     await button("返回笔记列表").click();

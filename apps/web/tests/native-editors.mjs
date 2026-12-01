@@ -1,3 +1,4 @@
+import { choose as chooseOption, labels as choiceLabels } from "./choices.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { chromium } from "playwright-core";
@@ -165,7 +166,7 @@ try {
   await button("预览").click();
   await page.locator(".reading h2").waitFor();
   await button("路线.mind.json").click();
-  const infoButton = button("反向链接");
+  const infoButton = button("笔记信息");
   const infoPanel = page.getByRole("complementary", {name: "笔记信息"});
   async function verifyDock(content, stacked = false) {
     await infoButton.click();
@@ -255,7 +256,7 @@ try {
   await canvasAction("撤销");
   await canvasAction("重做");
   await nodeAction("关系箭头");
-  await page.getByRole("dialog").getByRole("combobox").selectOption("root");
+  await chooseOption(page.getByRole("dialog").getByRole("combobox"), "产品路线");
   await button("确定").click();
   await canvasAction("切换布局");
   await canvasAction("切换导图主题");
@@ -289,7 +290,7 @@ try {
   await button("打开个人设置").click();
   await button("编辑与插件").click();
   await button("Markdown 设置").click();
-  assert.deepEqual(await page.getByLabel("默认打开模式").locator("option").allTextContents(), modeNames);
+  assert.deepEqual(await choiceLabels(page.getByLabel("默认打开模式")), modeNames);
   if (process.argv.includes("--android")) {
     await (
       await import("./native-android.mjs")

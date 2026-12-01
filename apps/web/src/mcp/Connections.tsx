@@ -1,3 +1,4 @@
+import { askAction } from "../actionDialog";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { digest, Library } from "./library";
 import { draftLock, journal } from "./journal";
@@ -535,7 +536,7 @@ export function McpPanel({
                 onClick={() =>
                   handle(async () => {
                     if (
-                      confirm("放弃此文件待同步的 MCP 修改并使用已保存版本？")
+                      (await askAction("放弃此文件待同步的 MCP 修改并使用已保存版本？", "放弃修改"))
                     ) {
                       await connection
                         .library()

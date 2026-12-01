@@ -137,6 +137,63 @@ for (const [layout, width, dark] of [['宽屏浅色', 1280, false], ['手机深�
     }
   });
 }
+for (const dark of [false, true]) {
+  test(`手机设置详情的返回导航（${dark ? '深色' : '浅色'}）`, async t => {
+    const page = await open(t, dark, 390);
+    await button(page, '打开个人设置').click();
+    const dialog = page.getByRole('dialog', { name: '个人设置', exact: true });
+    const back = button(dialog, '返回设置分类');
+    const close = button(dialog, '关闭个人设置');
+    assert.equal(await back.isVisible(), false);
+    const category = button(dialog, '外观');
+    await category.click();
+    await back.waitFor();
+    if (process.env.WENOTE_UI_PREVIEW_DIR) {
+      await dialog.screenshot({ path: `${process.env.WENOTE_UI_PREVIEW_DIR}/settings-${dark ? 'dark' : 'light'}.png` });
+    }
+    const heading = dialog.getByRole('heading', { name: '外观', exact: true });
+    assert.equal(await heading.count(), 1);
+    assert.ok(await heading.evaluate(el => Boolean(el.closest('header'))), '当前分类应显示在标题栏');
+    const [left, middle, right] = await Promise.all([back, heading, close].map(el => el.boundingBox()));
+    for (const box of [left, right]) {
+      assert.ok(box.width >= 48 && box.height >= 48, '触控区域至少 48 × 48');
+      assert.ok(Math.abs(box.y + box.height / 2 - middle.y - middle.height / 2) < 2, '图标与标题垂直居中');
+    }
+    assert.ok(left.x + left.width <= middle.x && middle.x + middle.width <= right.x);
+    assert.ok(Math.abs(left.x + left.width / 2 + right.x + right.width / 2 - 2 * middle.x - middle.width) < 2, '分类标题居中');
+    assert.ok(await back.evaluate(el => el === document.activeElement));
+    await page.keyboard.press('Enter');
+    assert.ok(await category.evaluate(el => el === document.activeElement));
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    assert.ok(await category.evaluate(el => el === document.activeElement));
+    await page.setViewportSize({ width: 390, height: 400 });
+    await button(dialog, '账户与安全').click();
+    const headerY = (await back.boundingBox()).y;
+    const scrolled = await dialog.locator('.settings-detail').evaluate(el => {
+      el.scrollTop = el.scrollHeight;
+      return el.scrollTop;
+    });
+    assert.ok(scrolled > 0);
+    assert.equal((await back.boundingBox()).y, headerY, '滚动正文时仍可从顶栏返回');
+    await close.click();
+    assert.equal(await dialog.isVisible(), false);
+  });
+}
+test('库选择和设置内选择支持键盘分层返回', async t => {
+  const page = await open(t);
+  const vault = page.getByRole('combobox', {name:'笔记库', exact:true});
+  assert.equal(await vault.evaluate(el => el.tagName === 'SELECT'), false);
+  await button(page, '打开个人设置').click();
+  await button(page, '导出/导入').click();
+  const scope = page.getByRole('combobox', {name:'导出范围'});
+  await scope.click();
+  await page.getByRole('listbox').waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('listbox').waitFor({state:'hidden'});
+  assert.ok(await page.getByRole('dialog', {name:'个人设置'}).isVisible());
+});
+
 test('从正文重命名使用同一个文件表单，取消与提交都可用', async t => {
   const page=await open(t);
   await button(page,'示例.md').click();
@@ -149,3 +206,20 @@ test('从正文重命名使用同一个文件表单，取消与提交都可用',
     await button(page,confirm?'重命名.md':'示例.md').waitFor();
   }
 });
+
+
+for (const sent of [true, false]) {
+  test(`注册验证邮件${sent ? '发出后显示状态' : '失败后提示错误'}`, async t => {
+    const page = await browser.newPage();
+    t.after(() => page.close());
+    await page.route('**/api/v1/auth/registration', route => route.fulfill({json:{registration_mode:'open'}}));
+    await page.route('**/api/v1/auth/register', route => route.fulfill({json:{verification_required:true, delivery_status:sent ? 'sent' : 'failed'}}));
+    await page.goto(origin);
+    await button(page, '创建账户').click();
+    await page.getByLabel('邮箱').fill('ui@example.invalid');
+    await page.getByLabel('密码').fill('registration-ui');
+    await button(page, '注册并登录').click();
+    await page.getByRole(sent ? 'status' : 'alert').filter({hasText:sent ? '请查收验证邮件' : '请联系管理员'}).waitFor();
+    assert.equal(await page.getByRole(sent ? 'alert' : 'status').count(), 0);
+  });
+}

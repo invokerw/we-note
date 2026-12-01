@@ -2,17 +2,23 @@ import { useEffect, useState } from "react";
 import { Alert, Button, Form, Input, Spin } from "antd";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { rememberSession, request } from "./api";
+import { AdminHostRecovery } from "./AdminHostRecovery";
 import { Brand } from "./AdminUI";
 export function AdminAuth({ login }: { login: (token: string) => void }) {
   const [setup, setSetup] = useState<boolean | null>(null),
+    [canRestore, setCanRestore] = useState(false),
+    [recover, setRecover] = useState(false),
+    [restored, setRestored] = useState(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   async function check() {
     setError("");
     try {
-      setSetup(
-        (await (await request("", "/api/v1/admin/bootstrap")).json()).available,
-      );
+      const status = await (
+        await request("", "/api/v1/admin/bootstrap")
+      ).json();
+      setSetup(status.available);
+      setCanRestore(status.recovery_available);
     } catch (e) {
       setError(String(e));
     }
@@ -61,9 +67,27 @@ export function AdminAuth({ login }: { login: (token: string) => void }) {
         <a href="/">
           <ArrowLeftOutlined /> 返回笔记
         </a>
-        <h1>{setup ? "初始化 GM 管理员" : "管理员登录"}</h1>
+        <h1>
+          {recover ? "从备份恢复" : setup ? "初始化 GM 管理员" : "管理员登录"}
+        </h1>
         {error && <Alert type="error" showIcon title={error} />}{" "}
-        {setup === null ? (
+        {restored && (
+          <Alert
+            type="success"
+            showIcon
+            title="站点已恢复，请使用备份时的管理员账号登录，并配置邮件和异机备份。"
+          />
+        )}
+        {recover ? (
+          <AdminHostRecovery
+            back={() => setRecover(false)}
+            restored={() => {
+              setRecover(false);
+              setSetup(false);
+              setRestored(true);
+            }}
+          />
+        ) : setup === null ? (
           error ? (
             <Button onClick={check}>重试</Button>
           ) : (
@@ -104,6 +128,18 @@ export function AdminAuth({ login }: { login: (token: string) => void }) {
             <Button type="primary" htmlType="submit" block loading={busy}>
               {setup ? "创建管理员并登录" : "登录"}
             </Button>
+            {setup && canRestore && (
+              <Button
+                block
+                disabled={busy}
+                onClick={() => {
+                  setError("");
+                  setRecover(true);
+                }}
+              >
+                从备份恢复
+              </Button>
+            )}
           </Form>
         )}
         {setup === false && (

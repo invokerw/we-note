@@ -478,7 +478,7 @@ export function LibraryPanes({
   searchContent: (query: string) => Promise<string[]>;
   stars: NoteStars;
   historyKey: string;
-  allNotes?: () => boolean;
+  allNotes?: () => boolean | Promise<boolean>;
   listActions?: ReactNode;
   entries?: EntryIO;
   busy?: boolean;
@@ -496,19 +496,19 @@ export function LibraryPanes({
   }, [tablet, pane]);
   const [reverse, sort] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  function pickFolder(path: string | null) {
-    if (trash.active && path !== null && allNotes && !allNotes()) return;
+  async function pickFolder(path: string | null) {
+    if (trash.active && path !== null && allNotes && !await allNotes()) return;
     panes.browse(path);
   }
   useEffect(() => {
-    const key = (e: KeyboardEvent) => {
+    const key = async (e: KeyboardEvent) => {
       if (
         (e.ctrlKey || e.metaKey) &&
         e.shiftKey &&
         e.key.toLowerCase() === "f"
       ) {
         e.preventDefault();
-        if (trash.active && allNotes && !allNotes()) return;
+        if (trash.active && allNotes && !await allNotes()) return;
         setColumns(3);
         setPane("list");
         requestAnimationFrame(() => input.current?.focus());
@@ -585,12 +585,12 @@ export function LibraryPanes({
         disabled={busy || !entries} onClick={e => create(e.currentTarget)}>新建笔记</Button>}
       <div className="side-files">
         <button aria-label="全部笔记" className={"all-notes" + (!trash.active && !starredOnly && folder === null ? " current" : "")}
-          onClick={() => { if (!allNotes || allNotes()) pickFolder(null); }}>
+          onClick={async () => { if (!allNotes || await allNotes()) pickFolder(null); }}>
           <AppstoreOutlined />全部笔记
         </button>
         <button aria-label="加星" className={"all-notes" + (starredOnly && !trash.active ? " current" : "")}
           aria-current={starredOnly && !trash.active ? "page" : undefined}
-          onClick={() => { if (!trash.active || !allNotes || allNotes()) panes.browse(null, true); }}>
+          onClick={async () => { if (!trash.active || !allNotes || await allNotes()) panes.browse(null, true); }}>
           <StarOutlined />加星
         </button>
         <FolderTree paths={paths} active={trash.active ? null : folder} select={pickFolder} />
@@ -658,7 +658,7 @@ export function LibraryPanes({
         <nav className="phone-tabs" aria-label="笔记库导航">
           <button
             aria-current={!trash.active && !starredOnly && folder === null ? "page" : undefined}
-            onClick={() => {if(!allNotes || allNotes()) pickFolder(null);}}
+            onClick={async () => {if(!allNotes || await allNotes()) pickFolder(null);}}
           >
             <PhoneIcon name="notes" />
             笔记

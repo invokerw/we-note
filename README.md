@@ -36,7 +36,7 @@ WeNote 是一款可自托管的跨设备笔记应用。你可以在网页上写 
 
 从项目的 [GitHub Releases](https://github.com/invokerw/we-note/releases) 选择对应平台的安装包。Windows x64 使用 `.exe`，macOS 使用通用 `.dmg`，Linux x64 使用 `.deb`，Android ARM64 使用 `.apk`。文件名以 `-unsigned.apk` 结尾的包需要先签名才能安装。
 
-在客户端填写服务地址，用网页端的账号登录。跨设备使用时，填写各设备都能访问的 HTTPS 地址。
+桌面端和移动端首次打开时预选 `https://note.home.ergou.vip:2333/`，可直接使用该服务器的账号登录。使用自建或测试服务器时，在登录页点击「切换服务器」，填写服务地址并选择「添加并使用」。客户端会记住上次成功登录的地址。
 
 **Windows 和 macOS** 首次登录后点击「选择文件夹…」，为该账号选择笔记库存储位置。客户端会同步所有笔记库并打开编辑器，可在侧栏切换库。再次登录会复用原位置；换账号时会载入该账号自己的位置。没有笔记库的账号可以直接创建第一个库。
 
@@ -99,7 +99,11 @@ curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:8080/healthz
 
 在「备份」选择「恢复备份」，核对时间后点击「备份当前数据并恢复」。服务器先生成并校验「恢复前自动备份」，再恢复所选的数据库和文件。恢复期间暂停访问。所有用户需使用备份时的密码重新登录。恢复后保留当前存储配置和备份清单，可从列表中选择恢复前的备份撤回本次操作。
 
-远程备份会在本地保留副本。若本地副本丢失或校验失败，GM 会从创建时的远程位置取回归档。跨主机灾难恢复需要独立保管服务器的 `settings.key`，用于解密 SMTP 与存储凭据。新实例没有原来的备份清单时，可取回 `backup_*.tar.gz`，在空目录中解出 `wenote.db` 和 `storage/`。要使用归档内的本地文件启动，在**解出的数据库副本**中执行 `DELETE FROM system_settings WHERE key IN ('storage_online','storage_catalog')`，再将 `-db`、`-blobs` 和 `-settings-key-file` 指向恢复文件与原设置密钥。
+**为整台机器损坏做准备。** 在 `/gm` 的「存储配置」把备份分配到另一台设备上的 WebDAV 或 S3，在「系统设置」开启自动备份。「备份」页显示最近一次远程上传并读回校验成功的时间，也可下载已完成的包另行保管。需要加密时先设置恢复口令，并把口令保存在服务器以外。变更口令只影响后续备份。
+
+**在新机恢复。** 用空数据卷部署具备恢复入口、数据库结构兼容的 WeNote，使用默认本地在线存储。打开 `/gm`，点击「从备份恢复」，输入**新服务器**数据目录内 `setup.token` 的内容，选择从异地取回的包。如已加密，输入创建这份包时的恢复口令。核对时间、账号、笔记库和附件数量，点击「确认恢复站点」。预检有效期一小时。反向代理需要允许上传包的大小和处理时间，数据卷需要容纳解压数据、重建的文件和 SQLite 工作空间。
+
+用备份时的账号密码登录，检查历史版本和附件，重新配置邮件、异机存储与备份计划。恢复不依赖旧服务器的设置密钥。若正文含旧域名的绝对图片链接，请把该域名和 HTTPS 配置切到新机。兼容的未加密 v1 归档也可使用此流程。
 
 </details>
 
@@ -114,6 +118,11 @@ npm run build:desktop --prefix apps/web
 cargo run --locked -p wenote-desktop --release
 ```
 
+**在本地模拟器测试 CI 构建**。需要测试某个平台且本地有对应的模拟器时，在 GitHub Actions 选择「Android 测试包」或「iOS 模拟器测试包」，点击「Run workflow」并选择分支。构建完成后，在该次运行的 Artifacts 区下载对应工件。
+
+- **Android**：Apple Silicon 上的 MuMu 选 `WeNote-android-arm64-v8a-debug`，x86-64 Android 模拟器选 `WeNote-android-x86_64-debug`。解压后把 APK 拖入模拟器。已连接 ADB 的设备可运行 `adb shell getprop ro.product.cpu.abi` 查看架构。测试包使用 CI 调试签名。若覆盖安装时提示签名冲突，可在新的模拟器实例中安装以保留原有数据。
+- **iOS（Apple Silicon）**：解压 `WeNote-ios-simulator-arm64` 工件，再解压其中的 ZIP，把 `.app` 拖进已启动的 Xcode iPhone 模拟器。
+
 **Android** 准备 JDK、Android SDK Platform 36 和 37.0、Build Tools 37 和 NDK，设置 `JAVA_HOME`、`ANDROID_HOME` 与 `NDK_HOME`。在仓库根目录执行以下命令，构建可安装在 ARM64 手机上的调试版。
 
 ```sh
@@ -123,7 +132,7 @@ npm ci --prefix apps/client
 npm run android --prefix apps/client -- --debug
 ```
 
-APK 位于 `apps/client/src-tauri/gen/android/app/build/outputs/apk/`。调试本地服务时，可运行 `adb reverse tcp:8080 tcp:8080`，在模拟器中填写 `http://127.0.0.1:8080`。
+APK 位于 `apps/client/src-tauri/gen/android/app/build/outputs/apk/`。调试本地服务时，可运行 `adb reverse tcp:8080 tcp:8080`，在模拟器的「切换服务器」中添加 `http://127.0.0.1:8080`。
 
 **运行验收**
 

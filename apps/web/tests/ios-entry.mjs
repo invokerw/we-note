@@ -46,7 +46,7 @@ try {
     }),
   );
   await page.addInitScript(() => {
-    const vault = { id: "one", name: "工作笔记" };
+    const books = [{ id: "one", name: "工作笔记" }, { id: "two", name: "读书笔记" }];
     let bound = false;
     window.__opened = 0;
     window.__binding = null;
@@ -70,7 +70,7 @@ try {
                 token: "access",
                 refresh: "refresh",
                 expires: new Date(Date.now() + 3600000).toISOString(),
-                vaults: [vault],
+                vaults: books,
               };
             case "refresh":
               return {
@@ -85,7 +85,7 @@ try {
             case "choose_storage":
               return "/var/mobile/Library/Application Support/WeNote";
             case "account_vaults":
-              return { vaults: [vault] };
+              return { vaults: books };
             case "sync":
               return { device_id: "ios-device" };
             case "notebook":
@@ -123,7 +123,13 @@ try {
   await page.waitForFunction(() => window.__opened > 0);
   assert.equal(await page.evaluate(() => window.__binding.mobile), true);
   assert.equal(await page.locator("#login").isVisible(), false);
-  console.log("iOS entry, mobile layout, login and automatic notebook opening passed.");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "打开笔记库目录" }).click();
+  const picker = page.locator(".ant-select").filter({ has: page.getByRole("combobox", { name: "切换笔记库" }) });
+  await picker.click();
+  await page.getByRole("option", { name: "读书笔记" }).click();
+  await page.waitForFunction(() => window.__binding.vault === "two");
+  console.log("iOS entry, mobile layout, login and switching notebooks passed.");
 } finally {
   await browser.close();
 }

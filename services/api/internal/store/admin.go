@@ -86,6 +86,7 @@ type PublicSMTPConfig struct {
 }
 
 type AdminSettings struct {
+	BackupEncrypted          bool             `json:"backup_encrypted"`
 	TrashDays                int              `json:"trash_retention_days"`
 	RegistrationMode         string           `json:"registration_mode"`
 	RequireEmailVerification bool             `json:"require_email_verification"`
@@ -211,7 +212,11 @@ func (r *Repository) AdminSettings(ctx context.Context) (AdminSettings, error) {
 	if err = r.db.QueryRowContext(ctx, `SELECT `+retentionDays).Scan(&days); err != nil {
 		return AdminSettings{}, err
 	}
-	return AdminSettings{TrashDays: days,
+	cipher, err := r.Setting(ctx, recoveryPassphrase)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return AdminSettings{}, err
+	}
+	return AdminSettings{BackupEncrypted: cipher != "", TrashDays: days,
 		RegistrationMode:         policy.RegistrationMode,
 		RequireEmailVerification: policy.RequireEmailVerification,
 		BackupRoot:               backupRoot, BackupSchedule: schedule,

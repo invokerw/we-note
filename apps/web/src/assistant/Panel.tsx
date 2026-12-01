@@ -1,3 +1,4 @@
+import { askAction } from "../actionDialog";
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import {
   clearHistory,
@@ -113,6 +114,14 @@ export function AssistantPanel(props: Props) {
     sender = useRef<SenderRef>(null),
     follow = useRef(true),
     flow = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const layout = toggle.current?.closest<HTMLElement>(".layout");
+    if (!layout) return;
+    // Older Android WebViews cannot select the workspace based on its children with :has().
+    layout.dataset.assistant = open ? "open" : "closed";
+    return () => { delete layout.dataset.assistant; };
+  }, [open, scope]);
   const activeTurn = useRef<Promise<void> | null>(null);
   const selectedKey = "wenote-assistant-current:" + scope;
   function present(c: Chat) {
@@ -590,6 +599,7 @@ export function AssistantPanel(props: Props) {
   return (
     <XProvider locale={zhCN}>
       <button
+        ref={toggle}
         className="assistant-toggle"
         aria-label={open ? "收起笔记助手" : "展开笔记助手"}
         title={open ? "收起笔记助手" : "展开笔记助手"}
@@ -679,8 +689,8 @@ export function AssistantPanel(props: Props) {
               }}
             />
             <button
-              onClick={() => {
-                if (confirm("清除本机当前库的全部助手对话？"))
+              onClick={async () => {
+                if ((await askAction("清除本机当前库的全部助手对话？", "清除对话")))
                   void clearHistory(scope)
                     .then(fresh)
                     .catch((e) => showError(String(e)));

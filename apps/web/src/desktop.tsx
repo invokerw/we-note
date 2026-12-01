@@ -1,3 +1,5 @@
+import { askAction } from "./actionDialog";
+import Choice from "./Choice";
 import { clearCredential } from "./assistant/credentials";
 import { AssistantPanel } from "./assistant/Panel";
 import { Button } from "antd";
@@ -51,16 +53,19 @@ import "./phone.css";
 import "./workspace.css";
 
 type TrashedFile = { external: boolean; batch: string; path: string };
+type Book = {id: string; name: string};
 
 type Binding = {
   android?: boolean;
   mobile?: boolean;
   vault: string;
   account?: string;
+  origin?: string;
   restoredBinding?: string;
   owner?: string;
-  books?: {id: string; name: string}[];
-  switchBook?: (id: string) => void;
+  books?: Book[];
+  refreshBooks?: () => Promise<Book[]>;
+  switchBook?: (id: string, closeEditor: () => void, books: Book[]) => void;
   settings?: () => void;
   logout?: () => void;
   name?: string;
@@ -147,6 +152,7 @@ function Workspace({
 }) {
   const local = useMemo(() => notebookCommand(binding.owner), [binding.owner]);
   const [books, setBooks] = useState(binding.books);
+  const [switchError, setSwitchError] = useState("");
   useEffect(() => {
     function update(event: Event) {
       const detail = (event as CustomEvent<Pick<Binding, "owner" | "books">>).detail;
@@ -155,6 +161,12 @@ function Workspace({
     window.addEventListener("account-vaults-updated", update);
     return () => window.removeEventListener("account-vaults-updated", update);
   }, [binding]);
+  async function switchBook(id: string) {
+    if (!books || !await leave()) return;
+    setSwitchError("");
+    try { binding.switchBook?.(id, close, books); }
+    catch (error) { setSwitchError(String(error)); }
+  }
   const recentKey = binding.owner ? `mac-note:${binding.owner}:${binding.vault}` : undefined;
   const [revisions, list] = useState<Record<string, string>>({}),
     [path, choose] = useState(""),
@@ -170,6 +182,16 @@ function Workspace({
   );
   const [createAnchor, setCreateAnchor] = useState<HTMLElement | null>(null);
   const panes = usePanes();
+  useEffect(() => {
+    if (panes.pane !== "nav" || !binding.refreshBooks || !navigator.onLine) return;
+    let active = true;
+    binding.refreshBooks().then(available => {
+      if (!active) return;
+      const current = binding.books?.find(book => book.id === binding.vault);
+      setBooks(current && !available.some(book => book.id === current.id) ? [current, ...available] : available);
+    }).catch(() => { /* The cached list remains usable offline. */ });
+    return () => { active = false; };
+  }, [binding, panes.pane]);
   const phone = useAndroidPhone(!!binding.mobile || !!binding.android);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const profileRequest = useCallback<ProfileRequest>(async (action, body) => local(binding.vault, "profile", {token: await binding.access(), operation: action, body}), [binding]);
@@ -195,7 +217,7 @@ function Workspace({
   },[binding.vault,trashRows]);
   const trashAction: TrashAction = (op,entry) => run(async () => {
     const row = trashRows.find(row => row.key === entry.key);
-    if (!row || (op === 'purge' && !confirm(`永久删除「${row.path}」及其内容？`))) return;
+    if (!row || (op === 'purge' && !(await askAction(`永久删除「${row.path}」及其内容？`, "永久删除")))) return;
     await local(binding.vault,op === 'purge' ? 'purge_trash' : 'restore_file',{item:row.item});
     if (trashKey === row.key) {setTrashKey('');panes.setPane('list');}
     setTrash(await local<TrashedFile[]>(binding.vault,'trash'));
@@ -254,8 +276,8 @@ function Workspace({
     )
       saveNoteMode(vault, path, next);
   }
-  const leave = () => !dirty || confirm("放弃尚未保存的编辑？");
-  function back() {
+  const leave = async () => !dirty || (await askAction("放弃尚未保存的编辑？", "放弃编辑"));
+  async function back() {
     if (busy) return;
     if (panes.pane === "doc") {
       panes.setPane("list");
@@ -273,7 +295,7 @@ function Workspace({
       panes.browse(panes.folder ? parentFolder(panes.folder) : null);
       return;
     }
-    if (leave()) close();
+    if (await leave()) close();
   }
   useAndroidBack(phone, back);
   const client = useMemo<ResourceClient>(
@@ -362,7 +384,7 @@ function Workspace({
       panes.setPane("doc");
       return;
     }
-    if (!discardConfirmed && !leave()) return;
+    if (!discardConfirmed && !await leave()) return;
     const plugin = handler(p);
     const result = await local<{ data: string; hash: string }>(vault, "read_bytes", { path: p });
     const bytes = fromBase64(result.data);
@@ -707,16 +729,20 @@ function Workspace({
         busy={busy}
         open={(p) => run(() => open(p))}
         libraryTitle="本地笔记库"
-        vault={books ? <select aria-label="切换笔记库" value={vault} disabled={busy} onChange={e => {
-          if (leave()) binding.switchBook?.(e.target.value);
-        }}>{books.map(book => <option key={book.id} value={book.id}>{book.name}</option>)}</select> : <strong className="local-vault">本地笔记库</strong>}
+        vault={books && (!phone || books.length > 1) ? <>
+          <Choice aria-label="切换笔记库" value={vault} disabled={busy} showSearch={false}
+            className={binding.android || binding.mobile ? "mobile-book-select" : undefined}
+            getPopupContainer={binding.android || binding.mobile ? trigger => trigger.parentElement! : undefined}
+            options={books.map(book => ({value: book.id, label: book.name}))} onChange={switchBook} />
+          {switchError && <p role="alert">{switchError}</p>}
+        </> : <strong className="local-vault">{binding.name || "本地笔记库"}</strong>}
         create={setCreateAnchor}
         avatar={<SettingsButton avatar={profile.avatar} open={() => {originalHandler.current = handlerKey(path);setSettingsOpen(true);}}/>}
-        allNotes={() => {if (!leave()) return false; setView("笔记");choose("");setPluginBytes(null);setPluginDirty(false);setSaved(text);return true;}}
+        allNotes={async () => {if (!await leave()) return false; setView("笔记");choose("");setPluginBytes(null);setPluginDirty(false);setSaved(text);return true;}}
         searchContent={searchContent}
         historyKey={binding.owner ? `${binding.owner}:${vault}` : vault}
         trash={{ active: view === "回收站", disabled: busy, open: () => run(async () => {
-          if (!leave()) return;
+          if (!await leave()) return;
           setTrash(await local<TrashedFile[]>(vault, "trash"));
           choose(""); setPluginBytes(null); setPluginDirty(false); setSaved(text);
           setView("回收站"); setTrashKey(''); panes.browse(null);
@@ -736,7 +762,7 @@ function Workspace({
                   e.currentTarget.value = "";
                   if (!f) return;
                   run(async () => {
-                    if (!leave()) return;
+                    if (!await leave()) return;
                     if (f.size > 16 << 20) throw Error("笔记超过 16 MiB");
                     const raw = new Uint8Array(await f.arrayBuffer());
                     await local(vault, "save_bytes", {
@@ -761,14 +787,14 @@ function Workspace({
       {createAnchor && <CreateNoteWindow anchor={createAnchor} phone={phone} folder={panes.folder || ""}
         paths={files} io={entries} close={() => setCreateAnchor(null)}
         createAtPath={async (target, bytes) => {
-          if (!leave()) return;
+          if (!await leave()) return;
           await entries.write(target, bytes);
           await open(target, true, true);
           await load();
         }}
         browse={folder => { setView("笔记"); panes.browse(folder); }} />}
-      {settingsOpen && <PersonalSettings mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={close} exportPanel={<Resources vaultName={binding.name || vault} client={client} unavailable={binding.account === "local"} viewFolder={async folder => {
-        if (!leave()) return;
+      {settingsOpen && <PersonalSettings serverOrigin={binding.origin} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={close} exportPanel={<Resources vaultName={binding.name || vault} client={client} unavailable={binding.account === "local"} viewFolder={async folder => {
+        if (!await leave()) return;
         if (!await binding.synchronize?.()) throw Error("请完成同步后查看导入的笔记");
         await load(); setSettingsOpen(false); setView("笔记"); choose(""); setSaved(text); setPluginDirty(false); setPluginBytes(null); panes.browse(folder ? folder + "/" : null);
       }}/>} preferences={preferences} updatePluginSetting={updatePluginSetting}/>}

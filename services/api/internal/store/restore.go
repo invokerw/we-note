@@ -92,12 +92,22 @@ func (r *Repository) ApplyBackup(ctx context.Context, actor, id string) (string,
 	if invalid != 0 {
 		return "", errors.New("备份数据库引用不完整")
 	}
-	src, err := stage.Conn(ctx)
-	if err != nil {
+	if err = installSnapshot(ctx, dest, stage); err != nil {
 		return "", err
 	}
+	dest.Close()
+	if err = r.bindOwners(ctx, r.blobStore); err != nil {
+		return "", err
+	}
+	return safety.ID, nil
+}
+func installSnapshot(ctx context.Context, dest *sql.Conn, stage *sqlite.Database) error {
+	src, err := stage.Conn(ctx)
+	if err != nil {
+		return err
+	}
 	defer src.Close()
-	err = dest.Raw(func(d any) error {
+	return dest.Raw(func(d any) error {
 		return src.Raw(func(s any) error {
 			b, err := d.(*sqlite3.SQLiteConn).Backup("main", s.(*sqlite3.SQLiteConn), "main")
 			if err != nil {
@@ -114,14 +124,6 @@ func (r *Repository) ApplyBackup(ctx context.Context, actor, id string) (string,
 			return closeErr
 		})
 	})
-	if err != nil {
-		return "", err
-	}
-	dest.Close()
-	if err = r.bindOwners(ctx, r.blobStore); err != nil {
-		return "", err
-	}
-	return safety.ID, nil
 }
 
 // Backup history and deployment storage settings belong to the running instance.

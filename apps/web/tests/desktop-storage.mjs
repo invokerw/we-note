@@ -1,3 +1,4 @@
+import { choose as chooseOption, labels as choiceLabels } from "./choices.mjs";
 // Drive the production bundle with deterministic native dialog and sync replies.
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -48,6 +49,10 @@ try {
                 vaults: books[who],
               };
             case "refresh":
+              if (sessionStorage.getItem("holdRefresh")) {
+                await new Promise(resolve => { window.releaseRefresh = resolve; });
+              }
+              if (sessionStorage.getItem("offline")) throw Error("连接被拒绝");
               who = JSON.parse(
                 localStorage.getItem("mac-active-account"),
               ).owner;
@@ -85,6 +90,8 @@ try {
               }
               return { device_id: "local" };
             case "notebook":
+              if (args.operation.action === "library" && args.vault === "one") return {"草稿.txt": "rev"};
+              if (args.operation.action === "read_bytes") return {data: btoa("draft"), hash: "rev"};
               return args.operation.operation === "me"
                 ? { email: `${who}@test.com` }
                 : {};
@@ -117,6 +124,10 @@ try {
       .click();
     await page.getByRole("button", { name: /退出(登录|账户|账号)/ }).click();
   }
+  const oldServer = "http://localhost:18473";
+  await page.getByRole("button", {name: "切换服务器"}).click();
+  await page.getByLabel("服务地址").fill(oldServer);
+  await page.getByRole("button", {name: "添加并使用"}).click();
   await login("alice");
   await choose(true);
   await page
@@ -125,7 +136,18 @@ try {
     .waitFor();
   await page.getByText("重试未完成的笔记库").click();
   const select = page.getByLabel("切换笔记库");
-  await select.selectOption("two");
+  await page.getByRole("button", {name: "草稿.txt", exact: true}).click();
+  const editor = page.locator(".document .cm-content");
+  await editor.focus();
+  await page.keyboard.insertText("保留这次编辑");
+  await chooseOption(select, "生活");
+  const confirm = page.locator(".action-dialog");
+  await confirm.getByRole("button", {name: "取消"}).click();
+  assert.match(await editor.innerText(), /保留这次编辑/);
+  assert.deepEqual(await choiceLabels(select, true), ["工作"]);
+  await chooseOption(select, "生活");
+  await confirm.getByRole("button", {name: "放弃编辑"}).click();
+  await page.waitForFunction(() => !document.querySelector(".document .cm-content"));
   assert.deepEqual(
     await page.evaluate(() =>
       window.log
@@ -137,13 +159,38 @@ try {
   await page.evaluate(() => sessionStorage.setItem("offline", "1"));
   await page.reload();
   await select.waitFor();
-  assert.equal(await select.inputValue(), "two");
+  assert.equal((await choiceLabels(select, true))[0], "生活");
   assert.equal(await page.evaluate(() => window.log.some(([cmd]) => cmd === "sync")), false);
+  const button = name => page.getByRole("button", {name, exact: true});
+  await button("打开个人设置").click();
+  const settings = page.getByRole("dialog", {name: "个人设置"});
+  await settings.getByText(oldServer, {exact: true}).waitFor();
+  await settings.getByText(/连接被拒绝/).waitFor();
+  await button("退出登录").waitFor();
+  assert.equal(await button("修改密码").isVisible(), false);
+  await page.evaluate(() => {
+    sessionStorage.removeItem("offline");
+    sessionStorage.setItem("holdRefresh", "1");
+  });
+  await button("重新连接").click();
+  await settings.getByRole("status").filter({hasText: "正在连接"}).waitFor();
+  await page.waitForFunction(() => !!window.releaseRefresh);
+  await page.evaluate(() => { sessionStorage.removeItem("holdRefresh"); window.releaseRefresh(); });
+  await button("修改密码").waitFor();
+  assert.equal(await button("重新连接").isVisible(), false);
+  // A failed refresh must still allow a return to the login/server selector.
+  await page.evaluate(() => sessionStorage.setItem("offline", "1"));
+  await page.reload();
+  await button("打开个人设置").click();
+  await settings.getByText(/连接被拒绝/).waitFor();
+  await button("退出登录").click();
+  await button("切换服务器").click();
+  await chooseOption(page.getByLabel("已保存的服务器"), /WeNote 默认服务器/);
+  await button("使用此服务器").click();
   await page.evaluate(() => sessionStorage.removeItem("offline"));
-  await logout();
   await login("alice");
   await select.waitFor();
-  assert.equal(await select.inputValue(), "two");
+  assert.equal((await choiceLabels(select, true))[0], "生活");
   assert.equal(
     await page.evaluate(
       () => window.log.filter(([cmd]) => cmd === "choose_storage").length,
@@ -156,7 +203,7 @@ try {
   await choose();
   await page.getByRole("button", { name: "创建第一个笔记库" }).click();
   await select.waitFor();
-  assert.deepEqual(await select.locator("option").allTextContents(), [
+  assert.deepEqual(await choiceLabels(select), [
     "我的笔记",
   ]);
   console.log(
