@@ -22,7 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && install -d -o 10001 -g 10001 -m 0750 /app/data
 WORKDIR /app
 ENV WENOTE_SERVER_VERSION="$WENOTE_VERSION" \
-    WENOTE_MIN_CLIENT_VERSION=1.0.0 \
+    WENOTE_MIN_CLIENT_VERSION=1.1.0 \
     WENOTE_UPGRADE_URL="$WENOTE_UPGRADE_URL"
 COPY --from=api /out/wenote-api /usr/local/bin/wenote-api
 COPY --from=web /src/dist/ ./web/
