@@ -45,19 +45,32 @@ pub async fn model_stream(
     {
         return Err("模型地址无效".into());
     }
-    let (tx, rx) = oneshot::channel();
-    {
-        let mut active = requests.0.lock().map_err(|_| "请求锁不可用")?;
-        if active.contains_key(&id) {
-            return Err("重复请求".into());
+    requests
+        .run(id, async {
+            forward(url, key, body, channel)
+                .await
+                .map_err(|e| e.to_string())
+        })
+        .await
+}
+impl Requests {
+    pub async fn run<T>(
+        &self,
+        id: String,
+        transfer: impl std::future::Future<Output = Result<T, String>>,
+    ) -> Result<T, String> {
+        let (tx, rx) = oneshot::channel();
+        {
+            let mut active = self.0.lock().map_err(|_| "请求锁不可用")?;
+            if active.contains_key(&id) {
+                return Err("重复请求".into());
+            }
+            active.insert(id.clone(), tx);
         }
-        active.insert(id.clone(), tx);
+        let result = tokio::select! { r=transfer=>r, _=rx=>Err("请求已停止".into()) };
+        self.0.lock().map_err(|_| "请求锁不可用")?.remove(&id);
+        result
     }
-    let transfer = forward(url, key, body, channel);
-    let result =
-        tokio::select! { r=transfer=>r.map_err(|e|e.to_string()), _=rx=>Err("请求已停止".into()) };
-    requests.0.lock().map_err(|_| "请求锁不可用")?.remove(&id);
-    result
 }
 #[tauri::command]
 pub fn model_cancel(id: String, requests: State<'_, Requests>) {

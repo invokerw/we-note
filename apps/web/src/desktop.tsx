@@ -1,3 +1,4 @@
+import { readNativePage } from "./assistant/nativePage";
 import { askAction } from "./actionDialog";
 import Choice from "./Choice";
 import { clearCredential, type AssistantSettingsStore } from "./assistant/credentials";
@@ -925,7 +926,7 @@ function Workspace({
           </article>
         )}
       </AppShell.Main>
-      <AssistantPanel credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='笔记'?path:''} paths={files} openFile={p=>void run(()=>open(p))} accountSettings={assistantSettings}/>
+      <AssistantPanel readPage={readNativePage} credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='笔记'?path:''} paths={files} openFile={p=>void run(()=>open(p))} accountSettings={assistantSettings}/>
     </WorkspaceShell>
   );
 }

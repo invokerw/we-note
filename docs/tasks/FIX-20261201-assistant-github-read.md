@@ -1,4 +1,4 @@
-# 助手读取公开 GitHub 仓库与发布说明
+# 助手跨端读取公开网页
 
 ## 反馈与复现
 
@@ -30,3 +30,28 @@
 状态为 DELIVERED。修复使用 GitHub 的公开内容地址与媒体类型，支持公开仓库首页、文件页以及发布列表、最新发布和标签页。其他站点的读取仍受站点自己的跨域策略约束。
 
 在本 worktree 打开 `target/debug/bundle/macos/WeNote.app`（Apple Silicon 本机验收版），进入个人助手，用相同设置发送原提问，预期得到带来源的 Markdown 正文或建笔记预览。Web 和桌面共用此读取实现，本次未在移动设备上验收。服务端无需部署。等待用户在任务分支确认。
+
+## 返工范围与验收条件 · 2026-12-01
+
+状态 CHANGES_REQUESTED → IN_PROGRESS。用户要求提供适用于各种网页的通用读取方案，覆盖 WeNote 全部客户端。上一轮的域名适配只覆盖 GitHub。
+
+- 网页端通过已登录的 WeNote 同源 API 请求公开 HTTP(S) 页面。Windows、macOS、Linux、Android 与 iOS 通过共享 Tauri 命令在设备侧读取，本地笔记库也可使用。
+- 共享正文解析、HTML、Markdown、纯文本、JSON 和 XML 支持，保留来源、大小与超时限制、取消、来源核验。以没有开放 CORS 的普通内容站点和原反馈的 GitHub URL 为验收样例。
+- 两种传输均逐跳检查目的地址，限制解析结果为公网地址，读取请求独立于 WeNote 会话和模型密钥。测试登录约束、重定向、媒体类型、失败提示和读取界限。
+- 对照 v1.0.0，仅新增只读 HTTP 接口和客户端读取命令，先升级 Web/API，再更新原生客户端。回滚到原构建即可，无数据库迁移或最低版本调整。独立测试服务、各端共用代码的测试以及可在本机构建的客户端产物在本任务交付。
+
+## 通用版本交付 · DELIVERED
+
+网页端登录后调用同源 `POST /api/v1/me/webpage`。所有桌面和移动客户端通过 Tauri `read_webpage` 在本机下载。两条路径均直接请求用户指定的 URL，GitHub 仓库和发布页也直接读取。GitHub REST API 保留其响应格式协商。每次跳转检查协议、主机及实际连接的 IP，使用同一份非公网地址表，出站不附带账号和模型凭据。每次读取限时 25 秒，最多五次跳转、150 万字节，超长正文最多交给模型 12 万字符并标明截断。正文解析使用 parse5，支持字符集、HTML 实体、段落、标题，以及文本、Markdown、JSON、CSV、XML。页面要求登录、验证码或只在执行脚本后生成的正文超出此次静态读取能力。
+
+### 验证
+
+- 红阶段 `go test ./internal/httpapi -run TestPublicPage` 退出 1，公网判定与接口缺失。`node --test --test-name-pattern='arbitrary cross-origin' apps/web/tests/assistant-web-search.test.mjs` 退出 1，同时暴露普通 fd 开头域名被误判为内网。自审补测重定向、上限、字符编码和脚本空页，去掉 GitHub 网页 URL 改写并实测仓库首页。
+- `apps/web` 下运行 `node --test --test-concurrency=1 tests/*.test.mjs` 全部 42 项通过。Web 和桌面两种 Vite 入口构建成功。`services/api` 下 `go test ./...`、`go vet ./internal/httpapi` 通过。`cargo test --locked --offline -p wenote-desktop --lib` 通过，另行执行的联网测试 `cargo test --locked --offline -p wenote-desktop read_real_public_document -- --ignored` 通过，原生 Rust 传输读取到 RFC 9110 正文。
+- Chromium 登录测试服务并请求 GitHub 仓库、Example Domain、RFC 9110、W3C PNG 规范，核对标题、正文和截断。另用可重复的模拟模型响应从实际聊天界面发送问题，确认工具调用已登录接口、真实站点的正文返回模型、界面继续显示回答。测试脚本在 worktree 的 `dist/acceptance/general-web.mjs` 与 `dist/acceptance/general-chat.mjs`，不依赖用户密钥。
+- macOS arm64 `tauri build --debug --bundles app`、Android ARM64 `tauri android build --ci --apk --debug --target aarch64`、iOS ARM64 模拟器 `tauri ios build --ci --debug --target aarch64-sim --no-sign` 均成功。iOS 首次归档选用了命令行工具目录，通过任务环境的 Xcode 路径重试成功。Windows x64 通过 `cargo check --offline --locked --target x86_64-pc-windows-gnu -Zbuild-std=std,panic_abort -p wenote-desktop`，Linux 复用同一命令入口，未在 Linux 或移动真机运行聊天。
+
+### 在原 worktree 验收
+
+- 浏览器打开 `http://localhost:24864`，注册普通测试账号并建库，在助手里授权只读、启用网络搜索，发送原问题或公开文章 URL。服务 PID 66125，日志 `dist/local/server.log`，数据库/附件 `services/api/data/`，健康检查 `/healthz` 为 ok。停止命令 `./scripts/local.py stop`。
+- macOS 验收包 `target/debug/bundle/macos/WeNote.app`，Android 验收包 `apps/client/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk`，iOS 模拟器包 `apps/client/src-tauri/gen/apple/build/arm64-sim/WeNote.app`。可沿用现有模型设置，移动及桌面读取网页在设备上完成。分支保留，等待验收。

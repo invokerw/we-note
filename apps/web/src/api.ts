@@ -100,6 +100,7 @@ export async function request(
   method = "GET",
   body?: unknown,
   extraHeaders: Record<string, string> = {},
+  signal?: AbortSignal,
 ) {
   const headers: Record<string, string> = {
     [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
@@ -111,6 +112,7 @@ export async function request(
   const response = await fetch(path, {
     method,
     headers: { ...headers, ...extraHeaders },
+    signal,
     body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
   });
   if (!response.ok) {

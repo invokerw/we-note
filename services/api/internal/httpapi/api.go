@@ -35,6 +35,7 @@ func NewMuxWithClientVersionPolicy(repository *store.Repository, policy ClientVe
 	mux.HandleFunc("POST /api/v1/auth/refresh", api.refresh)
 	mux.HandleFunc("POST /api/v1/auth/logout", api.logout)
 	mux.HandleFunc("GET /api/v1/me", api.me)
+	mux.HandleFunc("POST /api/v1/me/webpage", api.webpage)
 	for _, method := range []string{"GET", "PUT", "PATCH"} {
 		mux.HandleFunc(method+" /api/v1/me/assistant-settings", api.assistantSettings)
 	}

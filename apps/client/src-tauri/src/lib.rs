@@ -2,6 +2,7 @@ mod bars;
 mod mcp;
 mod model;
 mod storage;
+mod webpage;
 use sha2::{Digest, Sha256};
 #[cfg(target_os = "android")]
 mod mobile;
@@ -410,6 +411,7 @@ pub fn run() {
         .manage(mcp::Transport::default())
         .manage(model::Requests::default())
         .invoke_handler(tauri::generate_handler![
+            webpage::read_webpage,
             model::model_stream,
             model::model_cancel,
             storage::account_storage_available,

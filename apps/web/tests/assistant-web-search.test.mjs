@@ -10,6 +10,13 @@ import {
   webSearchToolNames,
 } from "../src/assistant/webSearch.ts";
 
+// Adapter for existing HTTP response fixtures; production injects the platform transport.
+async function fixtureReader(url, signal, accept) {
+  const response = await fetch(url, { signal, credentials: "omit", headers: { Accept: accept } });
+  if (!response.ok) throw Error(`HTTP ${response.status}`);
+  return { contentType: response.headers.get("content-type"), body: Buffer.from(await response.arrayBuffer()).toString("base64"), truncated: false };
+}
+
 const config = {
   api: "openai-responses",
   baseUrl: "https://example.com/v1",
@@ -119,7 +126,7 @@ test("call OpenAI Responses web_search with the current model credential", async
     );
   };
   try {
-    const service = createWebSearchService(config, "secret");
+    const service = createWebSearchService(config, "secret", fixtureReader);
     const result = await service.search({ query: "测试搜索" });
     assert.equal(requests[0].url, "https://example.com/v1/responses");
     assert.equal(requests[0].init.headers.Authorization, "Bearer secret");
@@ -146,7 +153,7 @@ test("cache search content and expose internal AgentTools", async () => {
       headers: { "Content-Type": "application/json" },
     });
   try {
-    const service = createWebSearchService(config, "secret");
+    const service = createWebSearchService(config, "secret", fixtureReader);
     const statuses = [];
     const lines = [];
     const tools = createWebSearchTools(
@@ -186,7 +193,7 @@ test("read text web content and block private addresses", async () => {
       },
     );
   try {
-    const service = createWebSearchService(config, "secret");
+    const service = createWebSearchService(config, "secret", fixtureReader);
     const content = await service.fetchContent({ url: "https://example.com/article" });
     assert.equal(content.text, "正文内容");
     assert.equal(content.sources[0].title, "标题");
@@ -211,7 +218,7 @@ test("return stable provider error codes without exposing response bodies", asyn
       headers: { "Content-Type": "application/json" },
     });
   try {
-    const service = createWebSearchService(config, "secret");
+    const service = createWebSearchService(config, "secret", fixtureReader);
     await assert.rejects(
       service.search({ query: "权限测试" }),
       (error) =>
@@ -226,7 +233,7 @@ test("return stable provider error codes without exposing response bodies", asyn
 });
 
 test("validate search arguments at the service boundary", async () => {
-  const service = createWebSearchService(config, "secret");
+  const service = createWebSearchService(config, "secret", fixtureReader);
   await assert.rejects(
     service.search({ query: "", domains: ["bad domain"] }),
     (error) =>
@@ -265,7 +272,7 @@ test("fall back to provider sources when direct source reading is blocked", asyn
     throw new TypeError("CORS blocked");
   };
   try {
-    const service = createWebSearchService(config, "secret");
+    const service = createWebSearchService(config, "secret", fixtureReader);
     const result = await service.checkSource({
       url: "https://example.com/source",
       claim: "需要核验的判断",
@@ -279,38 +286,21 @@ test("fall back to provider sources when direct source reading is blocked", asyn
   }
 });
 
-test("read GitHub repository, file and release URLs from a cross-origin client", async (t) => {
-  const repository = "https://github.com/org/project";
-  const api = "https://api.github.com/repos/org/project";
-  const raw = "https://raw.githubusercontent.com/org/project/topic/docs/README.md";
-  const request = t.mock.method(globalThis, "fetch", async (url, init) => {
-    assert.equal(new Headers(init.headers).has("Authorization"), false);
-    if (String(url).startsWith("https://github.com/")) throw new TypeError("CORS blocked");
-    assert.equal(init.credentials, "omit");
-    if (String(url).startsWith(raw)) return new Response("# 原文");
-    const accept = new Headers(init.headers).get("Accept");
-    if (accept === "application/vnd.github.raw+json")
-      return new Response("# 说明", { headers: { "Content-Type": accept + "; charset=utf-8" } });
-    if (String(url).includes("/releases") && accept === "application/vnd.github+json")
-      return Response.json({ body: "版本说明" });
-    return new Response(null, { status: 415 });
-  });
-  const service = createWebSearchService(config, "credential-for-model-only");
-  for (const [url, target, text] of [
-    [repository, `${api}/readme`, "# 说明"],
-    [`${api}/readme?ref=dev`, `${api}/readme?ref=dev`, "# 说明"],
-    [`${repository}/blob/topic/docs/README.md#intro`, raw, "# 原文"],
-    [raw, raw, "# 原文"],
-    [`${api}/contents/docs/README.md`, `${api}/contents/docs/README.md`, "# 说明"],
-    [`${repository}/releases?page=2`, `${api}/releases?per_page=10&page=2`, "版本说明"],
-    [`${repository}/releases/latest`, `${api}/releases/latest`, "版本说明"],
-    [`${repository}/releases/tag/v1.0`, `${api}/releases/tags/v1.0`, "版本说明"],
-    [`${api}/releases/latest`, `${api}/releases/latest`, "版本说明"],
+test("fetch the requested page verbatim and negotiate GitHub API media types", async () => {
+  for (const [url, accept] of [
+    ["https://github.com/org/project", "*/*"],
+    ["https://github.com/topics/markdown", "*/*"],
+    ["https://github.com/org/project/releases?page=2", "*/*"],
+    ["https://raw.githubusercontent.com/org/project/main/README.md", "*/*"],
+    ["https://api.github.com/repos/org/project/readme?ref=dev", "application/vnd.github.raw+json"],
+    ["https://api.github.com/repos/org/project/releases/latest", "application/vnd.github+json"],
   ]) {
-    const result = await service.fetchContent({ url });
-    assert.equal(String(request.mock.calls.at(-1).arguments[0]), target);
-    assert.ok(result.text.includes(text));
-    assert.equal(result.sources[0].url, url);
+    const service = createWebSearchService(config, "model-only", async (address, signal, header) => {
+      assert.equal(address, url);
+      assert.equal(header, accept);
+      return { contentType: "text/plain", body: btoa("content"), truncated: false };
+    });
+    assert.equal((await service.fetchContent({url})).sources[0].url, url);
   }
 });
 
@@ -320,5 +310,31 @@ test("preserve ordinary URLs and reject binary responses", async (t) => {
     assert.equal(String(target), url);
     return new Response(new Uint8Array([1, 2]), { headers: { "Content-Type": "image/png" } });
   });
-  await assert.rejects(createWebSearchService(config, "secret").fetchContent({ url }), /内容类型暂不支持/);
+  await assert.rejects(createWebSearchService(config, "secret", fixtureReader).fetchContent({ url }), /内容类型暂不支持/);
+});
+
+test("read an arbitrary cross-origin article via the platform reader", async () => {
+  const url = "https://fdocuments.example/articles/story";
+  const bytes = Buffer.from('<title>News &amp; views</title><nav>menu</nav><article><p>First paragraph.</p><p>Second &amp; last.</p></article><footer>unrelated</footer>');
+  const reader = async (address, signal) => {
+    assert.equal(address, url);
+    assert.ok(signal instanceof AbortSignal);
+    return { contentType: "text/html; charset=utf-8", body: bytes.toString("base64"), truncated: false };
+  };
+  const service = createWebSearchService(config, "model-only", reader);
+  const result = await service.fetchContent({url});
+  assert.equal(result.sources[0].title, "News & views");
+  assert.equal(result.text.trim(), "First paragraph.\nSecond & last.");
+});
+
+test("decode declared encodings, structured text and empty JavaScript shells", async () => {
+  const serviceFor = (contentType, bytes, truncated = false) => createWebSearchService(config, "", async () => ({contentType, body: bytes.toString("base64"), truncated}));
+  const input = { url: "https://content.example/feed" };
+  const html = Buffer.from('<meta charset="windows-1252"><main>caf\xe9</main>', 'latin1');
+  assert.equal((await serviceFor('text/html', html).fetchContent(input)).text, 'café');
+  for (const type of ['application/atom+xml', 'application/json', 'text/markdown']) {
+    const result = await serviceFor(type, Buffer.from('正文'), true).fetchContent(input);
+    assert.equal(result.text, '正文'); assert.equal(result.truncated, true);
+  }
+  await assert.rejects(serviceFor('text/html', Buffer.from('<div></div><script>render()</script>')).fetchContent(input), /没有可读取的正文/);
 });

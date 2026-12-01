@@ -1,3 +1,4 @@
+import type { PageReader } from "./webpage";
 import { askAction } from "../actionDialog";
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import {
@@ -36,6 +37,7 @@ import {
 import type { Connection } from "./turn";
 import "./assistant.css";
 type Props = {
+  readPage: PageReader;
   credentialOwner: string;
   connection: Connection;
   path: string;
@@ -405,6 +407,7 @@ export function AssistantPanel(props: Props) {
       setActiveUser(userId);
       follow.current = true;
       await runTurn({
+        readPage: props.readPage,
         connection,
         chat: { ...before, contextStart },
         prompt,

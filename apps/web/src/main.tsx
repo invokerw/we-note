@@ -655,7 +655,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
           <article className="trash-blank" aria-label="回收站空白内容区" />
         )}
       </AppShell.Main>
-      <AssistantPanel credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='files' ? note?.path??'':''} paths={paths} openFile={openPath} accountSettings={assistantSettings}/>
+      <AssistantPanel readPage={async (url, signal, accept) => (await request(token, "/api/v1/me/webpage", "POST", {url, accept}, {}, signal)).json()} credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='files' ? note?.path??'':''} paths={paths} openFile={openPath} accountSettings={assistantSettings}/>
     </WorkspaceShell>
   );
 }
