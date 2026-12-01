@@ -90,6 +90,16 @@
 | `2026-11-30` | `node apps/web/tests/android-entry.mjs` | `0` | Android 模拟入口的布局、登录、主题、同步和恢复回归通过。 |
 | `2026-11-30` | `node apps/web/tests/ios-entry.mjs` | `0` | iOS 模拟入口的布局、登录和自动打开笔记库回归通过。 |
 | `2026-11-30` | `git diff --check` | `0` | 差异无空白错误。 |
+| `2026-12-01` | `curl -fsS http://127.0.0.1:19731/healthz` | `0` | 任务 worktree 独立服务返回 `{"status":"ok"}`。 |
+| `2026-12-01` | `WENOTE_TEST_ORIGIN=http://localhost:19731 node apps/web/tests/entry-menu.mjs` | `0` | 复测通过目录菜单、根目录和嵌套目录创建、同名目录拦截及已有目录操作。 |
+| `2026-12-01` | `WENOTE_TEST_ORIGIN=http://localhost:19731 node apps/web/tests/phase1.mjs` | `0` | 复测通过新建窗口入口及注册、编辑、资源、历史、分享和回收站回归。 |
+| `2026-12-01` | `node --test --test-concurrency=1 tests/*.test.mjs`（工作目录 `apps/web`） | `0` | 37 项单元测试全部通过。测试环境输出的 Vite WebSocket `EPERM` 诊断不影响测试结果。 |
+| `2026-12-01` | `npm run build --prefix apps/web` | `0` | Web 类型检查和生产构建通过。保留仓库已有第三方模块 directive 和 chunk 大小警告。 |
+| `2026-12-01` | `npm run build:desktop --prefix apps/web` | `0` | Desktop 模式类型检查和构建通过。 |
+| `2026-12-01` | `cargo build --locked --offline -p wenote-desktop` | `0` | Tauri 桌面端构建通过。 |
+| `2026-12-01` | `node apps/web/tests/android-entry.mjs` | `0` | Android 共享入口模拟回归通过。 |
+| `2026-12-01` | `node apps/web/tests/ios-entry.mjs` | `0` | iOS 共享入口模拟回归通过。 |
+| `2026-12-01` | `git diff --check` | `0` | 任务记录更新后的差异无空白错误。 |
 
 ### 变更检查
 
@@ -102,6 +112,7 @@
 | 轮次 / 对应反馈 | 自审发现及优化处理 | 复测命令和结果 | 验收分支及受测提交号 | 验收入口 |
 | --- | --- | --- | --- | --- |
 | 首次交付 | 初次实现后发现 `entry-menu.mjs` 另一处菜单项数量仍按旧列表断言，已补齐。随后复查桌面 `createAtPath` 场景，调整新建文件夹使用当前目录容器拼接名称，避免嵌套目录创建到根目录。 | `entry-menu.mjs`、`phase1.mjs`、37 项单测、Web/Desktop 构建、Tauri 构建、Android/iOS 模拟入口均通过。 | `codex/feature-create-folder-20261130`，提交以本次交付的分支 HEAD 为准 | Web 服务 `http://localhost:19731` |
+| `2026-12-01` 复测 | 复查入口调用方、目录标记哈希、根目录和嵌套目录路径拼接，未发现需要追加的代码改动。任务分支基于 `d14ba35`，主分支后续提交未纳入本轮，避免把无关改动带入验收。 | `entry-menu.mjs`、`phase1.mjs`、37 项单测、Web/Desktop 构建、Tauri 构建、Android/iOS 模拟入口和服务健康检查均通过。 | `codex/feature-create-folder-20261130`，待本轮文档记录提交 | Web 服务 `http://localhost:19731` |
 
 ## 独立服务端
 
