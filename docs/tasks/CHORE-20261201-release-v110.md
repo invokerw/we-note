@@ -22,3 +22,7 @@
 用户补充「最低客户端使用1.1.0」。验收条件更新为正式镜像和部署示例默认要求 1.1.0，1.0.0 和未报告版本的登录、笔记写入和同步请求获得 426，并返回 v1.1.0 升级链接。1.1.0 可登录和读写上一正式版数据。发布号沿用本次准备中的 v1.1.0。
 
 原候选构建 46630183053 在 Release 创建前取消。调整前 `check-web.py` 和 `check-login.py` 均按预期退出 1（仍报告 1.0.0）。更新镜像、Compose 和文档后，`python3 tests/release/check-web.py` 六项通过，`python3 tests/release/client-upgrade.py dist/v100-api dist/local/wenote-api` 通过。`./scripts/local.py start --port 18210` 使用 1.1.0 门槛重建后 PID 71170，`check-login.py` 和 `client-upgrade.mjs` 全部通过。`node --test apps/web/tests/assistant-web-search.test.mjs` 14 项通过。自审确认 1.0.0 和缺版本的读写及同步门槛与正式镜像说明一致。
+
+## 正式构建修复
+
+构建 46630471737 的 Android `buildSrc` 插件从 Gradle Plugin Portal 解析 Kotlin 2.3.21 失败，同一依赖可从 Maven Central 获取。验收 46630471792 在页面重载后还未渲染助手开关就判断面板状态，随后等待「模型设置」超时。验收要求补充为 Android 插件依赖从正式仓库解析，浏览器测试等待实际开关就绪再打开面板。
