@@ -6,6 +6,15 @@ const maxQueryLength = 4_000;
 const maxContentBytes = 1_500_000;
 const maxContentCharacters = 120_000;
 
+const readableMediaTypes = new Set([
+  "text/html",
+  "text/plain",
+  "text/markdown",
+  "application/xhtml+xml",
+  "application/json",
+  "application/vnd.github.raw+json",
+]);
+
 export const webSearchToolNames = [
   "web_search",
   "get_search_content",
@@ -324,6 +333,35 @@ function validUrl(value: string) {
   return url;
 }
 
+// Repository pages deny cross-origin reads. Their public API and raw file hosts allow them.
+function githubContentUrl(url: URL): URL {
+  if (url.origin !== "https://github.com") return url;
+  const match = url.pathname.match(/^\/([\w.-]+\/[\w.-]+)(?:\/(.*?))?\/?$/);
+  if (!match) return url;
+  const [, repository, path = ""] = match;
+  const api = `https://api.github.com/repos/${repository}`;
+  if (!path) return new URL(`${api}/readme`);
+  if (path.startsWith("blob/"))
+    return new URL(`https://raw.githubusercontent.com/${repository}/${path.slice(5)}`);
+  if (path === "releases") {
+    const list = new URL(`${api}/releases?per_page=10`);
+    const page = url.searchParams.get("page");
+    if (page) list.searchParams.set("page", page);
+    return list;
+  }
+  if (path === "releases/latest") return new URL(`${api}/${path}`);
+  if (path.startsWith("releases/tag/"))
+    return new URL(`${api}/releases/tags/${path.slice("releases/tag/".length)}`);
+  return url;
+}
+
+function contentAccept(url: URL) {
+  if (url.origin !== "https://api.github.com") return "*/*";
+  if (/^\/repos\/[^/]+\/[^/]+\/(?:readme\/?|contents\/.+\.(?:md|txt))$/i.test(url.pathname))
+    return "application/vnd.github.raw+json";
+  return "application/vnd.github+json";
+}
+
 async function readLimitedText(response: Response) {
   if (!response.body) {
     const text = await response.text();
@@ -425,8 +463,10 @@ export function createWebSearchService(
       const request = createRequestSignal(signal);
       let response: Response;
       try {
-        response = await fetch(url, {
-          headers: { Accept: "text/html, text/plain, application/xhtml+xml" },
+        const target = githubContentUrl(url);
+        response = await fetch(target, {
+          credentials: "omit",
+          headers: { Accept: contentAccept(target) },
           signal: request.signal,
         });
       } catch (error) {
@@ -438,10 +478,13 @@ export function createWebSearchService(
       if (!response.ok)
         throw contentBlocked(`网页读取失败（HTTP ${response.status}）`);
       const contentType = response.headers.get("content-type") ?? "";
-      if (!/(text\/html|text\/plain|application\/xhtml\+xml)/i.test(contentType))
+      const mediaType = contentType.split(";", 1)[0].trim().toLowerCase();
+      if (!readableMediaTypes.has(mediaType))
         throw contentBlocked("网页返回的内容类型暂不支持");
       const body = await readLimitedText(response);
-      const parsed = /html/i.test(contentType) ? htmlText(body.text) : { title: "", text: body.text.trim() };
+      const parsed = mediaType === "text/html" || mediaType === "application/xhtml+xml"
+        ? htmlText(body.text)
+        : { title: "", text: body.text.trim() };
       const text = parsed.text.slice(0, maxContentCharacters);
       return {
         url: url.toString(),

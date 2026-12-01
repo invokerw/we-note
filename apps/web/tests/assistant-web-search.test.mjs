@@ -278,3 +278,47 @@ test("fall back to provider sources when direct source reading is blocked", asyn
     globalThis.fetch = originalFetch;
   }
 });
+
+test("read GitHub repository, file and release URLs from a cross-origin client", async (t) => {
+  const repository = "https://github.com/org/project";
+  const api = "https://api.github.com/repos/org/project";
+  const raw = "https://raw.githubusercontent.com/org/project/topic/docs/README.md";
+  const request = t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(new Headers(init.headers).has("Authorization"), false);
+    if (String(url).startsWith("https://github.com/")) throw new TypeError("CORS blocked");
+    assert.equal(init.credentials, "omit");
+    if (String(url).startsWith(raw)) return new Response("# 原文");
+    const accept = new Headers(init.headers).get("Accept");
+    if (accept === "application/vnd.github.raw+json")
+      return new Response("# 说明", { headers: { "Content-Type": accept + "; charset=utf-8" } });
+    if (String(url).includes("/releases") && accept === "application/vnd.github+json")
+      return Response.json({ body: "版本说明" });
+    return new Response(null, { status: 415 });
+  });
+  const service = createWebSearchService(config, "credential-for-model-only");
+  for (const [url, target, text] of [
+    [repository, `${api}/readme`, "# 说明"],
+    [`${api}/readme?ref=dev`, `${api}/readme?ref=dev`, "# 说明"],
+    [`${repository}/blob/topic/docs/README.md#intro`, raw, "# 原文"],
+    [raw, raw, "# 原文"],
+    [`${api}/contents/docs/README.md`, `${api}/contents/docs/README.md`, "# 说明"],
+    [`${repository}/releases?page=2`, `${api}/releases?per_page=10&page=2`, "版本说明"],
+    [`${repository}/releases/latest`, `${api}/releases/latest`, "版本说明"],
+    [`${repository}/releases/tag/v1.0`, `${api}/releases/tags/v1.0`, "版本说明"],
+    [`${api}/releases/latest`, `${api}/releases/latest`, "版本说明"],
+  ]) {
+    const result = await service.fetchContent({ url });
+    assert.equal(String(request.mock.calls.at(-1).arguments[0]), target);
+    assert.ok(result.text.includes(text));
+    assert.equal(result.sources[0].url, url);
+  }
+});
+
+test("preserve ordinary URLs and reject binary responses", async (t) => {
+  const url = "https://example.com/org/project/releases";
+  t.mock.method(globalThis, "fetch", async (target) => {
+    assert.equal(String(target), url);
+    return new Response(new Uint8Array([1, 2]), { headers: { "Content-Type": "image/png" } });
+  });
+  await assert.rejects(createWebSearchService(config, "secret").fetchContent({ url }), /内容类型暂不支持/);
+});
