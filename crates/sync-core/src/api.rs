@@ -165,6 +165,9 @@ impl Api {
             "avatar" => (Method::GET, "/api/v1/me/avatar"),
             "saveAvatar" => (Method::PUT, "/api/v1/me/avatar"),
             "password" => (Method::POST, "/api/v1/auth/password/change"),
+            "assistantSettings" => (Method::GET, "/api/v1/me/assistant-settings"),
+            "saveAssistantSettings" => (Method::PUT, "/api/v1/me/assistant-settings"),
+            "selectAssistantModel" => (Method::PATCH, "/api/v1/me/assistant-settings"),
             _ => anyhow::bail!("unknown profile action"),
         };
         let mut req = self

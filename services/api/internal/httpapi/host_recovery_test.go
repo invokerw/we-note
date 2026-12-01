@@ -67,6 +67,10 @@ func TestHostRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	user := registerUser(t, a, "writer@test.invalid", "writer-password")
+	assistantModel := store.AssistantModel{API: "openai-responses", BaseURL: "https://model.example/v1", Model: "chosen"}
+	if err = src.SetAssistantSettings(ctx, user.ID, store.AssistantSettings{Model: assistantModel, Key: "example-key"}); err != nil {
+		t.Fatal(err)
+	}
 	vault, err := src.CreateVault(ctx, user.ID, "工作")
 	if err != nil {
 		t.Fatal(err)
@@ -151,6 +155,10 @@ func TestHostRecovery(t *testing.T) {
 	}
 	loginUser(t, b, "admin@test.invalid", "source-password")
 	token := loginUser(t, b, "writer@test.invalid", "writer-password")
+	settings, err := dst.AssistantSettings(ctx, user.ID)
+	if err != nil || settings == nil || settings.Model.BaseURL != assistantModel.BaseURL || settings.Key != "" || !settings.Model.UsesAPIKey {
+		t.Fatal("expected recovered model settings to prompt for the source host's credential", err)
+	}
 	base := "/api/v1/vaults/" + vault.ID + "/files/" + v1.FileID
 	for url, want := range map[string]string{base + "/content": "after", base + "/versions/" + v1.Version + "/content": "before"} {
 		got := requestJSON(t, b, "GET", url, token, nil)

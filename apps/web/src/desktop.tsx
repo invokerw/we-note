@@ -1,6 +1,6 @@
 import { askAction } from "./actionDialog";
 import Choice from "./Choice";
-import { clearCredential } from "./assistant/credentials";
+import { clearCredential, type AssistantSettingsStore } from "./assistant/credentials";
 import { AssistantPanel } from "./assistant/Panel";
 import { Button } from "antd";
 import { useMcp, McpPanel } from './mcp/Connections';
@@ -246,6 +246,17 @@ function Workspace({
   useEffect(() => { void window.__TAURI__.core.invoke<boolean>('mcp_desktop_available', {}).then(value => setDesktopTransport(value === true)).catch(() => {}); }, []);
   const principal = account || (binding.restoredBinding && `binding:${binding.restoredBinding}`);
   const credentialOwner = principal ? JSON.stringify([localStorage.getItem('origin'), principal]) : '';
+  const assistantSettings = useMemo<AssistantSettingsStore | undefined>(() => {
+    if (!account || account === "local") return undefined;
+    async function profile<T>(operation: string, body?: unknown) {
+      return local<T>(vault, "profile", { token: await binding.access(), operation, body });
+    }
+    return {
+      load: () => profile("assistantSettings"),
+      save: (model, key) => profile("saveAssistantSettings", {model, key}),
+      select: model => profile("selectAssistantModel", model),
+    };
+  }, [account, binding, local, vault]);
   const connection = useMcp({
     scope: principal && vault ? JSON.stringify([localStorage.getItem('origin'), principal, vault]) : '',
     vault, desktop: desktopTransport, backend: nativeBackend((action, args) => local(vault, action, args)),
@@ -914,7 +925,7 @@ function Workspace({
           </article>
         )}
       </AppShell.Main>
-      <AssistantPanel credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='笔记'?path:''} paths={files} openFile={p=>void run(()=>open(p))}/>
+      <AssistantPanel credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='笔记'?path:''} paths={files} openFile={p=>void run(()=>open(p))} accountSettings={assistantSettings}/>
     </WorkspaceShell>
   );
 }

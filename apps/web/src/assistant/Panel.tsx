@@ -25,10 +25,13 @@ import { ModelPicker } from "./ModelPicker";
 import { useCatalog } from "./useCatalog";
 import { ModelSettings, missingKeyHint, gatewayNeedsKey } from "./Settings";
 import {
+  restoreAssistantSettings,
   saveSelection,
   readConfig,
   loadCredential,
   modelSettingsKey,
+  type AssistantSettingsStore,
+  type RemoteAssistantSettings,
 } from "./credentials";
 import type { Connection } from "./turn";
 import "./assistant.css";
@@ -39,6 +42,7 @@ type Props = {
   paths: string[];
   folder: string;
   openFile: (p: string) => void;
+  accountSettings?: AssistantSettingsStore;
 };
 const actionNames: Record<string, string> = {
   create_note: "创建笔记",
@@ -77,6 +81,9 @@ export function AssistantPanel(props: Props) {
     [busy, setBusy] = useState(false),
     [applying, setApplying] = useState(false),
     [model, refresh] = useState(() => readConfig(props.credentialOwner));
+  const [remoteReady, setRemoteReady] = useState(!props.accountSettings);
+  const selectionWrites = useRef(Promise.resolve());
+  const hasRemoteSettings = useRef(false);
   const [settings, setSettings] = useState(false),
     [revision, reload] = useState(0);
   const [effort, setEffort] = useState(""),
@@ -84,9 +91,27 @@ export function AssistantPanel(props: Props) {
   const { options, notice } = useCatalog(
     props.credentialOwner,
     model,
-    open,
+    open && remoteReady,
     revision,
   );
+  useEffect(() => {
+    const store = props.accountSettings;
+    setRemoteReady(!store);
+    if (!store || !open || !props.credentialOwner) return;
+    let live = true;
+    async function load(remote: RemoteAssistantSettings | null) {
+      if (!live) return;
+      hasRemoteSettings.current = !!remote;
+      if (remote) await restoreAssistantSettings(props.credentialOwner, remote, () => live);
+      if (live) refresh(readConfig(props.credentialOwner));
+    }
+    void selectionWrites.current
+      .then(() => store.load())
+      .then(load)
+      .catch(e => { if (live) showError(String(e)); })
+      .finally(() => { if (live) setRemoteReady(true); });
+    return () => { live = false; };
+  }, [open, props.credentialOwner, props.accountSettings]);
   const effectiveEffort = options
     .find((o) => o.id === model.model)
     ?.levels.includes(effort)
@@ -94,17 +119,22 @@ export function AssistantPanel(props: Props) {
     : "";
   function selectModel(id: string) {
     const next = saveSelection(props.credentialOwner, model, id);
-    if (next) {
-      refresh(next);
-      setEffort("");
-      showError("");
-      setStatus("");
+    if (!next) return;
+    refresh(next);
+    setEffort("");
+    showError("");
+    setStatus("");
+    const store = props.accountSettings;
+    if (store && hasRemoteSettings.current) {
+      selectionWrites.current = selectionWrites.current.then(() => store.select(next)).catch(e => {
+        if (mounted.current) showError(String(e));
+      });
     }
   }
   useEffect(() => {
-    if (!model.model && options.length === 1 && !busy && !settings)
+    if (!model.model && options.length === 1 && !busy && !settings && remoteReady)
       selectModel(options[0].id);
-  }, [model, options, busy, settings]);
+  }, [model, options, busy, settings, remoteReady]);
   const current = useRef<Chat | undefined>(undefined),
     queue = useRef(Promise.resolve()),
     controller = useRef<AbortController | null>(null),
@@ -571,9 +601,9 @@ export function AssistantPanel(props: Props) {
       setTesting(false);
     }
   }
-  const locked = busy || applying || testing;
+  const locked = busy || applying || testing || !remoteReady;
   const canSend =
-    !!chat?.draft.trim() &&
+    remoteReady && !!chat?.draft.trim() &&
     !!grant &&
     !!model.model &&
     !applying &&
@@ -658,6 +688,11 @@ export function AssistantPanel(props: Props) {
           <ModelSettings
             owner={props.credentialOwner}
             close={() => setSettings(false)}
+            saveConfig={props.accountSettings && (async (config, key) => {
+              await selectionWrites.current;
+              await props.accountSettings!.save(config, key);
+              hasRemoteSettings.current = true;
+            })}
           />
         )}
 
@@ -721,7 +756,7 @@ export function AssistantPanel(props: Props) {
                 />
               )}
               {!model.baseUrl && (
-                <Button onClick={() => setSettings(true)}>配置模型服务</Button>
+                <Button disabled={locked} onClick={() => setSettings(true)}>配置模型服务</Button>
               )}
               {!grant ? (
                 <section>
@@ -840,6 +875,7 @@ export function AssistantPanel(props: Props) {
                           type="text"
                           shape="round"
                           className="assistant-model-trigger"
+                          disabled={locked}
                           onClick={() => setSettings(true)}
                         >
                           选择模型

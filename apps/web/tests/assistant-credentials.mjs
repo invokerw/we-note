@@ -32,6 +32,7 @@ async function account() {
 const alice = await account(),
   bob = await account();
 const profile = await mkdtemp(join(tmpdir(), "wenote-model-profile-"));
+const freshProfile = await mkdtemp(join(tmpdir(), "wenote-fresh-device-"));
 const endpoint = "https://model.example.invalid/v1";
 const secret = randomUUID();
 let context,
@@ -39,9 +40,9 @@ let context,
   modelCalls = 0;
 const button = (name) => page.getByRole("button", { name, exact: true });
 const remember = () => page.getByLabel("在本机记住密钥");
-async function restart(user) {
+async function restart(user, directory = profile) {
   await context?.close();
-  context = await chromium.launchPersistentContext(profile, {
+  context = await chromium.launchPersistentContext(directory, {
     channel: process.env.CHROME_PATH ? undefined : "chrome",
     executablePath: process.env.CHROME_PATH,
   });
@@ -114,6 +115,14 @@ try {
       await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))
     ).includes(secret),
   );
+  const localCipher = () => page.evaluate(() => {
+    const slot = Object.keys(localStorage).find(k => k.startsWith("wenote-assistant-model:"));
+    return JSON.parse(localStorage.getItem(slot)).savedKey;
+  });
+  const beforeReopen = await localCipher();
+  await button("收起笔记助手").click();
+  await settings();
+  assert.deepEqual(await localCipher(), beforeReopen);
   await restart(bob);
   await settings();
   assert.equal(await page.getByLabel("API Key").inputValue(), "");
@@ -134,17 +143,32 @@ try {
   await settings();
   await remember().uncheck();
   await save();
-  await restart(alice);
+  await restart(alice, freshProfile);
   await settings();
-  assert.equal(await page.getByLabel("API Key").inputValue(), "");
+  assert.equal(await page.getByLabel("服务地址", {exact:true}).inputValue(), endpoint);
+  assert.equal(await page.getByLabel("API Key").inputValue(), secret);
   assert.equal(await remember().isChecked(), false);
   assert(
     !(
       await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))
     ).includes(secret),
   );
-  console.log("通过：重启后直接聊天、账号及端点隔离、取消本机记忆");
+  await button("取消").click();
+  await button("选择聊天模型").filter({ hasText: "test" }).waitFor();
+  if (await button("授权只读").isVisible()) await button("授权只读").click();
+  await page.getByRole("textbox", { name: "助手消息" }).fill("验证账号密钥");
+  await button("发送").click();
+  await page.getByText("凭据验证成功", { exact: true }).waitFor();
+  assert.equal(modelCalls, 2);
+  await settings();
+  await page.getByLabel("API Key").fill("");
+  await save();
+  await restart(alice);
+  await settings();
+  assert.equal(await page.getByLabel("API Key").inputValue(), "");
+  console.log("通过：本机加密记忆、账号隔离、新设备自动恢复并聊天、跨设备清除密钥");
 } finally {
   await context?.close();
+  await rm(freshProfile, {recursive: true, force: true});
   await rm(profile, { recursive: true, force: true });
 }

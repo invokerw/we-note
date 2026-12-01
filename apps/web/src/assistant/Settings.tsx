@@ -14,9 +14,11 @@ export function gatewayNeedsKey(error: unknown, key: string) {
 export function ModelSettings({
   owner,
   close,
+  saveConfig,
 }: {
   owner: string;
   close: () => void;
+  saveConfig?: (config: Config, key: string) => Promise<void>;
 }) {
   const [initial] = useState(() => readConfig(owner));
   const [url, setUrl] = useState(initial.baseUrl),
@@ -63,7 +65,7 @@ export function ModelSettings({
       );
       if (connection.baseUrl === initial.baseUrl)
         connection.model = readConfig(owner).model;
-      await saveModel(owner, connection, key.trim(), remember);
+      await saveModel(owner, connection, key.trim(), remember, saveConfig);
       window.dispatchEvent(new Event("wenote-model"));
       close();
     } catch (e) {

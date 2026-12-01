@@ -31,6 +31,9 @@ func NewMux(repository *store.Repository) *http.ServeMux {
 	mux.HandleFunc("POST /api/v1/auth/refresh", api.refresh)
 	mux.HandleFunc("POST /api/v1/auth/logout", api.logout)
 	mux.HandleFunc("GET /api/v1/me", api.me)
+	for _, method := range []string{"GET", "PUT", "PATCH"} {
+		mux.HandleFunc(method+" /api/v1/me/assistant-settings", api.assistantSettings)
+	}
 	mux.HandleFunc("GET /api/v1/me/plugin-settings", api.pluginSettings)
 	mux.HandleFunc("PUT /api/v1/me/plugin-settings/{plugin_id}", api.updatePluginSettings)
 	mux.HandleFunc("GET /api/v1/vaults", api.listVaults)

@@ -1,6 +1,10 @@
 import { askAction } from "./actionDialog";
 import Choice from "./Choice";
-import { clearCredential } from "./assistant/credentials";
+import {
+  assistantSettingsPath,
+  clearCredential,
+  type AssistantSettingsStore,
+} from "./assistant/credentials";
 import { AssistantPanel } from "./assistant/Panel";
 import { Button } from "antd";
 import { LibraryNameDialog } from "./LibraryNameDialog";
@@ -224,6 +228,11 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   }
   const preferencesRef = useRef(preferences);
   preferencesRef.current = preferences;
+  const assistantSettings = useMemo<AssistantSettingsStore>(() => ({
+    load: async () => (await request(token, assistantSettingsPath)).json(),
+    save: async (model, key) => { await request(token, assistantSettingsPath, "PUT", { model, key }); },
+    select: async model => { await request(token, assistantSettingsPath, "PATCH", model); },
+  }), [token]);
   const [createAnchor, setCreateAnchor] = useState<HTMLElement | null>(null);
   const [nameDialog, setNameDialog] = useState<"vault" | File | null>(null);
   const [fileCommand, setFileCommand] = useState<EntryCommand | null>(null);
@@ -646,7 +655,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
           <article className="trash-blank" aria-label="回收站空白内容区" />
         )}
       </AppShell.Main>
-      <AssistantPanel credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='files' ? note?.path??'':''} paths={paths} openFile={openPath}/>
+      <AssistantPanel credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='files' ? note?.path??'':''} paths={paths} openFile={openPath} accountSettings={assistantSettings}/>
     </WorkspaceShell>
   );
 }

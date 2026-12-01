@@ -306,3 +306,9 @@ CREATE INDEX IF NOT EXISTS portable_import_owner ON portable_imports(vault,user,
 -- Older versions kept completed jobs and copied their timestamp into later previews.
 DELETE FROM portable_imports WHERE staged='';
 UPDATE portable_imports SET summary=json_remove(summary,'$.prior') WHERE json_type(summary,'$.prior') IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS user_assistant_settings (
+ user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ model_json TEXT NOT NULL,
+ key_cipher TEXT NOT NULL
+);

@@ -269,6 +269,10 @@ try {
   assert.equal(await draft.inputValue(), prompt);
   assert.equal(await page.locator(".assistant-line.role-user").count(), 0);
   await page.unroute(turnModule);
+  // Exercise devices upgraded from local-only settings, before their first cloud save.
+  const settingsRoute = "**/api/v1/me/assistant-settings";
+  await page.route(settingsRoute, route => route.request().method() === "GET"
+    ? route.fulfill({ contentType: "application/json", body: "null" }) : route.continue());
   await page.reload();
   await btn("展开笔记助手").click();
   await btn("发送").click();
@@ -292,6 +296,7 @@ try {
   assert.equal(await draft.inputValue(), prompt);
   assert.equal(await page.locator(".assistant-line.role-user").count(), 0);
   assert.equal(modelCalls, callsBeforeSend + 1);
+  await page.unroute(settingsRoute);
   await ui.settings();
   await page.getByLabel("API Key").fill(expectedKey);
   await ui.save();
