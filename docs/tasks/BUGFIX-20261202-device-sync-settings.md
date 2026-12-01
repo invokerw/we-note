@@ -73,3 +73,5 @@ Android、iOS 和桌面本地客户端在头像 → 设备与同步中只有“�
 - `cargo test --locked --offline -p wenote-sync --lib` 通过 5 项。连接任务服务运行 `cargo test --locked --offline -p wenote-sync --test android_account --test two_devices -- --ignored` 通过 3 项，验证跨设备文件同步、新增库、单库失败及重试、取消和冲突副本。自审核对旧目录和设备 ID 的复用、同步互斥、后台取消与账号切换、各库独立报错及 UI 状态更新。macOS 客户端 Rust 构建和 `git diff --check` 通过。
 - 在任务 worktree 使用 Tauri 构建 Android ARM64 debug APK，`apksigner verify` 通过。验收产物 `dist/acceptance/WeNote-android-arm64-all-vaults.apk`，SHA-256 为 `58cebbf5a2c9c3e10db46a0d46beb353173a1888c2591a9422d865525f754e6e`。已补充通过 Android JobScheduler 发现新增库的回归脚本，本轮 `adb devices` 未列出设备，系统后台调度仍待设备验收。
 - 本机任务服务 `http://127.0.0.1:18542`，普通验收账号 `device-sync@example.invalid`，密码 `DeviceSync-18542`，已验证登录。Android USB 调试运行 `adb reverse tcp:18542 tcp:18542` 后连接。账号已有“同步验收”和“多库同步验收”两个库，后者含“另一库的笔记.md”。在前一个库进入个人设置 → 设备与同步，点击立即同步，完成后断网切换到后一个库并打开该笔记。
+
+2026-12-02 `DELIVERED`。本轮受测功能提交 `de1b9b2`，在原任务分支等待验收。
