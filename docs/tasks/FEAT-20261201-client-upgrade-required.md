@@ -6,6 +6,7 @@
 | 影响端 | 服务端、Web、桌面、Android、iOS |
 | 基线 | `main` 的 `8fe98f696769ac24352ecd5476cb6fdb863a26a4` |
 | 分支 | `codex/feature-client-upgrade-required-20261201` |
+| 受测实现提交 | `a388cea` |
 | 独立 worktree | `/Users/weifei/.codex/worktrees/feature-client-upgrade-required-20261201/we-note` |
 
 ## 需求与验收
