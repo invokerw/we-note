@@ -50,3 +50,4 @@
 ## 状态与交付
 
 - 2026-12-01 `PLANNED` → `IN_PROGRESS`。建立独立 worktree 和任务分支，记录原始需求与 API Key 补充要求，执行 TDD。
+- 2026-12-01 `DELIVERED`。受测实现提交 `dd4a7f8`。服务端、客户端构建和浏览器回归均通过，`git diff --check` 通过。在任务分支和上述独立环境等待用户验收。
