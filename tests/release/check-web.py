@@ -34,6 +34,15 @@ class ReleaseWebTest(unittest.TestCase):
         self.assertIn('WENOTE_VERSION=${{ steps.version.outputs.version }}', workflow)
         self.assertIn('WENOTE_CLIENT_VERSION=${GITHUB_REF_NAME#v}', workflow)
 
+    def test_release_login_floor_and_iphone_package(self):
+        root = Path(__file__).resolve().parents[2]
+        self.assertIn('WENOTE_MIN_CLIENT_VERSION=1.0.0', (root / 'Dockerfile').read_text())
+        compose = (root / 'docs/examples/compose.yaml').read_text()
+        self.assertNotIn('${WENOTE_MIN_CLIENT_VERSION:-}', compose)
+        workflow = (root / '.github/workflows/release.yml').read_text()
+        self.assertIn('needs: [client, ios, server]', workflow)
+        self.assertIn('uses: ./.github/workflows/ios.yml', workflow)
+
     def probe(self, health, page):
         attempts = []
 

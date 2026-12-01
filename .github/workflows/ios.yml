@@ -1,10 +1,10 @@
 name: iOS IPA
 
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: ['codex/bugfix-ios-*']
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
   contents: read
@@ -28,11 +28,14 @@ jobs:
           npm ci
       - name: Build unsigned iPhone IPA
         run: |
+          args=()
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             export WENOTE_CLIENT_VERSION="${GITHUB_REF_NAME#v}"
             export VITE_WENOTE_CLIENT_VERSION="$WENOTE_CLIENT_VERSION"
+            jq -n --arg version "$WENOTE_CLIENT_VERSION" '{version: $version}' > release.json
+            args+=(--config release.json)
           fi
-          npm run ios -- --build-number "$GITHUB_RUN_NUMBER"
+          npm run ios -- --build-number "$GITHUB_RUN_NUMBER" "${args[@]}"
       - name: Verify iPhone bundle
         shell: bash
         run: |
@@ -48,9 +51,15 @@ jobs:
           [[ $(plutil -extract CFBundleSupportedPlatforms.0 raw "$plist") == iPhoneOS ]]
           binary=$(plutil -extract CFBundleExecutable raw "$plist")
           lipo "${apps[0]}/$binary" -verify_arch arm64
-          cp "${packages[0]}" "$RUNNER_TEMP/WeNote-iphone-unsigned.ipa"
-      - uses: actions/upload-artifact@v4
+          asset=WeNote-iphone-unsigned.ipa
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ $(plutil -extract CFBundleShortVersionString raw "$plist") == "${GITHUB_REF_NAME#v}" ]]
+            asset="WeNote-$GITHUB_REF_NAME-ios-iphone-unsigned.ipa"
+          fi
+          cp "${packages[0]}" "$RUNNER_TEMP/$asset"
+          echo "IPA_PATH=$RUNNER_TEMP/$asset" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
         with:
-          name: WeNote-iphone-unsigned
-          path: ${{ runner.temp }}/WeNote-iphone-unsigned.ipa
+          name: ${{ github.ref_type == 'tag' && 'client-ios-iphone' || 'WeNote-iphone-unsigned' }}
+          path: ${{ env.IPA_PATH }}
           if-no-files-found: error
