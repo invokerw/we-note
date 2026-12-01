@@ -38,13 +38,12 @@ export default function DeviceSyncSettings({ settings, name, allBooks, devices }
     window.addEventListener("online", networkChanged);
     window.addEventListener("offline", networkChanged);
     window.addEventListener("sync-settings-updated", refresh);
-    if (navigator.onLine) void settings.sync().catch(e => setError(String(e)));
     return () => {
       window.removeEventListener("online", networkChanged);
       window.removeEventListener("offline", networkChanged);
       window.removeEventListener("sync-settings-updated", refresh);
     };
-  }, [settings]);
+  }, []);
   const state = settings.read();
   const busy = pending || state.busy;
   async function run(action: () => Promise<unknown>) {

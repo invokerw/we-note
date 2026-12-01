@@ -75,3 +75,14 @@ Android、iOS 和桌面本地客户端在头像 → 设备与同步中只有“�
 - 本机任务服务 `http://127.0.0.1:18542`，普通验收账号 `device-sync@example.invalid`，密码 `DeviceSync-18542`，已验证登录。Android USB 调试运行 `adb reverse tcp:18542 tcp:18542` 后连接。账号已有“同步验收”和“多库同步验收”两个库，后者含“另一库的笔记.md”。在前一个库进入个人设置 → 设备与同步，点击立即同步，完成后断网切换到后一个库并打开该笔记。
 
 2026-12-02 `DELIVERED`。本轮受测功能提交 `de1b9b2`，在原任务分支等待验收。
+
+## 第四轮需求及验收条件（2026-12-02）
+
+用户反馈进入「个人设置 → 设备与同步」时额外同步没有必要。在各客户端首次进入、返回后再次进入详情时，只读取并展示已有状态。应用在线启动同步、前台 15 秒同步、立即同步和 Android 系统后台调度仍按原策略执行。通过受控计时和同步调用计数区分页面导航与独立的同步动作。
+
+### 第四轮自审与交付
+
+- 共享的同步设置组件挂载时读取当前报告并订阅状态更新。仅移除页面挂载时发起的同步调用。红阶段 Android 入口测试在第一次查看详情时记录到 2 次调用，预期为启动时的 1 次。
+- 构建生产前端，运行 `node apps/web/tests/android-entry.mjs`、`node apps/web/tests/desktop-storage.mjs`、`node apps/web/tests/ios-entry.mjs` 通过。Android 受控计时验证首次与重复进入详情均显示已有报告，启动、定时与点击按钮分别按预期触发。桌面双库用例验证查看详情时同步次数不增加，手动同步覆盖两个库并保留编辑器草稿。自审核对状态订阅、网络状态和同步选项，`git diff --check` 通过。
+- Android ARM64 安装包 `dist/acceptance/WeNote-android-arm64-sync-settings.apk` 通过签名验证，SHA-256 `9ba1d38f2b1d2fb6b07ccd9f114dde15e4dc6c85f63fb01e09de0570404e18d6`，入口交互使用生产前端与受控原生接口验证。iOS 模拟器包 `dist/acceptance/WeNote-ios-simulator.zip` 与 macOS `dist/acceptance/WeNote.app` 已重建并通过签名校验。iPhone 17 模拟器已安装并启动。本机服务 18542 的普通验收账号登录返回 200。
+- 手动验收可先关闭前台自动同步，记下上次同步时间，返回设置分类并重新进入详情，时间应相同。点击「同步所有笔记库」后查看新的同步记录。
