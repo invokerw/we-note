@@ -25,3 +25,5 @@
 2026-12-01 状态 `DELIVERED`，等待用户验收。验收实例由 `./scripts/local.py start --port 19281` 启动，当前 PID 33056。地址 `http://127.0.0.1:19281/gm`，账号及临时密码在 worktree 的 `dist/local/gm-login.json`。进入「系统设置 → 邮件服务」修改并保存「邮件链接地址」，切换到其他页面再回来可核对持久化值。再发邀请可验证邮件正文，需要配置自己的 SMTP 时同时保存发信设置。
 
 服务日志 `dist/local/server.log`，数据 `services/api/data/`，网页 `apps/web/dist/`。在任务 worktree 运行 `./scripts/local.py status` 查看状态，验收结束后以 `./scripts/local.py stop` 停止。
+
+本轮受测实现提交 `8cf9ed3`，验收分支 `codex/bugfix-email-domain-20261201`。
