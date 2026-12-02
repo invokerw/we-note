@@ -1,0 +1,30 @@
+# 手机个人设置内的设备与同步详情
+
+> 我发现安卓上的点开设备与同步，不是在个人设置里面打开的界面，而是出现一个新的界面。你可以使用本机的模拟器 bluestack 复现。看看啥问题，如何修复
+
+2026-12-02 从本地 `main` 的 `e4cb4a6` 登记 `PLANNED`，开始复现后转为 `IN_PROGRESS`。任务分支 `codex/bugfix-android-device-sync-settings-20261202`，worktree `/Users/weifei/.codex/worktrees/bugfix-android-device-sync-settings/we-note`。在任务分支验收。相关历史任务见[原设备与同步设置记录](BUGFIX-20261202-device-sync-settings.md)。
+
+## 复现与验收条件
+
+- 从 Android 已打开的笔记库点头像进入个人设置，对比分类列表、普通详情和「设备与同步」的窗口边界、标题栏、圆角与背景。记录 BlueStacks 的安装版本、实际入口和观察结果。
+- 在同一设置弹窗内查看同步范围、滚动到设备选项、返回分类并继续使用原笔记库。浅色和深色沿用工作区主题。
+- 用实际构建的客户端页面建立会失败的布局回归，验证修复后的竖屏、紧凑横屏及共享 iOS 和桌面入口。交付从任务 worktree 构建的客户端。
+
+## 范围与兼容性
+
+沿用现有 PersonalSettings、Ant Design 控件、工作区 ConfigProvider 和 Mantine AppShell。本次调查聚焦已登录后的设置展示和逐级返回。兼容基线采用仓库正式版本标签 `v1.2.1`。上一版的笔记、设备绑定和同步配置继续由原读写路径处理。升级方式为替换客户端并打开已有库，回滚使用上一版客户端和原数据目录。沿用站点的版本策略。
+
+## 复现、修复与测试
+
+- BlueStacks Desktop 16.0.3 的 ARM64 实例用 `hd-adb connect 127.0.0.1:6610` 连接。实例起初没有安装 WeNote。在已归档的 `3bb47a0` Android debug 包上，登录本轮独立服务后实际点击头像、外观、返回和设备与同步。
+- 约 259 × 371 CSS 像素的小窗口中，分类和外观详情的个人设置边框约为 221 × 317，圆角 14px；点设备与同步后同一个 `dialog` 扩至 259 × 371，圆角和边框都变为 0。检查到打开的弹窗数始终为 1，工作区下方的旧同步入口始终隐藏。根因是 `workspace.css` 专门匹配同步详情的 `:has(.device-sync-settings)` 选择器重设了整个弹窗及其内容区。
+- 红阶段 `npm run build:desktop --prefix apps/web` 退出 0，`node apps/web/tests/android-entry.mjs` 退出 1。800 × 360 横屏中分类弹窗为 752 × 311，进入同步详情后变成 800 × 360。先移除全屏覆盖后，259 × 371 回归仍退出 1，标题换行使弹窗高度多出约 8px，原有同步卡片两列还把范围文字挤在按钮下面。
+- 移除同步分类对设置外框和滚动区的单独覆盖。手机标题栏把列间空隙留给标题，保留返回与关闭按钮的点击区域。同步状态卡片根据可用空间排列范围和按钮，过窄时分行显示。
+- 最终 `npm run build:desktop --prefix apps/web` 和 `node apps/web/tests/android-entry.mjs`、`node apps/web/tests/ios-entry.mjs`、`node apps/web/tests/desktop-storage.mjs` 均退出 0。Android 回归覆盖小窗口、竖屏和紧凑横屏、进入前后的实际边界、范围文字与按钮、两次返回、主题切换、同步与旧会话。iOS 和桌面运行打包前端的受控入口用例。
+- 自审检查所有个人设置分类共用的标题栏、Ant Design 开关和同步状态布局，复测边框、宽度和返回路径。`git diff --check` 退出 0。代码差异仅涉及工作区样式，服务器数据格式、设备绑定协议、最低客户端版本与发布门禁沿用原实现。
+
+## Android 安装验证
+
+BlueStacks 使用 `127.0.0.1:6610`，物理分辨率 540 × 960，密度 240 dpi。工作区工具栏头像 → 个人设置 → 设备与同步。在同一个 259 × 371 的自由窗口下，修复后的分类、外观与同步面板均为 220.67 × 317.46 CSS 像素，圆角 14px。按钮在范围文字下一行，状态卡片 `clientWidth` 和 `scrollWidth` 同为 174px。检查浅色和深色、查看当前注册设备、点击同步后的新报告、按 Android 返回两次以及重新打开「验收笔记.md」均通过。网页版另在 259 × 371 实际登录普通账号，检查账户与安全和返回分类，窗口尺寸保持一致。
+
+独立验收服务通过 `./scripts/local.py start --port 18642` 启动，PID 21684。数据在 `services/api/data/`，日志在 `dist/local/server.log`。本地登录入口 `http://127.0.0.1:18642`，模拟器经 `hd-adb -s 127.0.0.1:6610 reverse tcp:18642 tcp:18642` 访问同一地址。普通验收账号 `sync-layout@example.invalid`，已通过登录接口和 Android 客户端登录，库名「个人设置验收」。停止命令为任务 worktree 下的 `./scripts/local.py stop`。

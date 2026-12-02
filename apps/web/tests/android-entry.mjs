@@ -80,9 +80,15 @@ try {
   const button = name => page.getByRole("button", { name, exact: true });
   const workspace = button("打开笔记库目录");
   const settings = async () => {
+    const dialog = page.getByRole("dialog", {name: "个人设置"});
     await button("打开个人设置").click();
-    await button("设备与同步").click();
-    await page.getByRole("dialog", {name:"个人设置"}).getByRole("button", {name:"同步所有笔记库"}).waitFor();
+    const category = dialog.getByRole("button", {name: "设备与同步", exact: true});
+    await category.waitFor();
+    const categoryFrame = await dialog.boundingBox();
+    await category.click();
+    await dialog.getByRole("button", {name: "同步所有笔记库"}).waitFor();
+    assert.deepEqual(await dialog.boundingBox(), categoryFrame,
+      "opening Device & Sync must preserve the personal settings dialog bounds");
     assert.equal(await page.locator("main.sync-entry").isVisible(), false);
   };
   async function logout() {
@@ -186,6 +192,21 @@ try {
   await page.getByRole("combobox", {name:"正文字号"}).waitFor();
   await button("关闭 Markdown 设置").click();
   await button("关闭个人设置").click();
+  // BlueStacks can open the app in a narrow, resizable Android window.
+  for (const viewport of [{width: 259, height: 371}, {width: 800, height: 360}]) {
+    await page.setViewportSize(viewport);
+    await settings();
+    const dialog = page.getByRole("dialog", {name: "个人设置"});
+    const scope = await dialog.getByText("全部笔记库", {exact: true}).boundingBox();
+    const sync = await dialog.getByRole("button", {name: "同步所有笔记库"}).boundingBox();
+    assert.ok(scope.x + scope.width <= sync.x || scope.y + scope.height <= sync.y,
+      "the sync button must leave the scope label unobscured");
+    await page.evaluate(() => window.androidBack());
+    await button("设备与同步").waitFor();
+    await page.evaluate(() => window.androidBack());
+    await workspace.waitFor();
+  }
+  await page.setViewportSize({width: 360, height: 640});
   await settings();
   await page.emulateMedia({colorScheme: "dark"});
   await expectBars(true, 0x111720, true);
