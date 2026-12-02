@@ -6,7 +6,6 @@ import {
   type AssistantSettingsStore,
 } from "./assistant/credentials";
 import { AssistantPanel } from "./assistant/Panel";
-import { UpgradeDialog } from "./UpgradeDialog";
 import { Button } from "antd";
 import { LibraryNameDialog } from "./LibraryNameDialog";
 import { EntryDialog, type EntryCommand } from "./EntryDialog";
@@ -735,4 +734,4 @@ function App() {
   );
 }
 void catalogVersion();
-createRoot(document.getElementById("root")!).render(<><UpgradeDialog /><App /></>);
+createRoot(document.getElementById("root")!).render(<App />);

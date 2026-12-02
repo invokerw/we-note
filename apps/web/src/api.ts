@@ -57,9 +57,6 @@ export async function accessToken(original: string) {
     });
   return pending;
 }
-export const upgradeEvent = "wenote-client-upgrade-required";
-export type UpgradeNotice = { required?: boolean; version?: string; current?: string; url?: string };
-
 type ErrorResponse = {
   code?: string;
   message?: string;
@@ -74,16 +71,11 @@ type ErrorResponse = {
 };
 function requestError(status: number, details: ErrorResponse, fallback?: string) {
   const code = details?.error?.code || details?.code;
-  let message =
-    code === "FILE_VERSION_CONFLICT"
-      ? "文件已有新版本。请保留当前草稿，查看新版本后再保存。"
-      : (code !== "CLIENT_UPGRADE_REQUIRED" && fallback) || details?.error?.message || details?.message || `请求失败 (${status})`;
-  if (code === "CLIENT_UPGRADE_REQUIRED") {
-    const minimum = details?.error?.min_client_version;
-    const upgradeURL = details?.error?.upgrade_url;
-    if (minimum && !message.includes(minimum)) message += `（最低支持版本：${minimum}）`;
-    if (upgradeURL && !message.includes(upgradeURL)) message += ` 下载地址：${upgradeURL}`;
-    window.dispatchEvent(new CustomEvent<UpgradeNotice>(upgradeEvent, { detail: { required: true, version: minimum, current: CLIENT_VERSION, url: upgradeURL } }));
+  let message = fallback || details?.error?.message || details?.message || `请求失败 (${status})`;
+  if (code === "FILE_VERSION_CONFLICT") {
+    message = "文件已有新版本。请保留当前草稿，查看新版本后再保存。";
+  } else if (code === "CLIENT_UPGRADE_REQUIRED") {
+    message = "页面版本已过期，请刷新页面后重试。";
   }
   return Object.assign(new Error(message), {
     code,
