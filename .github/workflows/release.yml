@@ -120,6 +120,9 @@ jobs:
           path: release-assets/*
           if-no-files-found: error
 
+  ios:
+    uses: ./.github/workflows/ios.yml
+
   server:
     name: Server image
     runs-on: ubuntu-24.04
@@ -168,17 +171,19 @@ jobs:
             docker run --pull=always --platform "$platform" --detach --name wenote --publish 127.0.0.1:8080:8080 "$IMAGE"
             trap 'docker logs wenote; docker rm -fv wenote' EXIT
             bash scripts/check-release-web.sh http://127.0.0.1:8080
+            python3 tests/release/check-login.py http://127.0.0.1:8080 "${GITHUB_REF_NAME#v}"
             docker rm -fv wenote
             trap - EXIT
           done
 
   release:
     name: Publish GitHub Release
-    needs: [client, server]
+    needs: [client, ios, server]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           pattern: client-*
@@ -192,5 +197,9 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" release-assets/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "WeNote $GITHUB_REF_NAME" --generate-notes --notes "Docker: \`$IMAGE\`"
+            notes=(--notes "Docker: \`$IMAGE\`")
+            if [[ -f "docs/releases/$GITHUB_REF_NAME.md" ]]; then
+              notes=(--notes-file "docs/releases/$GITHUB_REF_NAME.md")
+            fi
+            gh release create "$GITHUB_REF_NAME" release-assets/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "WeNote $GITHUB_REF_NAME" --generate-notes "${notes[@]}"
           fi

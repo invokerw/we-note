@@ -34,7 +34,7 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: '0.1.0'
+        CFBundleShortVersionString: '1.2.0'
         CFBundleVersion: '1'
     entitlements:
       path: wenote-desktop_iOS/wenote-desktop_iOS.entitlements

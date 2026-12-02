@@ -2,6 +2,7 @@ export function assistantUI(page) {
   const button = (name) => page.getByRole("button", { name, exact: true });
   return {
     async settings() {
+      await page.getByRole("button", { name: /^(展开|收起)笔记助手$/ }).waitFor();
       if (await button("展开笔记助手").isVisible())
         await button("展开笔记助手").click();
       await button("模型设置").click();
