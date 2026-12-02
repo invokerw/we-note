@@ -112,7 +112,7 @@
   z-index: 1;
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) 48px;
-  gap: 4px;
+  gap: 0;
   padding: 4px 8px;
   background: inherit;
 }
@@ -303,11 +303,12 @@
 
 .device-sync-settings { display: grid; gap: 14px; overflow-wrap: anywhere; }
 .device-sync-settings > section { min-width: 0; }
-.device-sync-settings .sync-overview { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--rail); }
+.device-sync-settings .sync-overview { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--rail); }
 .sync-scope, .sync-option, .sync-device-heading, .device-sync-settings li { display: flex; align-items: center; gap: 12px; }
 .sync-scope > .anticon { color: var(--accent); font-size: 22px; }
-.sync-scope { min-width: 0; }
-.device-sync-settings .sync-overview output { grid-column: 1 / -1; margin: 0; }
+.sync-scope { min-width: 0; flex: 1 1 auto; }
+.device-sync-settings .sync-overview button { max-width: 100%; }
+.device-sync-settings .sync-overview output { flex-basis: 100%; margin: 0; }
 .sync-scope strong, .device-sync-settings small { display: block; }
 .sync-scope strong { font-size: 1.1rem; }
 .device-sync-settings small, .device-sync-settings output, .device-sync-settings code { color: var(--muted); font-size: .86rem; }
@@ -323,12 +324,6 @@
 }
 .personal-settings .device-sync-settings button.ant-switch-checked { background: var(--ant-color-primary, #3566ce); }
 .sync-option .ant-switch::before { content: ""; position: absolute; inset: -13px 0; }
-.android-phone .personal-settings:has(.device-sync-settings) {
-  width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0;
-}
-.android-phone .personal-settings:has(.device-sync-settings) .settings-layout { height: calc(100% - 57px); }
-.android-phone .personal-settings:has(.device-sync-settings) .settings-detail { padding: 16px; }
-.android-phone .personal-settings:has(.device-sync-settings) .settings-phone-header button { color: var(--ink); }
 .device-sync-settings ul { list-style: none; padding: 0; margin: 0; }
 .device-sync-settings li { justify-content: space-between; border-bottom: 1px solid var(--line); }
 .device-sync-settings details { min-width: 0; flex: 1; }

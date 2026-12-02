@@ -1,3 +1,4 @@
+import { modelFetch } from "./modelFetch.ts";
 import { pageText, type PageReader } from "./webpage.ts";
 import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
 import type { Config } from "./policy";
@@ -144,22 +145,20 @@ async function requestResponses(
   model: string,
   input: string,
   signal?: AbortSignal,
+  toolChoice?: "required",
 ) {
   const body = {
     model,
     input,
     tools: [{ type: "web_search" }],
+    ...(toolChoice && { tool_choice: toolChoice, store: false }),
   };
   const request = createRequestSignal(signal);
   let response: Response;
   try {
-    response = await fetch(endpoint, {
+    const send = modelFetch(new URL(".", endpoint).href, apiKey, "application/json");
+    response = await send(endpoint, {
       method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-      },
       body: JSON.stringify(body),
       signal: request.signal,
     });
@@ -180,11 +179,22 @@ async function requestResponses(
   try {
     return (await response.json()) as unknown;
   } catch (error) {
-    throw new WebSearchError(
-      "SEARCH_PROVIDER_ERROR",
-      `网络搜索返回无效 JSON：${error instanceof Error ? error.message : String(error)}`,
-    );
+    if (request.signal.aborted) throw requestError(error, request.timeout, signal);
+    throw new WebSearchError("SEARCH_PROVIDER_ERROR", "网络搜索返回无效 JSON");
   }
+}
+
+export async function verifySearchModel(baseUrl: string, apiKey: string, model: string, signal: AbortSignal) {
+  const response = asRecord(await requestResponses(
+    responseEndpoint(baseUrl), apiKey, model,
+    "用网络搜索查找 IANA Example Domains 页面，仅返回网址。", signal, "required",
+  ));
+  const completed = Array.isArray(response.output) && response.output.some(item => {
+    const call = asRecord(item);
+    return call.type === "web_search_call" && call.status === "completed";
+  });
+  if (!completed || response.error || (response.status && response.status !== "completed"))
+    throw Error("服务未确认此模型已完成网络搜索，请重试或选择其他模型。");
 }
 
 function collectText(value: unknown, output: string[]) {
