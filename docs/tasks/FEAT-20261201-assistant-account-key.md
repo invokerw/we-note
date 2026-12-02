@@ -79,3 +79,9 @@
 ## 用户验收与合并
 
 2026-12-02 `ACCEPTED`。用户确认“验收完毕”。本轮受测提交 `2e2eab3` 包含移除「在本机记住密钥」以及按当前服务地址和 API Key 选择搜索模型两项改动。
+
+2026-12-02 16:01（北京时间）`MERGED`。本地 `main` 从 `e4cb4a6` 快进到验收记录提交 `ccb3fc7`。已核对受测提交 `2e2eab3` 和 `ccb3fc7` 均在 `main` 历史中。在 `main` 重跑 `node --test apps/web/tests/assistant*.test.mjs`，29 项全部通过。
+
+- macOS 验收版归档到主工作区 `dist/acceptance/FEAT-20261201-assistant-account-key-2e2eab3/WeNote.app`。归档签名验证通过，主可执行文件的 SHA-256 与受测版本一致。
+- 验收账号已保存助手配置。停止服务后将验收数据保存在主工作区 `dist/acceptance-data/FEAT-20261201-assistant-account-key-2e2eab3/`，仅当前系统用户可访问。已核对文件内容和 SQLite 完整性。
+- 已停止本任务的服务并确认端口 `19545` 已释放，原任务 worktree 和本地任务分支均已删除。
