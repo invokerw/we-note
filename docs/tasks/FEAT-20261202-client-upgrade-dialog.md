@@ -70,6 +70,8 @@ Web 已用真实服务、浏览器验证。原生交互用生产前端及受控�
 | 项目 | 内容 |
 | --- | --- |
 | 用户确认通过的交付提交 | `3bb47a0` |
-| 合并后验证 | 待执行 |
-| worktree 清理时间 | 待执行 |
-| 分支清理时间 | 待执行 |
+| 合并后验证 | `git merge-base --is-ancestor 3bb47a0 main` 通过，`git status --short --branch` 为干净；验收产物归档到 `dist/acceptance/FEAT-20261202-client-upgrade-dialog-3bb47a0/` |
+| worktree 清理时间 | 2026-12-02，已移除任务 worktree |
+| 分支清理时间 | 2026-12-02，已删除本地任务分支 |
+
+2026-12-02 `MERGED`。受测提交 `3bb47a0` 已快进合入本地 `main`。验收服务 18567、18568 已停止，macOS、Android、iOS 产物和页面截图归档到 `dist/acceptance/FEAT-20261202-client-upgrade-dialog-3bb47a0/`。
