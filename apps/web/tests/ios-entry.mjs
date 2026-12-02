@@ -140,14 +140,25 @@ try {
   await picker.click();
   await page.getByRole("option", { name: "读书笔记" }).click();
   await page.waitForFunction(() => window.__binding.vault === "two");
-  await page.getByRole("button", {name:"打开个人设置"}).click();
-  await page.getByRole("button", {name:"设备与同步"}).click();
-  const dialog = page.getByRole("dialog", {name:"个人设置"});
-  await dialog.getByRole("button", {name:"同步所有笔记库"}).click();
-  await dialog.getByText("/var/mobile/Documents", {exact:true}).waitFor();
-  await dialog.getByRole("button", {name:"返回设置分类"}).click();
-  await dialog.getByRole("button", {name:"设备与同步"}).waitFor();
-  console.log("iOS entry, mobile layout, login and switching notebooks passed.");
+  await page.getByRole("button", { name: "打开个人设置" }).click();
+  const dialog = page.getByRole("dialog", { name: "个人设置" });
+  const category = dialog.getByRole("button", { name: "设备与同步", exact: true });
+  await category.waitFor();
+  const categoryFrame = await dialog.boundingBox();
+  await category.click();
+  const sync = dialog.getByRole("button", { name: "同步所有笔记库" });
+  await sync.waitFor();
+  assert.deepEqual(await dialog.boundingBox(), categoryFrame,
+    "iOS sync details must preserve the personal settings dialog bounds");
+  await sync.click();
+  await dialog.getByText("/var/mobile/Documents", { exact: true }).waitFor();
+  await dialog.getByRole("button", { name: "返回设置分类" }).click();
+  await category.waitFor();
+  await dialog.getByRole("button", { name: "关闭个人设置" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "打开笔记库目录" }).waitFor();
+  assert.equal(await page.evaluate(() => window.__binding.vault), "two");
+  console.log("iOS entry, mobile layout, switching notebooks and sync settings passed.");
 } finally {
   await browser.close();
 }

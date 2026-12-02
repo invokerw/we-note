@@ -36,3 +36,13 @@ BlueStacks 使用 `127.0.0.1:6610`，物理分辨率 540 × 960，密度 240 dpi
 用本轮验收签名输出 `dist/acceptance/WeNote-android-arm64.apk`，`apksigner verify` 及 `zipalign -c -P 16 4` 均退出 0。安装命令 `hd-adb -s 127.0.0.1:6610 install -r dist/acceptance/WeNote-android-arm64.apk`。覆盖安装成功，冷启动恢复本轮验收账号和本地库，重新通过前述亮暗色、同步、设备与两次系统返回操作。模拟器安装文件与交付 APK 的 SHA-256 均为 `3151f1cf7213693dc40fd98ec69e8eb47f986289c2f89820e50bc6d8aa090d9c`。
 
 同一自由窗口的设备截图保存在 `dist/acceptance/settings-categories.png`、`sync-before.png`、`sync-after.png` 和 `sync-after-dark.png`。任务分支、worktree、验收服务与已登录的 BlueStacks 客户端保留供验收。
+
+## iOS 补充验收
+
+2026-12-02 用户补充确认 iOS 是否出现同一现象。沿用原任务，在同一 iPhone 模拟器上分别打开修复前和修复后的设备与同步，比较设置分类与同步详情的外框，检查从详情返回分类、关闭后回到笔记库。iOS 入口回归补充对外框的断言。
+
+- 在独立 iPhone 17 模拟器 `WeNote-iPhone-settings-frame`（iOS 27.2，`D5077EA4-FB4D-45BE-9529-93CDEED2AFD0`，竖屏 402 × 874 点）安装归档的 `3bb47a0` 客户端。其设置组件、手机布局和同步入口与修复前基线 `e4cb4a6` 一致。用 `simctl install`、`simctl launch`、模拟触控和 `simctl io screenshot` 从已登录笔记库复现，分类面板宽约 362 点，打开「设备与同步」后详情铺满 402 点，遮住笔记库。iOS 绑定的 `mobile` 标志触发了与 Android 共用的手机样式。
+- 在 `e4cb4a6` 的临时源码副本构建前端并运行新增的 `node apps/web/tests/ios-entry.mjs`。390 × 844 的入口回归在外框断言处退出 1，分类边界为 `(19, 107.5, 352, 629)`，同步详情为 `(0, 0, 390, 844)`。任务 worktree 的 `npm run build:desktop --prefix apps/web` 和同一用例均退出 0，覆盖进入详情、手动同步、回到分类、关闭设置和保留所选笔记库。
+- 同台覆盖安装任务分支的修复包。模拟器覆盖安装后提示重新定位旧 Documents 目录，重新登录验收账号后继续。截图显示分类与同步详情左右各约留 20 点，四边一致。实际点击「同步所有笔记库」后报告时间更新，返回分类、关闭设置，再打开「验收笔记.md」均通过。截图见 `dist/acceptance/ios-categories-before.png`、`ios-sync-before.png`、`ios-categories-after.png`、`ios-sync-after.png` 和 `ios-returned-note.png`。
+- iOS 客户端包含共享布局修复 `3dfbf3e`。在 `apps/client` 执行 `npm exec -- tauri ios build --ci --debug --target aarch64-sim --no-sign --config '{"build":{"beforeBuildCommand":""}}'`。指定本机 Xcode 和包含 `aarch64-apple-ios-sim` 的 Rust 工具链后退出 0。`dist/acceptance/WeNote-ios-simulator.zip` 解压后通过 `codesign --verify --deep --strict`，可用 `xcrun simctl install D5077EA4-FB4D-45BE-9529-93CDEED2AFD0 WeNote.app` 安装。模拟器保留已登录状态，本地服务与 Android 验收共用 `http://127.0.0.1:18642`。
+- 2026-12-02 补充验收 `DELIVERED`。自审对照上述原生截图、回归在旧实现的失败原因及修复版的返回路径，本轮提交 iOS 入口测试及验收记录。
