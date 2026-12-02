@@ -34,7 +34,7 @@ WeNote 是一款可自托管的跨设备笔记应用。你可以在网页上写 
 
 ## 在电脑和 Android 手机上同步
 
-从项目的 [GitHub Releases](https://github.com/invokerw/we-note/releases) 选择对应平台的安装包。Windows x64 使用 `.exe`，macOS 使用通用 `.dmg`，Linux x64 使用 `.deb`，Android ARM64 使用 `.apk`。文件名以 `-unsigned.apk` 结尾的包需要先签名才能安装。
+从项目的 [GitHub Releases](https://github.com/invokerw/we-note/releases) 选择对应平台的安装包。Windows x64 使用 `.exe`，macOS 使用通用 `.dmg`，Linux x64 使用 `.deb`，Android ARM64 使用 `.apk`，iPhone ARM64 使用 `.ipa`（安装前需自行签名）。文件名以 `-unsigned.apk` 结尾的包需要先签名才能安装。
 
 桌面端和移动端首次打开时预选 `https://note.home.ergou.vip:2333/`，可直接使用该服务器的账号登录。使用自建或测试服务器时，在登录页点击「切换服务器」，填写服务地址并选择「添加并使用」。客户端会记住上次成功登录的地址。
 
@@ -77,7 +77,7 @@ WENOTE_VERSION=vX.Y.Z
 # WENOTE_PUBLIC_URL=https://notes.example.com
 ```
 
-首次部署版本检查时，可以留空 `WENOTE_MIN_CLIENT_VERSION`，先让用户取得新版客户端。需要停止支持旧协议时，在 `.env` 写入最低支持版本（例如 `WENOTE_MIN_CLIENT_VERSION=1.2.0`），再执行 `docker compose up -d`。此后，客户端版本低于门槛或缺少版本号时，服务器在读写前返回 HTTP 426 和 `CLIENT_UPGRADE_REQUIRED`。正式镜像给出该版本的下载页。自建服务可用 `-upgrade-url` 设置自己的下载地址。清空门槛并重新部署即可恢复过渡模式。
+v1.2.1 镜像默认要求客户端至少为 1.1.0。请先下载新版客户端，再升级服务端。沿用旧版 Compose 文件时，在 `.env` 显式设置 `WENOTE_MIN_CLIENT_VERSION=1.1.0`，再运行 `docker compose up -d`。网页用户刷新页面即可更新。低版本和缺少版本号的客户端在登录或同步前收到 HTTP 426、`CLIENT_UPGRADE_REQUIRED` 和下载地址。管理员可在 Compose 示例中通过同一变量调整最低版本；显式设置为空可临时恢复过渡模式。
 
 在部署目录执行以下命令。若镜像为私有，先用具有 `read:packages` 权限的账号登录 `ghcr.io`。
 
