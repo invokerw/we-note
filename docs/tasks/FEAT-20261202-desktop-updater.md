@@ -31,7 +31,7 @@ Mac 通用验收镜像为 `dist/updater-universal/WeNote-macOS-universal-test.dm
 
 1. 打开测试应用，在登录页点击「检查更新」。也可先切换服务器到上述笔记服务，登录后将笔记库绑定至一个空目录，打开「升级前的笔记.md」。
 2. 在正文加一行，在「个人设置 → 客户端更新」点「重启并更新」，选择「保存并更新」。新版本应读回这行文字和原笔记库，设置显示 `1.3.1`。
-3. 解压 `dist/updater-windows/WeNote-Windows-x64-updater-test.zip`。在解压目录执行 `python -m http.server 18638 --bind 127.0.0.1 --directory feed`，双击 `install-A.exe`，从登录页走同一更新流程。笔记服务器请填写该设备能访问的测试地址。
+3. 解压 Windows 原生构建的 `dist/updater-native-windows/WeNote-Windows-x64-updater-test.zip`。在解压目录执行 `python -m http.server 18638 --bind 127.0.0.1 --directory feed`，双击 `install-A.exe`，从登录页走同一更新流程。笔记服务器请填写该设备能访问的测试地址。
 
 独立笔记服务 PID `19996`，日志 `dist/local/server.log`，结束验收后用 `./scripts/local.py stop` 停止。本机更新源 PID `26718`，日志 `dist/updater-manual/feed.log`，可用 `kill 26718` 停止。两项服务均保留供本轮验收。
 
@@ -44,10 +44,16 @@ Mac 通用验收镜像为 `dist/updater-universal/WeNote-macOS-universal-test.dm
 
 ## 原生验收补测
 
-2026-12-02 用户授权将任务分支推送到 `invokerw/we-note`，以便在 Windows x64 和 Intel Mac 上补做原生演练。受测提交为 `b8e44cf`。验收条件为在真实系统完成 `1.2.1 → 1.3.0 → 1.3.1`，检查重启后的账号、离线笔记及附件，并在服务端读回上传的编辑内容。
+2026-12-02 用户授权将任务分支推送到 `invokerw/we-note`，以便在 Windows x64 和 Intel Mac 上补做原生演练。首轮受测提交为 `b8e44cf`。验收条件为在真实系统完成 `1.2.1 → 1.3.0 → 1.3.1`，检查重启后的账号、离线笔记及附件，并在服务端读回上传的编辑内容。
 
 首轮运行中两种 Mac 均完成了三版演练。Windows x64 已生成三个 NSIS 安装包，旧版进程启动后等待首个测试事件超过 120 秒。保留这条失败用例，补查窗口与 WebView2 日志，在 Windows 上复测从旧版正常退出到新版同步的完整过程。
 
 Windows 第二轮日志确认旧版已创建 WeNote 窗口，但 WebView2 实际打开了 `file:///C:/…/ui/`。验收构建给 Tauri 的绝对盘符路径被当成页面 URL。自动演练与完整 UI 安装包都须使用相对于 `src-tauri` 的资源目录并内嵌页面。另以 Chromium 复现验收页面向隔离端口回报失败，限定至该测试端口后返回 HTTP 200。
 
 Windows 第三轮 `c67d7fd` 已成功加载内嵌界面；在旧版生成本地笔记数据时，原子替换临时文件报 Windows 错误 3。新增验收条件：在超过 260 个字符的账号附件缓存目录中创建、替换并读回文件。用正式旧版支持的旧库附件迁移路径准备已有数据，在新版托管库中再写入附件，随后覆盖升级、重启并校验。
+
+`a90cbae` 修复 Windows 在深层目录原子写入时对路径长度的依赖。新增回归在超过 260 字符的目录中验证首次写入及替换，覆盖新版在旧库迁移后再次写入图片缓存。使用原版 `v1.2.1` 代码生成既存账号和附件，在覆盖安装之前留下尚未同步的正文编辑。
+
+- [原生安装验收](https://github.com/invokerw/we-note/actions/runs/46854851775) 的三个作业全部通过。运行器分别为 Apple Silicon macOS 26.7.2、Intel macOS 26.6.1、Windows Server 2025 x64。每台机器均完成 `1.2.1 → 1.3.0 → 1.3.1`，拒绝损坏和撤回的包，关闭更新源后安装已验签的包。在重启后的进程中读回笔记、附件并刷新登录凭据，最终在服务端读回离线修改。
+- [桌面与网页回归](https://github.com/invokerw/we-note/actions/runs/46854851861) 在 Windows、macOS 和 Ubuntu 上全部通过，覆盖共享库、桌面端和浏览器用例。本机通过 `cargo test --locked --workspace --lib` 及包含旧缓存迁移的完整原生演练。
+- [Windows x64 原生验收包](https://github.com/invokerw/we-note/actions/runs/46854851775/artifacts/15591731131) 已下载至上述本地验收路径。ZIP 的 SHA-256 为 `0303ab57275e67e6f847c43c6ee7c3e5d3760d7c6cb87c22071dfc5db065e28b`，与 Actions 给出的摘要一致。已检查压缩包、两个安装程序和指向 `1.3.1` 的 `windows-x86_64` 清单。
