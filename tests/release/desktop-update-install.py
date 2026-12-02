@@ -35,7 +35,7 @@ def jsonfile(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False), encoding="utf8")
 
 
-def build_pair(out, url, fixture, keys):
+def build_pair(out, url, fixture, keys, report_port=None):
     feed = out / "feed"
     feed.mkdir(exist_ok=True)
     icons = out / "icons"
@@ -121,6 +121,14 @@ def build_pair(out, url, fixture, keys):
                 "icon": [str(icons / "icon.icns"), str(icons / "icon.ico"), str(icons / "128x128.png")],
             },
         }
+        if os.name == "nt" and report_port is not None:
+            # Only the disposable fixture posts progress from WebView2 to this loopback port.
+            windows = json.loads((client / "src-tauri/tauri.conf.json").read_text())["app"]["windows"]
+            windows[0]["additionalBrowserArgs"] = (
+                f"--ip-address-space-overrides=127.0.0.1:{report_port}=public "
+                f'--enable-logging --log-file="{out / "webview.log"}"'
+            )
+            config["app"] = {"windows": windows}
         if version == BASELINE:
             del config["plugins"]
             config["bundle"]["createUpdaterArtifacts"] = False
@@ -276,7 +284,7 @@ def rehearse(out):
             + ";",
             encoding="utf8",
         )
-        product = build_pair(out, url, fixture, Path(keydir))
+        product = build_pair(out, url, fixture, Path(keydir), reports.server_port)
         installed = out / "installed"
         installed.mkdir(exist_ok=True)
 
@@ -300,6 +308,16 @@ def rehearse(out):
                 try:
                     event, detail = events.get(timeout=120)
                 except queue.Empty:
+                    if os.name == "nt":
+                        subprocess.run([
+                            "powershell", "-NoProfile", "-Command",
+                            f"Get-Process -Id {process.pid} -ErrorAction SilentlyContinue | "
+                            "Select-Object Id,Path,MainWindowTitle | Format-List",
+                        ], check=False)
+                        log = out / "webview.log"
+                        if log.is_file():
+                            lines = log.read_text(encoding="utf8", errors="replace").splitlines()
+                            print("\n".join(lines[-20:]), flush=True)
                     raise RuntimeError(f"Waiting for {expected}, app exit={process.poll()}")
                 print(event, detail, flush=True)
                 if event == "failed":
@@ -311,7 +329,14 @@ def rehearse(out):
         process = subprocess.Popen([str(executable)])
         try:
             await_report("baseline-ready", process)
-            process.terminate()
+            if os.name == "nt":
+                # Close the actual window so WebView2 can persist the session before reinstalling.
+                subprocess.run([
+                    "powershell", "-NoProfile", "-Command",
+                    f"if (-not (Get-Process -Id {process.pid}).CloseMainWindow()) {{ exit 1 }}",
+                ], check=True)
+            else:
+                process.terminate()
             process.wait(timeout=15)
             executable = manual_install(False)
             process = subprocess.Popen([str(executable)])

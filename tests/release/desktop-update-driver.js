@@ -4,7 +4,9 @@
   const { feed, origin, root, email, password, vault } = config;
   const invoke = window.__TAURI__.core.invoke;
   async function report(event, detail = '') {
-    await fetch(`${feed}/${event}`, { method: 'POST', body: detail });
+    console.info('rehearsal', event);
+    const response = await fetch(`${feed}/${event}`, { method: 'POST', body: detail });
+    if (!response.ok) throw Error(`Could not report ${event} (${response.status})`);
   }
   try {
     await report('opened');

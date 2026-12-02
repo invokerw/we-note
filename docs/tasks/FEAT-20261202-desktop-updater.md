@@ -40,4 +40,10 @@ Mac 通用验收镜像为 `dist/updater-universal/WeNote-macOS-universal-test.dm
 - `498a2a5` 包含原生更新器、客户端交互、发布和跨平台演练工作流。最终自审时用延迟保存复现点击更新后需要再次操作的问题。`desktop-updater.mjs` 对旧实现退出 1，改为在当前保存结束后重新取编辑器状态，复测退出 0。同组浏览器测试覆盖切站迟到响应、426 返回本地、取消安装、等待同步、冲突保留正文和思维导图未保存备注。运行 `WENOTE_API=./dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 退出 0，独立服务的普通账号另以 Chrome 实际登录并读到示例笔记。
 - 在 macOS 实际构建两个通用客户端时发现 `lipo -verify_arch x86_64 arm64 <文件>` 对本机工具会失败。发布工作流已分别验证两个架构。两版通用程序通过签名验证，DMG 通过 `hdiutil verify`，只读挂载后核对其中的实际二进制和安装位置。测试源已实际返回两种 Mac 架构对应的同一份已验签文件。DMG SHA-256 为 `2fc43acccdf7912f999a3d9c4e257c0368103277631cc0256dc7c63c85ee2d06`。
 - `x86_64-pc-windows-gnu` 和 `x86_64-apple-darwin` 的 `cargo check --locked`（使用 `-Zbuild-std=std,panic_abort`）通过。用 MinGW 与 NSIS 从当前实现交叉构建了两版 Windows 安装包，确认程序为 PE32+ x86-64，`minisign -V` 验证更新包签名及版本 `1.3.1`，`unzip -t` 验证验收包。Windows ZIP SHA-256 为 `ff9fc76d8085ddb2ffc1a14e0ce9b5513ae97d231aad0acd3bea9bb40889b102`。
-- 交付状态 `DELIVERED`。Apple Silicon 的原生覆盖安装与升级已通过。Intel Mac、Windows x64 的原生安装演练仍待运行。自动审批拒绝将任务分支推到公开的 `invokerw/we-note`，原因是会公开本次尚未发布的源码与本地验收记录。目前正式更新密钥尚待配置。验收应用使用临时测试密钥。
+- 交付状态 `DELIVERED`。验收包使用临时测试密钥，正式更新密钥尚待配置。
+
+## 原生验收补测
+
+2026-12-02 用户授权将任务分支推送到 `invokerw/we-note`，以便在 Windows x64 和 Intel Mac 上补做原生演练。受测提交为 `b8e44cf`。验收条件为在真实系统完成 `1.2.1 → 1.3.0 → 1.3.1`，检查重启后的账号、离线笔记及附件，并在服务端读回上传的编辑内容。
+
+首轮运行中两种 Mac 均完成了三版演练。Windows x64 已生成三个 NSIS 安装包，旧版进程启动后等待首个测试事件超过 120 秒。保留这条失败用例，补查窗口与 WebView2 日志，在 Windows 上复测从旧版正常退出到新版同步的完整过程。
