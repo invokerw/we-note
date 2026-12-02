@@ -57,3 +57,7 @@ Windows 第三轮 `c67d7fd` 已成功加载内嵌界面；在旧版生成本地�
 - [原生安装验收](https://github.com/invokerw/we-note/actions/runs/46854851775) 的三个作业全部通过。运行器分别为 Apple Silicon macOS 26.7.2、Intel macOS 26.6.1、Windows Server 2025 x64。每台机器均完成 `1.2.1 → 1.3.0 → 1.3.1`，拒绝损坏和撤回的包，关闭更新源后安装已验签的包。在重启后的进程中读回笔记、附件并刷新登录凭据，最终在服务端读回离线修改。
 - [桌面与网页回归](https://github.com/invokerw/we-note/actions/runs/46854851861) 在 Windows、macOS 和 Ubuntu 上全部通过，覆盖共享库、桌面端和浏览器用例。本机通过 `cargo test --locked --workspace --lib` 及包含旧缓存迁移的完整原生演练。
 - [Windows x64 原生验收包](https://github.com/invokerw/we-note/actions/runs/46854851775/artifacts/15591731131) 已下载至上述本地验收路径。ZIP 的 SHA-256 为 `0303ab57275e67e6f847c43c6ee7c3e5d3760d7c6cb87c22071dfc5db065e28b`，与 Actions 给出的摘要一致。已检查压缩包、两个安装程序和指向 `1.3.1` 的 `windows-x86_64` 清单。
+
+## 用户验收与合并
+
+2026-12-02 用户确认“验收完毕”，状态登记为 `ACCEPTED`。验收对应的实现为 `a90cbae`，三平台原生安装及桌面回归的交付记录为 `0c8e8d1`。
