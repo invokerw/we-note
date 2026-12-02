@@ -1,9 +1,10 @@
+import { invoke } from "./server-request.js";
 import { askAction } from "../../web/src/actionDialog";
 import { rememberServer } from "./server-picker.js";
 import { encryptRefresh, decryptRefresh } from "./session.js";
 
 const el = (id) => document.getElementById(id);
-const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
+
 const activeKey = "mac-active-account";
 const settingsKey = (owner) => `mac-library:${owner}`;
 const read = (key) => JSON.parse(localStorage.getItem(key) || "null");

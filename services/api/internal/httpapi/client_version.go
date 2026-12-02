@@ -12,7 +12,7 @@ const clientVersionHeader = "X-WeNote-Client-Version"
 
 type ClientVersionPolicy struct {
 	server, minimum, upgradeURL string
-	floor                       [3]uint64
+	floor, latest               [3]uint64
 }
 
 func releaseVersion(value string) ([3]uint64, error) {
@@ -33,9 +33,11 @@ func releaseVersion(value string) ([3]uint64, error) {
 
 func NewClientVersionPolicy(server, minimum, upgradeURL string) (ClientVersionPolicy, error) {
 	policy := ClientVersionPolicy{server: server, minimum: minimum, upgradeURL: upgradeURL}
-	if _, err := releaseVersion(server); err != nil {
+	latest, err := releaseVersion(server)
+	if err != nil {
 		return policy, err
 	}
+	policy.latest = latest
 	if minimum != "" {
 		floor, err := releaseVersion(minimum)
 		if err != nil {

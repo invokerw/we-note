@@ -1,8 +1,9 @@
+import { invoke } from "./server-request.js";
 import { mountClientChoice } from "../../web/src/clientChoice";
 import { askAction } from "../../web/src/actionDialog";
 import { rememberServer } from "./server-picker.js";
 const byId = (id) => document.getElementById(id);
-const invoke = window.__TAURI__.core.invoke;
+
 let android = false,
   background = false;
 const mobile = (action, payload = {}) =>

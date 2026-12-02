@@ -58,7 +58,7 @@ export async function accessToken(original: string) {
   return pending;
 }
 export const upgradeEvent = "wenote-client-upgrade-required";
-export type UpgradeNotice = { minimum?: string; url?: string };
+export type UpgradeNotice = { required?: boolean; version?: string; current?: string; url?: string };
 
 type ErrorResponse = {
   code?: string;
@@ -83,7 +83,7 @@ function requestError(status: number, details: ErrorResponse, fallback?: string)
     const upgradeURL = details?.error?.upgrade_url;
     if (minimum && !message.includes(minimum)) message += `（最低支持版本：${minimum}）`;
     if (upgradeURL && !message.includes(upgradeURL)) message += ` 下载地址：${upgradeURL}`;
-    window.dispatchEvent(new CustomEvent<UpgradeNotice>(upgradeEvent, { detail: { minimum, url: upgradeURL } }));
+    window.dispatchEvent(new CustomEvent<UpgradeNotice>(upgradeEvent, { detail: { required: true, version: minimum, current: CLIENT_VERSION, url: upgradeURL } }));
   }
   return Object.assign(new Error(message), {
     code,

@@ -10,6 +10,16 @@ use std::path::PathBuf;
 use tauri::Manager;
 use wenote_sync::{synchronize, Api, Report};
 #[tauri::command]
+async fn client_upgrade(origin: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        Api::new(&origin, "")
+            .and_then(|api| api.client_upgrade())
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
 async fn login(
     origin: String,
     email: String,
@@ -418,6 +428,7 @@ pub fn run() {
             storage::choose_storage,
             storage::account_location,
             storage::account_vaults,
+            client_upgrade,
             login,
             refresh,
             logout,

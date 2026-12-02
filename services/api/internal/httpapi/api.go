@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -78,7 +79,16 @@ func NewMuxWithClientVersionPolicy(repository *store.Repository, policy ClientVe
 	mux.HandleFunc("POST /api/v1/devices", api.createDevice)
 	mux.HandleFunc("DELETE /api/v1/devices/{device_id}", api.deleteDevice)
 	mux.HandleFunc("GET /api/v1/config", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, map[string]string{"public_url": repository.PublicBase()})
+		config := map[string]string{"public_url": repository.PublicBase()}
+		client, err := releaseVersion(r.Header.Get(clientVersionHeader))
+		if err == nil && slices.Compare(client[:], policy.latest[:]) < 0 {
+			config["recommended_client_version"] = policy.server
+			if policy.upgradeURL != "" {
+				config["upgrade_url"] = policy.upgradeURL
+			}
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, 200, config)
 	})
 	for _, route := range []string{"assets", "search", "tags", "outline", "links/backlinks"} {
 		mux.HandleFunc("GET /api/v1/vaults/{vault_id}/"+route, api.knowledge)
