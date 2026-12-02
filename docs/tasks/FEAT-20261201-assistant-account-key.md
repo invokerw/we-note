@@ -75,3 +75,7 @@
 在本 worktree 运行 `./scripts/local.py start --port 19545` 的独立实例，PID `9479`，数据目录 `services/api/data`，日志 `dist/local/server.log`。停止命令为 `./scripts/local.py stop`。验收登录入口 `http://localhost:19545/?vault=paxs62jn`，普通账号 `assistant-review-1202@example.invalid` 已通过网页登录并打开模型设置，密码随交付消息提供。打开「笔记助手 → 模型设置」，填入模型地址和 Key 后启用网络搜索，展开选择器，选择模型并保存，重新打开确认选择。
 
 2026-12-02 `DELIVERED`。受测提交 `2e2eab3`，分支 `codex/feature-assistant-account-key-20261201`。第二轮 `git diff --check` 与 `git diff --cached --check` 均退出 0，保留原 worktree 和上述验收环境，等待用户确认。
+
+## 用户验收与合并
+
+2026-12-02 `ACCEPTED`。用户确认“验收完毕”。本轮受测提交 `2e2eab3` 包含移除「在本机记住密钥」以及按当前服务地址和 API Key 选择搜索模型两项改动。
