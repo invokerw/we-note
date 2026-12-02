@@ -181,6 +181,9 @@ jobs:
           path: release-assets/*
           if-no-files-found: error
 
+  ios:
+    uses: ./.github/workflows/ios.yml
+
   server:
     name: Server image
     runs-on: ubuntu-24.04
@@ -229,13 +232,14 @@ jobs:
             docker run --pull=always --platform "$platform" --detach --name wenote --publish 127.0.0.1:8080:8080 "$IMAGE"
             trap 'docker logs wenote; docker rm -fv wenote' EXIT
             bash scripts/check-release-web.sh http://127.0.0.1:8080
+            python3 tests/release/check-login.py http://127.0.0.1:8080 "${GITHUB_REF_NAME#v}"
             docker rm -fv wenote
             trap - EXIT
           done
 
   release:
     name: Publish GitHub Release
-    needs: [client, server]
+    needs: [client, ios, server]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -269,7 +273,11 @@ jobs:
               exit 0
             fi
           else
-            gh release create "$tag" --repo "$repo" --verify-tag --draft --title "WeNote $tag" --generate-notes --notes "Docker: \`$IMAGE\`"
+            notes=(--generate-notes --notes "Docker: \`$IMAGE\`")
+            if [[ -f "docs/releases/$tag.md" ]]; then
+              notes=(--notes-file "docs/releases/$tag.md")
+            fi
+            gh release create "$tag" --repo "$repo" --verify-tag --draft --title "WeNote $tag" "${notes[@]}"
           fi
           gh release view "$tag" --repo "$repo" --json body --jq .body > notes.md
           node scripts/desktop-release.mjs release-assets notes.md
