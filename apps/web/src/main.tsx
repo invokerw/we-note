@@ -252,7 +252,8 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   const credentialOwner = profile.email ? JSON.stringify([location.origin, profile.email]) : "";
   const connection = useMcp({
     scope: profile.email && vault ? JSON.stringify([location.origin, profile.email, vault]) : '',
-    vault, desktop: false, backend: webBackend(token, vault),
+    // Vault IDs identify the same server files even while the profile is loading.
+    webVault: vault, vault, desktop: false, backend: webBackend(token, vault),
     dirty: p => !!dirty.current && note?.path === p, dirtyPath: mcpDirty ? note?.path ?? '' : '',
     changed: (path, previous) => { void run(list); if (!dirty.current && (note?.path === path || note?.path === previous)) setEditorRevision(n => n + 1); },
   });

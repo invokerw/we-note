@@ -37,6 +37,7 @@ type Props = {
   backend: Backend;
   dirty: (path: string) => boolean;
   dirtyPath: string;
+  webVault?: string;
   changed: (path: string, previous?: string, deleted?: boolean) => void;
 };
 function stored(key: string): Grant[] {
@@ -46,6 +47,25 @@ function stored(key: string): Grant[] {
   } catch {
     return [];
   }
+}
+function useDirtyLock(scope: string | undefined, path: string) {
+  useLayoutEffect(() => {
+    if (!path || !scope || !navigator.locks) return;
+    const controller = new AbortController();
+    let release!: () => void;
+    const wait = new Promise<void>((r) => (release = r));
+    void navigator.locks
+      .request(
+        draftLock(scope, path),
+        { mode: "shared", signal: controller.signal },
+        () => wait,
+      )
+      .catch(() => {});
+    return () => {
+      release();
+      controller.abort();
+    };
+  }, [scope, path]);
 }
 export function useMcp(props: Props) {
   const current = useRef(props);
@@ -73,23 +93,9 @@ export function useMcp(props: Props) {
     window.addEventListener("storage", change);
     return () => window.removeEventListener("storage", change);
   }, [key]);
-  useLayoutEffect(() => {
-    if (!props.dirtyPath || !props.scope || !navigator.locks) return;
-    const controller = new AbortController();
-    let release!: () => void;
-    const wait = new Promise<void>((r) => (release = r));
-    void navigator.locks
-      .request(
-        draftLock(props.scope, props.dirtyPath),
-        { mode: "shared", signal: controller.signal },
-        () => wait,
-      )
-      .catch(() => {});
-    return () => {
-      release();
-      controller.abort();
-    };
-  }, [props.scope, props.dirtyPath]);
+  // Keep the account-scoped lock for tabs running earlier releases.
+  useDirtyLock(props.scope, props.dirtyPath);
+  useDirtyLock(props.webVault, props.dirtyPath);
   useEffect(
     () => () => {
       for (const host of hosts.current.values()) host.stop();
@@ -120,12 +126,11 @@ export function useMcp(props: Props) {
           backend: props.backend,
           active,
           async dirty(path) {
-            return (
-              current.current.dirty(path) ||
-              !!(await navigator.locks.query()).held?.some(
-                (x) => x.name === draftLock(scope, path),
-              )
-            );
+            if (current.current.dirty(path)) return true;
+            const accountLock = draftLock(scope, path);
+            const vaultLock = props.webVault && draftLock(props.webVault, path);
+            const { held = [], pending = [] } = await navigator.locks.query();
+            return [...held, ...pending].some(lock => lock.name === accountLock || lock.name === vaultLock);
           },
           changed(path, previous, deleted) {
             if (active()) current.current.changed(path, previous, deleted);

@@ -40,8 +40,12 @@ try {
     token,
   );
   await page.goto(`${origin}/?vault=${vault.id}&note=${note.file_id}`);
-  const editor = page.getByLabel("纯文本正文");
-  await editor.fill("unsaved edits");
+  const editor = page.getByRole("textbox", { name: "纯文本正文" });
+  await editor.getByText("original", { exact: true }).waitFor();
+  await editor.click();
+  await editor.press("ControlOrMeta+a");
+  await page.keyboard.insertText("unsaved edits");
+  assert.equal(await editor.textContent(), "unsaved edits");
   const guarded = () =>
     page.evaluate(
       () =>
