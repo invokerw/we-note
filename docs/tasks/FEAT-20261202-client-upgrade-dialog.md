@@ -40,3 +40,5 @@
 | iOS 模拟器 ARM64 | `tauri ios build --ci --debug --target aarch64-sim --no-sign`，本地签名校验通过。解压 `dist/acceptance/WeNote-ios-simulator.zip` 后用 `xcrun simctl install booted WeNote.app` 安装 |
 
 Web 已用真实服务、浏览器验证。原生交互用生产前端及受控桥接验证，Rust 网络层使用真实 HTTP 回归。Android 与 iOS 真机操作留待设备验收。
+
+受测功能提交 `efd93e8`，`git diff --cached --check` 通过。分支和两处验收服务保留，待用户验收。
