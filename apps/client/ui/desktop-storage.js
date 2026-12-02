@@ -1,9 +1,10 @@
+import { invoke } from "./server-request.js";
 import { askAction } from "../../web/src/actionDialog";
 import { rememberServer } from "./server-picker.js";
 import { encryptRefresh, decryptRefresh } from "./session.js";
 
 const el = (id) => document.getElementById(id);
-const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
+
 const activeKey = "mac-active-account";
 const settingsKey = (owner) => `mac-library:${owner}`;
 const read = (key) => JSON.parse(localStorage.getItem(key) || "null");
@@ -21,6 +22,7 @@ const persist = () =>
   localStorage.setItem(settingsKey(account.owner), JSON.stringify(library));
 const status = (message) => {
   el("status").textContent = message;
+  window.dispatchEvent(new Event("sync-settings-updated"));
 };
 const available = () =>
   library.vaults.filter((v) => library.ready.includes(v.id));
@@ -71,7 +73,7 @@ function dashboard() {
     displayStoragePath(library.root),
     actions,
   );
-  el("mac-auto").checked = !!library.auto;
+  el("mac-auto").checked = library.auto !== false;
   el("diagnostic").textContent = library.report || "尚无同步记录";
   status(failures.join("\n"));
 }
@@ -126,9 +128,17 @@ function openEditor(id) {
         logout,
         synchronize: () =>
           syncAll({ open: false }).then((ok) => ok && account?.owner === owner),
-        settings: () => {
-          editor = false;
-          dashboard();
+        syncSettings: {
+          read: () => ({
+            root: displayStoragePath(library.root),
+            automatic: library.auto !== false,
+            currentDevices: Object.values(library.devices || {}),
+            busy: !!syncing,
+            report: syncing ? el("status").textContent : library.report || "尚无同步记录",
+            retry: !!failures.length,
+          }),
+          setAutomatic(enabled) { library.auto = enabled; persist(); },
+          sync: () => syncAll({open: false, onlyMissing: !!failures.length}),
         },
       },
     }),
@@ -208,6 +218,7 @@ async function syncAll({
             root: "",
           });
           if (account !== who) return false;
+          window.dispatchEvent(new CustomEvent("notebook-synced", {detail: vault.id}));
           library.devices ||= {};
           library.devices[vault.id] = report.device_id;
           if (!library.ready.includes(vault.id)) library.ready.push(vault.id);
@@ -240,10 +251,12 @@ async function syncAll({
     return !failures.length;
   })();
   syncing = job;
+  window.dispatchEvent(new Event("sync-settings-updated"));
   try {
     return await job;
   } finally {
     syncing = null;
+    window.dispatchEvent(new Event("sync-settings-updated"));
   }
 }
 async function bind(path, separate) {
@@ -409,7 +422,7 @@ export async function start() {
   });
   window.addEventListener("offline", online);
   setInterval(() => {
-    if (editor && library?.auto && navigator.onLine)
+    if (editor && library.auto !== false && navigator.onLine && !document.hidden)
       void syncAll({ open: false });
   }, 15000);
   online();

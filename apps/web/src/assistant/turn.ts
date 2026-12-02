@@ -1,3 +1,4 @@
+import type { PageReader } from "./webpage";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import skill from "../../../../skills/wenote-notes/SKILL.md?raw";
 import { createAgent } from "./runtime";
@@ -13,6 +14,7 @@ import type { Chat, Line, Proposal } from "./history";
 import { createWebSearchService, createWebSearchTools } from "./webSearch";
 export type Connection = ReturnType<typeof useMcp>;
 type Turn = {
+  readPage: PageReader;
   connection: Connection;
   chat: Chat;
   prompt: string;
@@ -126,7 +128,7 @@ export async function runTurn(t: Turn) {
         return toolResult(result);
       },
     }));
-  const webSearch = createWebSearchService(t.config, t.key);
+  const webSearch = createWebSearchService(t.config, t.key, t.readPage);
   if (webSearch)
     tools.push(
       ...createWebSearchTools(

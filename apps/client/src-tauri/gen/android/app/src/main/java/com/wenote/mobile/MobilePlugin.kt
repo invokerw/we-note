@@ -23,6 +23,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import org.json.JSONArray
 import org.json.JSONObject
 
 object NativeSync {
@@ -114,6 +115,38 @@ private object Binding {
             save(ctx, binding)
         }
         return binding
+    }
+
+    @Synchronized
+    fun recordBackground(ctx: Context, generation: String, result: JSONObject) {
+        val current = read(ctx) ?: return
+        if (!current.optBoolean("background", true) || current.getString("generation") != generation) return
+        val books = result.getJSONArray("vaults")
+        val reports = result.getJSONObject("reports")
+        val errors = result.getJSONObject("errors")
+        val previous = current.optJSONArray("ready") ?: JSONArray().put(current.optString("vault"))
+        val cached = (0 until previous.length()).map { previous.getString(it) }.toSet()
+        val ready = JSONArray()
+        val devices = current.optJSONObject("devices") ?: JSONObject()
+        val messages = mutableListOf<String>()
+        var uploaded = 0
+        var downloaded = 0
+        for (index in 0 until books.length()) {
+            val book = books.getJSONObject(index)
+            val id = book.getString("id")
+            val report = reports.optJSONObject(id)
+            if (id in cached || report != null) ready.put(id)
+            if (report != null) {
+                devices.put(id, report.getString("device_id"))
+                uploaded += report.getInt("uploaded")
+                downloaded += report.getInt("downloaded")
+                val conflicts = report.getJSONArray("conflicts")
+                for (i in 0 until conflicts.length()) messages.add("${book.getString("name")} · 冲突副本 ${conflicts.getString(i)}")
+            }
+            if (errors.has(id)) messages.add("${book.getString("name")} · ${errors.getString(id)}")
+        }
+        messages.add(0, "${java.util.Date()} · ${reports.length()}/${books.length()} 个笔记库 · 上传 $uploaded · 下载 $downloaded")
+        save(ctx, current.put("vaults", books).put("ready", ready).put("devices", devices).put("diagnostic", messages.joinToString("\n")))
     }
 
     @Synchronized
@@ -220,6 +253,8 @@ class MobilePlugin(private val host: Activity) : Plugin(host) {
             Binding.update(host) { session ->
                 require(session.getString("origin") == args.getString("origin"))
                 session.put("vaults", args.getJSONArray("vaults"))
+                if (args.has("ready")) session.put("ready", args.getJSONArray("ready"))
+                if (args.has("devices")) session.put("devices", args.getJSONObject("devices"))
                 if (args.has("vault")) {
                     for (key in listOf("vault", "name", "directory")) session.put(key, args.getString(key))
                 }
@@ -249,11 +284,8 @@ class MobilePlugin(private val host: Activity) : Plugin(host) {
         call(invoke) {
             val args = invoke.getArgs()
             Binding.update(host) {
-                require(
-                    it.getString("origin") == args.getString("origin") &&
-                        it.getString("vault") == args.getString("vault")
-                )
-                it.put("background", true)
+                require(it.getString("origin") == args.getString("origin"))
+                it.put("directory", args.getString("directory")).put("background", true)
             }
             try {
                 schedule()
@@ -340,11 +372,8 @@ class SyncJob : JobService() {
                     return@execute
                 val report =
                     JSONObject(NativeSync.execute("sync", binding.put("job", job).toString()))
-                Binding.report(
-                    this,
-                    generation,
-                    "${java.util.Date()} · 上传 ${report.getInt("uploaded")} · 下载 ${report.getInt("downloaded")} · 冲突 ${report.getJSONArray("conflicts")}",
-                )
+                Binding.recordBackground(this, generation, report)
+                retry = report.getJSONObject("errors").length() > 0
             } catch (e: Exception) {
                 retry = true
                 Binding.report(this, generation, "${java.util.Date()} · ${e.message}")

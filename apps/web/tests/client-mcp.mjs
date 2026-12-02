@@ -189,14 +189,29 @@ try {
     (t) => sessionStorage.setItem("wenote-session", t),
     token,
   );
+  // A note can open before the account profile finishes loading.
+  let finishProfile;
+  const profilePending = new Promise(resolve => { finishProfile = resolve; });
+  await second.route("**/api/v1/me", async route => {
+    await profilePending;
+    await route.continue();
+  });
   await second.goto(`${origin}/?vault=${vault}&note=${draft.file_id}`);
-  await second.getByLabel("纯文本正文").fill("unsaved");
+  const editor = second.getByRole("textbox", { name: "纯文本正文" });
+  await editor.click();
+  await editor.press("ControlOrMeta+a");
+  await second.keyboard.insertText("unsaved");
+  await second.getByRole("button", { name: "保存", exact: true }).waitFor();
   const guarded = await call("read_note", { file_id: draft.file_id });
   await call(
     "edit_note",
     { ...base(guarded), edit: { mode: "append", text: " tool" } },
     "EDITOR_DIRTY",
   );
+  const profileLoaded = second.waitForResponse(r => new URL(r.url()).pathname === "/api/v1/me");
+  finishProfile();
+  await profileLoaded;
+  assert.equal(await (await api(`vaults/${vault}/files/${draft.file_id}/content`)).text(), "saved");
   await second.close();
   // An opt-in format uses the installed WASM for both reads and writes.
   const bundle = unzipSync(

@@ -31,9 +31,11 @@ function saveList() {
 
 function select(origin) {
   const server = servers.get(origin);
-  if (originField.value !== server.address) el("password").value = "";
+  const changed = originField.value !== server.address;
+  if (changed) el("password").value = "";
   // Older sync bindings and per-account preferences use the original spelling.
   originField.value = server.address;
+  if (changed) originField.dispatchEvent(new Event("change"));
   const host = new URL(origin).host;
   const name = server.name;
   const summary = el("server-summary");

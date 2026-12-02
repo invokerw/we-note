@@ -1,9 +1,9 @@
+import { pageText, type PageReader } from "./webpage.ts";
 import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
 import type { Config } from "./policy";
 
 const requestTimeoutMs = 60_000;
 const maxQueryLength = 4_000;
-const maxContentBytes = 1_500_000;
 const maxContentCharacters = 120_000;
 
 export const webSearchToolNames = [
@@ -298,77 +298,24 @@ function validUrl(value: string) {
   }
   if (!['http:', 'https:'].includes(url.protocol))
     throw contentBlocked("只允许读取 HTTP 或 HTTPS 网页");
+  if (url.username || url.password) throw contentBlocked("网页地址不能包含登录凭据");
   const hostname = url.hostname.toLowerCase();
   const normalizedHostname = hostname.replace(/^\[|\]$/g, "");
-  const privateIpv6 =
-    normalizedHostname === "::1" ||
-    /^(?:fc|fd)/i.test(normalizedHostname) ||
-    /^fe[89ab]/i.test(normalizedHostname) ||
-    /^::ffff:(?:127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/i.test(
-      normalizedHostname,
-    );
-  if (
-    hostname === "localhost" ||
-    hostname.endsWith(".localhost") ||
-    hostname.endsWith(".local") ||
-    hostname === "0.0.0.0" ||
-    hostname === "::1" ||
-    hostname.startsWith("127.") ||
-    hostname.startsWith("10.") ||
-    hostname.startsWith("192.168.") ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(hostname) ||
-    hostname.startsWith("169.254.") ||
-    privateIpv6
-  )
+  const privateIpv6 = normalizedHostname.includes(":") && (
+    normalizedHostname === "::1" || /^(?:fc|fd|fe[89ab])/i.test(normalizedHostname)
+  );
+  const privateIpv4 = /^\d+\.\d+\.\d+\.\d+$/.test(hostname) &&
+    /^(?:0\.|127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.)/.test(hostname);
+  if (hostname === "localhost" || hostname.endsWith(".localhost") || hostname.endsWith(".local") || privateIpv4 || privateIpv6)
     throw contentBlocked("出于安全原因无法读取该网页地址");
   return url;
 }
 
-async function readLimitedText(response: Response) {
-  if (!response.body) {
-    const text = await response.text();
-    return { text: text.slice(0, maxContentBytes), truncated: text.length > maxContentBytes };
-  }
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let bytes = 0;
-  let text = "";
-  let truncated = false;
-  while (true) {
-    const part = await reader.read();
-    if (part.done) {
-      text += decoder.decode();
-      break;
-    }
-    bytes += part.value.byteLength;
-    if (bytes > maxContentBytes) {
-      const remaining = Math.max(0, maxContentBytes - (bytes - part.value.byteLength));
-      text += decoder.decode(part.value.slice(0, remaining), { stream: true });
-      truncated = true;
-      await reader.cancel();
-      break;
-    }
-    text += decoder.decode(part.value, { stream: true });
-  }
-  return { text, truncated };
-}
-
-function htmlText(html: string) {
-  const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "";
-  const text = html
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, " ")
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
-    .replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/\s+/g, " ")
-    .trim();
-  return { title: title.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), text };
+function contentAccept(url: URL) {
+  if (url.origin !== "https://api.github.com") return "*/*";
+  if (/^\/repos\/[^/]+\/[^/]+\/(?:readme\/?|contents\/.+\.(?:md|txt))$/i.test(url.pathname))
+    return "application/vnd.github.raw+json";
+  return "application/vnd.github+json";
 }
 
 function toolResult(value: unknown): AgentToolResult<null> {
@@ -381,6 +328,7 @@ function toolResult(value: unknown): AgentToolResult<null> {
 export function createWebSearchService(
   config: Config,
   apiKey: string,
+  readPage: PageReader,
 ): WebSearchService | undefined {
   if (config.webSearch !== true) return undefined;
   if (config.api !== "openai-responses")
@@ -423,31 +371,21 @@ export function createWebSearchService(
         throw invalidArgument("网页地址无效");
       const url = validUrl(input.url);
       const request = createRequestSignal(signal);
-      let response: Response;
+      let page, parsed;
       try {
-        response = await fetch(url, {
-          headers: { Accept: "text/html, text/plain, application/xhtml+xml" },
-          signal: request.signal,
-        });
+        page = await readPage(url.toString(), request.signal, contentAccept(url));
+        request.signal.throwIfAborted();
+        parsed = pageText(page);
       } catch (error) {
-        if (request.timeout.aborted && !signal?.aborted)
-          throw requestError(error, request.timeout, signal);
-        if (signal?.aborted) throw requestError(error, request.timeout, signal);
-        throw contentBlocked("网页读取失败，客户端无法访问该地址");
+        if (request.signal.aborted) throw requestError(error, request.timeout, signal);
+        throw contentBlocked(`网页读取失败：${error instanceof Error ? error.message : String(error)}`);
       }
-      if (!response.ok)
-        throw contentBlocked(`网页读取失败（HTTP ${response.status}）`);
-      const contentType = response.headers.get("content-type") ?? "";
-      if (!/(text\/html|text\/plain|application\/xhtml\+xml)/i.test(contentType))
-        throw contentBlocked("网页返回的内容类型暂不支持");
-      const body = await readLimitedText(response);
-      const parsed = /html/i.test(contentType) ? htmlText(body.text) : { title: "", text: body.text.trim() };
       const text = parsed.text.slice(0, maxContentCharacters);
       return {
         url: url.toString(),
         text,
-        contentType,
-        truncated: body.truncated || parsed.text.length > maxContentCharacters,
+        contentType: page.contentType,
+        truncated: page.truncated || parsed.text.length > maxContentCharacters,
         sources: [{ title: parsed.title || url.hostname, url: url.toString() }],
       };
     },

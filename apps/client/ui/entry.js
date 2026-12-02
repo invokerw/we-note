@@ -1,9 +1,15 @@
+import { mountClientUpgrade } from "../../web/src/UpgradeDialog";
 import "./auth-style.js";
 import { syncMobileBars } from "./mobile-bars.js";
 
 import { initServerPicker } from "./server-picker.js";
 
 initServerPicker();
+mountClientUpgrade(document.getElementById("client-upgrade"), {
+  origin: document.getElementById("origin"),
+  switchServer: document.getElementById("switch-server"),
+  check: origin => window.__TAURI__.core.invoke("client_upgrade", { origin }),
+});
 const invoke = window.__TAURI__.core.invoke;
 const optional = (command) => invoke(command).catch(() => false);
 Promise.all([

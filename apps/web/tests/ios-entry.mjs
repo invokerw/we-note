@@ -140,6 +140,13 @@ try {
   await picker.click();
   await page.getByRole("option", { name: "读书笔记" }).click();
   await page.waitForFunction(() => window.__binding.vault === "two");
+  await page.getByRole("button", {name:"打开个人设置"}).click();
+  await page.getByRole("button", {name:"设备与同步"}).click();
+  const dialog = page.getByRole("dialog", {name:"个人设置"});
+  await dialog.getByRole("button", {name:"同步所有笔记库"}).click();
+  await dialog.getByText("/var/mobile/Documents", {exact:true}).waitFor();
+  await dialog.getByRole("button", {name:"返回设置分类"}).click();
+  await dialog.getByRole("button", {name:"设备与同步"}).waitFor();
   console.log("iOS entry, mobile layout, login and switching notebooks passed.");
 } finally {
   await browser.close();

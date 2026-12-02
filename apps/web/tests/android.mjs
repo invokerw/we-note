@@ -153,8 +153,7 @@ try {
   console.log("Installed APK passed Ant Design notebook switching, file isolation and cold restart");
   await button("打开个人设置").click();
   await button("设备与同步").click();
-  await button("返回同步").click();
-  await page.getByLabel("Android 后台同步").click();
+  await page.getByRole("switch", {name:"Android 后台同步"}).click();
   await page.waitForFunction(
     () =>
       document.querySelector("#background").checked &&
@@ -444,13 +443,17 @@ try {
   }
   adb("shell", "input", "keyevent", "KEYCODE_BACK");
   await openSettings("设备与同步");
-  await button("返回同步").click();
   await api(base + "/files/" + note.file_id + "/content", "PUT", {
     base_version_id: note.version_id,
     content: Buffer.from("网页同时编辑").toString("base64"),
   });
   adb("reverse", port, port);
   adb("shell", "input", "keyevent", "KEYCODE_HOME");
+  const added = await (await api("/api/v1/vaults", "POST", {name:"后台新增库"})).json();
+  const backgroundFile = `后台-${randomUUID()}.md`;
+  await api(`/api/v1/vaults/${added.id}/files`, "POST", {
+    path:backgroundFile, content:Buffer.from("后台任务下载").toString("base64"),
+  });
   adb("shell", "cmd", "jobscheduler", "run", "-f", pkg, "103");
   // A conflict copy becomes an independent file on the next scan.
   for (let i = 0; i < 60; i++) {
@@ -463,13 +466,14 @@ try {
       "-name",
       "*conflict*",
     );
-    if (content.includes("conflict")) break;
+    const downloaded = adb("shell", "run-as", pkg, "find", ".", "-name", backgroundFile);
+    if (content.includes("conflict") && downloaded.includes(added.id)) break;
     if (i === 59)
       throw Error("Background sync did not preserve an offline conflict copy");
     await delay(500);
   }
   adb("shell", "am", "start", "-n", pkg + "/.MainActivity");
-  await button("立即同步").click();
+  await button("同步所有笔记库").click();
   let conflict;
   for (let i = 0; i < 40 && !conflict; i++) {
     const files = await (await api(base + "/files")).json();
@@ -485,7 +489,7 @@ try {
     await (await api(base + "/files/" + note.file_id + "/content")).text(),
     "网页同时编辑",
   );
-  await button("打开笔记").click();
+  await button("关闭个人设置").click();
   await button("原稿.md").click();
   await editMarkdownSource();
   const image = await page.getByLabel("笔记源码").evaluate(async (el) => {
@@ -526,9 +530,8 @@ try {
   const portableRow = page.locator(".row").filter({ hasText: "离线便携" });
   await portableRow.getByRole("button", { name: "下载 ZIP" }).click();
   await page.getByText(/已保存到 .*\.zip/).waitFor();
-  await openSettings("设备与同步");
-  await button("返回同步").click();
-  await button("退出账户").click();
+  await openSettings("账户与安全");
+  await button("退出登录").click();
   await button("登录").waitFor();
   assert.equal(await button("打开笔记").isVisible(), false);
   await page.evaluate(() => localStorage.clear());

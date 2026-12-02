@@ -139,6 +139,29 @@ impl Api {
             token: token.to_owned(),
         })
     }
+    /// The public config endpoint also reports the minimum version on older servers (426).
+    pub fn client_upgrade(&self) -> Result<Value> {
+        let response = self
+            .client
+            .get(format!("{}/api/v1/config", self.origin))
+            .timeout(Duration::from_secs(8))
+            .send()?;
+        if response.status().as_u16() == 426 {
+            let body: Value = response.json()?;
+            let error = &body["error"];
+            if error["code"] == "CLIENT_UPGRADE_REQUIRED" {
+                return Ok(
+                    json!({"required": true, "version": error["min_client_version"],
+                    "url": error["upgrade_url"], "current": CLIENT_VERSION}),
+                );
+            }
+            bail!("Unexpected upgrade response");
+        }
+        let config: Value = checked(response)?.json()?;
+        Ok(
+            json!({"version": config["recommended_client_version"], "url": config["upgrade_url"], "current": CLIENT_VERSION}),
+        )
+    }
     pub fn login(origin: &str, email: &str, password: &str) -> Result<String> {
         let response = Self::login_session(origin, email, password)?;
         Ok(response["access_token"]
@@ -582,6 +605,56 @@ mod tests {
             Some("https://download.example.com/wenote")
         );
         assert!(error.to_string().contains("客户端版本过低"));
+    }
+
+    #[test]
+    fn anonymous_upgrade_probe_reads_recommendation_or_requirement() {
+        for (status, body, version, required) in [
+            (
+                "200 OK",
+                json!({"recommended_client_version": "2.1.0"}),
+                json!("2.1.0"),
+                false,
+            ),
+            (
+                "200 OK",
+                json!({"public_url": "https://old.example"}),
+                Value::Null,
+                false,
+            ),
+            (
+                "426 Upgrade Required",
+                json!({"error": {"code":"CLIENT_UPGRADE_REQUIRED", "min_client_version":"2.0.0"}}),
+                json!("2.0.0"),
+                true,
+            ),
+        ] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                let request = read_request(&mut stream);
+                let body = body.to_string();
+                write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .unwrap();
+                request
+            });
+            let notice = Api::new(&format!("http://{address}"), "private-token")
+                .unwrap()
+                .client_upgrade()
+                .unwrap();
+            assert_eq!(notice["version"], version);
+            assert_eq!(notice["required"].as_bool().unwrap_or(false), required);
+            assert_eq!(notice["current"], CLIENT_VERSION);
+            let request = server.join().unwrap();
+            assert!(request.contains("/api/v1/config"));
+            assert!(!request.contains("private-token"));
+            assert!(request.contains(&format!("x-wenote-client-version: {CLIENT_VERSION}")));
+        }
     }
 
     fn read_request(stream: &mut TcpStream) -> String {

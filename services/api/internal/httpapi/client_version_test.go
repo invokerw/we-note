@@ -117,3 +117,30 @@ func requestWithClientVersion(t *testing.T, handler http.Handler, method, path, 
 	handler.ServeHTTP(response, request)
 	return response
 }
+
+func TestConfigRecommendsNewerServerVersion(t *testing.T) {
+	for _, minimum := range []string{"", "1.2.0"} {
+		policy, err := NewClientVersionPolicy("1.10.0", minimum, "https://example.org/download")
+		if err != nil {
+			t.Fatal(err)
+		}
+		mux := testMuxWithClientVersionPolicy(t, policy)
+		for _, test := range []struct {
+			version   string
+			recommend bool
+		}{{"1.2.0", true}, {"1.10.0", false}, {"2.0.0", false}} {
+			w := requestWithClientVersion(t, mux, "GET", "/api/v1/config", "", test.version)
+			if w.Code != 200 {
+				t.Fatal(w.Code)
+			}
+			var config map[string]string
+			decodeResponse(t, w, &config)
+			if test.recommend != (config["recommended_client_version"] == "1.10.0") || test.recommend && config["upgrade_url"] != "https://example.org/download" {
+				t.Errorf("client %s config %v", test.version, config)
+			}
+			if _, ok := config["public_url"]; !ok || w.Header().Get("Cache-Control") != "no-store" {
+				t.Errorf("config contract %v %v", config, w.Header())
+			}
+		}
+	}
+}
