@@ -28,3 +28,11 @@
 BlueStacks 使用 `127.0.0.1:6610`，物理分辨率 540 × 960，密度 240 dpi。工作区工具栏头像 → 个人设置 → 设备与同步。在同一个 259 × 371 的自由窗口下，修复后的分类、外观与同步面板均为 220.67 × 317.46 CSS 像素，圆角 14px。按钮在范围文字下一行，状态卡片 `clientWidth` 和 `scrollWidth` 同为 174px。检查浅色和深色、查看当前注册设备、点击同步后的新报告、按 Android 返回两次以及重新打开「验收笔记.md」均通过。网页版另在 259 × 371 实际登录普通账号，检查账户与安全和返回分类，窗口尺寸保持一致。
 
 独立验收服务通过 `./scripts/local.py start --port 18642` 启动，PID 21684。数据在 `services/api/data/`，日志在 `dist/local/server.log`。本地登录入口 `http://127.0.0.1:18642`，模拟器经 `hd-adb -s 127.0.0.1:6610 reverse tcp:18642 tcp:18642` 访问同一地址。普通验收账号 `sync-layout@example.invalid`，已通过登录接口和 Android 客户端登录，库名「个人设置验收」。停止命令为任务 worktree 下的 `./scripts/local.py stop`。
+
+## 分支交付
+
+2026-12-02 `DELIVERED`，受测功能提交 `3dfbf3e`。从该任务 worktree 的 `apps/client` 执行 `npm exec -- tauri android build --ci --apk --debug --target aarch64 --config '{"build":{"beforeBuildCommand":""}}'`，复用已测试的 `apps/client/dist`。完整 Gradle 构建退出 0。初次构建停在本机 API 37.0 平台包的元数据识别，按官方清单校验已下载的平台并补齐本地包描述后重建通过。
+
+用本轮验收签名输出 `dist/acceptance/WeNote-android-arm64.apk`，`apksigner verify` 及 `zipalign -c -P 16 4` 均退出 0。安装命令 `hd-adb -s 127.0.0.1:6610 install -r dist/acceptance/WeNote-android-arm64.apk`。覆盖安装成功，冷启动恢复本轮验收账号和本地库，重新通过前述亮暗色、同步、设备与两次系统返回操作。模拟器安装文件与交付 APK 的 SHA-256 均为 `3151f1cf7213693dc40fd98ec69e8eb47f986289c2f89820e50bc6d8aa090d9c`。
+
+同一自由窗口的设备截图保存在 `dist/acceptance/settings-categories.png`、`sync-before.png`、`sync-after.png` 和 `sync-after-dark.png`。任务分支、worktree、验收服务与已登录的 BlueStacks 客户端保留供验收。
