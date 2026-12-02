@@ -40,6 +40,11 @@ try {
               window.installed = args.version;
               return;
             case 'client_upgrade':
+              if (args.origin === 'https://previous.test') {
+                return new Promise((resolve) => {
+                  window.latePolicy = () => resolve({ current, version: '3.0.0', required: true });
+                });
+              }
               return window.required
                 ? { current, version: window.required, required: true, url: 'https://manual.test' }
                 : { current };
@@ -56,14 +61,29 @@ try {
             case 'account_location':
               return '/test/笔记';
             case 'sync':
+              if (window.holdSync)
+                await new Promise((resolve) => {
+                  window.releaseSync = resolve;
+                });
               return { device_id: 'one' };
             case 'account_vaults':
               return { vaults: [{ id: 'one', name: '工作' }] };
             case 'notebook':
-              if (args.operation.action === 'library') return { '草稿.txt': 'rev' };
-              if (args.operation.action === 'read_bytes') return { data: btoa('draft'), hash: 'rev' };
+              if (args.operation.action === 'library')
+                return { '草稿.txt': 'rev', '导图.mind.json': 'map' };
+              if (args.operation.action === 'read_bytes') {
+                const map = {
+                  nodeData: { id: 'root', topic: 'Root', children: [{ id: 'child', topic: 'Review' }] },
+                };
+                const text = args.operation.path.endsWith('.mind.json') ? JSON.stringify(map) : 'draft';
+                return { data: btoa(text), hash: 'rev' };
+              }
               if (args.operation.action === 'save') {
                 if (window.failSave) throw Error('笔记冲突');
+                if (window.holdSave)
+                  await new Promise((resolve) => {
+                    window.releaseSave = resolve;
+                  });
                 window.saved = args.operation.text;
                 return 'rev2';
               }
@@ -103,6 +123,15 @@ try {
     document.querySelector('#origin').dispatchEvent(new Event('change'));
   });
   await required.waitFor({ state: 'hidden' });
+  await page.evaluate(() => {
+    const origin = document.querySelector('#origin');
+    const selected = origin.value;
+    origin.value = 'https://previous.test';
+    origin.dispatchEvent(new Event('change'));
+    origin.value = selected;
+    origin.dispatchEvent(new Event('change'));
+    window.latePolicy();
+  });
   await page.getByLabel('邮箱').fill('alice@test.com');
   await page.getByLabel('密码').fill('testpassword');
   await page.locator('#login button.primary').click();
@@ -116,6 +145,17 @@ try {
     await panel.getByRole('button', { name: '客户端更新' }).click();
     return panel;
   }
+  await page.evaluate(() => {
+    window.required = '1.3.0';
+    document.querySelector('#origin').dispatchEvent(new Event('change'));
+  });
+  await required.getByRole('button', { name: '返回本地笔记' }).click();
+  await required.waitFor({ state: 'hidden' });
+  assert.match(await editor.innerText(), /保留本地修改/);
+  await page.evaluate(() => {
+    window.required = null;
+    document.querySelector('#origin').dispatchEvent(new Event('change'));
+  });
   let panel = await settings();
   await panel.getByRole('button', { name: '下载更新', exact: true }).click();
   await page.evaluate(() => {
@@ -129,6 +169,10 @@ try {
   });
   await panel.getByRole('button', { name: '检查更新', exact: true }).click();
   await panel.getByRole('button', { name: '重启并更新' }).waitFor();
+  await panel.getByRole('button', { name: '重启并更新' }).click();
+  await page.getByRole('button', { name: '返回编辑' }).click();
+  assert.equal(await page.evaluate(() => window.installed), undefined);
+  panel = await settings();
   await page.evaluate(() => {
     window.failSave = true;
   });
@@ -144,12 +188,50 @@ try {
     window.failSave = false;
   });
   panel = await settings();
+  await page.evaluate(() => {
+    window.holdSync = true;
+  });
+  await panel.getByRole('button', { name: '设备与同步' }).click();
+  await panel.getByRole('button', { name: '同步所有笔记库' }).click();
+  await page.waitForFunction(() => typeof window.releaseSync === 'function');
+  await panel.getByRole('button', { name: '客户端更新' }).click();
   await panel.getByRole('button', { name: '重启并更新' }).click();
   await page.getByRole('button', { name: '保存并更新' }).click();
+  await page.waitForFunction(() => window.saved?.includes('保留本地修改'));
+  assert.equal(await page.evaluate(() => window.installed), undefined);
+  await page.evaluate(() => window.releaseSync());
   await page.waitForFunction(() => window.installed === '1.10.0');
   assert.match(await page.evaluate(() => window.saved), /保留本地修改/);
+  await page.evaluate(() => {
+    window.installed = undefined;
+    window.holdSync = false;
+    window.holdSave = true;
+  });
+  await editor.focus();
+  await page.keyboard.insertText('等待保存');
+  await editor.press('Control+s');
+  await page.waitForFunction(() => typeof window.releaseSave === 'function');
+  panel = await settings();
+  await panel.getByRole('button', { name: '重启并更新' }).click();
+  assert.equal(await page.evaluate(() => window.installed), undefined);
+  await page.evaluate(() => window.releaseSave());
+  await page.waitForFunction(() => window.installed === '1.10.0', null, { timeout: 5000 });
+  await panel.getByRole('button', { name: '关闭个人设置' }).click();
+  await page.getByRole('button', { name: '导图.mind.json', exact: true }).click();
+  const node = page.locator('.me-tpc').filter({ hasText: 'Review' });
+  await node.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '备注', exact: true }).click();
+  await page.getByRole('dialog', { name: '备注' }).getByRole('textbox').fill('Keep plugin edit');
+  await page.getByRole('button', { name: '确定', exact: true }).click();
+  await page.evaluate(() => {
+    window.installed = undefined;
+  });
+  panel = await settings();
+  await panel.getByRole('button', { name: '重启并更新' }).click();
+  await page.getByText('请先在插件编辑器保存修改，再更新客户端').waitFor();
+  assert.equal(await page.evaluate(() => window.installed), undefined);
   console.log(
-    'Desktop update: automatic and manual download, 426 minimum, save failure and safe restart passed',
+    'Desktop update: automatic and manual download, 426, late responses, local editing, cancelling, save failure, pending saves and sync, and dirty plugin edits passed',
   );
 } finally {
   await browser.close();

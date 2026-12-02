@@ -293,6 +293,13 @@ function Workspace({
       saveNoteMode(vault, path, next);
   }
   const updateGuard = useRef<PrepareEditor>(async () => false);
+  const editorIdle = useRef<((mounted: boolean) => void) | null>(null);
+  useEffect(() => {
+    if (!busy && editorIdle.current) {
+      editorIdle.current(true);
+      editorIdle.current = null;
+    }
+  }, [busy]);
   const pluginModified = useRef(pluginDirty);
   pluginModified.current = pluginDirty;
   const returnToEditor = () => {
@@ -300,7 +307,10 @@ function Workspace({
     window.dispatchEvent(new Event("desktop-update-edit"));
   };
   updateGuard.current = async () => {
-    if (busy) throw Error("正在处理笔记，请在完成后重试");
+    if (busy) {
+      const mounted = await new Promise<boolean>(resolve => { editorIdle.current = resolve; });
+      return mounted && updateGuard.current();
+    }
     if (pluginDirty) {
       returnToEditor();
       notify("请先在插件编辑器保存修改，再更新客户端");
@@ -319,7 +329,13 @@ function Workspace({
     } catch (e) { notify(String(e)); throw e; }
     finally { setBusy(false); }
   };
-  useEffect(() => bindUpdateEditor(() => updateGuard.current()), []);
+  useEffect(() => {
+    const unbind = bindUpdateEditor(() => updateGuard.current());
+    return () => {
+      unbind();
+      editorIdle.current?.(false);
+    };
+  }, []);
   const leave = async () => !dirty || (await askAction("放弃尚未保存的编辑？", "放弃编辑"));
   async function back() {
     if (busy) return;

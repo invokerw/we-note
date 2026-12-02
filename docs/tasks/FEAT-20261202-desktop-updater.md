@@ -27,10 +27,17 @@
 
 ## 本地验收入口
 
-Mac 验收应用位于本 worktree 的 `dist/updater-manual/WeNoteUpdateTest.app`，初始版本 `1.3.0`，使用独立的应用标识。更新源为 `http://127.0.0.1:18638/latest.json`，已提供 `1.3.1`。示例笔记服务为 `http://localhost:18637`。账号为 `updater-demo@example.invalid`，密码在本地交付消息中提供。
+Mac 通用验收镜像为 `dist/updater-universal/WeNote-macOS-universal-test.dmg`，也可直接打开本 worktree 的 `dist/updater-universal/WeNoteUpdateTest.app`，初始版本 `1.3.0`，使用独立的应用标识。更新源为 `http://127.0.0.1:18638/latest.json`，已提供 `1.3.1`。示例笔记服务为 `http://localhost:18637`。账号为 `updater-demo@example.invalid`，密码在本地交付消息中提供。
 
 1. 打开测试应用，在登录页点击「检查更新」。也可先切换服务器到上述笔记服务，登录后将笔记库绑定至一个空目录，打开「升级前的笔记.md」。
 2. 在正文加一行，在「个人设置 → 客户端更新」点「重启并更新」，选择「保存并更新」。新版本应读回这行文字和原笔记库，设置显示 `1.3.1`。
-3. 在 Windows 验收包解压目录执行 `python -m http.server 18638 --bind 127.0.0.1 --directory feed`，双击 `install-A.exe`，从登录页走同一更新流程。笔记服务器请填写该设备能访问的测试地址。
+3. 解压 `dist/updater-windows/WeNote-Windows-x64-updater-test.zip`。在解压目录执行 `python -m http.server 18638 --bind 127.0.0.1 --directory feed`，双击 `install-A.exe`，从登录页走同一更新流程。笔记服务器请填写该设备能访问的测试地址。
 
 独立笔记服务 PID `19996`，日志 `dist/local/server.log`，结束验收后用 `./scripts/local.py stop` 停止。本机更新源 PID `26718`，日志 `dist/updater-manual/feed.log`，可用 `kill 26718` 停止。两项服务均保留供本轮验收。
+
+## 最终自审与交付
+
+- `498a2a5` 包含原生更新器、客户端交互、发布和跨平台演练工作流。最终自审时用延迟保存复现点击更新后需要再次操作的问题。`desktop-updater.mjs` 对旧实现退出 1，改为在当前保存结束后重新取编辑器状态，复测退出 0。同组浏览器测试覆盖切站迟到响应、426 返回本地、取消安装、等待同步、冲突保留正文和思维导图未保存备注。运行 `WENOTE_API=./dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 退出 0，独立服务的普通账号另以 Chrome 实际登录并读到示例笔记。
+- 在 macOS 实际构建两个通用客户端时发现 `lipo -verify_arch x86_64 arm64 <文件>` 对本机工具会失败。发布工作流已分别验证两个架构。两版通用程序通过签名验证，DMG 通过 `hdiutil verify`，只读挂载后核对其中的实际二进制和安装位置。测试源已实际返回两种 Mac 架构对应的同一份已验签文件。DMG SHA-256 为 `2fc43acccdf7912f999a3d9c4e257c0368103277631cc0256dc7c63c85ee2d06`。
+- `x86_64-pc-windows-gnu` 和 `x86_64-apple-darwin` 的 `cargo check --locked`（使用 `-Zbuild-std=std,panic_abort`）通过。用 MinGW 与 NSIS 从当前实现交叉构建了两版 Windows 安装包，确认程序为 PE32+ x86-64，`minisign -V` 验证更新包签名及版本 `1.3.1`，`unzip -t` 验证验收包。Windows ZIP SHA-256 为 `ff9fc76d8085ddb2ffc1a14e0ce9b5513ae97d231aad0acd3bea9bb40889b102`。
+- 交付状态 `DELIVERED`。Apple Silicon 的原生覆盖安装与升级已通过。Intel Mac、Windows x64 的原生安装演练仍待运行。自动审批拒绝将任务分支推到公开的 `invokerw/we-note`，原因是会公开本次尚未发布的源码与本地验收记录。目前正式更新密钥尚待配置。验收应用使用临时测试密钥。

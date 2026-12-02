@@ -134,7 +134,9 @@ jobs:
           if [[ "$PLATFORM" == macos-universal ]]; then
             npm exec -- tauri build --ci --config release.json --target "$TARGET" --bundles app,dmg -- --locked
             executable=$(/usr/libexec/PlistBuddy -c "Print CFBundleExecutable" "$root/macos/WeNote.app/Contents/Info.plist")
-            lipo -verify_arch x86_64 arm64 "$root/macos/WeNote.app/Contents/MacOS/$executable"
+            for arch in x86_64 arm64; do
+              lipo -verify_arch "$arch" "$root/macos/WeNote.app/Contents/MacOS/$executable"
+            done
             cp "$root"/dmg/*.dmg "$out.dmg"
             cp "$root"/macos/*.app.tar.gz "$out.app.tar.gz"
             cp "$root"/macos/*.app.tar.gz.sig "$out.app.tar.gz.sig"
