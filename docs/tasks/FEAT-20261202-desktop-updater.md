@@ -47,3 +47,5 @@ Mac 通用验收镜像为 `dist/updater-universal/WeNote-macOS-universal-test.dm
 2026-12-02 用户授权将任务分支推送到 `invokerw/we-note`，以便在 Windows x64 和 Intel Mac 上补做原生演练。受测提交为 `b8e44cf`。验收条件为在真实系统完成 `1.2.1 → 1.3.0 → 1.3.1`，检查重启后的账号、离线笔记及附件，并在服务端读回上传的编辑内容。
 
 首轮运行中两种 Mac 均完成了三版演练。Windows x64 已生成三个 NSIS 安装包，旧版进程启动后等待首个测试事件超过 120 秒。保留这条失败用例，补查窗口与 WebView2 日志，在 Windows 上复测从旧版正常退出到新版同步的完整过程。
+
+Windows 第二轮日志确认旧版已创建 WeNote 窗口，但 WebView2 实际打开了 `file:///C:/…/ui/`。验收构建给 Tauri 的绝对盘符路径被当成页面 URL。自动演练与完整 UI 安装包都须使用相对于 `src-tauri` 的资源目录并内嵌页面。另以 Chromium 复现验收页面向隔离端口回报失败，限定至该测试端口后返回 HTTP 200。

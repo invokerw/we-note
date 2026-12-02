@@ -106,7 +106,11 @@ def build_pair(out, url, fixture, keys, report_port=None):
             "identifier": identifier,
             "productName": product,
             "version": version,
-            "build": {"beforeBuildCommand": "", "frontendDist": str(fixture or CLIENT / "dist")},
+            # A Windows drive letter is parsed as a URL scheme in Tauri's frontendDist.
+            "build": {
+                "beforeBuildCommand": "",
+                "frontendDist": os.path.relpath(fixture or CLIENT / "dist", client / "src-tauri"),
+            },
             "plugins": {
                 "updater": {
                     "pubkey": (keys / "test.key.pub").read_text().strip(),
@@ -238,9 +242,12 @@ def rehearse(out):
         ["go", "build", "-o", str(api_bin), "./cmd/wenote-api"], cwd=ROOT / "services/api", check=True
     )
     setup = secrets.token_hex(32)
+    # Keep both source trees and the fixture on one volume for relative bundle asset paths.
+    workspace_dist = ROOT / "dist"
+    workspace_dist.mkdir(exist_ok=True)
     with (
         tempfile.TemporaryDirectory() as data,
-        tempfile.TemporaryDirectory() as keydir,
+        tempfile.TemporaryDirectory(dir=workspace_dist) as keydir,
         ThreadingHTTPServer(("127.0.0.1", 0), Feed) as server,
         ThreadingHTTPServer(("127.0.0.1", 0), Feed) as reports,
         API["server"](api_bin, data, {**os.environ, "WENOTE_SETUP_TOKEN": setup}) as api,
