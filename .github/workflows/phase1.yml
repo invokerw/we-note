@@ -37,7 +37,7 @@ jobs:
         run: node apps/web/tests/desktop-updater.mjs
       - run: node --test apps/web/tests/mcp-tools.test.mjs apps/web/tests/assistant.test.mjs
       - run: cargo build --locked --workspace
-      - run: cargo test --locked -p wenote-desktop --lib
+      - run: cargo test --locked --workspace --lib
       - name: Check the shared client for the iOS simulator
         if: runner.os == 'macOS'
         run: |

@@ -180,6 +180,13 @@ pub fn current(path: &Path) -> Result<Option<Vec<u8>>> {
 pub fn atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     let parent = path.parent().context("missing parent directory")?;
     fs::create_dir_all(parent)?;
+    // tempfile passes both names directly to Win32 when it replaces the file.
+    #[cfg(windows)]
+    let (parent, path) = {
+        let parent = parent.canonicalize()?;
+        let path = parent.join(path.file_name().context("missing file name")?);
+        (parent, path)
+    };
     let mut file = NamedTempFile::new_in(parent)?;
     file.write_all(bytes)?;
     file.as_file().sync_all()?;
@@ -229,6 +236,20 @@ pub fn conflict(root: &Path, p: &str, bytes: &[u8]) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn atomic_replaces_files_in_deep_asset_cache_paths() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let mut cache = temp.path().to_owned();
+        for _ in 0..4 {
+            cache.push("a".repeat(64));
+        }
+        let path = cache.join("bytes");
+        atomic(&path, b"old")?;
+        atomic(&path, b"updated")?;
+        assert_eq!(fs::read(path)?, b"updated");
+        Ok(())
+    }
 
     #[test]
     fn scan_other_text_and_handle_extensionless_conflicts() -> Result<()> {

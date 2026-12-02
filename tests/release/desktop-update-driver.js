@@ -2,7 +2,13 @@
 (async () => {
   const config = window.rehearsalConfig;
   const { feed, origin, root, email, password, vault } = config;
-  const invoke = window.__TAURI__.core.invoke;
+  async function invoke(command, args) {
+    try {
+      return await window.__TAURI__.core.invoke(command, args);
+    } catch (error) {
+      throw Error(`${args?.operation?.action || command}: ${error}`);
+    }
+  }
   async function report(event, detail = '') {
     console.info('rehearsal', event);
     const response = await fetch(`${feed}/${event}`, { method: 'POST', body: detail });
@@ -16,14 +22,14 @@
       invoke('notebook', { owner, vault, operation: { action, ...args } });
     if (current === '1.2.1') {
       const { owner, token, refresh } = await invoke('login', { origin, email, password });
+      // The released client can migrate an existing vault, including its cached attachments.
+      await invoke('sync', { vault, origin, token, root: config.legacyRoot });
+      const image = await notebook(null, 'stage_image', {
+        name: 'dot.png', media: 'image/png', data: config.image,
+      });
       const directory = await invoke('account_location', { owner, path: root });
       await invoke('sync', { owner, vault, origin, token, name: 'Rehearsal', root: '' });
       const { hash } = await notebook(owner, 'read_bytes', { path: file });
-      const image = await notebook(owner, 'stage_image', {
-        name: 'dot.png',
-        media: 'image/png',
-        data: config.image,
-      });
       await notebook(owner, 'save', {
         path: file,
         base: hash,
@@ -42,6 +48,10 @@
     const cached = await notebook(owner, 'image', { url: image, token: '' });
     if (cached.data !== config.image) throw Error('Offline attachment was not preserved');
     if (info.current === '1.3.0') {
+      const restaged = await notebook(owner, 'stage_image', {
+        name: 'dot.png', media: 'image/png', data: config.image,
+      });
+      if (restaged !== image) throw Error('Could not update the migrated attachment cache');
       await report('manual-upgrade-verified');
       const target = await invoke('desktop_update_check');
       if (target?.version !== '1.3.1') throw Error('Missing signed update');

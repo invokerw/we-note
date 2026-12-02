@@ -271,6 +271,8 @@ def rehearse(out):
         fixture.mkdir()
         root = out / "notes"
         root.mkdir(exist_ok=True)
+        legacy = out / "legacy-notes"
+        legacy.mkdir(exist_ok=True)
         (fixture / "index.html").write_text(
             '<!doctype html><meta charset="utf-8"><script defer src="./fixture.js"></script><script defer src="./driver.js"></script><body>WeNote 更新验收</body>',
             encoding="utf8",
@@ -283,6 +285,7 @@ def rehearse(out):
                     **account,
                     "origin": api.removesuffix("/api/v1"),
                     "root": str(root),
+                    "legacyRoot": str(legacy),
                     "vault": vault,
                     "feed": f"http://127.0.0.1:{reports.server_port}",
                     "image": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9kAAAAASUVORK5CYII=",
