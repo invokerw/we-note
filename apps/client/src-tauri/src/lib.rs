@@ -434,6 +434,8 @@ pub fn run() {
             mcp::mcp_close,
             mcp::mcp_reply,
             recent_notebook,
+            #[cfg(target_os = "android")]
+            mobile::sync_android_account,
             mobile::mobile_control
         ])
         .run(tauri::generate_context!())

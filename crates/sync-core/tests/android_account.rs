@@ -1,0 +1,67 @@
+use anyhow::Result;
+use reqwest::Method;
+use serde_json::json;
+use std::{fs, path::Path};
+use uuid::Uuid;
+use wenote_sync::{android_account::sync_account, Api};
+
+#[test]
+#[ignore = "requires WENOTE_TEST_ORIGIN"]
+fn syncs_every_authorized_vault_and_recovers_partial_failures() -> Result<()> {
+    let origin = std::env::var("WENOTE_TEST_ORIGIN")?;
+    let email = format!("{}@test.invalid", Uuid::new_v4());
+    let password = "android account sync";
+    Api::new(&origin, "")?.json(
+        Method::POST,
+        "/api/v1/auth/register",
+        Some(json!({"email":email,"password":password})),
+        None,
+    )?;
+    let token = Api::login(&origin, &email, password)?;
+    let api = Api::new(&origin, &token)?;
+    let create = |name: &str| -> Result<String> {
+        Ok(api.json(
+            Method::POST,
+            "/api/v1/vaults",
+            Some(json!({"name":name})),
+            None,
+        )?["id"]
+            .as_str()
+            .unwrap()
+            .into())
+    };
+    let first = create("工作")?;
+    let second = create("生活")?;
+    let data = tempfile::tempdir()?;
+    let download = tempfile::tempdir()?;
+    let sync = |dir: &Path| sync_account(&origin, &token, dir, || true);
+    assert_eq!(sync(data.path())?.reports.len(), 2);
+    for id in [&first, &second] {
+        fs::write(data.path().join("notebooks").join(id).join("独立.md"), id)?;
+    }
+    assert_eq!(
+        sync(data.path())?
+            .reports
+            .values()
+            .map(|r| r.uploaded)
+            .sum::<usize>(),
+        2
+    );
+    let third = create("新增")?;
+    let blocked = download.path().join("notebooks").join(&second);
+    fs::create_dir_all(blocked.parent().unwrap())?;
+    fs::write(&blocked, "占用")?;
+    let partial = sync(download.path())?;
+    assert!(partial.errors.contains_key(&second));
+    assert!(partial.reports.contains_key(&first) && partial.reports.contains_key(&third));
+    fs::remove_file(blocked)?;
+    assert_eq!(sync(download.path())?.reports.len(), 3);
+    for id in [&first, &second] {
+        assert_eq!(
+            fs::read_to_string(download.path().join("notebooks").join(id).join("独立.md"))?,
+            *id
+        );
+    }
+    assert!(sync_account(&origin, &token, download.path(), || false).is_err());
+    Ok(())
+}

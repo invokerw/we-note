@@ -30,6 +30,8 @@ try {
       bob: [],
     };
     Object.defineProperty(navigator, "onLine", {get: () => !sessionStorage.getItem("offline")});
+    const interval = window.setInterval.bind(window);
+    window.setInterval = (callback, delay, ...args) => delay === 15000 ? 0 : interval(callback, delay, ...args);
     window.log = [];
     let who;
     window.__TAURI__ = {
@@ -141,6 +143,20 @@ try {
   const editor = page.locator(".document .cm-content");
   await editor.focus();
   await page.keyboard.insertText("保留这次编辑");
+  await page.getByRole("button", {name:"打开个人设置"}).click();
+  const dialog = page.getByRole("dialog", {name:"个人设置"});
+  await dialog.getByRole("button", {name:"设备与同步"}).click();
+  await dialog.getByRole("button", {name:"同步所有笔记库"}).waitFor();
+  await dialog.getByText(String.raw`C:\Users\测试\Documents\alice`, {exact:true}).waitFor();
+  const auto = dialog.getByRole("switch", {name:"前台自动同步"});
+  assert.equal(await auto.isChecked(), true);
+  assert.equal(await page.evaluate(() => window.log.filter(([cmd]) => cmd === "sync").length), 3,
+    "viewing settings preserves the two initial sync attempts and one retry");
+  await dialog.getByRole("button", {name:"同步所有笔记库"}).click();
+  await auto.click();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mac-library:alice")).auto), false);
+  await dialog.getByRole("button", {name:"关闭个人设置"}).click();
+  assert.match(await editor.innerText(), /保留这次编辑/);
   await chooseOption(select, "生活");
   const confirm = page.locator(".action-dialog");
   await confirm.getByRole("button", {name: "取消"}).click();
@@ -155,7 +171,7 @@ try {
         .filter(([cmd]) => cmd === "sync")
         .map(([, args]) => args.vault),
     ),
-    ["one", "two", "two"],
+    ["one", "two", "two", "one", "two"],
   );
   await page.evaluate(() => sessionStorage.setItem("offline", "1"));
   await page.reload();
