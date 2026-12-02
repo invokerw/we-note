@@ -50,3 +50,9 @@ BlueStacks 使用 `127.0.0.1:6610`，物理分辨率 540 × 960，密度 240 dpi
 ## 验收与合并
 
 2026-12-02 用户确认验收完成，登记为 `ACCEPTED`。验收覆盖 Android、iPhone 的设备与同步详情、返回设置分类和关闭后继续使用原笔记库。受测提交为 `3dfbf3e`，iOS 补充回归及交付记录为 `0b33e2e`。
+
+本地 `main` 已从 `19d00bb` 快进到 `9d87d4b`，包含修复 `3dfbf3e`、iOS 回归 `0b33e2e` 和验收记录 `193803c`。在任务 worktree 集成 `main` 时解决了开发账本相邻新增行的冲突，保留两项任务记录。与受测版本比较，同步面板样式和两个手机入口回归均一致。集成后 `npm run build:desktop --prefix apps/web` 及 `node apps/web/tests/android-entry.mjs`、`node apps/web/tests/ios-entry.mjs`、`node apps/web/tests/desktop-storage.mjs` 全部退出 0。
+
+主工作区的 `dist/acceptance/BUGFIX-20261202-android-device-sync-settings-0b33e2e/` 保留 12 个验收文件，已逐一比对 SHA-256。运行 `./scripts/local.py stop` 关闭 18642 服务并确认端口释放，BlueStacks 的任务端口转发已清理，专用 iPhone 模拟器已关机。
+
+本地任务分支已通过 `git branch -d` 删除。原 worktree 干净，处于 `9d87d4b` 的 detached HEAD。Codex 将其作为此聊天的主工作目录，归档时报 `The task's primary checkout cannot be removed.`。待聊天移出该目录后可移除 worktree，再按账本定义登记 `MERGED`。
