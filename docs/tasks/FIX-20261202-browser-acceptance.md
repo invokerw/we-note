@@ -11,3 +11,5 @@ Actions 46796622093 中 Windows 的跨标签写入未返回 `EDITOR_DIRTY`，mac
 `npm run build --prefix apps/web` 和 `git diff --check` 退出 0。在隔离验收服务用 Chrome 运行 `client-mcp.mjs`、`recovery.mjs` 和 `assistant-browser.mjs`，包含延迟请求的三项回归均退出 0。
 
 macOS 本地执行 `npm run build:desktop --prefix apps/web` 和 `WENOTE_API=./dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 均退出 0，完整浏览器验收覆盖真实 API、双设备同步、编辑器、MCP、助手及插件。
+
+用户确认合并并发布。`3b2d813` 的 [Windows、macOS 和 Linux 验收](https://github.com/invokerw/we-note/actions/runs/46802164855) 全部通过，已快进合入 `main`。
