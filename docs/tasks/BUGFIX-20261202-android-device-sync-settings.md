@@ -46,3 +46,7 @@ BlueStacks 使用 `127.0.0.1:6610`，物理分辨率 540 × 960，密度 240 dpi
 - 同台覆盖安装任务分支的修复包。模拟器覆盖安装后提示重新定位旧 Documents 目录，重新登录验收账号后继续。截图显示分类与同步详情左右各约留 20 点，四边一致。实际点击「同步所有笔记库」后报告时间更新，返回分类、关闭设置，再打开「验收笔记.md」均通过。截图见 `dist/acceptance/ios-categories-before.png`、`ios-sync-before.png`、`ios-categories-after.png`、`ios-sync-after.png` 和 `ios-returned-note.png`。
 - iOS 客户端包含共享布局修复 `3dfbf3e`。在 `apps/client` 执行 `npm exec -- tauri ios build --ci --debug --target aarch64-sim --no-sign --config '{"build":{"beforeBuildCommand":""}}'`。指定本机 Xcode 和包含 `aarch64-apple-ios-sim` 的 Rust 工具链后退出 0。`dist/acceptance/WeNote-ios-simulator.zip` 解压后通过 `codesign --verify --deep --strict`，可用 `xcrun simctl install D5077EA4-FB4D-45BE-9529-93CDEED2AFD0 WeNote.app` 安装。模拟器保留已登录状态，本地服务与 Android 验收共用 `http://127.0.0.1:18642`。
 - 2026-12-02 补充验收 `DELIVERED`。自审对照上述原生截图、回归在旧实现的失败原因及修复版的返回路径，本轮提交 iOS 入口测试及验收记录。
+
+## 验收与合并
+
+2026-12-02 用户确认验收完成，登记为 `ACCEPTED`。验收覆盖 Android、iPhone 的设备与同步详情、返回设置分类和关闭后继续使用原笔记库。受测提交为 `3dfbf3e`，iOS 补充回归及交付记录为 `0b33e2e`。
