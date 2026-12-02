@@ -187,11 +187,6 @@
   display: grid;
   gap: 3px;
 }
-.assistant-config .assistant-remember {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 .layout.android-phone[data-assistant] {
   --assistant-head-height: var(--phone-head-height);
   --assistant-button-size: 48px;

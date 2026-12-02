@@ -9,7 +9,7 @@ const after = "发布验收安排在周五。";
 const question = "把发布清单里的验收日期改到周五。";
 const endpoint = "https://assistant-fixture.invalid/v1";
 
-function streamItem(item, summary) {
+export function streamItem(item, summary) {
   const events = [
     { type: "response.created", response: { id: "resp_fixture" } },
   ];
