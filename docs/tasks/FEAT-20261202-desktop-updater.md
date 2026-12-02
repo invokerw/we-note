@@ -25,7 +25,7 @@
 - 在此 Mac 以 `python3 tests/release/desktop-update-install.py --output dist/updater-migration` 重建正式 `v1.2.1` 标签的原生程序，手动覆盖到 1.3.0，再断网自动升级到 1.3.1。运行返回 0。`codesign --verify --deep --strict dist/updater-manual/WeNoteUpdateTest.app` 返回 0。
 - `Desktop updater installation` 在 Apple Silicon、Intel Mac 和 Windows x64 上使用 `v1.2.1` 标签源码和隔离界面建库，再执行手动覆盖和应用内更新。Windows 作业同时生成完整 UI 的验收安装包及测试源。正式密钥由发布维护者配置。
 
-## 本地验收入口
+## 验收期间的本地入口
 
 Mac 通用验收镜像为 `dist/updater-universal/WeNote-macOS-universal-test.dmg`，也可直接打开本 worktree 的 `dist/updater-universal/WeNoteUpdateTest.app`，初始版本 `1.3.0`，使用独立的应用标识。更新源为 `http://127.0.0.1:18638/latest.json`，已提供 `1.3.1`。示例笔记服务为 `http://localhost:18637`。账号为 `updater-demo@example.invalid`，密码在本地交付消息中提供。
 
@@ -33,7 +33,7 @@ Mac 通用验收镜像为 `dist/updater-universal/WeNote-macOS-universal-test.dm
 2. 在正文加一行，在「个人设置 → 客户端更新」点「重启并更新」，选择「保存并更新」。新版本应读回这行文字和原笔记库，设置显示 `1.3.1`。
 3. 解压 Windows 原生构建的 `dist/updater-native-windows/WeNote-Windows-x64-updater-test.zip`。在解压目录执行 `python -m http.server 18638 --bind 127.0.0.1 --directory feed`，双击 `install-A.exe`，从登录页走同一更新流程。笔记服务器请填写该设备能访问的测试地址。
 
-独立笔记服务 PID `19996`，日志 `dist/local/server.log`，结束验收后用 `./scripts/local.py stop` 停止。本机更新源 PID `26718`，日志 `dist/updater-manual/feed.log`，可用 `kill 26718` 停止。两项服务均保留供本轮验收。
+验收期间的独立笔记服务使用端口 `18637`，本机测试更新源使用端口 `18638`。安装包和测试源的归档位置见文末。
 
 ## 最终自审与交付
 
@@ -65,3 +65,11 @@ Windows 第三轮 `c67d7fd` 已成功加载内嵌界面；在旧版生成本地�
 在任务分支集成本地 `main` 的 `b91416f`。唯一冲突在开发账本同一处新增的三行，已逐项保留。比对 Git 文件内容后，更新功能的 26 个实现、构建及测试文件均与 `a90cbae` 一致，主分支其余 24 个变更文件均与 `b91416f` 一致。
 
 集成后重新构建桌面前端，Rust 库测试 14 项通过，1 项依赖公网的网页读取测试按原配置跳过。更新清单及助手模型目录的 5 项 Node 测试通过。Chrome 的桌面更新、桌面存储、Android 与 iOS 设置入口 4 组回归通过。Apple Silicon 实机再次运行 `tests/release/desktop-update-install.py`，从 `1.2.1` 手动覆盖到 `1.3.0`，断开更新源后由应用安装已验签的 `1.3.1`。损坏包和撤回包均被拒绝，重启后读回账号、笔记和附件，并在隔离服务端读回离线编辑。
+
+本地 `main` 从 `b91416f` 快进至 `c8f4875`，包含验收提交 `d74da29`。笔记服务和更新源均已停止，已确认端口 `18637`、`18638` 释放。原任务工作树和本地任务分支已删除，最终状态为 `MERGED`。
+
+主工作区 `dist/acceptance/FEAT-20261202-desktop-updater/` 已归档以下验收材料。
+
+- `WeNote-macOS-universal-test.dmg` 和 `WeNote-Windows-x64-updater-test.zip` 的 SHA-256 与交付记录一致，Windows ZIP 通过完整性检查。
+- `macos-feed/` 保留测试清单和已验签的 `1.3.1` 更新包。若需重放 Mac 更新，可在归档目录执行 `python3 -m http.server 18638 --bind 127.0.0.1 --directory macos-feed`。Windows 测试源随 ZIP 提供。
+- `note-service-data/` 保留停服后的示例笔记和服务数据，7 个文件逐一比对通过，SQLite 完整性检查结果为 `ok`。
