@@ -38,3 +38,5 @@ macOS 的 iOS 模拟器检查从 98 秒降到 10 秒。`gh cache list` 显示三
 验收命令 `gh run view 46765185162 --attempt 1 --json jobs` 与 `gh run view 46765185162 --attempt 2 --json jobs`。Linux 的冷、热对照可用相同命令查看 `46758647828`。验收入口为本仓库 Actions 的 Desktop and web acceptance。本次仅更改 CI 和本地开发记录。
 
 - 2026-12-02 `DELIVERED`。运行 `46765185162` 第三次尝试在 Ubuntu 镜像下载依赖阶段超过 15 分钟后取消，第四次尝试完成编译，在同一处“模型设置”按钮超时。GitHub 最终状态为失败。三平台缓存命中和完整成功作业的冷、热对比已核实。任务分支等待用户验收。
+
+- 2026-12-02 `ACCEPTED`。用户确认完成对 `91786ab` 的验收。
