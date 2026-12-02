@@ -73,3 +73,5 @@
 本轮兼容基线为 `v1.2.1`。与该标签对照，服务端助手存储及接口文件一致。浏览器用上一版可手填的 `webSearchModel` 配置验证读取、原值回存及改选。升级时替换 Web 静态文件或客户端包即可，服务器沿用现有数据库与客户端版本门槛。回滚可恢复 `v1.2.1` 客户端，账号内继续保有模型 ID 和加密 Key。发布清单列入搜索选择器、按需验证、安装版模型直连和旧本机凭据重新录入说明。
 
 在本 worktree 运行 `./scripts/local.py start --port 19545` 的独立实例，PID `9479`，数据目录 `services/api/data`，日志 `dist/local/server.log`。停止命令为 `./scripts/local.py stop`。验收登录入口 `http://localhost:19545/?vault=paxs62jn`，普通账号 `assistant-review-1202@example.invalid` 已通过网页登录并打开模型设置，密码随交付消息提供。打开「笔记助手 → 模型设置」，填入模型地址和 Key 后启用网络搜索，展开选择器，选择模型并保存，重新打开确认选择。
+
+2026-12-02 `DELIVERED`。受测提交 `2e2eab3`，分支 `codex/feature-assistant-account-key-20261201`。第二轮 `git diff --check` 与 `git diff --cached --check` 均退出 0，保留原 worktree 和上述验收环境，等待用户确认。
