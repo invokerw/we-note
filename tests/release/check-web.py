@@ -1,5 +1,7 @@
+import shutil
 import socket
 import subprocess
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -42,6 +44,23 @@ class ReleaseWebTest(unittest.TestCase):
         workflow = (root / '.github/workflows/release.yml').read_text()
         self.assertIn('needs: [client, ios, server]', workflow)
         self.assertIn('uses: ./.github/workflows/ios.yml', workflow)
+
+    def test_macos_release_checks_both_slices_of_the_bundled_executable(self):
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / '.github/workflows/release.yml').read_text()
+        self.assertIn('bash ../../scripts/check-macos-universal.sh "$root/macos/WeNote.app/Contents/MacOS/$executable"', workflow)
+        if not (shutil.which('xcrun') and shutil.which('lipo')):
+            self.skipTest('requires the Apple toolchain')
+        script = root / 'scripts/check-macos-universal.sh'
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / 'WeNote executable'
+            for architectures in [('x86_64', 'arm64'), ('x86_64',), ('arm64',)]:
+                with self.subTest(architectures=architectures):
+                    flags = [flag for arch in architectures for flag in ('-arch', arch)]
+                    subprocess.run(['xcrun', 'clang', *flags, '-x', 'c', '-', '-c', '-o', binary],
+                                   input=b'int wenote(void) { return 0; }', check=True)
+                    result = subprocess.run(['bash', script, binary], capture_output=True)
+                    self.assertEqual(result.returncode == 0, len(architectures) == 2, result.stderr)
 
     def probe(self, health, page):
         attempts = []
