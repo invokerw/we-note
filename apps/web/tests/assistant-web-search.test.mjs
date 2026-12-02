@@ -6,6 +6,7 @@ import {
   extractWebSources,
   parseResponsesResult,
   responseEndpoint,
+  verifySearchModel,
   WebSearchError,
   webSearchToolNames,
 } from "../src/assistant/webSearch.ts";
@@ -99,7 +100,7 @@ test("call OpenAI Responses web_search with the current model credential", async
   const originalFetch = globalThis.fetch;
   const requests = [];
   globalThis.fetch = async (url, init) => {
-    requests.push({ url, init });
+    requests.push(new Request(url, init));
     return new Response(
       JSON.stringify({
         output_text: "搜索结果摘要",
@@ -129,8 +130,8 @@ test("call OpenAI Responses web_search with the current model credential", async
     const service = createWebSearchService(config, "secret", fixtureReader);
     const result = await service.search({ query: "测试搜索" });
     assert.equal(requests[0].url, "https://example.com/v1/responses");
-    assert.equal(requests[0].init.headers.Authorization, "Bearer secret");
-    assert.deepEqual(JSON.parse(requests[0].init.body), {
+    assert.equal(requests[0].headers.get("Authorization"), "Bearer secret");
+    assert.deepEqual(await requests[0].json(), {
       model: "search-model",
       input: "测试搜索",
       tools: [{ type: "web_search" }],
@@ -244,7 +245,7 @@ test("validate search arguments at the service boundary", async () => {
 test("fall back to provider sources when direct source reading is blocked", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
-    if (String(url).endsWith("/responses"))
+    if ((url instanceof Request ? url.url : String(url)).endsWith("/responses"))
       return new Response(
         JSON.stringify({
           output_text: "交叉核验摘要",
@@ -337,4 +338,52 @@ test("decode declared encodings, structured text and empty JavaScript shells", a
     assert.equal(result.text, '正文'); assert.equal(result.truncated, true);
   }
   await assert.rejects(serviceFor('text/html', Buffer.from('<div></div><script>render()</script>')).fetchContent(input), /没有可读取的正文/);
+});
+
+test("verify an unadvertised model only when its Responses output confirms a successful web search", async (t) => {
+  let output = [{ type: "message", content: [{ type: "output_text", text: "OK" }] }];
+  const request = t.mock.method(globalThis, "fetch", async (url, init) => {
+    const req = new Request(url, init);
+    assert.equal(req.url, "https://example.com/v1/responses");
+    assert.equal(req.headers.get("Authorization"), "Bearer draft-key");
+    assert.equal(req.headers.get("Accept"), "application/json");
+    const body = await req.json();
+    assert.equal(body.model, "private-alias");
+    assert.deepEqual(body.tools, [{ type: "web_search" }]);
+    assert.equal(body.tool_choice, "required");
+    return Response.json({ output });
+  });
+  const verify = () => verifySearchModel(config.baseUrl, "draft-key", "private-alias", new AbortController().signal);
+  await assert.rejects(verify, /未确认/);
+  output = [{ type: "web_search_call", status: "failed" }];
+  await assert.rejects(verify, /未确认/);
+  output = [{ type: "web_search_call", status: "completed" }];
+  await verify();
+  assert.equal(request.mock.callCount(), 3);
+});
+
+test("native model verification and subsequent searches reach the same Responses gateway over IPC", async (t) => {
+  const requests = [];
+  const core = {
+    Channel: class {},
+    async invoke(command, { url, key, body, channel, jsonResponse }) {
+      assert.equal(command, "model_stream");
+      assert.equal(url, "https://example.com/v1/responses");
+      assert.equal(key, "native-key");
+      assert.equal(jsonResponse, true);
+      requests.push(JSON.parse(body));
+      channel.onmessage({ type: "headers", status: 200, content: "application/json" });
+      const result = { output: [{ type: "web_search_call", status: "completed" }], output_text: "找到结果" };
+      channel.onmessage({ type: "data", bytes: [...new TextEncoder().encode(JSON.stringify(result))] });
+      channel.onmessage({ type: "end" });
+    },
+  };
+  const previous = globalThis.window;
+  globalThis.window = { __TAURI__: { core } };
+  t.after(() => { if (previous) globalThis.window = previous; else delete globalThis.window; });
+  t.mock.method(globalThis, "fetch", () => { throw Error("此网关只允许原生直连"); });
+  await verifySearchModel(config.baseUrl, "native-key", config.webSearchModel, new AbortController().signal);
+  const service = createWebSearchService(config, "native-key", fixtureReader);
+  assert.equal((await service.search({ query: "实际搜索" })).text, "找到结果");
+  assert.deepEqual(requests.map(body => [body.model, body.tool_choice]), [["search-model", "required"], ["search-model", undefined]]);
 });

@@ -1,3 +1,4 @@
+import { checkSearchSettings } from "./assistant-search-settings.mjs";
 import {assistantUI} from "./assistant-ui.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -138,7 +139,9 @@ try {
   await restart(alice);
   await settings();
   assert.equal(await page.getByLabel("API Key").inputValue(), "");
-  console.log("通过：移除本机记忆、账号隔离、新设备自动恢复并聊天、跨设备清除密钥");
+  await button("取消").click();
+  await checkSearchSettings(page, origin, alice.token);
+  console.log("通过：搜索模型目录、按需验证和账号保存，移除本机记忆、账号隔离、新设备自动恢复并聊天、跨设备清除密钥");
 } finally {
   await context?.close();
   await rm(freshProfile, {recursive: true, force: true});

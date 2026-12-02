@@ -1,4 +1,4 @@
-# 个人助手密钥随账号保存
+# 个人助手账号密钥与搜索模型设置
 
 2026-12-01，`feature`，影响 Web、桌面、Android、iOS 的共用模型设置。基线 `main` 的 `13e91bd`，任务分支 `codex/feature-assistant-account-key-20261201`，worktree `/Users/weifei/code/we-note-assistant-account-key`。
 
@@ -46,3 +46,30 @@
 `CHANGES_REQUESTED` → `IN_PROGRESS`。主工作区 `805bb7b` 仍显示本机记忆勾选项，原任务交付分支 `3ca44d5` 已移除该项，但搜索模型还是文本框。本轮沿用原 worktree，同步本地主线，再补助手目录和真实页面回归。通过后在此分支构建 Web、安装版共用前端和本机验收入口。
 
 现有服务器账号设置以 `webSearchModel` 字符串存放选择，空值表示跟随聊天模型。本轮沿用该格式，用上一版设置验收加载与回存，前端可独立升级或回滚。最低客户端版本沿用服务现有配置。
+
+- 同步 `main` 到任务分支 `7d200ba`，开发账本冲突保留了两侧的任务条目。
+- 红阶段 `node --test apps/web/tests/assistant-catalog.test.mjs apps/web/tests/assistant-web-search.test.mjs` 退出 1。目录解析丢弃搜索能力，且缺少对工具调用的验证。`WENOTE_TEST_ORIGIN=http://localhost:19545 node apps/web/tests/assistant-credentials.mjs` 退出 1。Chrome 在旧界面找不到“搜索模型”下拉框。
+
+### 第二轮实现与自审
+
+- 在「笔记助手 → 模型设置」勾选网络搜索后自动采用 Responses 协议。`Choice` 复用工作区 Ant Design `Select`、`ConfigProvider` 和现有 Mantine 布局。搜索模型默认跟随聊天模型，选择器聚焦后才读取当前草稿连接的 `/models`。明确声明支持的模型可直接选择，其他候选在选中时发送一次固定的公开查询。验证必须取得已完成的 `web_search_call`。页面在待验证分组提示调用次数和可能计费。
+- 换地址会清空草稿 Key。换地址或 Key 都会清空旧搜索模型并取消旧目录和验证请求。已存的旧模型在原连接继续回显，打开设置和读取目录均不会自动发送搜索请求。保存前取消弹窗会丢弃本轮编辑。
+- 自审发现安装版的目录走原生 IPC，而旧搜索实现从 WebView 直接请求。`node --test --test-name-pattern='native model verification' apps/web/tests/assistant-web-search.test.mjs` 先退出 1，随后接入同一个 `modelFetch`。原生传输以可选参数协商 JSON 搜索响应，聊天继续请求流式响应。浏览器和原生都禁用模型请求重定向。
+- 自审还发现选择默认项会清除鉴权错误的重试按钮，以及无效目录 JSON 会在错误消息中带出服务返回的部分原文。真实浏览器及目录单测分别复现后修复。目录与验证结果分别保留错误，格式错误只显示本地提示。
+
+### 第二轮验证与交付
+
+| 运行命令 | 结果 |
+| --- | --- |
+| `node --test apps/web/tests/assistant*.test.mjs` | 退出 0，29 项通过，含模型能力、验证返回值、账号恢复、旧本机密文清理与原生 IPC。 |
+| `WENOTE_TEST_ORIGIN=http://localhost:19545 node apps/web/tests/assistant-credentials.mjs` | 退出 0。Chrome 验证旧版模型回显、凭据轮换、鉴权失败后重试、单次验证、取消过期验证、空目录、默认项、保存和重开。真实聊天入口调用模拟模型网关，聊天请求使用 `chat`，搜索请求使用选择的 `private-alias` 和同一把 Key。宽屏及 390px 深色布局、Escape 和移动端返回事件均通过。 |
+| `WENOTE_TEST_ORIGIN=http://localhost:19545 node apps/web/tests/assistant-browser.mjs` | 退出 0，复测聊天模型、流式对话、工具调用、草稿与窄屏。 |
+| `cargo test --offline --locked -p wenote-desktop --lib model::tests --quiet` | 退出 0，3 项真实 HTTP 回环测试核对目录、JSON 搜索、流式聊天的认证和响应格式。 |
+| `go test -count=1 -run Assistant ./internal/httpapi`（`services/api`） | 退出 0，账号助手设置接口回归通过。 |
+| `VITE_WENOTE_CLIENT_VERSION=1.2.1 npm run build --prefix apps/web` | 退出 0，网页产物 `apps/web/dist`。 |
+| `npm exec -- tauri build --ci --debug --bundles app`（`apps/client`，设置客户端版本 `1.2.1` 和本机签名配置） | 安装版共用前端 `apps/client/dist` 和 Apple Silicon 应用 `target/debug/bundle/macos/WeNote.app` 构建通过。首次打包缺 ICNS，按仓库发布流程从现有图标生成后重建。`codesign --verify --deep --strict target/debug/bundle/macos/WeNote.app` 退出 0。 |
+| `node apps/web/tests/android-entry.mjs`、`node apps/web/tests/ios-entry.mjs` | 均退出 0。使用生产前端与模拟原生接口，本轮移动端验收范围为浏览器模拟入口。 |
+
+本轮兼容基线为 `v1.2.1`。与该标签对照，服务端助手存储及接口文件一致。浏览器用上一版可手填的 `webSearchModel` 配置验证读取、原值回存及改选。升级时替换 Web 静态文件或客户端包即可，服务器沿用现有数据库与客户端版本门槛。回滚可恢复 `v1.2.1` 客户端，账号内继续保有模型 ID 和加密 Key。发布清单列入搜索选择器、按需验证、安装版模型直连和旧本机凭据重新录入说明。
+
+在本 worktree 运行 `./scripts/local.py start --port 19545` 的独立实例，PID `9479`，数据目录 `services/api/data`，日志 `dist/local/server.log`。停止命令为 `./scripts/local.py stop`。验收登录入口 `http://localhost:19545/?vault=paxs62jn`，普通账号 `assistant-review-1202@example.invalid` 已通过网页登录并打开模型设置，密码随交付消息提供。打开「笔记助手 → 模型设置」，填入模型地址和 Key 后启用网络搜索，展开选择器，选择模型并保存，重新打开确认选择。
