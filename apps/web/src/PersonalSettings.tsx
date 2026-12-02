@@ -138,6 +138,7 @@ export default function PersonalSettings(props: {
   shares?: ReactNode;
   exportPanel: ReactNode;
   sync?: ReactNode;
+  clientUpdate?: ReactNode;
   serverOrigin?: string;
   manage?: ReactNode;
 }) {
@@ -182,6 +183,7 @@ export default function PersonalSettings(props: {
     ...(props.mcp ? ["MCP 连接"] : []),
     ...(props.shares ? ["我的分享"] : []),
     ...(props.sync ? ["设备与同步"] : []),
+    ...(props.clientUpdate ? ["客户端更新"] : []),
   ];
   return (
     <dialog
@@ -389,6 +391,7 @@ export default function PersonalSettings(props: {
             {section === "导出/导入" && props.exportPanel}
             {section === "我的分享" && props.shares}
             {section === "设备与同步" && props.sync}
+            {section === "客户端更新" && props.clientUpdate}
             {message && <p role="status">{message}</p>}
           </section>
         )}

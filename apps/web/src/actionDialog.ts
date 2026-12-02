@@ -1,7 +1,7 @@
 import './actionDialog.css';
 
 // The same top-layer dialog works in React settings and the static sync client.
-export function askAction(message: string, action: string, notice = false): Promise<boolean> {
+export function askAction(message: string, action: string, notice = false, cancelLabel = '取消'): Promise<boolean> {
   const dialog = document.createElement('dialog');
   dialog.className = 'action-dialog';
   dialog.setAttribute('aria-label', action);
@@ -11,7 +11,7 @@ export function askAction(message: string, action: string, notice = false): Prom
   form.method = 'dialog';
   if (!notice) {
     const cancel = document.createElement('button');
-    cancel.textContent = '取消';
+    cancel.textContent = cancelLabel;
     cancel.value = 'cancel';
     cancel.autofocus = true;
     form.append(cancel);

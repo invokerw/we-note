@@ -96,6 +96,8 @@ pub async fn account_location(
     path: Option<PathBuf>,
     separate: Option<bool>,
 ) -> Result<PathBuf, String> {
+    #[cfg(any(target_os = "macos", windows))]
+    let _activity = crate::updater::activity()?;
     let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
     tauri::async_runtime::spawn_blocking(move || match path {
         Some(path) => storage::bind(&data, &owner, &path, separate.unwrap_or(false)),
@@ -111,6 +113,8 @@ pub async fn account_vaults(
     token: String,
     create: Option<String>,
 ) -> Result<serde_json::Value, String> {
+    #[cfg(any(target_os = "macos", windows))]
+    let _activity = crate::updater::activity()?;
     tauri::async_runtime::spawn_blocking(move || {
         let api = Api::new(&origin, &token)?;
         if let Some(name) = create {

@@ -40,3 +40,8 @@ windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] 
 
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2-ui-kit = { version = "0.3", default-features = false, features = ["UIViewController", "UIView", "UIWindow", "UIInterface", "UITraitCollection"] }
+
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+tauri-plugin-updater = "2.14.1"
+tempfile = "3"
+semver = "1"

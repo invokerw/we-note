@@ -1,0 +1,36 @@
+# FEAT-20261202-desktop-updater · 桌面自动更新
+
+2026-12-02 从 `main` 的 `e4cb4a6` 登记为 PLANNED。用户确认「好，按照设计开工吧」，进入 IN_PROGRESS。受验分支 `codex/feature-desktop-updater-20261202`，worktree `/private/tmp/we-note-FEAT-20261202-desktop-updater`。原始需求「关于mac与windows端的自动更新功能。你设计一下如何做」。已确认[设计文档](../桌面客户端自动更新设计.md)来自 `e4cb4a6`。
+
+## 范围与验收
+
+- macOS 通用版和 Windows x64 内置 Tauri 更新器、稳定源和公钥。每次启动和每六小时检查，设备级自动下载设置、手动入口、进度和同版本延后在登录页和工作区一致。
+- 复用站点推荐与 426 门槛，验证候选版本、切换站点过期应答、官方包不足、离线和人工入口。网页和移动端继续走各自既有流程。
+- 验证签名、缓存复用、撤回、错误恢复与重启确认。保存正文、插件编辑及进行中的写入和同步受保护，更新后保留本地账号、笔记和未同步修改。
+- 使用现有布局和 Ant Design 的 Button、Modal、Switch、Progress、Alert，经统一外观入口检查深浅主题。测试未登录、设置页、工作区和强制升级入口。
+- 两端发布产物组成同一份清单，使用隔离测试密钥做 A→B 演练，正式包由受保护的签名任务生成。验证缺包、版本、签名、重复发布和完整手动安装入口。
+
+## 兼容与交付计划
+
+正式基线 `v1.2.1`。账号绑定和笔记目录、附件、同步数据库、服务端 SQLite 和 API 均沿用既有格式。先手动覆盖安装含更新器的首版，再由应用内更新到下一版。两端新版可取得后再按需提高站点最低版本。发布异常可撤回稳定入口并以更高修订号修复，无法打开应用时手动安装，迁移按该版本的备份恢复计划处理。
+
+按失败测试、最小实现、回归和自审推进。计划运行 Rust 单测、发布清单校验、前端构建、Chrome 原生桥接回归及独立安装包演练。服务端无代码变更，使用本任务专用端口和数据目录验收。交付任务分支受测提交、独立客户端、登录入口和实际运行记录。
+
+## 开发与验证记录
+
+- 红阶段 `node --test tests/release/desktop-updater.mjs` 退出 1，缺少发布清单生成器。`node apps/web/tests/desktop-updater.mjs` 对基线构建退出 1，登录页缺少检查入口。`cargo test -p wenote-desktop --lib updater::tests` 退出 101，缺少原生版本门槛判断。
+- 实现后 `cargo test --locked --workspace`、`npm run build:desktop --prefix apps/web`、签名清单测试及 Chrome 桌面更新用例均退出 0。Chrome 另跑 `desktop-storage.mjs`、`native-upgrade.mjs`、`android-entry.mjs`、`ios-entry.mjs` 和连接独立服务的 `client-upgrade.mjs`，全部通过。
+- 自审时发现官方清单失效后界面仍保留安装按钮，新增回归先失败，再改由原生错误明确标记候选包已作废。原生安装前重新核对清单，复验同一份字节的签名和目标版本，再检查安装位置。编辑器在等待同步完成后重新核对正文及插件状态。
+- Apple Silicon 上使用真实签名包完成 1.3.0 到 1.3.1 原位升级。损坏包下载失败、有效包撤回后拒装、重新下载后关闭更新源仍能安装。新进程确认账号目录、离线修改、附件和刷新凭据，再把离线修改同步回隔离服务。
+- 在此 Mac 以 `python3 tests/release/desktop-update-install.py --output dist/updater-migration` 重建正式 `v1.2.1` 标签的原生程序，手动覆盖到 1.3.0，再断网自动升级到 1.3.1。运行返回 0。`codesign --verify --deep --strict dist/updater-manual/WeNoteUpdateTest.app` 返回 0。
+- `Desktop updater installation` 在 Apple Silicon、Intel Mac 和 Windows x64 上使用 `v1.2.1` 标签源码和隔离界面建库，再执行手动覆盖和应用内更新。Windows 作业同时生成完整 UI 的验收安装包及测试源。正式密钥由发布维护者配置。
+
+## 本地验收入口
+
+Mac 验收应用位于本 worktree 的 `dist/updater-manual/WeNoteUpdateTest.app`，初始版本 `1.3.0`，使用独立的应用标识。更新源为 `http://127.0.0.1:18638/latest.json`，已提供 `1.3.1`。示例笔记服务为 `http://localhost:18637`。账号为 `updater-demo@example.invalid`，密码在本地交付消息中提供。
+
+1. 打开测试应用，在登录页点击「检查更新」。也可先切换服务器到上述笔记服务，登录后将笔记库绑定至一个空目录，打开「升级前的笔记.md」。
+2. 在正文加一行，在「个人设置 → 客户端更新」点「重启并更新」，选择「保存并更新」。新版本应读回这行文字和原笔记库，设置显示 `1.3.1`。
+3. 在 Windows 验收包解压目录执行 `python -m http.server 18638 --bind 127.0.0.1 --directory feed`，双击 `install-A.exe`，从登录页走同一更新流程。笔记服务器请填写该设备能访问的测试地址。
+
+独立笔记服务 PID `19996`，日志 `dist/local/server.log`，结束验收后用 `./scripts/local.py stop` 停止。本机更新源 PID `26718`，日志 `dist/updater-manual/feed.log`，可用 `kill 26718` 停止。两项服务均保留供本轮验收。

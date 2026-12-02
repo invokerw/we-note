@@ -35,6 +35,7 @@ jobs:
             extension: deb
           - platform: android-arm64
             os: ubuntu-24.04
+    environment: ${{ (matrix.platform == 'macos-universal' || matrix.platform == 'windows-x64') && 'desktop-release' || 'client-build' }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -81,16 +82,74 @@ jobs:
           }
           JSON
           mkdir -p ../../release-assets
-      - name: Build desktop installer
-        if: matrix.platform != 'android-arm64'
+      - name: Import configured Windows publisher certificate
+        if: matrix.platform == 'windows-x64'
+        shell: pwsh
+        env:
+          CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if (!$env:CERTIFICATE) { exit 0 }
+          $path = Join-Path $env:RUNNER_TEMP 'wenote-publisher.pfx'
+          try {
+            [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:CERTIFICATE))
+            $password = ConvertTo-SecureString $env:CERTIFICATE_PASSWORD -AsPlainText -Force
+            $cert = Import-PfxCertificate -FilePath $path -CertStoreLocation Cert:\CurrentUser\My -Password $password
+            "WINDOWS_SIGNING_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
+          } finally { Remove-Item $path -ErrorAction SilentlyContinue }
+      - name: Build signed desktop update and manual installer
+        if: matrix.platform == 'macos-universal' || matrix.platform == 'windows-x64'
         env:
           TARGET: ${{ matrix.target }}
-          BUNDLE: ${{ matrix.bundle }}
-          EXT: ${{ matrix.extension }}
           PLATFORM: ${{ matrix.platform }}
+          TAURI_SIGNING_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ matrix.platform == 'macos-universal' && vars.APPLE_SIGNING_IDENTITY || '' }}
+          APPLE_CERTIFICATE: ${{ matrix.platform == 'macos-universal' && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ matrix.platform == 'macos-universal' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_ID: ${{ matrix.platform == 'macos-universal' && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ matrix.platform == 'macos-universal' && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ matrix.platform == 'macos-universal' && vars.APPLE_TEAM_ID || '' }}
         run: |
-          npm exec -- tauri build --ci --config release.json --target "$TARGET" --bundles "$BUNDLE" -- --locked
-          cp ../../target/"$TARGET"/release/bundle/"$BUNDLE"/*."$EXT" "../../release-assets/WeNote-$GITHUB_REF_NAME-$PLATFORM.$EXT"
+          : "${TAURI_SIGNING_PUBLIC_KEY:?Configure the desktop updater public key}"
+          : "${TAURI_SIGNING_PRIVATE_KEY:?Configure the desktop updater signing key}"
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const config = JSON.parse(fs.readFileSync('release.json'));
+          config.plugins = {updater: {pubkey: process.env.TAURI_SIGNING_PUBLIC_KEY.trim()}};
+          config.bundle.createUpdaterArtifacts = true;
+          if (process.env.APPLE_SIGNING_IDENTITY) config.bundle.macOS.signingIdentity = process.env.APPLE_SIGNING_IDENTITY;
+          if (process.env.WINDOWS_SIGNING_THUMBPRINT) config.bundle.windows = {
+            certificateThumbprint: process.env.WINDOWS_SIGNING_THUMBPRINT,
+            digestAlgorithm: 'sha256', timestampUrl: 'http://timestamp.digicert.com', tsp: true,
+          };
+          fs.writeFileSync('release.json', JSON.stringify(config));
+          JS
+          for var in APPLE_SIGNING_IDENTITY APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [[ -z "${!var}" ]]; then unset "$var"; fi
+          done
+          out="../../release-assets/WeNote-$GITHUB_REF_NAME-$PLATFORM"
+          root="../../target/$TARGET/release/bundle"
+          if [[ "$PLATFORM" == macos-universal ]]; then
+            npm exec -- tauri build --ci --config release.json --target "$TARGET" --bundles app,dmg -- --locked
+            executable=$(/usr/libexec/PlistBuddy -c "Print CFBundleExecutable" "$root/macos/WeNote.app/Contents/Info.plist")
+            lipo -verify_arch x86_64 arm64 "$root/macos/WeNote.app/Contents/MacOS/$executable"
+            cp "$root"/dmg/*.dmg "$out.dmg"
+            cp "$root"/macos/*.app.tar.gz "$out.app.tar.gz"
+            cp "$root"/macos/*.app.tar.gz.sig "$out.app.tar.gz.sig"
+          else
+            npm exec -- tauri build --ci --config release.json --target "$TARGET" --bundles nsis -- --locked
+            cp "$root"/nsis/*.exe "$out.exe"
+            cp "$root"/nsis/*.exe.sig "$out.exe.sig"
+          fi
+      - name: Build Linux installer
+        if: matrix.platform == 'linux-x64'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          npm exec -- tauri build --ci --config release.json --target "$TARGET" --bundles deb -- --locked
+          cp ../../target/"$TARGET"/release/bundle/deb/*.deb "../../release-assets/WeNote-$GITHUB_REF_NAME-linux-x64.deb"
       - name: Build release APK
         if: matrix.platform == 'android-arm64'
         run: |
@@ -179,18 +238,39 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: sudo apt-get update && sudo apt-get install -y minisign
+      - run: node --test tests/release/desktop-updater.mjs
       - uses: actions/download-artifact@v8
         with:
           pattern: client-*
           path: release-assets
           merge-multiple: true
-      - name: Publish installers and image reference
+      - name: Verify desktop packages and publish complete release
         env:
           GH_TOKEN: ${{ github.token }}
           IMAGE: ${{ needs.server.outputs.image }}
+          TAURI_SIGNING_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+          tag="$GITHUB_REF_NAME"
+          repo="$GITHUB_REPOSITORY"
+          if gh release view "$tag" --repo "$repo" --json isDraft --jq .isDraft > draft-state; then
+            if [[ "$(cat draft-state)" == false ]]; then
+              gh release download "$tag" --repo "$repo" --dir published
+              cp published/latest.json original.json
+              jq -j .notes original.json > notes.md
+              node scripts/desktop-release.mjs published notes.md
+              diff <(jq -S . original.json) <(jq -S . published/latest.json)
+              exit 0
+            fi
           else
-            gh release create "$GITHUB_REF_NAME" release-assets/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "WeNote $GITHUB_REF_NAME" --generate-notes --notes "Docker: \`$IMAGE\`"
+            gh release create "$tag" --repo "$repo" --verify-tag --draft --title "WeNote $tag" --generate-notes --notes "Docker: \`$IMAGE\`"
           fi
+          gh release view "$tag" --repo "$repo" --json body --jq .body > notes.md
+          node scripts/desktop-release.mjs release-assets notes.md
+          gh release upload "$tag" release-assets/* --repo "$repo" --clobber
+          id=$(gh release view "$tag" --repo "$repo" --json databaseId --jq .databaseId)
+          gh api --method PATCH "repos/$repo/releases/$id" -F draft=false -f make_latest=legacy --silent

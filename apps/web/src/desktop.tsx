@@ -6,6 +6,8 @@ import { AssistantPanel } from "./assistant/Panel";
 import { Button } from "antd";
 import { useMcp, McpPanel } from './mcp/Connections';
 import { nativeBackend } from './mcp/backend';
+import { DesktopUpdatePanel } from "./DesktopUpdatePanel";
+import { bindUpdateEditor, installingDesktopUpdate, useDesktopUpdate, type PrepareEditor } from "./desktopUpdate";
 import DeviceSyncSettings, { type SyncSettings } from "./DeviceSyncSettings";
 import { SyncConflicts } from "./SyncConflicts";
 import { CreateNoteWindow } from "./CreateNoteWindow";
@@ -195,6 +197,7 @@ function Workspace({
     return () => { active = false; };
   }, [binding, panes.pane]);
   const phone = useAndroidPhone(!!binding.mobile || !!binding.android);
+  const desktopUpdate = useDesktopUpdate();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const profileRequest = useCallback<ProfileRequest>(async (action, body) => local(binding.vault, "profile", {token: await binding.access(), operation: action, body}), [binding]);
   const profile = useAccountProfile(profileRequest);
@@ -289,6 +292,34 @@ function Workspace({
     )
       saveNoteMode(vault, path, next);
   }
+  const updateGuard = useRef<PrepareEditor>(async () => false);
+  const pluginModified = useRef(pluginDirty);
+  pluginModified.current = pluginDirty;
+  const returnToEditor = () => {
+    setSettingsOpen(false);
+    window.dispatchEvent(new Event("desktop-update-edit"));
+  };
+  updateGuard.current = async () => {
+    if (busy) throw Error("正在处理笔记，请在完成后重试");
+    if (pluginDirty) {
+      returnToEditor();
+      notify("请先在插件编辑器保存修改，再更新客户端");
+      throw Error("请先保存插件中的修改");
+    }
+    await rich.current?.compositionEnd();
+    const isClean = (expected: string) => () => !pluginModified.current && source.current.text === expected;
+    if (source.current.text === saved) return isClean(saved);
+    returnToEditor();
+    if (!await askAction("当前笔记有未保存的修改。保存到本机后再安装新版？", "保存并更新", false, "返回编辑")) return false;
+    try {
+      setBusy(true);
+      const stored = await save();
+      if (source.current.text !== stored) throw Error("保存后笔记又有修改，请重新确认更新");
+      return isClean(stored);
+    } catch (e) { notify(String(e)); throw e; }
+    finally { setBusy(false); }
+  };
+  useEffect(() => bindUpdateEditor(() => updateGuard.current()), []);
   const leave = async () => !dirty || (await askAction("放弃尚未保存的编辑？", "放弃编辑"));
   async function back() {
     if (busy) return;
@@ -384,8 +415,8 @@ function Workspace({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  async function run(fn: () => Promise<void>) {
-    if (busy) return;
+  async function run(fn: () => Promise<unknown>) {
+    if (busy || installingDesktopUpdate()) return;
     const writing = editor.current?.hasFocus ? editor.current : rich.current?.focusedView();
     const trigger = document.activeElement;
     setBusy(true);
@@ -539,6 +570,7 @@ function Workspace({
     setSaved(submitted);
     await load();
     notify("已保存到本地目录");
+    return submitted;
   }
   function edit(next: string) {
     source.current.edit(next);
@@ -813,7 +845,7 @@ function Workspace({
           await load();
         }}
         browse={folder => { setView("笔记"); panes.browse(folder); }} />}
-      {settingsOpen && <PersonalSettings serverOrigin={binding.origin} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
+      {settingsOpen && <PersonalSettings clientUpdate={desktopUpdate.info && <DesktopUpdatePanel/>} serverOrigin={binding.origin} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
         settings={binding.syncSettings} name={binding.name || vault} allBooks={!!binding.owner || !!binding.android}
         devices={async remove => window.__TAURI__.core.invoke("devices", { origin: binding.origin, token: await binding.access(), remove })}
       /> : <Button onClick={async () => { if (await leave()) close(); }}>登录以同步笔记库</Button>} exportPanel={<Resources vaultName={binding.name || vault} client={client} unavailable={binding.account === "local"} viewFolder={async folder => {

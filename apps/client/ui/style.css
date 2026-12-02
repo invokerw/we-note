@@ -528,3 +528,19 @@ body:has(.auth.auth-style-night) {
 .sync-entry .wenote-choice { width: 100%; }
 #server-dialog label { margin-block: 0.75rem; }
 #server-dialog #add-server { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--auth-line); }
+
+.desktop-update-notice {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border, #9aa5b1);
+  border-radius: 8px;
+  background: Canvas;
+  color: CanvasText;
+  box-shadow: 0 3px 12px #0002;
+}

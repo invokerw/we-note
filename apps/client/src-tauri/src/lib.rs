@@ -1,3 +1,5 @@
+#[cfg(any(target_os = "macos", windows))]
+mod updater;
 mod bars;
 mod mcp;
 mod model;
@@ -48,6 +50,8 @@ async fn sync(
     owner: Option<String>,
     name: Option<String>,
 ) -> Result<Report, String> {
+    #[cfg(any(target_os = "macos", windows))]
+    let _activity = crate::updater::activity()?;
     if vault.is_empty()
         || !vault
             .bytes()
@@ -249,6 +253,8 @@ async fn notebook(
     owner: Option<String>,
     operation: LocalAction,
 ) -> Result<serde_json::Value, String> {
+    #[cfg(any(target_os = "macos", windows))]
+    let _activity = crate::updater::activity()?;
     let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
     let downloads = app.path().download_dir();
     tauri::async_runtime::spawn_blocking(move || {
@@ -415,6 +421,10 @@ fn is_mobile() -> bool {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
+    #[cfg(any(target_os = "macos", windows))]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::DesktopUpdater::default());
     #[cfg(target_os = "android")]
     let builder = builder.plugin(mobile::plugin());
     builder
@@ -428,6 +438,14 @@ pub fn run() {
             storage::choose_storage,
             storage::account_location,
             storage::account_vaults,
+            #[cfg(any(target_os = "macos", windows))]
+            updater::desktop_update_info,
+            #[cfg(any(target_os = "macos", windows))]
+            updater::desktop_update_check,
+            #[cfg(any(target_os = "macos", windows))]
+            updater::desktop_update_download,
+            #[cfg(any(target_os = "macos", windows))]
+            updater::desktop_update_install,
             client_upgrade,
             login,
             refresh,

@@ -1,3 +1,4 @@
+import { bindUpdateSync, installingDesktopUpdate, siteBlocked } from "../../web/src/desktopUpdate";
 import { invoke } from "./server-request.js";
 import { askAction } from "../../web/src/actionDialog";
 import { rememberServer } from "./server-picker.js";
@@ -153,6 +154,7 @@ async function saveRefresh(who, refresh) {
 async function access(owner) {
   const who = account;
   if (!who || owner !== who.owner) throw Error("请重新登录此账号");
+  if (siteBlocked(who.origin)) throw Error("当前服务器要求升级客户端");
   if (session?.expires > Date.now() + 60000) return session.token;
   if (!refreshRequest)
     refreshRequest = (async () => {
@@ -183,6 +185,7 @@ async function syncAll({
   onlyMissing = false,
 } = {}) {
   if (syncing) return syncing;
+  if (installingDesktopUpdate() || siteBlocked(account?.origin)) return false;
   const who = account;
   if (!onlyMissing) library.finished = [];
   if (!editor) library.complete = false;
@@ -335,6 +338,7 @@ async function logout() {
   el("login").inert = false;
 }
 export async function start() {
+  bindUpdateSync(async () => { await syncing; });
   mobile = await invoke("is_mobile").catch(() => false);
   el("login").onsubmit = async (event) => {
     event.preventDefault();
@@ -342,6 +346,7 @@ export async function start() {
     el("login").inert = true;
     try {
       const origin = el("origin").value;
+      if (siteBlocked(origin)) throw Error("当前服务器要求升级客户端");
       const email = el("email").value.trim().toLowerCase();
       const result = await invoke("login", {
         origin,

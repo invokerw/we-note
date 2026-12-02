@@ -1,3 +1,4 @@
+import { startDesktopUpdates } from "../../web/src/desktopUpdate";
 import { mountClientUpgrade } from "../../web/src/UpgradeDialog";
 import "./auth-style.js";
 import { syncMobileBars } from "./mobile-bars.js";
@@ -5,6 +6,7 @@ import { syncMobileBars } from "./mobile-bars.js";
 import { initServerPicker } from "./server-picker.js";
 
 initServerPicker();
+void startDesktopUpdates();
 mountClientUpgrade(document.getElementById("client-upgrade"), {
   origin: document.getElementById("origin"),
   switchServer: document.getElementById("switch-server"),
