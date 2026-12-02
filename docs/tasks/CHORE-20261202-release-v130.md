@@ -33,3 +33,17 @@
 
 - 新回归先在旧工作流失败。修正后，`tests/release/check-web.py` 的 7 项检查通过。Xcode 实际编译了通用、Intel 单架构和 Apple Silicon 单架构的 Mach-O，正式打包脚本仅放行同时包含两个架构的文件。工作流 YAML、Bash、iOS plist、Cargo 锁文件和桌面签名清单单测通过。
 - 用 v1.3.1 重建本地验收服务（端口 `18730`，PID `65523`）。重新执行从 v1.2.1 数据和旧会话升级的演练，登录门槛、保存和重启均通过。Chrome 用原验收账号打开了 `发布验收.md`。
+
+## 正式发布与交付
+
+2026-12-02 20:49（北京时间），GitHub 将 `v1.3.1` 公开并标记为 Latest。远端标签指向 `3edc53c7e62bc74563437d89d708b09342b2d03b`，包含本地 `main@5439608`。任务状态为 `DELIVERED`。[正式版与五平台下载](https://github.com/invokerw/we-note/releases/tag/v1.3.1)
+
+- 两条工作流均在该提交通过。GitHub 首轮未分配 macOS 托管机器，在原标签上重试相应作业后通过。镜像在两个架构上分别启动，通过健康、Web、版本门槛和登录检查。[发布构建](https://github.com/invokerw/we-note/actions/runs/46879788881) · [三平台桌面与 Web 验收](https://github.com/invokerw/we-note/actions/runs/46879788924)
+- 从公开 Release 下载全部 9 个附件，逐一核对文件大小与 GitHub 的 SHA-256。DMG 通过 `hdiutil verify`，Mac 更新包内的可执行文件包含 `x86_64` 与 `arm64`。DEB 的控制文件记录 `amd64` 和 `1.3.1`。Android 包通过构建时签名校验，下载件包含 ARM64 原生库。iPhone IPA 内为 `com.wenote.ios`、iPhoneOS、ARM64、版本 `1.3.1`。
+- 使用正式更新公钥和 `minisign` 验证下载的 Windows EXE 和 Mac 更新归档，校验签名中的受信版本。重新生成的三平台清单与匿名访问的稳定入口一致，`latest.json` 的 SHA-256 为 `15822bab16fec5d08dcf52debdc78c5f5da0c2ee7b68855f40a6273c7237111a`。[桌面更新清单](https://github.com/invokerw/we-note/releases/latest/download/latest.json)
+- 独立读取公开镜像 `ghcr.io/invokerw/we-note:v1.3.1`，OCI 索引摘要为 `sha256:5251df9e14b632172d5383dfb8cd3df6bfb898616b853130fc5bdbe909d07283`。两份架构配置均指向标签提交，服务版本为 `1.3.1`，最低客户端版本为 `1.1.0`，升级提示指向正式发布页。
+- 在最终二进制上从 v1.2.1 重做带附件的升级演练。用旧会话读回原 PNG、引用它的 Markdown 和历史版本，保存编辑，再次重启读回正文及账号加密保存的助手 Key 和搜索模型。
+
+本机验收时，用交付消息中的普通账号 `release-130@example.invalid` 登录并打开 `发布验收.md`。独立实例 PID 为 `65523`，服务日志 `dist/local/server.log`，需要停止时在本任务 worktree 执行 `./scripts/local.py stop`。[本机验收入口](http://localhost:18730/?vault=9w1krpfv)
+
+已核验的正式附件保存在本 worktree 的 `dist/v1.3.1/`。Mac 可执行 `open dist/v1.3.1/WeNote-v1.3.1-macos-universal.dmg`，Windows 运行 x64 EXE，Linux 安装 amd64 DEB，Android 安装 ARM64 APK，iPhone IPA 自行签名后安装。macOS 和 Windows 从 v1.2.1 或更早版本升级时先覆盖安装一次，后续可从「个人设置 → 客户端更新」进入。
