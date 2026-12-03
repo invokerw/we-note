@@ -26,7 +26,7 @@
 
 ## 任务分支验收
 
-受测功能提交 `41e9fee`（含主实现 `60ba036`）。独立环境保留在 `/Users/weifei/code/we-note/.worktrees/feature-batch-entries-20261203`，当前状态为 `DELIVERED`，Web、macOS、iOS 模拟器和 Android ARM64 安装包均可验收。
+首轮受测功能提交 `41e9fee`（含主实现 `60ba036`），本轮修复提交 `be796e8`。独立环境保留在 `/Users/weifei/code/we-note/.worktrees/feature-batch-entries-20261203`，当前状态为 `DELIVERED`，Web、macOS、iOS 模拟器和 Android ARM64 安装包均可验收。
 
 | 端 | 入口及已验证范围 |
 | --- | --- |
@@ -69,7 +69,7 @@ BlueStacks Desktop `16.0.3.7020`，Android 16（API 36），`arm64-v8a`，540 ×
 | 整夹移动 | 移入 `项目/春季改版/` 后，来源显示 0 项。从「查看位置」看到三项，打开 `访谈/` 仍有 `访谈提纲.md` 和 `空目录/`。服务端按原文件 ID 找到了移动后的笔记和目录标记。[目标目录](../../dist/acceptance/android/bluestacks/07-target-contents.png) · [文件夹内容](../../dist/acceptance/android/bluestacks/08-folder-contents.png) |
 | 撤销与冷启动 | 点击「撤销移动」后，目标显示 0 项，三项回到收件箱。服务端核对三份笔记、空目录标记、目标目录标记共五个原始 ID 与路径均一致。冷启动 APK 恢复登录，再次进入收件箱仍看到三项。样例以外的七个条目的路径和 ID 均与测试前一致。[撤销结果](../../dist/acceptance/android/bluestacks/10-restored-source.png) · [冷启动后](../../dist/acceptance/android/bluestacks/11-cold-restart.png) |
 
-**待修复的显示问题。** 移动和撤销后，结果栏显示「已写入本地，待同步」。在服务端已经确认相同文件 ID 回到原路径后，再次读取 Android 结果栏，仍显示「待同步」。`apps/web/src/useBatchCommands.tsx` 根据本地模式和成功项数拼接这句提示，当前回执没有跟随此次同步完成而更新。
+**上一版发现的显示问题。** 移动和撤销后，结果栏显示「已写入本地，待同步」。在服务端已经确认相同文件 ID 回到原路径后，再次读取 Android 结果栏，仍显示「待同步」。`apps/web/src/useBatchCommands.tsx` 根据本地模式和成功项数拼接这句提示，上一版的回执没有跟随此次同步完成而更新。
 
 BlueStacks 验收窗口保留在 `BlueStacks 验收/收件箱/`。从任务 worktree 重新打开专用数据盘时，先正常退出 BlueStacks，再运行以下命令。启动后重新建立 `19763` 的本机端口转发即可复验。
 
@@ -77,3 +77,21 @@ BlueStacks 验收窗口保留在 `BlueStacks 验收/收件箱/`。从任务 work
 GUESTCORE_DATA_DISK="$PWD/dist/platform/bluestacks/batch-data.qcow2" \
   "/Library/Application Support/BlueStacks_polar/bin/player" --guest --present=embed --chrome=mac --id=1
 ```
+
+### 修复批量移动与撤销后的同步提示
+
+2026-12-03 `CHANGES_REQUESTED`。用户要求修复 BlueStacks 验收中发现的结果栏问题。验收时，移动和撤销各自在写入本地后显示「已写入本地，待同步」，对应笔记库成功同步后，当前结果应自动显示「已同步」。离线、失败、其他笔记库的成功，以及未覆盖本次写入的旧同步都应保留待同步状态。先用安装版回归测试复现，再在原 BlueStacks 实例安装新 APK，核对两次状态转换和服务端原文件 ID、目录标记及路径。
+
+红灯。`node apps/web/tests/android-entry.mjs` 在安装版入口先观察到移动成功和当前库同步失败时的「待同步」，随后当前库同步成功，等待「已移动 1 项到 归档/ · 已同步」仍然超时（退出 1）。`WENOTE_TEST_ORIGIN=http://127.0.0.1:19763 cargo test --offline -p wenote-sync --test two_devices -- --ignored` 在验证笔记库保存完成同步次数时失败（退出 101）。
+
+2026-12-03 `DELIVERED`。任务分支 `codex/feature-batch-entries-20261203` 的受测修复提交为 `be796e8`。笔记库在一次完整且未产生新冲突副本的同步结束时保存完成次数。批量写入与同步使用同一把本地锁，成功回执保存写入时的次数。收到当前库的同步通知、恢复页面或回到前台时，结果栏读取本地记录，判断这次移动或撤销是否已经同步。旧笔记库和旧回执从零开始兼容读取。服务端 API、数据格式和最低客户端版本沿用首轮交付。
+
+| 复验 | 结果 |
+| --- | --- |
+| BlueStacks Desktop 中长按混选 `访谈/`、`会议纪要.md`、`排期.md`，移动到 `项目/春季改版/` | 结果栏从「已写入本地，待同步」自动更新为「已同步」。此时按原 ID 从服务端读到目标位置的三份笔记及空目录标记。[移动待同步](../../dist/acceptance/android/bluestacks/12-fixed-move-pending.png) · [移动已同步](../../dist/acceptance/android/bluestacks/13-fixed-move-synced.png) |
+| 点击「撤销移动」 | 撤销先显示待同步，再自动显示「已撤销移动 3 项 · 已同步」。三份笔记、空目录标记及目标目录标记共五个原 ID 与原路径逐一匹配。另核对了样例以外七个条目的路径、ID 和内容哈希。[撤销待同步](../../dist/acceptance/android/bluestacks/14-fixed-undo-pending.png) · [撤销已同步](../../dist/acceptance/android/bluestacks/15-fixed-undo-synced.png) |
+| 安装包 | [修复版 Android ARM64 调试包](../../dist/acceptance/android/WeNote-arm64-debug.apk)已覆盖安装到任务专用数据盘。`apksigner verify --verbose`、ZIP 完整性检查及设备端摘要核对均通过。205,935,414 字节，SHA-256 为 `098c6cb0cfe1559c3af9aaf7fbd667374a222fd6a8adabfceac1c08eb212c076`。BlueStacks 保留在收件箱的撤销结果页。 |
+| 客户端回归 | `node --test tests/*.test.mjs` 在 Web 包中 50 项通过。`npm run build`、`npm run build:desktop`、`android-entry.mjs`、`ios-entry.mjs`、`desktop-storage.mjs` 和连接 `19763` 的 `batch-library.mjs` 均退出 0。Android 回归覆盖断网、当前库失败而另一库成功、延迟通知和离线恢复已确认的回执。macOS ARM64 和 iOS 模拟器验收包已在原路径重建。 |
+| 原生同步回归 | `cargo test --offline -p wenote-sync` 通过。以 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19763` 运行 `cargo test --offline -p wenote-sync --test two_devices --test android_account --test account_storage -- --ignored` 所含四个服务集成用例，全部通过。覆盖失败、冲突、幂等重试与两个设备间的文件身份。 |
+
+自审核对了分批写入、创建与清理文件夹、幂等重试之间的确认顺序。结果取所有成功写入回执中最大的同步次数，已完成操作在离线重新打开时仍可确认。构建复查发现 Gradle 增量打包留下约 198 MB 填充，重新打包并在 BlueStacks 安装、复测了上表所列的最终签名包。独立服务继续运行于 `http://localhost:19763`（PID `95389`），验收账号可登录「批量整理验收」。
