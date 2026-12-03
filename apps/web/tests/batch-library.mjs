@@ -416,7 +416,8 @@ try {
   await btn(p.getByRole("dialog"), "确认移入回收站").click();
   await status(p, "已移入回收站 2 项");
   // Android long press, iPhone menu, and iPad wide layout all reach the same selection & chooser.
-  const longPath = "收件箱/客户项目第二阶段需求评审与会议纪要归档说明.md";
+  const longPath =
+    "收件箱/客户项目第二阶段需求评审 - Project review minutes and final acceptance checklist for the next delivery milestone.md";
   await write(longPath, "窄屏换行");
   for (const [device, platform, kind] of [
     [devices["Pixel 7"], "Linux armv8l", "android"],
@@ -476,10 +477,15 @@ try {
       const text = [...el.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
       const range = document.createRange();
       range.selectNodeContents(text);
-      return [...range.getClientRects()].map(r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }));
+      return [...range.getClientRects()].map(r => ({
+        x: r.x + r.width / 2,
+        y: r.y + r.height / 2,
+        bottom: r.bottom,
+      }));
     });
-    if (kind !== "ipad") assert.ok(lines.length > 1, `${kind}: long filename wraps`);
-    await m.touchscreen.tap(lines[0].x, lines[0].y);
+    const lastLine = lines.at(-1);
+    if (kind !== "ipad") assert.ok(lastLine.y > lines[0].bottom, `${kind}: long filename wraps`);
+    await m.touchscreen.tap(lastLine.x, lastLine.y);
     await m.getByText("已选 2 项", { exact: true }).waitFor();
     await row(m, longPath).getByRole("checkbox").tap();
     await m.getByText("已选 1 项", { exact: true }).waitFor();
