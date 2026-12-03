@@ -165,3 +165,7 @@ Android ARM64 调试包为 205,935,526 字节。APK ZIP、签名以及 BlueStack
 - `npm run build`、`npm run build:desktop` 和 Web 包的 `node --test tests/*.test.mjs`（50 项）通过。连接 `19763` 的 `batch-library.mjs` 在 Android、iPhone 和 iPad 浏览器模拟布局验证了图标可见、选框命中区域、整行选择和取消后的布局。两个手机视口均验证长名称换行后仍能点选。`android-entry.mjs`、`ios-entry.mjs` 和 `desktop-storage.mjs` 通过。
 
 验收入口 `http://localhost:19763/?vault=7jbn5vyv`，已用验收账号登录。任务服务仍在 `19763` 运行，日志 `dist/local/server.log`，停止命令 `./scripts/local.py stop`。[验收账号](../../dist/local/acceptance-account.json)
+
+## 用户验收与合并
+
+2026-12-03 用户确认「验收完毕」，任务转为 `ACCEPTED`。受测实现为 `f1a7c7d`，交付记录为 `5fea9fb`。
