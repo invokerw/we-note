@@ -150,6 +150,16 @@ try {
   await page.getByText("重试未完成的笔记库").click();
   const select = page.getByLabel("切换笔记库");
   const files = page.locator(".list-scroll");
+  const draftRow = files.locator('.entry-row[data-library-path="草稿.txt"]');
+  const draftButton = draftRow.getByRole("button", { name: "草稿.txt", exact: true });
+  await draftButton.hover();
+  assert.equal(await draftRow.getByRole("checkbox").count(), 0);
+  assert.ok(await draftRow.locator(".file-icon").isVisible());
+  await draftButton.press("Space");
+  assert.equal(await draftButton.getAttribute("aria-pressed"), "true");
+  assert.equal(await draftRow.locator("input[type=checkbox]").count(), 0);
+  assert.ok(await draftRow.locator(".file-icon").isVisible());
+  await draftButton.press("Escape");
   await files.focus();
   await page.waitForFunction(() => window.fileUndoCount === 1);
   await page.getByLabel("搜索笔记").focus();

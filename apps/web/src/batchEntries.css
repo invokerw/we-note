@@ -29,15 +29,13 @@
 }
 .entry-select {
   position: absolute;
-  inset-inline-start: 3px;
-  top: 7px;
+  inset-inline-start: 0;
+  top: 0;
   z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 32px;
-  opacity: 0;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
   cursor: pointer;
 }
 .entry-select input {
@@ -46,21 +44,10 @@
   height: 16px;
   accent-color: var(--accent);
 }
-.entry-select small {
-  position: absolute;
-  left: 28px;
-  top: 26px;
-  font-size: 10px;
-  white-space: nowrap;
-  color: var(--accent);
-  background: var(--paper, Canvas);
+.entry-select + .entry {
+  padding-inline-start: 30px;
 }
-.entry-row:is(:hover, :focus-within) .entry-select,
-[data-selecting] .entry-select {
-  opacity: 1;
-}
-.entry-row:is(:hover, :focus-within) .entry > span > i,
-[data-selecting] .entry-row .entry > span > i {
+.entry-select + .entry > span > i {
   visibility: hidden;
 }
 .layout .entry-row[data-selected] .entry {
@@ -236,22 +223,6 @@ body:has(.android-phone[data-pane="list"] .phone-tabs) .batch-toast {
   right: 0;
 }
 @media (pointer: coarse) {
-  .entry-select {
-    top: 0;
-    height: 48px;
-    width: 48px;
-    left: 0;
-  }
-  .list-scroll:not([data-selecting]) .entry-select {
-    pointer-events: none;
-    opacity: 0;
-  }
-  .list-scroll:not([data-selecting]) .entry-row .entry > span > i {
-    visibility: visible;
-  }
-  [data-selecting] .entry-row .entry {
-    padding-inline-start: 30px;
-  }
   .batch-bar button,
   .batch-toast button,
   .batch-dialog button,
@@ -281,7 +252,7 @@ body:has(.android-phone[data-pane="list"] .phone-tabs) .batch-toast {
   }
 }
 
-.layout .entry .entry-reading {
+.layout .entry .entry-status {
   flex-shrink: 0;
   color: var(--muted);
   font-size: 11px;

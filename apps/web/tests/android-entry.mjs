@@ -1,7 +1,7 @@
 import { choose as chooseOption, labels as choiceLabels } from "./choices.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { chromium, devices } from "playwright-core";
 import { checkLoginLayout } from "./android-login-layout.mjs";
 
 // Exercise the bundled Android entry, with native sync and restore replies under test control.
@@ -10,7 +10,10 @@ const browser = await chromium.launch({
   channel: process.env.CHROME_PATH ? undefined : "chrome",
 });
 try {
-  const page = await browser.newPage({ viewport: { width: 360, height: 640 } });
+  const page = await browser.newPage({
+    ...devices["Pixel 7"],
+    viewport: { width: 360, height: 640 },
+  });
   page.setDefaultTimeout(6000);
   await page.route("https://android.test/**", route => route.fulfill({
     path: fileURLToPath(new URL("../../client/dist/" +

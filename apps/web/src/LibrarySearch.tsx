@@ -134,7 +134,8 @@ export function SearchField({
           !e.currentTarget.contains(e.relatedTarget) &&
           !(
             e.relatedTarget instanceof Element &&
-            e.relatedTarget.closest(".entry-row")
+            // These targets sit below the suggestions. Keep them in place until click.
+            e.relatedTarget.closest(".entry-row,.batch-select-trigger")
           )
         )
           show(false);

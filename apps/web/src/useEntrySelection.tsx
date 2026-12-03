@@ -51,7 +51,7 @@ export function useEntrySelection({
   const pointer = useRef("mouse");
   const list = useRef<HTMLDivElement>(null),
     anchor = useRef("");
-  const [mode, setMode] = useState(false),
+  const [mode, setMode] = useState<false | "standard" | "explicit">(false),
     [selected, select] = useState<Set<string>>(new Set());
   const [box, setBox] = useState<{
     left: number;
@@ -70,8 +70,13 @@ export function useEntrySelection({
     effective = roots(picked),
     chosen = new Set(effective);
   function subject(p: string) {
+    if (!chosen.size) return;
     for (let path = p; path; path = parentFolder(path))
       if (chosen.has(path)) return path;
+  }
+  function inherited(p: string) {
+    const root = subject(p);
+    return !!root && root !== p;
   }
   const cursor = useRef("");
   function exit() {
@@ -167,17 +172,18 @@ export function useEntrySelection({
     [setFileUndo],
   );
   function setRows(items: string[]) {
-    setMode(true);
+    setMode((current) => current || "standard");
     select(new Set(items.map(identity)));
   }
   function toggle(p: string, withAnchor = false) {
+    if (inherited(p)) return;
     const next = new Set(mode ? selected : []);
     if (!mode && withAnchor && rows.includes(anchor.current))
       next.add(identity(anchor.current));
     const id = identity(p);
     if (next.has(id)) next.delete(id);
     else next.add(id);
-    setMode(!(android && !next.size));
+    setMode(android && !next.size ? false : mode || "standard");
     select(next);
     anchor.current = p;
     cursor.current = p;
@@ -192,8 +198,8 @@ export function useEntrySelection({
       setRows(range(rows, anchor.current || p, p));
       if (!anchor.current) anchor.current = p;
     } else if (mac ? e.metaKey : e.ctrlKey) toggle(p, true);
-    else if (mode && (handheld || pointer.current === "touch")) {
-      if (!subject(p) || chosen.has(p)) toggle(p);
+    else if (mode && (mode === "explicit" || handheld || pointer.current === "touch")) {
+      toggle(p);
     } else if (mode) {
       setRows([p]);
       anchor.current = p;
@@ -296,7 +302,7 @@ export function useEntrySelection({
         )
         ?.focus();
     } else if (k === " " && p) {
-      if (!subject(p) || chosen.has(p)) toggle(p);
+      toggle(p);
     } else return;
     e.preventDefault();
     e.stopPropagation();
@@ -542,28 +548,28 @@ export function useEntrySelection({
     };
   }, []);
   function checkbox(p: string) {
-    if (!io) return null;
-    const inherited = !!subject(p) && !chosen.has(p);
+    if (!io || !mode || !(ios || android)) return null;
+    const root = subject(p);
+    const covered = !!root && root !== p;
     return (
       <label
         className="entry-select"
-        title={inherited ? "随上级文件夹" : `选择 ${entryName(p)}`}
+        title={covered ? "随上级文件夹" : `选择 ${entryName(p)}`}
       >
         <input
           type="checkbox"
           aria-label={`选择 ${p}`}
-          checked={!!subject(p)}
-          disabled={inherited || commands.busy}
+          checked={!!root}
+          disabled={covered || commands.busy}
           onChange={() => toggle(p)}
         />
-        {inherited && <small>随上级文件夹</small>}
       </label>
     );
   }
   return {
-    mode,
+    mode: !!mode,
     enter: () => {
-      setMode(true);
+      setMode("explicit");
       resetFocus();
     },
     exit: () => {
@@ -601,6 +607,7 @@ export function useEntrySelection({
       }
       return false;
     },
+    inherited,
     selected: (p: string) => !!subject(p),
     cut: (p: string) =>
       commands.clip?.op === "move" &&

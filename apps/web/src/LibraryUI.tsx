@@ -681,6 +681,15 @@ export function LibraryPanes({
       draggable: !!entries && !selection.handheld && !commands.busy,
     };
   }
+  function selectionButtonProps(p: string) {
+    return {
+      "aria-pressed": selection.mode ? selection.selected(p) : undefined,
+      "aria-description": selection.inherited(p) ? "随上级文件夹" : undefined,
+    };
+  }
+  function inheritedLabel(p: string) {
+    return selection.inherited(p) && <span className="entry-status">随上级文件夹</span>;
+  }
   const listTitle = q ? "搜索结果" : starredOnly ? "加星" : folder === null ? "全部笔记" : entryName(folder);
   const emptyMessage = starredOnly
     ? "还没有加星的笔记。右键笔记或点击笔记右上角的星形按钮即可加星。"
@@ -868,7 +877,7 @@ export function LibraryPanes({
         {toolbar}
         {selection.dragLabel && <span className="batch-drag-label" role="status">{selection.dragLabel}</span>}
         {q && result?.query!==q && <small role="status">正在搜索…</small>}
-        <div ref={selection.list} onPointerDown={selection.marquee} data-selecting={selection.mode || undefined} data-virtual={destination===null || undefined}
+        <div ref={selection.list} onPointerDown={selection.marquee} data-virtual={destination===null || undefined}
           className="list-scroll"
           data-library-path={folder || ""}
           data-library-background
@@ -877,10 +886,11 @@ export function LibraryPanes({
           {directories.map(([dir, count]) => (
             <div className="entry-row" key={dir} data-library-path={dir} {...rowProps(dir)}>
               {selection.checkbox(dir)}
-              <button className="entry" onClick={e => selection.click(dir,e,()=>{history.remember(query);pickFolder(dir);})}>
+              <button className="entry" {...selectionButtonProps(dir)} onClick={e => selection.click(dir,e,()=>{history.remember(query);pickFolder(dir);})}>
                 <span>
                   <i className="folder-icon" />
                   <MatchText text={entryName(dir)} term={q}/>
+                  {inheritedLabel(dir)}
                 </span>
                 <small>{count} 篇笔记</small>
               </button>
@@ -892,6 +902,7 @@ export function LibraryPanes({
               {selection.checkbox(path)}
               <button
                 className={"entry" + (active === path ? " current" : "")}
+                {...selectionButtonProps(path)}
                 aria-label={path.split("/").at(-1)}
                 title={path}
                 disabled={busy}
@@ -903,7 +914,8 @@ export function LibraryPanes({
                     {path.split(".").at(-1)?.slice(0, 1).toUpperCase()}
                   </i>
                   <MatchText text={entryName(path)} term={q}/>
-                  {selection.mode && active === path && <span className="entry-reading">阅读中</span>}
+                  {selection.mode && active === path && <span className="entry-status">阅读中</span>}
+                  {inheritedLabel(path)}
                 </span>
                 {phone ? (
                   (q || folder === null) &&

@@ -125,3 +125,26 @@ Android ARM64 调试包为 205,935,526 字节。APK ZIP、签名以及 BlueStack
 验收服务 `http://localhost:19763`，PID `95389`，日志 `dist/local/server.log`，停止命令 `./scripts/local.py stop`。已重新登录「批量整理验收」库。服务端协议和数据格式沿用兼容基线，本轮回滚可重新部署上一交付版客户端。[验收登录信息](../../dist/local/acceptance-account.json) · [macOS 应用](../../dist/acceptance/macos/WeNote.app) · [iOS 模拟器应用](../../dist/acceptance/ios/WeNote.app)
 
 交付复查补充。目标选择器在整批都已位于本目录时沿用既有的置灰行为；剪贴板直接粘贴到原目录则提示「已在此处」并保留上一步撤销。选择器回归在修正前退出 1，修正后的 `batch-library.mjs` 退出 0。本次受测实现提交为 `d84636e`。最终 APK 已重新打包、安装并在同一台 BlueStacks 完成移动与撤销复验。
+
+## 桌面与网页的行选择反馈
+
+2026-12-03 `CHANGES_REQUESTED`。用户反馈鼠标移到文件或目录上时出现选框，要求桌面与网页保留批量整理能力，移除行首选框。本轮沿用原任务分支和验收服务。
+
+- 用鼠标悬停、用键盘聚焦或混选文件与文件夹时，行首都显示原图标。图标与行名具有同一点击效果。用行高亮和顶部计数表示选择，读屏可读取选中状态和文件夹覆盖的子项。
+- 浏览时单击照常打开。点工具栏「选择」后，可以逐行点击增选或取消。验证 Ctrl／⌘ 点选、Shift 连选、空格、全选、框选、拖动、批量移动及撤销。缩窄桌面浏览器也用同一表现。
+- Android、iPhone 和 iPad 触屏在选择态仍可勾选和点整行。以原工作区构建 Web、桌面安装版，并在 BlueStacks Desktop 检查本轮 APK。
+
+红灯。`WENOTE_TEST_ORIGIN=http://localhost:19763 node apps/web/tests/batch-library.mjs` 退出 1。桌面鼠标悬停文件行时，浏览器仍能找到 1 个选框，预期为 0。
+
+浏览器回归同时复现，从展开的搜索框直接点工具栏「选择」时，搜索区在鼠标按下与松开之间收起，按钮移位导致第一次点击落空。验收条件补充为一次点击即可开始选择。
+
+2026-12-03 `DELIVERED`。桌面原生入口与桌面浏览器都直接在行上选择，鼠标悬停或键盘聚焦继续显示类型图标。点「选择」可以连续点行增减项目。快捷键发起的多选沿用系统习惯。列表用行高亮、已选数量和按钮按下状态表达选择，搜索中被父文件夹覆盖的行显示「随上级文件夹」。
+
+| 实测范围 | 证据 |
+| --- | --- |
+| Web 与桌面入口 | `npm run build --prefix apps/web`、`npm run build:desktop --prefix apps/web`、`node --test tests/*.test.mjs`（在 `apps/web` 运行，50 项）退出 0。`batch-library.mjs`、`library-ui.mjs`（13 项）、`library-search.mjs`、`entry-menu.mjs` 在 `WENOTE_TEST_ORIGIN=http://localhost:19763` 运行通过。`desktop-storage.mjs`、`android-entry.mjs`、`ios-entry.mjs` 从安装版前端运行通过。Web 验证了两种桌面修饰键、键盘全选、拖放、混选、移动至目标和撤销。640 像素宽的鼠标窗口仍显示文件图标。macOS 应用通过 `codesign --verify --deep --strict`，iOS 模拟器应用已重建。[悬停目录](../../dist/acceptance/web/desktop-hover.png) · [高亮混选](../../dist/acceptance/web/desktop-multiselect.png) |
+| BlueStacks Desktop | 同一构建另产出包名 `com.wenote.desktop.selectionreview` 的并行安装版，保留模拟器原有安装。APK 签名、设备上 `base.apk` 与交付包的 SHA-256 匹配，两个包内 `libwenote_client.so` 的 SHA-256 相同。设备实际加载 `index-D7UfA8Tk.js`，用验收账号登录本机服务，先确认浏览时无选框，再通过长按和点行混选「访谈/」「会议纪要.md」「排期.md」。移动到「行选择复测/项目/春季改版/」后，从「列表更多」撤销，服务端按五个原 ID 核实了三份笔记、空目录和目标标记。`node dist/local/bs-row-selection.cjs` 退出 0。实测 APK 的 SHA-256 为 `ef32f25b6f4efedb5e26d0ff4ccb3d231f2aa03e5dba661c30ca360593acf11c`。[独立验收 APK](../../dist/acceptance/android/WeNote-selection-review-arm64.apk) · [触控混选](../../dist/acceptance/android/bluestacks/21-touch-selection.png) · [撤销结果](../../dist/acceptance/android/bluestacks/26-selection-undo.png) |
+
+自审时复查了文件与文件夹两种行、键盘焦点、搜索建议失焦及触屏命中区域。移除了原本会覆盖图标的桌面控件，处理了从展开的搜索区首次点击「选择」时的布局移动。服务端 API、数据格式及最低客户端版本沿用前次交付配置，回滚可使用上一交付客户端 `d84636e`。
+
+验收入口 `http://localhost:19763/?vault=7jbn5vyv`。服务 PID `95389`，日志 `dist/local/server.log`，停止命令 `./scripts/local.py stop`。在「收件箱」悬停「访谈」后，点「选择」并依次点目录和「排期.md」，观察图标、整行高亮及顶部计数。[验收账号](../../dist/local/acceptance-account.json) · [macOS 应用](../../dist/acceptance/macos/WeNote.app)

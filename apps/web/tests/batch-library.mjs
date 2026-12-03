@@ -74,8 +74,11 @@ try {
   const row = (p, path) => p.locator(`.entry-row[data-library-path="${path}"]`);
   const tree = (p, path) =>
     p.locator(`.folder-row[data-library-path="${path}"] .folder-name`);
-  const check = (p, path) =>
-    p.getByRole("checkbox", { name: "选择 " + path, exact: true });
+  async function selectRows(page, ...paths) {
+    await btn(page, "选择").click();
+    await page.getByRole("toolbar", { name: "批量操作" }).waitFor();
+    for (const path of paths) await row(page, path).locator(".entry").click();
+  }
   const status = (p, s) =>
     p.locator(".batch-toast").getByText(s, { exact: false }).first().waitFor();
   async function undo(p, count) {
@@ -84,8 +87,39 @@ try {
   }
   const doc = async () => (await api(base + "/files")).files;
   const p = await pageFor({ viewport: { width: 1440, height: 900 } }, "Win32");
-  for (const path of ["产品/计划.md", "客户/计划.md", "收件箱/会议纪要.md"])
-    await check(p, path).check();
+  await tree(p, "收件箱/").click();
+  const noteRow = row(p, "收件箱/A.md"), folderRow = row(p, "收件箱/空夹/");
+  for (const item of [noteRow, folderRow]) {
+    await item.locator(".entry").hover();
+    assert.equal(await item.getByRole("checkbox").count(), 0, "desktop hover keeps the file or folder icon");
+    await item.locator(".entry").focus();
+    assert.ok(await item.locator(".folder-icon,.file-icon").isVisible());
+  }
+  await noteRow.locator(".entry").press("Control+a");
+  await p.getByText("已选 4 项", { exact: true }).waitFor();
+  await noteRow.locator(".entry").press("Escape");
+  await btn(p, "选择").click();
+  await folderRow.locator(".folder-icon").click();
+  await noteRow.locator(".file-icon").click();
+  await p.getByText("已选 2 项", { exact: true }).waitFor();
+  for (const item of [noteRow, folderRow]) {
+    assert.equal(await item.getAttribute("data-selected"), "true");
+    assert.equal(await item.locator(".entry").getAttribute("aria-pressed"), "true");
+    assert.ok(await item.locator(".folder-icon,.file-icon").isVisible());
+  }
+  assert.equal(await p.locator(".entry-row input[type=checkbox]").count(), 0);
+  await p.setViewportSize({ width: 640, height: 820 });
+  await noteRow.locator(".entry").hover();
+  assert.equal(await noteRow.getByRole("checkbox").count(), 0);
+  assert.ok(await noteRow.locator(".file-icon").isVisible());
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await noteRow.locator(".entry").click();
+  await p.getByText("已选 1 项", { exact: true }).waitFor();
+  await folderRow.locator(".entry").press("Escape");
+  await folderRow.locator(".folder-icon").click();
+  await p.getByText("此处还没有笔记", { exact: true }).waitFor();
+  await btn(p, "全部笔记").click();
+  await selectRows(p, "产品/计划.md", "客户/计划.md", "收件箱/会议纪要.md");
   await btn(p, "移动到…").click();
   const chooser = p.getByRole("dialog");
   await chooser.getByLabel("搜索目标文件夹").fill("客户");
@@ -121,7 +155,7 @@ try {
   await btn(details, "关闭").click();
   // A wholly skipped move leaves the previous two-item move undoable.
   await tree(p, "客户/").click();
-  await check(p, "客户/会议纪要.md").check();
+  await selectRows(p, "客户/会议纪要.md");
   await btn(p, "移动到…").click();
   assert.ok(
     await btn(chooser, "移动到这里").isDisabled(),
@@ -150,13 +184,13 @@ try {
       },
     }),
   );
-  await check(p, "客户/会议纪要.md").check();
+  await selectRows(p, "客户/会议纪要.md");
   await btn(p, "移动到…").click();
   await chooser.getByLabel("搜索目标文件夹").fill("收件箱");
   await btn(chooser, "收件箱/").click();
   await btn(chooser, "移动到这里").click();
   await status(p, "1 项移动失败");
-  assert.ok(await check(p, "客户/会议纪要.md").isChecked());
+  assert.equal(await row(p, "客户/会议纪要.md").locator(".entry").getAttribute("aria-pressed"), "true");
   await btn(p, "列表更多").click();
   assert.ok(await btn(p, "撤销移动 2 项").isEnabled());
   await btn(p, "上次文件操作…").click();
@@ -180,8 +214,7 @@ try {
   await btn(p, "分屏编辑").click();
   await p.getByLabel("笔记源码").fill("不要丢掉的草稿");
   await tree(p, "收件箱/").click();
-  for (const path of ["收件箱/A.md", "收件箱/B.md", "收件箱/空夹/"])
-    await check(p, path).check();
+  await selectRows(p, "收件箱/A.md", "收件箱/B.md", "收件箱/空夹/");
   await p.getByText("已选 3 项", { exact: true }).waitFor();
   await btn(p, "移动到…").click();
   let dialog = p.getByRole("dialog");
@@ -202,7 +235,7 @@ try {
   );
   // Preserve the draft if a bulk move touches it. Continue only after an explicit save.
   await btn(p, "全部笔记").click();
-  await check(p, "当前.md").check();
+  await selectRows(p, "当前.md");
   await btn(p, "移动到…").click();
   dialog = p.getByRole("dialog");
   await dialog.getByLabel("搜索目标文件夹").fill("归档");
@@ -221,6 +254,10 @@ try {
     .dispatchEvent("click", { ctrlKey: true });
   await p.getByText("已选 2 项", { exact: true }).waitFor();
   await row(p, "收件箱/A.md").getByText("阅读中", { exact: true }).waitFor();
+  await row(p, "收件箱/B.md").locator(".entry").click();
+  await p.getByText("已选 1 项", { exact: true }).waitFor();
+  await row(p, "收件箱/A.md").locator(".entry").dispatchEvent("click", { ctrlKey: true });
+  await p.getByText("已选 2 项", { exact: true }).waitFor();
   await row(p, "收件箱/B.md").locator(".entry").press("Control+x");
   await tree(p, "归档/").click();
   await tree(p, "归档/").press("Control+v");
@@ -228,8 +265,7 @@ try {
   await tree(p, "归档/").press("Control+z");
   await status(p, "已撤销移动 2 项");
   await btn(p, "全部笔记").click();
-  await check(p, "甲/计划.mind.json").check();
-  await check(p, "乙/计划.mind.json").check();
+  await selectRows(p, "甲/计划.mind.json", "乙/计划.mind.json");
   await btn(p, "移动到…").click();
   dialog = p.getByRole("dialog");
   await btn(dialog, "移动到这里").click();
@@ -240,8 +276,7 @@ try {
   await status(p, "已撤销移动 2 项");
   // A response dropped after the server commits is reconciled by replaying the same per-item IDs.
   await tree(p, "收件箱/").click();
-  await check(p, "收件箱/A.md").check();
-  await check(p, "收件箱/空夹/").check();
+  await selectRows(p, "收件箱/A.md", "收件箱/空夹/");
   await btn(p, "批量更多操作").click();
   await btn(p, "新建文件夹并移入…").click();
   dialog = p.getByRole("dialog");
@@ -270,7 +305,7 @@ try {
     "MacIntel",
   );
   await tree(mac, "收件箱/").click();
-  await check(mac, "收件箱/A.md").check();
+  await selectRows(mac, "收件箱/A.md");
   await row(mac, "收件箱/A.md").locator(".entry").press("Meta+c");
   await tree(mac, "归档/").click();
   await tree(mac, "归档/").press("Meta+v");
@@ -289,10 +324,10 @@ try {
   );
   await tree(mac, "").press("Meta+z");
   await status(mac, "已撤销移动 1 项");
-  // Drag both checked files onto a tree folder, then undo while another process occupies just one original path.
+  // Drag both selected files onto a tree folder, then undo while another process occupies just one original path.
   await tree(mac, "收件箱/").click();
-  await check(mac, "收件箱/A.md").check();
-  await check(mac, "收件箱/B.md").check();
+  await row(mac, "收件箱/A.md").locator(".entry").press("Space");
+  await row(mac, "收件箱/B.md").locator(".entry").click({ modifiers: ["Meta"] });
   await row(mac, "收件箱/A.md").dragTo(tree(mac, "归档/"));
   await btn(mac.getByRole("dialog"), "保留两者").click();
   await status(mac, "已将 2 项移入「归档」");
@@ -336,7 +371,11 @@ try {
   await btn(p, "选择").click();
   await btn(p, "全选").click();
   await p.getByText("已选 1 项", { exact: true }).waitFor();
-  assert.ok(await check(p, "收件箱/B.md").isDisabled());
+  const child = row(p, "收件箱/B.md");
+  await child.getByText("随上级文件夹", { exact: true }).waitFor();
+  await child.locator(".entry").click();
+  await p.getByText("已选 1 项", { exact: true }).waitFor();
+  assert.equal(await child.locator(".entry").getAttribute("aria-pressed"), "true");
   await btn(p, "移动到…").click();
   dialog = p.getByRole("dialog");
   assert.ok(
@@ -350,7 +389,7 @@ try {
   const displayed = await p
     .locator(".list-scroll .entry-row")
     .evaluateAll((els) => els.map((el) => el.dataset.libraryPath));
-  await check(p, displayed[0]).check();
+  await selectRows(p, displayed[0]);
   await row(p, displayed[2])
     .locator(".entry")
     .click({ modifiers: ["Shift"] });
@@ -366,8 +405,7 @@ try {
   await p.getByText("已选 1 项", { exact: true }).waitFor();
   await p.mouse.up();
   await btn(p, "取消").click();
-  await check(p, "收件箱/空夹/").check();
-  await check(p, "收件箱/B.md").check();
+  await selectRows(p, "收件箱/空夹/", "收件箱/B.md");
   await row(p, "收件箱/B.md").locator(".entry").press("Delete");
   dialog = p.getByRole("dialog");
   await dialog
@@ -410,8 +448,9 @@ try {
         await btn(m, "列表更多").click();
       }
       await btn(m, "选择").click();
-      await check(m, "收件箱/A.md").check();
+      await m.getByRole("checkbox", { name: "选择 收件箱/A.md", exact: true }).check();
     }
+    assert.ok(await m.getByRole("checkbox", { name: "选择 收件箱/A.md", exact: true }).isChecked());
     await btn(m, "移动到…").click();
     await btn(m.getByRole("dialog"), "取消").click();
     await m.getByText("已选 1 项", { exact: true }).waitFor();
