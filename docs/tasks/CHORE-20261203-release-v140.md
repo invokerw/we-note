@@ -22,3 +22,9 @@ GitHub 上一正式版为 `v1.3.1`（`3edc53c`）。本次纳入主线已验收�
 - `python3 tests/release/check-web.py` 7 项、`node --test tests/release/desktop-updater.mjs apps/web/tests/batch-entries.test.mjs` 4 项均通过。`./scripts/local.py start --port 18740` 和 `npm run build:desktop --prefix apps/web` 退出 0，任务实例使用最低客户端 `1.1.0` 与本版下载页，`scripts/check-release-web.sh` 及 `tests/release/check-login.py` 通过。
 - 由 `git archive v1.3.1 services/api` 编译原版二进制。`python3 tests/release/client-upgrade.py dist/release-check/previous/wenote-v1.3.1 dist/local/wenote-api` 退出 0。`python3 dist/release-check/upgrade-v140.py` 使用旧版创建带真实 PNG 和历史正文的库。首次试跑发现样本没有目标目录，补入目录后全程通过。旧会话、文件 ID、编辑及重启、逐字节附件和 `settings.key` 均保留。原库初始无保护，移动与撤销成功，开启保护后原协议同步得到 426、锁定的正文得到 423。用 v1.3.1 在升级前的备份副本上读回正文、历史和图片，两份数据库完整性检查通过。
 - 在临时站点用 Chrome 运行 `node apps/web/tests/batch-library.mjs`、`node apps/web/tests/reading-password.mjs`，混选、草稿、冲突、撤销、三种触屏入口、文件和目录解锁通过。此次浏览器回归覆盖无收件箱路径，邮件重置由 Go 权限与邮件测试覆盖。单跑 `cargo test --offline --locked -p wenote-sync --test reading sync_defers_locked_edits_then_uploads_after_unlock -- --ignored` 退出 0。
+
+## 发布执行
+
+- 自审逐项比较当前主线、前版发布分支、工作区及 Cargo 锁文件。`git diff --cached --check` 与 `git diff --check b10fb07..d4e17ff` 通过。客户端、服务器、构建和文档均来自已验证的候选，附注标签 `v1.4.0` 指向 `d4e17ff785344ebff7123baf810686f95a9b2743`，该提交包含本地 `main@b10fb07` 和 `v1.3.1`。
+- 普通验收账号 `release-140@example.invalid` 已使用 Chrome 从表单登录，打开「发布验收.md」并解锁「受保护/计划.md」。[本机笔记库](http://localhost:18740/?vault=t338cmff) 使用独立端口 18740、PID `66032`、日志 `dist/local/server.log`、数据 `services/api/data/`。可从本 worktree 执行 `./scripts/local.py status` 或 `./scripts/local.py stop`。验收凭据保存在本机受限文件 `dist/local/release-acceptance.json`。
+- 首次向 `invokerw/we-note` 推送 `refs/tags/v1.4.0` 时，本机自动审批要求单独确认公开目的地及标签所含本地提交历史。此时仅本地标签已创建，正式构建等待推送。
