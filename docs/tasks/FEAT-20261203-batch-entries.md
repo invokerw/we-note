@@ -176,3 +176,11 @@ Android ARM64 调试包为 205,935,526 字节。APK ZIP、签名以及 BlueStack
 - 一个设备离线重命名、另一个设备给该文件上锁的同步用例最初返回 HTTP 423。同步现保留原文件身份及待办项，继续同步普通笔记。解除保护后原移动完成。Rust 集成同时验证了上锁时的本地编辑、受保护批量移动、幂等重试和撤销。
 - `go test ./... -count=1`、`cargo test --locked --offline --workspace`、Web 的 50 项单测，以及两个前端构建通过。在独立的 `19764` 实例运行 `batch-library.mjs`、`reading-password.mjs` 及 Rust 的 `reading`、`two_devices`、`android_account` 和 `account_storage` 五个服务集成用例，全部通过。安装版 `android-entry.mjs`、`ios-entry.mjs` 和 `desktop-storage.mjs` 回归通过。
 - 从集成工作区构建 ARM64 APK，独立复测包在 BlueStacks Desktop 安装后摘要为 `1b70535fb42830c29395a544b1b83a0548839d7ea26a887d4c3f2a18e82cfeed`。实测已选与未选图标、点选框与名称、长按混选、移动和撤销。在浏览器确认继承保护的笔记移出目录前会提示，撤销可移回。BlueStacks 的三个项目撤销后，服务端五个文件与目录标记的 ID 及路径均与原始记录一致。
+
+### 集成版本补充验收
+
+2026-12-03 `DELIVERED`。自动审批拒绝将 `94d0332` 快进至本地 `main`。用户先前确认的版本为 `f1a7c7d`，集成后受保护文件的移动确认、回执的读取授权及离线同步发生了变化。按 WeNote 开发流程在原任务分支交付集成版本，等用户确认本次变化后合并。原版验收包和截图已在主工作区 `dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/` 归档，逐文件核对了 45 份产物。
+
+BlueStacks Desktop 的「文件整理合并复测」库已打开「受保护资料/交接记录.md」移到「公开目录/」的确认提示。点「继续」后，在列表更多菜单中点「撤销移动 1 项」可将文件移回。回到受保护目录时按提示输入阅读密码。[确认画面](../../dist/acceptance/integration-94d0332/bluestacks/30-protected-move.png) · [集成验收 APK](../../dist/acceptance/integration-94d0332/WeNote-merge-review-arm64.apk)
+
+本轮入口 `http://localhost:19764/?vault=ggmzggmx`，验收账号 `merge-device@wenote.test` 已验证可登录。服务 PID `57524`，日志 `dist/local/merge-test/server.log`，停止命令 `python3 dist/local/stop-merge-test.py`。原任务分支、worktree 和两个任务实例保留至本轮确认。
