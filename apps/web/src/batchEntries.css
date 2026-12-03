@@ -27,15 +27,18 @@
   color: var(--muted);
   font: inherit;
 }
+.entry-row {
+  --entry-select-size: 48px;
+}
 .entry-select {
   position: absolute;
   inset-inline-start: 0;
-  top: 0;
+  inset-block: 0;
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: var(--entry-select-size);
+  min-height: var(--entry-select-size);
   cursor: pointer;
 }
 .entry-select input {
@@ -44,11 +47,8 @@
   height: 16px;
   accent-color: var(--accent);
 }
-.entry-select + .entry {
-  padding-inline-start: 30px;
-}
-.entry-select + .entry > span > i {
-  visibility: hidden;
+.layout .entry-row > .entry-select + .entry {
+  padding-inline-start: calc(var(--entry-select-size) + 4px);
 }
 .layout .entry-row[data-selected] .entry {
   background: var(--tint);

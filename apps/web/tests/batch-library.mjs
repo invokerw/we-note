@@ -416,6 +416,8 @@ try {
   await btn(p.getByRole("dialog"), "确认移入回收站").click();
   await status(p, "已移入回收站 2 项");
   // Android long press, iPhone menu, and iPad wide layout all reach the same selection & chooser.
+  const longPath = "收件箱/客户项目第二阶段需求评审与会议纪要归档说明.md";
+  await write(longPath, "窄屏换行");
   for (const [device, platform, kind] of [
     [devices["Pixel 7"], "Linux armv8l", "android"],
     [devices["iPhone 13"], "iPhone", "ios"],
@@ -427,6 +429,9 @@ try {
   ]) {
     const m = await pageFor(device, platform),
       first = row(m, "收件箱/A.md").locator(".entry");
+    if (kind !== "ipad") await btn(m, "打开笔记库目录").tap();
+    await tree(m, "收件箱/").tap();
+    const browsingIcon = await first.locator(".file-icon").boundingBox();
     if (kind === "android") {
       await first.dispatchEvent("pointerdown", {
         pointerType: "touch",
@@ -451,10 +456,44 @@ try {
       await m.getByRole("checkbox", { name: "选择 收件箱/A.md", exact: true }).check();
     }
     assert.ok(await m.getByRole("checkbox", { name: "选择 收件箱/A.md", exact: true }).isChecked());
+    for (const path of ["收件箱/A.md", "收件箱/新组合/", longPath]) {
+      const item = row(m, path);
+      const icon = item.locator(".file-icon,.folder-icon");
+      assert.ok(await icon.isVisible(), `${kind}: ${path} keeps its type icon during selection`);
+      await item.scrollIntoViewIfNeeded();
+      const box = await item.locator(".entry-select").boundingBox();
+      const image = await icon.boundingBox();
+      assert.ok(box.width >= 48 && box.height >= 48, `${kind}: ${path} touch target`);
+      assert.ok(box.x + box.width <= image.x, `${kind}: ${path} icon clears the checkbox`);
+      assert.ok(await icon.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }));
+      assert.ok(await item.evaluate(el => el.scrollWidth <= el.clientWidth));
+    }
+    const title = row(m, longPath).locator(".entry > span");
+    const lines = await title.evaluate(el => {
+      const text = [...el.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      return [...range.getClientRects()].map(r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }));
+    });
+    if (kind !== "ipad") assert.ok(lines.length > 1, `${kind}: long filename wraps`);
+    await m.touchscreen.tap(lines[0].x, lines[0].y);
+    await m.getByText("已选 2 项", { exact: true }).waitFor();
+    await row(m, longPath).getByRole("checkbox").tap();
+    await m.getByText("已选 1 项", { exact: true }).waitFor();
+    const folder = row(m, "收件箱/新组合/");
+    await folder.locator(".folder-icon").tap();
+    await m.getByText("已选 2 项", { exact: true }).waitFor();
+    await folder.locator(".entry-select").tap();
+    await m.getByText("已选 1 项", { exact: true }).waitFor();
     await btn(m, "移动到…").click();
     await btn(m.getByRole("dialog"), "取消").click();
     await m.getByText("已选 1 项", { exact: true }).waitFor();
     await btn(m, "取消").click();
+    assert.equal(await first.locator(".file-icon").evaluate(el => el.getBoundingClientRect().x), browsingIcon.x);
+    assert.equal(await m.locator(".entry-row .entry-select").count(), 0);
     await m.context().close();
   }
   console.log(

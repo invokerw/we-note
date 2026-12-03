@@ -148,3 +148,20 @@ Android ARM64 调试包为 205,935,526 字节。APK ZIP、签名以及 BlueStack
 自审时复查了文件与文件夹两种行、键盘焦点、搜索建议失焦及触屏命中区域。移除了原本会覆盖图标的桌面控件，处理了从展开的搜索区首次点击「选择」时的布局移动。服务端 API、数据格式及最低客户端版本沿用前次交付配置，回滚可使用上一交付客户端 `d84636e`。
 
 验收入口 `http://localhost:19763/?vault=7jbn5vyv`。服务 PID `95389`，日志 `dist/local/server.log`，停止命令 `./scripts/local.py stop`。在「收件箱」悬停「访谈」后，点「选择」并依次点目录和「排期.md」，观察图标、整行高亮及顶部计数。[验收账号](../../dist/local/acceptance-account.json) · [macOS 应用](../../dist/acceptance/macos/WeNote.app)
+
+## 触屏多选时保留类型图标
+
+2026-12-03 `CHANGES_REQUESTED`。反馈指出手机进入选择态后，选框盖住文件或文件夹图标。旧布局把选框定位在图标上方，同时隐藏行首图标。
+
+- Android、iPhone、iPad 的触屏列表进入多选后，已选行和未选行均依次显示选框、原类型图标和名称。选框触控区至少 48 × 48 CSS 像素，与类型图标分开。长名称可在窄屏换行。
+- 点选框、图标或行名，一次只切换一次。取消后回到原浏览布局。验收桌面图标和原有批量移动、撤销，在 BlueStacks Desktop 验证实际安装的 APK。
+
+红灯。连接 `19763` 的 `batch-library.mjs` 在 Android 触屏进入多选后断言失败。已选的 `收件箱/A.md` 仍有类型图标元素，但浏览器判定该图标不可见。
+
+2026-12-03 `DELIVERED`。选框占用行首单独的触控区，图标和名称依次排在右侧。取消多选后，图标回到浏览时的位置。此次调整沿用已有的选择、移动和撤销逻辑。回滚可使用 `7d54566` 的客户端。
+
+- 在 360 CSS 像素宽的 BlueStacks Desktop 上，已选的「访谈/」「会议纪要.md」和未选的「排期.md」都显示各自的类型图标。三个选框的触控区均为 48 × 72 CSS 像素，触控区右边缘与图标相距 4 CSS 像素。分别点图标、选框和名称，计数每次只变化一项。完成三项移动和撤销后，从服务端按五个原 ID 核对了目录标记、文件与路径。模拟器停在收件箱的两项混选画面。[混选截图](../../dist/acceptance/android/bluestacks/27-touch-icons.png) · [移动提示](../../dist/acceptance/android/bluestacks/28-touch-icons-move.png) · [撤销提示](../../dist/acceptance/android/bluestacks/29-touch-icons-undo.png)
+- BlueStacks 实际加载 `index-BNihZ8SD.css`。安装包签名验证通过，设备与交付包的 SHA-256 均为 `3126264b8e55b444107c4e53484203db1545db8a835b548662943710ce29be9a`。[实测 APK](../../dist/acceptance/android/WeNote-selection-review-arm64.apk) · [iOS 模拟器应用](../../dist/acceptance/ios/WeNote.app)
+- `npm run build`、`npm run build:desktop` 和 Web 包的 `node --test tests/*.test.mjs`（50 项）通过。连接 `19763` 的 `batch-library.mjs` 在 Android、iPhone 和 iPad 浏览器模拟布局验证了图标可见、选框命中区域、整行选择和取消后的布局。两个手机视口均验证长名称换行后仍能点选。`android-entry.mjs`、`ios-entry.mjs` 和 `desktop-storage.mjs` 通过。
+
+验收入口 `http://localhost:19763/?vault=7jbn5vyv`，已用验收账号登录。任务服务仍在 `19763` 运行，日志 `dist/local/server.log`，停止命令 `./scripts/local.py stop`。[验收账号](../../dist/local/acceptance-account.json)
