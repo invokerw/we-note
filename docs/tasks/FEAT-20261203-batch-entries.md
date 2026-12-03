@@ -64,10 +64,10 @@ BlueStacks Desktop `16.0.3.7020`，Android 16（API 36），`arm64-v8a`，540 ×
 
 | 验收场景 | 在 APK 和服务端观察到的结果 |
 | --- | --- |
-| 长按与混选 | 在 `收件箱/` 长按 `访谈/`，显示「已选 1 项」。再点 `会议纪要.md` 和 `排期.md`，三项均勾选并显示「已选 3 项」。[混选截图](../../dist/acceptance/android/bluestacks/02-mixed-selection.png) |
-| 取消选择目标 | 从「移动到…」打开目录选择器并点「取消」，三项仍逐一勾选，原路径保留。[取消后的选区](../../dist/acceptance/android/bluestacks/04-after-cancel.png) |
-| 整夹移动 | 移入 `项目/春季改版/` 后，来源显示 0 项。从「查看位置」看到三项，打开 `访谈/` 仍有 `访谈提纲.md` 和 `空目录/`。服务端按原文件 ID 找到了移动后的笔记和目录标记。[目标目录](../../dist/acceptance/android/bluestacks/07-target-contents.png) · [文件夹内容](../../dist/acceptance/android/bluestacks/08-folder-contents.png) |
-| 撤销与冷启动 | 点击「撤销移动」后，目标显示 0 项，三项回到收件箱。服务端核对三份笔记、空目录标记、目标目录标记共五个原始 ID 与路径均一致。冷启动 APK 恢复登录，再次进入收件箱仍看到三项。样例以外的七个条目的路径和 ID 均与测试前一致。[撤销结果](../../dist/acceptance/android/bluestacks/10-restored-source.png) · [冷启动后](../../dist/acceptance/android/bluestacks/11-cold-restart.png) |
+| 长按与混选 | 在 `收件箱/` 长按 `访谈/`，显示「已选 1 项」。再点 `会议纪要.md` 和 `排期.md`，三项均勾选并显示「已选 3 项」。[混选截图](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/02-mixed-selection.png) |
+| 取消选择目标 | 从「移动到…」打开目录选择器并点「取消」，三项仍逐一勾选，原路径保留。[取消后的选区](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/04-after-cancel.png) |
+| 整夹移动 | 移入 `项目/春季改版/` 后，来源显示 0 项。从「查看位置」看到三项，打开 `访谈/` 仍有 `访谈提纲.md` 和 `空目录/`。服务端按原文件 ID 找到了移动后的笔记和目录标记。[目标目录](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/07-target-contents.png) · [文件夹内容](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/08-folder-contents.png) |
+| 撤销与冷启动 | 点击「撤销移动」后，目标显示 0 项，三项回到收件箱。服务端核对三份笔记、空目录标记、目标目录标记共五个原始 ID 与路径均一致。冷启动 APK 恢复登录，再次进入收件箱仍看到三项。样例以外的七个条目的路径和 ID 均与测试前一致。[撤销结果](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/10-restored-source.png) · [冷启动后](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/11-cold-restart.png) |
 
 **上一版发现的显示问题。** 移动和撤销后，结果栏显示「已写入本地，待同步」。在服务端已经确认相同文件 ID 回到原路径后，再次读取 Android 结果栏，仍显示「待同步」。`apps/web/src/useBatchCommands.tsx` 根据本地模式和成功项数拼接这句提示，上一版的回执没有跟随此次同步完成而更新。
 
@@ -88,9 +88,9 @@ GUESTCORE_DATA_DISK="$PWD/dist/platform/bluestacks/batch-data.qcow2" \
 
 | 复验 | 结果 |
 | --- | --- |
-| BlueStacks Desktop 中长按混选 `访谈/`、`会议纪要.md`、`排期.md`，移动到 `项目/春季改版/` | 结果栏从「已写入本地，待同步」自动更新为「已同步」。此时按原 ID 从服务端读到目标位置的三份笔记及空目录标记。[移动待同步](../../dist/acceptance/android/bluestacks/12-fixed-move-pending.png) · [移动已同步](../../dist/acceptance/android/bluestacks/13-fixed-move-synced.png) |
-| 点击「撤销移动」 | 撤销先显示待同步，再自动显示「已撤销移动 3 项 · 已同步」。三份笔记、空目录标记及目标目录标记共五个原 ID 与原路径逐一匹配。另核对了样例以外七个条目的路径、ID 和内容哈希。[撤销待同步](../../dist/acceptance/android/bluestacks/14-fixed-undo-pending.png) · [撤销已同步](../../dist/acceptance/android/bluestacks/15-fixed-undo-synced.png) |
-| 安装包 | [修复版 Android ARM64 调试包](../../dist/acceptance/android/WeNote-arm64-debug.apk)已覆盖安装到任务专用数据盘。`apksigner verify --verbose`、ZIP 完整性检查及设备端摘要核对均通过。205,935,414 字节，SHA-256 为 `098c6cb0cfe1559c3af9aaf7fbd667374a222fd6a8adabfceac1c08eb212c076`。BlueStacks 保留在收件箱的撤销结果页。 |
+| BlueStacks Desktop 中长按混选 `访谈/`、`会议纪要.md`、`排期.md`，移动到 `项目/春季改版/` | 结果栏从「已写入本地，待同步」自动更新为「已同步」。此时按原 ID 从服务端读到目标位置的三份笔记及空目录标记。[移动待同步](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/12-fixed-move-pending.png) · [移动已同步](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/13-fixed-move-synced.png) |
+| 点击「撤销移动」 | 撤销先显示待同步，再自动显示「已撤销移动 3 项 · 已同步」。三份笔记、空目录标记及目标目录标记共五个原 ID 与原路径逐一匹配。另核对了样例以外七个条目的路径、ID 和内容哈希。[撤销待同步](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/14-fixed-undo-pending.png) · [撤销已同步](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/15-fixed-undo-synced.png) |
+| 安装包 | [修复版 Android ARM64 调试包](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/WeNote-arm64-debug.apk)已覆盖安装到任务专用数据盘。`apksigner verify --verbose`、ZIP 完整性检查及设备端摘要核对均通过。205,935,414 字节，SHA-256 为 `098c6cb0cfe1559c3af9aaf7fbd667374a222fd6a8adabfceac1c08eb212c076`。BlueStacks 保留在收件箱的撤销结果页。 |
 | 客户端回归 | `node --test tests/*.test.mjs` 在 Web 包中 50 项通过。`npm run build`、`npm run build:desktop`、`android-entry.mjs`、`ios-entry.mjs`、`desktop-storage.mjs` 和连接 `19763` 的 `batch-library.mjs` 均退出 0。Android 回归覆盖断网、当前库失败而另一库成功、延迟通知和离线恢复已确认的回执。macOS ARM64 和 iOS 模拟器验收包已在原路径重建。 |
 | 原生同步回归 | `cargo test --offline -p wenote-sync` 通过。以 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19763` 运行 `cargo test --offline -p wenote-sync --test two_devices --test android_account --test account_storage -- --ignored` 所含四个服务集成用例，全部通过。覆盖失败、冲突、幂等重试与两个设备间的文件身份。 |
 
@@ -120,9 +120,9 @@ GUESTCORE_DATA_DISK="$PWD/dist/platform/bluestacks/batch-data.qcow2" \
 | BlueStacks Desktop | 最终 APK 安装于 Android 16 任务实例。长按混选「访谈/」「会议纪要.md」「排期.md」移入「春季改版」，3 秒提示收起后，从列表更多查看同步状态和明细，再撤销三个项目。服务端验证移动与还原前后的三份笔记、两份目录标记共五个 ID。触控坐标验证底栏顶边在 551 CSS 像素处，提示底边约 534，出现与消失时列表顶边均为 112。两种选择状态的「列表更多」均可点击。 |
 | 构建与回归 | Web 的 `npm run build`、`npm run build:desktop` 和 `node --test tests/*.test.mjs`（50 项）通过。`batch-library.mjs`、`entry-menu.mjs`、`android-entry.mjs`、`desktop-storage.mjs`、`ios-entry.mjs` 全部退出 0。Android 覆盖系统延长时长、当前库确认、旧同步事件、离线重开和触点命中。macOS 应用经 `codesign --verify --deep --strict` 校验，iOS 模拟器应用已重建。 |
 
-Android ARM64 调试包为 205,935,526 字节。APK ZIP、签名以及 BlueStacks 已安装 `base.apk` 的 SHA-256 均已核对，摘要为 `883e3b7b24108e1228acc839a92afd0e3189905187bf4feb6cbf7de1f267e25a`。BlueStacks 留在已恢复的收件箱。[最终 APK](../../dist/acceptance/android/WeNote-arm64-debug.apk) · [完成提示](../../dist/acceptance/android/bluestacks/16-move-toast.png) · [提示消失后的列表](../../dist/acceptance/android/bluestacks/17-clean-list.png) · [撤销菜单](../../dist/acceptance/android/bluestacks/18-list-more-undo.png) · [上次文件操作](../../dist/acceptance/android/bluestacks/19-last-operation.png) · [撤销结果](../../dist/acceptance/android/bluestacks/20-undo-toast.png)
+Android ARM64 调试包为 205,935,526 字节。APK ZIP、签名以及 BlueStacks 已安装 `base.apk` 的 SHA-256 均已核对，摘要为 `883e3b7b24108e1228acc839a92afd0e3189905187bf4feb6cbf7de1f267e25a`。BlueStacks 留在已恢复的收件箱。[最终 APK](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/WeNote-arm64-debug.apk) · [完成提示](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/16-move-toast.png) · [提示消失后的列表](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/17-clean-list.png) · [撤销菜单](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/18-list-more-undo.png) · [上次文件操作](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/19-last-operation.png) · [撤销结果](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/20-undo-toast.png)
 
-验收服务 `http://localhost:19763`，PID `95389`，日志 `dist/local/server.log`，停止命令 `./scripts/local.py stop`。已重新登录「批量整理验收」库。服务端协议和数据格式沿用兼容基线，本轮回滚可重新部署上一交付版客户端。[验收登录信息](../../dist/local/acceptance-account.json) · [macOS 应用](../../dist/acceptance/macos/WeNote.app) · [iOS 模拟器应用](../../dist/acceptance/ios/WeNote.app)
+验收服务 `http://localhost:19763`，PID `95389`，日志 `dist/local/server.log`，停止命令 `./scripts/local.py stop`。已重新登录「批量整理验收」库。服务端协议和数据格式沿用兼容基线，本轮回滚可重新部署上一交付版客户端。[验收登录信息](../../dist/acceptance/FEAT-20261203-batch-entries-0a19c9e/runtime/dist/local/acceptance-account.json) · [macOS 应用](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/macos/WeNote.app) · [iOS 模拟器应用](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/ios/WeNote.app)
 
 交付复查补充。目标选择器在整批都已位于本目录时沿用既有的置灰行为；剪贴板直接粘贴到原目录则提示「已在此处」并保留上一步撤销。选择器回归在修正前退出 1，修正后的 `batch-library.mjs` 退出 0。本次受测实现提交为 `d84636e`。最终 APK 已重新打包、安装并在同一台 BlueStacks 完成移动与撤销复验。
 
@@ -142,12 +142,12 @@ Android ARM64 调试包为 205,935,526 字节。APK ZIP、签名以及 BlueStack
 
 | 实测范围 | 证据 |
 | --- | --- |
-| Web 与桌面入口 | `npm run build --prefix apps/web`、`npm run build:desktop --prefix apps/web`、`node --test tests/*.test.mjs`（在 `apps/web` 运行，50 项）退出 0。`batch-library.mjs`、`library-ui.mjs`（13 项）、`library-search.mjs`、`entry-menu.mjs` 在 `WENOTE_TEST_ORIGIN=http://localhost:19763` 运行通过。`desktop-storage.mjs`、`android-entry.mjs`、`ios-entry.mjs` 从安装版前端运行通过。Web 验证了两种桌面修饰键、键盘全选、拖放、混选、移动至目标和撤销。640 像素宽的鼠标窗口仍显示文件图标。macOS 应用通过 `codesign --verify --deep --strict`，iOS 模拟器应用已重建。[悬停目录](../../dist/acceptance/web/desktop-hover.png) · [高亮混选](../../dist/acceptance/web/desktop-multiselect.png) |
-| BlueStacks Desktop | 同一构建另产出包名 `com.wenote.desktop.selectionreview` 的并行安装版，保留模拟器原有安装。APK 签名、设备上 `base.apk` 与交付包的 SHA-256 匹配，两个包内 `libwenote_client.so` 的 SHA-256 相同。设备实际加载 `index-D7UfA8Tk.js`，用验收账号登录本机服务，先确认浏览时无选框，再通过长按和点行混选「访谈/」「会议纪要.md」「排期.md」。移动到「行选择复测/项目/春季改版/」后，从「列表更多」撤销，服务端按五个原 ID 核实了三份笔记、空目录和目标标记。`node dist/local/bs-row-selection.cjs` 退出 0。实测 APK 的 SHA-256 为 `ef32f25b6f4efedb5e26d0ff4ccb3d231f2aa03e5dba661c30ca360593acf11c`。[独立验收 APK](../../dist/acceptance/android/WeNote-selection-review-arm64.apk) · [触控混选](../../dist/acceptance/android/bluestacks/21-touch-selection.png) · [撤销结果](../../dist/acceptance/android/bluestacks/26-selection-undo.png) |
+| Web 与桌面入口 | `npm run build --prefix apps/web`、`npm run build:desktop --prefix apps/web`、`node --test tests/*.test.mjs`（在 `apps/web` 运行，50 项）退出 0。`batch-library.mjs`、`library-ui.mjs`（13 项）、`library-search.mjs`、`entry-menu.mjs` 在 `WENOTE_TEST_ORIGIN=http://localhost:19763` 运行通过。`desktop-storage.mjs`、`android-entry.mjs`、`ios-entry.mjs` 从安装版前端运行通过。Web 验证了两种桌面修饰键、键盘全选、拖放、混选、移动至目标和撤销。640 像素宽的鼠标窗口仍显示文件图标。macOS 应用通过 `codesign --verify --deep --strict`，iOS 模拟器应用已重建。[悬停目录](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/web/desktop-hover.png) · [高亮混选](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/web/desktop-multiselect.png) |
+| BlueStacks Desktop | 同一构建另产出包名 `com.wenote.desktop.selectionreview` 的并行安装版，保留模拟器原有安装。APK 签名、设备上 `base.apk` 与交付包的 SHA-256 匹配，两个包内 `libwenote_client.so` 的 SHA-256 相同。设备实际加载 `index-D7UfA8Tk.js`，用验收账号登录本机服务，先确认浏览时无选框，再通过长按和点行混选「访谈/」「会议纪要.md」「排期.md」。移动到「行选择复测/项目/春季改版/」后，从「列表更多」撤销，服务端按五个原 ID 核实了三份笔记、空目录和目标标记。`node dist/local/bs-row-selection.cjs` 退出 0。实测 APK 的 SHA-256 为 `ef32f25b6f4efedb5e26d0ff4ccb3d231f2aa03e5dba661c30ca360593acf11c`。[独立验收 APK](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/WeNote-selection-review-arm64.apk) · [触控混选](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/21-touch-selection.png) · [撤销结果](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/26-selection-undo.png) |
 
 自审时复查了文件与文件夹两种行、键盘焦点、搜索建议失焦及触屏命中区域。移除了原本会覆盖图标的桌面控件，处理了从展开的搜索区首次点击「选择」时的布局移动。服务端 API、数据格式及最低客户端版本沿用前次交付配置，回滚可使用上一交付客户端 `d84636e`。
 
-验收入口 `http://localhost:19763/?vault=7jbn5vyv`。服务 PID `95389`，日志 `dist/local/server.log`，停止命令 `./scripts/local.py stop`。在「收件箱」悬停「访谈」后，点「选择」并依次点目录和「排期.md」，观察图标、整行高亮及顶部计数。[验收账号](../../dist/local/acceptance-account.json) · [macOS 应用](../../dist/acceptance/macos/WeNote.app)
+验收入口 `http://localhost:19763/?vault=7jbn5vyv`。服务 PID `95389`，日志 `dist/local/server.log`，停止命令 `./scripts/local.py stop`。在「收件箱」悬停「访谈」后，点「选择」并依次点目录和「排期.md」，观察图标、整行高亮及顶部计数。[验收账号](../../dist/acceptance/FEAT-20261203-batch-entries-0a19c9e/runtime/dist/local/acceptance-account.json) · [macOS 应用](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/macos/WeNote.app)
 
 ## 触屏多选时保留类型图标
 
@@ -160,11 +160,11 @@ Android ARM64 调试包为 205,935,526 字节。APK ZIP、签名以及 BlueStack
 
 2026-12-03 `DELIVERED`。受测提交 `f1a7c7d`。选框占用行首单独的触控区，图标和名称依次排在右侧。取消多选后，图标回到浏览时的位置。此次调整沿用已有的选择、移动和撤销逻辑。回滚可使用 `7d54566` 的客户端。
 
-- 在 360 CSS 像素宽的 BlueStacks Desktop 上，已选的「访谈/」「会议纪要.md」和未选的「排期.md」都显示各自的类型图标。三个选框的触控区均为 48 × 72 CSS 像素，触控区右边缘与图标相距 4 CSS 像素。分别点图标、选框和名称，计数每次只变化一项。完成三项移动和撤销后，从服务端按五个原 ID 核对了目录标记、文件与路径。模拟器停在收件箱的两项混选画面。[混选截图](../../dist/acceptance/android/bluestacks/27-touch-icons.png) · [移动提示](../../dist/acceptance/android/bluestacks/28-touch-icons-move.png) · [撤销提示](../../dist/acceptance/android/bluestacks/29-touch-icons-undo.png)
-- BlueStacks 实际加载 `index-BNihZ8SD.css`。安装包签名验证通过，设备与交付包的 SHA-256 均为 `3126264b8e55b444107c4e53484203db1545db8a835b548662943710ce29be9a`。[实测 APK](../../dist/acceptance/android/WeNote-selection-review-arm64.apk) · [iOS 模拟器应用](../../dist/acceptance/ios/WeNote.app)
+- 在 360 CSS 像素宽的 BlueStacks Desktop 上，已选的「访谈/」「会议纪要.md」和未选的「排期.md」都显示各自的类型图标。三个选框的触控区均为 48 × 72 CSS 像素，触控区右边缘与图标相距 4 CSS 像素。分别点图标、选框和名称，计数每次只变化一项。完成三项移动和撤销后，从服务端按五个原 ID 核对了目录标记、文件与路径。模拟器停在收件箱的两项混选画面。[混选截图](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/27-touch-icons.png) · [移动提示](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/28-touch-icons-move.png) · [撤销提示](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/bluestacks/29-touch-icons-undo.png)
+- BlueStacks 实际加载 `index-BNihZ8SD.css`。安装包签名验证通过，设备与交付包的 SHA-256 均为 `3126264b8e55b444107c4e53484203db1545db8a835b548662943710ce29be9a`。[实测 APK](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/android/WeNote-selection-review-arm64.apk) · [iOS 模拟器应用](../../dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/ios/WeNote.app)
 - `npm run build`、`npm run build:desktop` 和 Web 包的 `node --test tests/*.test.mjs`（50 项）通过。连接 `19763` 的 `batch-library.mjs` 在 Android、iPhone 和 iPad 浏览器模拟布局验证了图标可见、选框命中区域、整行选择和取消后的布局。两个手机视口均验证长名称换行后仍能点选。`android-entry.mjs`、`ios-entry.mjs` 和 `desktop-storage.mjs` 通过。
 
-验收入口 `http://localhost:19763/?vault=7jbn5vyv`，已用验收账号登录。任务服务仍在 `19763` 运行，日志 `dist/local/server.log`，停止命令 `./scripts/local.py stop`。[验收账号](../../dist/local/acceptance-account.json)
+验收入口 `http://localhost:19763/?vault=7jbn5vyv`，已用验收账号登录。任务服务仍在 `19763` 运行，日志 `dist/local/server.log`，停止命令 `./scripts/local.py stop`。[验收账号](../../dist/acceptance/FEAT-20261203-batch-entries-0a19c9e/runtime/dist/local/acceptance-account.json)
 
 ## 用户验收与合并
 
@@ -181,7 +181,7 @@ Android ARM64 调试包为 205,935,526 字节。APK ZIP、签名以及 BlueStack
 
 2026-12-03 `DELIVERED`。自动审批拒绝将 `94d0332` 快进至本地 `main`。用户先前确认的版本为 `f1a7c7d`，集成后受保护文件的移动确认、回执的读取授权及离线同步发生了变化。按 WeNote 开发流程在原任务分支交付集成版本，等用户确认本次变化后合并。原版验收包和截图已在主工作区 `dist/acceptance/FEAT-20261203-batch-entries-f1a7c7d/` 归档，逐文件核对了 45 份产物。
 
-BlueStacks Desktop 的「文件整理合并复测」库已打开「受保护资料/交接记录.md」移到「公开目录/」的确认提示。点「继续」后，在列表更多菜单中点「撤销移动 1 项」可将文件移回。回到受保护目录时按提示输入阅读密码。[确认画面](../../dist/acceptance/integration-94d0332/bluestacks/30-protected-move.png) · [集成验收 APK](../../dist/acceptance/integration-94d0332/WeNote-merge-review-arm64.apk)
+BlueStacks Desktop 的「文件整理合并复测」库已打开「受保护资料/交接记录.md」移到「公开目录/」的确认提示。点「继续」后，在列表更多菜单中点「撤销移动 1 项」可将文件移回。回到受保护目录时按提示输入阅读密码。[确认画面](../../dist/acceptance/FEAT-20261203-batch-entries-0a19c9e/integration-94d0332/bluestacks/30-protected-move.png) · [集成验收 APK](../../dist/acceptance/FEAT-20261203-batch-entries-0a19c9e/integration-94d0332/WeNote-merge-review-arm64.apk)
 
 本轮入口 `http://localhost:19764/?vault=ggmzggmx`，验收账号 `merge-device@wenote.test` 已验证可登录。服务 PID `57524`，日志 `dist/local/merge-test/server.log`，停止命令 `python3 dist/local/stop-merge-test.py`。原任务分支、worktree 和两个任务实例保留至本轮确认。
 
@@ -206,8 +206,16 @@ BlueStacks Desktop 的「文件整理合并复测」库已打开「受保护资�
 
 2026-12-03 `DELIVERED`。受测提交 `0a19c9e`，分支 `codex/feature-batch-entries-20261203`，工作区 `.worktrees/feature-batch-entries-20261203`。
 
-- 在 BlueStacks Desktop 上打开「受保护资料」并输入阅读密码，长按「交接记录.md」，选「移动到… → 公开目录 → 移动到这里」。下一步即显示「已将 1 项移入『公开目录』，已同步」。等提示消失，从「列表更多 → 撤销移动 1 项」还原。移动和撤销全过程均未出现阅读权限变化确认框。服务端用同一文件 ID 核对了两条路径及正文，移出后无需阅读授权即可读取，撤销后需授权。设备留在已恢复的原目录。[移动完成](../../dist/acceptance/direct-public-move/bluestacks/31-public-move-direct.png) · [撤销完成](../../dist/acceptance/direct-public-move/bluestacks/32-public-undo.png)
-- 实测的 Android ARM64 APK 已安装在任务专用的 `com.wenote.desktop.selectionmergecheck`。已校验 APK 签名、包内原生库及设备安装包 SHA-256，实测包摘要为 `5fecf17c006e8818f3d8de20f279e937fba4c470e0d62310d7b1700b082c6782`。同批 macOS ARM64 调试应用使用本地签名并通过严格签名校验，iOS ARM64 模拟器应用已构建。[实测 APK](../../dist/acceptance/direct-public-move/WeNote-review-arm64.apk) · [macOS 应用](../../dist/acceptance/direct-public-move/macos/WeNote.app) · [iOS 模拟器应用](../../dist/acceptance/direct-public-move/ios/WeNote.app)
-- Web 验收入口 `http://localhost:19764/?vault=ggmzggmx`，BlueStacks 通过本机端口转发访问 `http://127.0.0.1:19764`。已验证 `merge-device@wenote.test` 可登录并打开「文件整理合并复测」，目录阅读密码为 `2468`。独立服务 PID `60326`，日志 `dist/local/merge-test/server.log`，停止命令 `python3 dist/local/stop-merge-test.py`。[验收账号与登录密码](../../dist/local/merge-device/account.json)
+- 在 BlueStacks Desktop 上打开「受保护资料」并输入阅读密码，长按「交接记录.md」，选「移动到… → 公开目录 → 移动到这里」。下一步即显示「已将 1 项移入『公开目录』，已同步」。等提示消失，从「列表更多 → 撤销移动 1 项」还原。移动和撤销全过程均未出现阅读权限变化确认框。服务端用同一文件 ID 核对了两条路径及正文，移出后无需阅读授权即可读取，撤销后需授权。设备留在已恢复的原目录。[移动完成](../../dist/acceptance/FEAT-20261203-batch-entries-0a19c9e/bluestacks/31-public-move-direct.png) · [撤销完成](../../dist/acceptance/FEAT-20261203-batch-entries-0a19c9e/bluestacks/32-public-undo.png)
+- 实测的 Android ARM64 APK 已安装在任务专用的 `com.wenote.desktop.selectionmergecheck`。已校验 APK 签名、包内原生库及设备安装包 SHA-256，实测包摘要为 `5fecf17c006e8818f3d8de20f279e937fba4c470e0d62310d7b1700b082c6782`。同批 macOS ARM64 调试应用使用本地签名并通过严格签名校验，iOS ARM64 模拟器应用已构建。[实测 APK](../../dist/acceptance/FEAT-20261203-batch-entries-0a19c9e/WeNote-review-arm64.apk) · [macOS 应用](../../dist/acceptance/FEAT-20261203-batch-entries-0a19c9e/macos/WeNote.app) · [iOS 模拟器应用](../../dist/acceptance/FEAT-20261203-batch-entries-0a19c9e/ios/WeNote.app)
+- Web 验收入口 `http://localhost:19764/?vault=ggmzggmx`，BlueStacks 通过本机端口转发访问 `http://127.0.0.1:19764`。已验证 `merge-device@wenote.test` 可登录并打开「文件整理合并复测」，目录阅读密码为 `2468`。独立服务 PID `60326`，日志 `dist/local/merge-test/server.log`，停止命令 `python3 dist/local/stop-merge-test.py`。[验收账号与登录密码](../../dist/acceptance/FEAT-20261203-batch-entries-0a19c9e/runtime/dist/local/merge-device/account.json)
 
 2026-12-03 `ACCEPTED`。用户确认「验收通过」。对应受测提交 `0a19c9e`，交付记录 `ae88da4`，本轮确认覆盖移出受保护目录、移动到公开目录及撤销。
+
+### 最终合并与归档
+
+2026-12-03 17:10（北京时间），任务状态为 `MERGED`。本地 `main` 从 `417df83` 快进到验收确认提交 `ad245cf`。已核对 `main` 包含受测提交 `0a19c9e`，从受测提交到验收确认提交仅更新了开发账本和任务记录。
+
+主工作区已留存 BlueStacks 实测 APK、移动与撤销截图、标准 Android 调试包、macOS 应用和 iOS 模拟器应用。实测 APK 的 SHA-256 为 `5fecf17c006e8818f3d8de20f279e937fba4c470e0d62310d7b1700b082c6782`。停服后的两份验收库均通过 SQLite `quick_check`。验收数据、日志和任务专用模拟器磁盘随产物在本机归档。[归档目录](../../dist/acceptance/FEAT-20261203-batch-entries-0a19c9e/) · [校验清单](../../dist/acceptance/FEAT-20261203-batch-entries-0a19c9e/SHA256SUMS)
+
+任务服务端口 `19763`、`19764` 已释放，BlueStacks 的任务端口转发已清理。原任务 worktree 和已合并的本地分支已移除。
