@@ -1,0 +1,199 @@
+.layout .list-title .batch-select-trigger {
+  left: auto;
+  right: 9px;
+  font-size: 13px;
+  color: var(--accent);
+}
+.entry-select {
+  position: absolute;
+  inset-inline-start: 3px;
+  top: 7px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 32px;
+  opacity: 0;
+  cursor: pointer;
+}
+.entry-select input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+.entry-select small {
+  position: absolute;
+  left: 28px;
+  top: 26px;
+  font-size: 10px;
+  white-space: nowrap;
+  color: var(--accent);
+  background: var(--paper, Canvas);
+}
+.entry-row:is(:hover, :focus-within) .entry-select,
+[data-selecting] .entry-select {
+  opacity: 1;
+}
+.entry-row:is(:hover, :focus-within) .entry > span > i,
+[data-selecting] .entry-row .entry > span > i {
+  visibility: hidden;
+}
+.layout .entry-row[data-selected] .entry {
+  background: var(--tint);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.entry-row[data-cut] {
+  opacity: 0.55;
+}
+[data-drop="ready"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+[data-drop="invalid"] {
+  outline: 2px dashed var(--muted, #8491a5);
+  outline-offset: -2px;
+}
+.batch-bar,
+.batch-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-block-end: 1px solid var(--line);
+  font-size: 13px;
+}
+.batch-bar > span {
+  font-weight: 600;
+  margin-inline-end: auto;
+}
+.batch-bar button,
+.batch-result button {
+  font-size: 12px;
+  padding: 4px 6px;
+}
+.batch-bar .popup-list {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+.batch-result {
+  max-height: 32%;
+  overflow: auto;
+  align-content: start;
+}
+.batch-result strong,
+.batch-result details {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.batch-result summary {
+  cursor: pointer;
+}
+.entry-marquee {
+  position: fixed;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid var(--accent);
+  pointer-events: none;
+  z-index: 30;
+}
+.batch-drag-label {
+  padding: 4px 12px;
+  font-size: 12px;
+}
+.batch-dialog {
+  max-width: min(480px, 96vw);
+}
+.batch-folders,
+.batch-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+  max-height: 38vh;
+}
+.batch-folders strong {
+  font-size: 12px;
+  color: var(--muted, #71819b);
+  padding: 8px 6px 3px;
+}
+.batch-folders button {
+  text-align: start;
+}
+.batch-folder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.batch-folder small {
+  margin-inline-start: auto;
+}
+.batch-choices label {
+  display: flex;
+  gap: 6px;
+  flex-direction: row;
+  align-items: center;
+}
+.batch-choices label span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.batch-choices input {
+  width: auto;
+}
+.phone-tabs.batch-phone-actions {
+  display: flex;
+  justify-content: space-around;
+}
+.phone-tabs.batch-phone-actions .popup-list {
+  bottom: 100%;
+  top: auto;
+  right: 0;
+}
+@media (pointer: coarse) {
+  .entry-select {
+    top: 0;
+    height: 48px;
+    width: 48px;
+    left: 0;
+  }
+  .list-scroll:not([data-selecting]) .entry-select {
+    pointer-events: none;
+    opacity: 0;
+  }
+  .list-scroll:not([data-selecting]) .entry-row .entry > span > i {
+    visibility: visible;
+  }
+  [data-selecting] .entry-row .entry {
+    padding-inline-start: 30px;
+  }
+  .batch-bar button,
+  .batch-result button,
+  .batch-dialog button,
+  .batch-select-trigger,
+  .phone-library-head button,
+  .batch-phone-actions button {
+    min-width: 48px;
+    min-height: 48px;
+  }
+}
+@media (pointer: coarse) and (max-width: 720px) {
+  dialog.batch-dialog {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .batch-dialog form {
+    min-height: 100%;
+  }
+  .batch-dialog .batch-folders {
+    max-height: 55dvh;
+  }
+}

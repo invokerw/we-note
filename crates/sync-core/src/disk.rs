@@ -9,6 +9,35 @@ use tempfile::NamedTempFile;
 use unicode_normalization::UnicodeNormalization;
 use walkdir::WalkDir;
 
+// Publish a complete file or directory without replacing a concurrently created destination.
+#[cfg(any(target_vendor = "apple", target_os = "linux", target_os = "android"))]
+pub fn rename_free(from: &Path, to: &Path) -> std::io::Result<()> {
+    use rustix::fs::{renameat_with, RenameFlags, CWD};
+    Ok(renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE)?)
+}
+#[cfg(windows)]
+pub fn rename_free(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    let wide = |p: &Path| {
+        p.as_os_str()
+            .encode_wide()
+            .chain(Some(0))
+            .collect::<Vec<_>>()
+    };
+    let (source, destination) = (wide(from), wide(to));
+    // MoveFileExW with zero flags fails if destination already exists. Both buffers include a terminator.
+    if unsafe {
+        windows_sys::Win32::Storage::FileSystem::MoveFileExW(
+            source.as_ptr(),
+            destination.as_ptr(),
+            0,
+        )
+    } == 0
+    {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
 pub fn relative(p: &str) -> Result<()> {
     if p.is_empty()
         || p.len() > 2048

@@ -1,3 +1,4 @@
+import { foldersOf } from "./batchEntries";
 import { Button, Input, Select } from "antd";
 import { isMindMap, mindSuffix } from "./plugins/mindFile";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -68,14 +69,7 @@ export function EntryDialog({
     [files, setFiles] = useState<File[]>([]);
   const dialog = useRef<HTMLDialogElement>(null),
     running = useRef(false);
-  const folders = new Set([""]);
-  for (const path of paths) {
-    let p = isFolder(path) ? path : parentFolder(path);
-    while (p && !folders.has(p)) {
-      folders.add(p);
-      p = parentFolder(p);
-    }
-  }
+  const folders = foldersOf(paths);
   useLayoutEffect(() => {
     const el = dialog.current!;
     el.showModal();

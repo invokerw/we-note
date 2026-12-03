@@ -92,6 +92,7 @@ try {
       [process.execPath, ["apps/web/tests/sync-conflicts.mjs"]],
       [process.execPath, ["apps/web/tests/phase2.mjs"]],
       [process.execPath, ["apps/web/tests/entry-menu.mjs"]],
+      [process.execPath, ["apps/web/tests/batch-library.mjs"]],
       [process.execPath, ["apps/web/tests/phase4.mjs"]],
       [process.execPath, ["apps/web/tests/phase5.mjs"]],
     );

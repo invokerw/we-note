@@ -56,6 +56,7 @@ func NewMuxWithClientVersionPolicy(repository *store.Repository, policy ClientVe
 	mux.HandleFunc("/api/v1/vaults/{vault_id}/sync/upload-sessions/{upload_id}", api.getUploadSession)
 	mux.HandleFunc("/api/v1/vaults/{vault_id}/sync/upload-sessions/{upload_id}/complete", api.completeUploadSession)
 	mux.HandleFunc("POST /api/v1/vaults/{vault_id}/entry", api.changeEntry)
+	mux.HandleFunc("POST /api/v1/vaults/{vault_id}/entries", api.changeEntries)
 	mux.HandleFunc("POST /api/v1/vaults/{vault_id}/files", api.writeFile("create_file"))
 	mux.HandleFunc("PUT /api/v1/vaults/{vault_id}/files/{file_id}/content", api.writeFile("update_file_content"))
 	mux.HandleFunc("PATCH /api/v1/vaults/{vault_id}/files/{file_id}", api.writeFile("move_file"))

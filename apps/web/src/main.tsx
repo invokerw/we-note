@@ -1,3 +1,4 @@
+import { notifyEntryChange } from "./libraryEntries";
 import { askAction } from "./actionDialog";
 import Choice from "./Choice";
 import {
@@ -245,6 +246,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   }, [token]);
   const profile = useAccountProfile(profileRequest);
   const discardOnLeave = useRef<string|null>(null);
+  const batchSave = useRef<(() => Promise<string>) | undefined>(undefined);
   const dirty = useRef(false),
     picker = useRef<HTMLInputElement>(null);
   const base = `/api/v1/vaults/${vault}`;
@@ -419,6 +421,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     }
   }
   const trashAction: TrashAction = (op,entry) => void run(() => changeTrash(op,entry));
+  const batchScope = JSON.stringify([location.origin, profile.email, vault]);
   async function create(path: string, bytes: Uint8Array) {
     const r = await (
       await request(token, base + "/files", "POST", {
@@ -427,6 +430,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
       })
     ).json();
     await list();
+    notifyEntryChange(batchScope);
     const f = await (await request(token, base + "/files/" + r.file_id)).json();
     setView("files");
     setNote(f);
@@ -471,6 +475,23 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   };
   const paths = files.map((f) => entryPath(f.path, f.current_content_hash));
   const entries: EntryIO = {
+    identities: Object.fromEntries(files.map((f) => [f.path, f.file_id])),
+    batchScope,
+    draft: () =>
+      dirty.current && note
+        ? {
+            path: note.path,
+            save: batchSave.current,
+            edit: () => panes.setPane("doc"),
+          }
+        : undefined,
+    batch: async (operation, items) => {
+      const response = await request(token, base + "/entries", "POST", {
+        operation,
+        items,
+      });
+      return (await response.json()).results;
+    },
     revisions: Object.fromEntries(
       files.map((f) => [f.path, f.current_version_id]),
     ),
@@ -488,6 +509,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         path,
         content: base64(bytes),
       });
+      notifyEntryChange(batchScope);
     },
     change: async (operation, source, destination, expected) => {
       if (
@@ -503,6 +525,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         destination,
         expected,
       });
+      notifyEntryChange(batchScope);
     },
     refresh: list,
     output: browserExport,
@@ -512,9 +535,8 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     print: () => window.print(),
     openCreated: async (path) => {
       if (dirty.current) return;
-      const fresh: Note[] = (
-        await (await request(token, base + "/files")).json()
-      ).files;
+      const fresh: Note[] = (await (await request(token, base + "/files")).json())
+        .files;
       const target = fresh.find((f) => f.path === path);
       if (target) select(target);
     },
@@ -628,6 +650,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
                 account: profile.email,
                 discardOnLeave,
                 changed: list,
+                batchSave,
                 dirty: (b) => {
                   dirty.current = b; setMcpDirty(b);
                 },

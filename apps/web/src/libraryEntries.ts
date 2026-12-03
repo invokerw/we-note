@@ -1,3 +1,6 @@
+import { entryName, parentFolder } from "./entryPaths";
+export { containsEntry, entryName, isFolder, parentFolder } from "./entryPaths";
+import type { BatchItem, BatchOp, BatchResult } from "./batchEntries";
 import { isMindMap, mindSuffix } from "./plugins/mindFile";
 import type { MarkdownIO } from "./markdown/Markdown";
 import { type ExportFile } from "./plugins/archive";
@@ -12,22 +15,14 @@ export function entryPath(path: string, hash?: string) {
     ? parentFolder(path)
     : path;
 }
-export function isFolder(path: string) {
-  return !path || path.endsWith("/");
-}
-export function entryName(path: string) {
-  return path.replace(/\/$/, "").split("/").at(-1) || "我的文件夹";
-}
-export function parentFolder(path: string) {
-  const p = path.replace(/\/$/, "");
-  return p.slice(0, p.lastIndexOf("/") + 1);
-}
-export function containsEntry(source: string, path: string) {
-  return source === path || (isFolder(source) && path.startsWith(source));
-}
 export type Change = "move" | "copy" | "delete";
 export type EntryIO = {
   revisions: Record<string, string>;
+  identities?: Record<string,string>;
+  batch: (op: BatchOp, items: BatchItem[]) => Promise<BatchResult[]>;
+  batchScope: string;
+  local?: boolean;
+  draft: () => { path: string; save?: () => Promise<string>; edit: () => void } | undefined;
   write: (path: string, bytes: Uint8Array) => Promise<void>;
   read: (path: string) => Promise<Uint8Array>;
   change: (
@@ -42,6 +37,9 @@ export type EntryIO = {
   image: MarkdownIO["image"];
   print: (name: string) => void | Promise<void>;
 };
+export function notifyEntryChange(scope:string) {
+  window.dispatchEvent(new CustomEvent('wenote-entry-change', {detail:scope}));
+}
 export const formats = {
   Markdown: "未命名.md",
   思维导图: "未命名.mind.json",

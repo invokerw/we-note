@@ -214,6 +214,10 @@ enum LocalAction {
         query: String,
         paths: Vec<String>,
     },
+    ChangeEntries {
+        operation: String,
+        items: Vec<wenote_sync::notebook::BatchItem>,
+    },
     ChangeEntry {
         operation: String,
         source: String,
@@ -342,6 +346,9 @@ async fn notebook(
                 .map(|hits| serde_json::json!(hits)),
             McpCatalog => book.mcp_catalog().map(|items| serde_json::json!(items)),
             Library => book.library().map(|v| serde_json::json!(v)),
+            ChangeEntries { operation, items } => book
+                .change_entries(&operation, &items)
+                .map(|results| serde_json::json!(results)),
             ChangeEntry {
                 operation,
                 source,

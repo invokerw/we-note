@@ -1,0 +1,304 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { chromium, devices } from "playwright-core";
+
+const origin = process.env.WENOTE_TEST_ORIGIN;
+if (!origin) throw Error("set WENOTE_TEST_ORIGIN to a disposable test server");
+const browser = await chromium.launch({
+  channel: process.env.CHROME_PATH ? undefined : "chrome",
+  executablePath: process.env.CHROME_PATH,
+});
+const credentials = {
+  email: `batch-${randomUUID()}@example.invalid`,
+  password: "batch-acceptance",
+};
+let token = "";
+async function api(path, method = "GET", body) {
+  const r = await fetch(`${origin}/api/v1/${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      "Idempotency-Key": randomUUID(),
+    },
+    body: body && JSON.stringify(body),
+  });
+  assert.ok(r.ok, await r.clone().text());
+  return r.json();
+}
+const mark = '{"wenote":"directory","version":1}';
+try {
+  await api("auth/register", "POST", credentials);
+  const session = await api("auth/login", "POST", credentials);
+  token = session.access_token;
+  const vault = (await api("vaults", "POST", { name: "文件整理验收" })).id,
+    base = `vaults/${vault}`;
+  async function write(path, content) {
+    return api(base + "/files", "POST", {
+      path,
+      content: Buffer.from(content).toString("base64"),
+    });
+  }
+  const [one, two] = await Promise.all([
+    write("收件箱/A.md", "one"),
+    write("收件箱/B.md", "two"),
+  ]);
+  for (const [p, content] of [
+    ["收件箱/空夹/.wenote-folder.json", mark],
+    ["归档/保留.md", "original"],
+    ["当前.md", "draft"],
+    ["甲/计划.mind.json", "{}"],
+    ["乙/计划.mind.json", "{}"],
+  ])
+    await write(p, content);
+  async function pageFor(device, platform) {
+    const context = await browser.newContext({ ...device });
+    await context.addInitScript(
+      ({ token, platform }) => {
+        sessionStorage.setItem("wenote-session", token);
+        Object.defineProperty(navigator, "platform", { value: platform });
+      },
+      { token, platform },
+    );
+    const p = await context.newPage();
+    p.setDefaultTimeout(5500);
+    p.on("pageerror", (e) => console.error("pageerror", e.message));
+    await p.goto(origin + `/?vault=${vault}`);
+    await p.locator(".entry-row .entry").first().waitFor();
+    return p;
+  }
+  const btn = (p, name) => p.getByRole("button", { name, exact: true });
+  const row = (p, path) => p.locator(`.entry-row[data-library-path="${path}"]`);
+  const tree = (p, path) =>
+    p.locator(`.folder-row[data-library-path="${path}"] .folder-name`);
+  const check = (p, path) =>
+    p.getByRole("checkbox", { name: "选择 " + path, exact: true });
+  const status = (p, s) =>
+    p.locator(".batch-result").getByText(s, { exact: false }).first().waitFor();
+  const doc = async () => (await api(base + "/files")).files;
+  const p = await pageFor({ viewport: { width: 1440, height: 900 } }, "Win32");
+  await btn(p, "当前.md").click();
+  await btn(p, "编辑模式").click();
+  await btn(p, "分屏编辑").click();
+  await p.getByLabel("笔记源码").fill("不要丢掉的草稿");
+  await tree(p, "收件箱/").click();
+  for (const path of ["收件箱/A.md", "收件箱/B.md", "收件箱/空夹/"])
+    await check(p, path).check();
+  await p.getByText("已选 3 项", { exact: true }).waitFor();
+  await btn(p, "移动到…").click();
+  let dialog = p.getByRole("dialog");
+  await dialog.getByLabel("搜索目标文件夹").fill("归档");
+  await btn(dialog, "归档/").click();
+  await btn(dialog, "移动到这里").click();
+  await status(p, "已移动 3 项");
+  assert.equal(await p.getByLabel("笔记源码").innerText(), "不要丢掉的草稿");
+  assert.equal(
+    (await doc()).find((f) => f.file_id === one.file_id).path,
+    "归档/A.md",
+  );
+  await btn(p, "撤销移动").click();
+  await status(p, "已撤销移动 3 项");
+  assert.equal(
+    (await doc()).find((f) => f.file_id === two.file_id).path,
+    "收件箱/B.md",
+  );
+  // Preserve the draft if a bulk move touches it. Continue only after an explicit save.
+  await btn(p, "全部笔记").click();
+  await check(p, "当前.md").check();
+  await btn(p, "移动到…").click();
+  dialog = p.getByRole("dialog");
+  await dialog.getByLabel("搜索目标文件夹").fill("归档");
+  await btn(dialog, "归档/").click();
+  await btn(dialog, "移动到这里").click();
+  await btn(p, "返回选择").click();
+  await btn(dialog, "移动到这里").click();
+  await btn(p, "保存并继续").click();
+  await status(p, "已移动 1 项");
+  await btn(p, "撤销移动").click();
+  await status(p, "已撤销移动 1 项");
+  await tree(p, "收件箱/").click();
+  await row(p, "收件箱/A.md").locator(".entry").click();
+  await row(p, "收件箱/B.md")
+    .locator(".entry")
+    .dispatchEvent("click", { ctrlKey: true });
+  await p.getByText("已选 2 项", { exact: true }).waitFor();
+  await row(p, "收件箱/B.md").locator(".entry").press("Control+x");
+  await tree(p, "归档/").click();
+  await tree(p, "归档/").press("Control+v");
+  await status(p, "已移动 2 项");
+  await btn(p, "撤销移动").click();
+  await status(p, "已撤销移动 2 项");
+  await btn(p, "全部笔记").click();
+  await check(p, "甲/计划.mind.json").check();
+  await check(p, "乙/计划.mind.json").check();
+  await btn(p, "移动到…").click();
+  dialog = p.getByRole("dialog");
+  await btn(dialog, "移动到这里").click();
+  await btn(dialog, "保留两者").click();
+  await status(p, "已移动 2 项");
+  assert.ok((await doc()).some((f) => f.path === "计划 (2).mind.json"));
+  await btn(p, "撤销移动").click();
+  await status(p, "已撤销移动 2 项");
+  // A response dropped after the server commits is reconciled by replaying the same per-item IDs.
+  await tree(p, "收件箱/").click();
+  await check(p, "收件箱/A.md").check();
+  await check(p, "收件箱/空夹/").check();
+  await btn(p, "批量更多操作").click();
+  await btn(p, "新建文件夹并移入…").click();
+  dialog = p.getByRole("dialog");
+  await dialog.getByLabel("文件夹名称").fill("新组合");
+  let lost = false;
+  await p.route("**/entries", async (r) => {
+    if (!lost && r.request().postDataJSON().operation === "move") {
+      lost = true;
+      await r.fetch();
+      await r.abort();
+    } else await r.continue();
+  });
+  await btn(dialog, "创建并移入 2 项").click();
+  await status(p, "等待确认 2 项");
+  await btn(p, "重试未完成项").click();
+  await status(p, "已移动 2 项");
+  await write("收件箱/新组合/后来.md", "keep me");
+  await btn(p, "撤销移动").click();
+  await status(p, "已撤销移动 2 项");
+  assert.ok((await doc()).some((f) => f.path === "收件箱/新组合/后来.md"));
+  await p.unroute("**/entries");
+  // macOS standard paste copies. Option-Command-V moves the original selection.
+  const mac = await pageFor(
+    { viewport: { width: 1300, height: 820 } },
+    "MacIntel",
+  );
+  await tree(mac, "收件箱/").click();
+  await check(mac, "收件箱/A.md").check();
+  await row(mac, "收件箱/A.md").locator(".entry").press("Meta+c");
+  await tree(mac, "归档/").click();
+  await tree(mac, "归档/").press("Meta+v");
+  await status(mac, "已复制 1 项");
+  assert.ok(
+    (await doc()).some(
+      (f) => f.path === "收件箱/A.md" && f.file_id === one.file_id,
+    ),
+  );
+  await tree(mac, "").click();
+  await tree(mac, "").press("Alt+Meta+v");
+  await status(mac, "已移动 1 项");
+  assert.equal(
+    (await doc()).find((f) => f.file_id === one.file_id).path,
+    "A.md",
+  );
+  await btn(mac, "撤销移动").click();
+  await status(mac, "已撤销移动 1 项");
+  // Drag both checked files onto a tree folder, then undo while another process occupies just one original path.
+  await tree(mac, "收件箱/").click();
+  await check(mac, "收件箱/A.md").check();
+  await check(mac, "收件箱/B.md").check();
+  await row(mac, "收件箱/A.md").dragTo(tree(mac, "归档/"));
+  await btn(mac.getByRole("dialog"), "保留两者").click();
+  await status(mac, "已移动 2 项");
+  const replacement = await write("收件箱/A.md", "later");
+  await btn(mac, "撤销移动").click();
+  await status(mac, "已撤销移动 1 项");
+  await status(mac, "失败 1 项");
+  assert.equal(
+    (await doc()).find((f) => f.path === "收件箱/A.md").file_id,
+    replacement.file_id,
+  );
+  await mac.context().close();
+  // The search includes descendants of matching folders. Select-all collapses them to one root.
+  await p.reload();
+  await row(p, "收件箱/B.md").waitFor();
+  await p.getByLabel("搜索笔记").fill("收件箱");
+  await p.getByLabel("搜索笔记").press("Enter");
+  await row(p, "收件箱/").waitFor();
+  await btn(p, "选择").click();
+  await btn(p, "全选").click();
+  await p.getByText("已选 1 项", { exact: true }).waitFor();
+  assert.ok(await check(p, "收件箱/B.md").isDisabled());
+  await btn(p, "移动到…").click();
+  dialog = p.getByRole("dialog");
+  assert.ok(
+    await dialog.locator('button[title="不能放入自身或子目录"]').count(),
+  );
+  await btn(dialog, "取消").click();
+  await btn(p, "取消").click();
+  await p.getByLabel("搜索笔记").fill("");
+  await tree(p, "收件箱/").click();
+  await btn(p, "切换排序").click();
+  const displayed = await p
+    .locator(".list-scroll .entry-row")
+    .evaluateAll((els) => els.map((el) => el.dataset.libraryPath));
+  await check(p, displayed[0]).check();
+  await row(p, displayed[2])
+    .locator(".entry")
+    .click({ modifiers: ["Shift"] });
+  await p.getByText("已选 3 项", { exact: true }).waitFor();
+  await row(p, displayed[2]).locator(".entry").press("Shift+ArrowUp");
+  await p.getByText("已选 2 项", { exact: true }).waitFor();
+  await btn(p, "取消").click();
+  const area = await p.locator(".list-scroll").boundingBox(),
+    last = await row(p, displayed.at(-1)).boundingBox();
+  await p.mouse.move(area.x + 2, last.y + last.height + 9);
+  await p.mouse.down();
+  await p.mouse.move(last.x + 60, last.y + last.height / 2, { steps: 5 });
+  await p.mouse.up();
+  await p.getByText("已选 1 项", { exact: true }).waitFor();
+  await btn(p, "取消").click();
+  await check(p, "收件箱/空夹/").check();
+  await check(p, "收件箱/B.md").check();
+  await row(p, "收件箱/B.md").locator(".entry").press("Delete");
+  dialog = p.getByRole("dialog");
+  await dialog
+    .getByText("将 1 个文件、1 个文件夹移入回收站。文件夹内共有 0 个文件。")
+    .waitFor();
+  await btn(dialog, "取消").click();
+  await row(p, "收件箱/B.md").locator(".entry").press("Delete");
+  await btn(p.getByRole("dialog"), "确认移入回收站").click();
+  await status(p, "已移入回收站 2 项");
+  // Android long press, iPhone menu, and iPad wide layout all reach the same selection & chooser.
+  for (const [device, platform, kind] of [
+    [devices["Pixel 7"], "Linux armv8l", "android"],
+    [devices["iPhone 13"], "iPhone", "ios"],
+    [
+      { ...devices["iPad Pro 11"], viewport: { width: 1100, height: 850 } },
+      "MacIntel",
+      "ipad",
+    ],
+  ]) {
+    const m = await pageFor(device, platform),
+      first = row(m, "收件箱/A.md").locator(".entry");
+    if (kind === "android") {
+      await first.dispatchEvent("pointerdown", {
+        pointerType: "touch",
+        button: 0,
+        clientX: 55,
+        clientY: 90,
+      });
+      await m.getByText("已选 1 项", { exact: true }).waitFor();
+      await first.dispatchEvent("pointerup", { pointerType: "touch" });
+    } else {
+      if (kind === "ios") {
+        await first.dispatchEvent("pointerdown", {
+          pointerType: "touch",
+          button: 0,
+        });
+        await m.getByRole("menuitem", { name: "重命名" }).waitFor();
+        await first.dispatchEvent("pointerup", { pointerType: "touch" });
+        await btn(m, "取消").click();
+        await btn(m, "列表更多").click();
+      }
+      await btn(m, "选择").click();
+      await check(m, "收件箱/A.md").check();
+    }
+    await btn(m, "移动到…").click();
+    await btn(m.getByRole("dialog"), "取消").click();
+    await m.getByText("已选 1 项", { exact: true }).waitFor();
+    await btn(m, "取消").click();
+    await m.context().close();
+  }
+  console.log(
+    "通过混选、草稿保存、剪贴板、冲突、撤销、重放、空目录及三种触屏入口",
+  );
+} finally {
+  await browser.close();
+}

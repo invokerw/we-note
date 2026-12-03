@@ -46,6 +46,12 @@ struct Pending {
     key: String,
     body: serde_json::Value,
 }
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+struct Relocation {
+    id: String,
+    source: String,
+    destination: String,
+}
 #[derive(Serialize, Deserialize)]
 struct State {
     origin: String,
@@ -58,6 +64,24 @@ struct State {
     conflicts: BTreeMap<String, Conflict>,
     #[serde(default)]
     pending: Option<Pending>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    relocations: Vec<Relocation>,
+}
+impl State {
+    fn local_owners(&self) -> BTreeMap<String, String> {
+        let mut owners: BTreeMap<_, _> = self
+            .files
+            .iter()
+            .map(|(id, e)| (e.path.clone(), id.clone()))
+            .collect();
+        for step in &self.relocations {
+            owners.remove(&step.source);
+            if !step.destination.is_empty() {
+                owners.insert(step.destination.clone(), step.id.clone());
+            }
+        }
+        owners
+    }
 }
 #[derive(Serialize, Deserialize)]
 struct Conflict {
@@ -590,6 +614,7 @@ pub fn synchronize_while(
     lock.try_lock_exclusive()
         .context("另一个同步任务正在运行")?;
     let api = Api::new(origin, token)?;
+    notebook::Notebook::recover_batch(&root, &state_dir)?;
     let state: State = match disk::current(&state_dir.join("state.json"))? {
         Some(bytes) => serde_json::from_slice(&bytes)?,
         None => State {
@@ -601,6 +626,7 @@ pub fn synchronize_while(
             files: BTreeMap::new(),
             conflicts: BTreeMap::new(),
             pending: None,
+            relocations: Vec::new(),
         },
     };
     if state.origin != origin || state.vault != vault || state.root != root {
@@ -615,6 +641,45 @@ pub fn synchronize_while(
     };
     check()?;
     sync.flush()?;
+    while let Some(step) = sync.state.relocations.first().cloned() {
+        check()?;
+        if let Some(base) = sync
+            .state
+            .files
+            .get(&step.id)
+            .filter(|f| f.path == step.source)
+            .cloned()
+        {
+            let method = if step.destination.is_empty() {
+                Method::DELETE
+            } else {
+                Method::PATCH
+            };
+            if let Err(err) = sync.send(
+                method,
+                &format!("/{}", step.id),
+                &step.destination,
+                Some(&base),
+                None,
+            ) {
+                if !err
+                    .downcast_ref::<api::HttpError>()
+                    .is_some_and(|e| matches!(e.status, 404 | 409))
+                {
+                    return Err(err);
+                }
+                // Preserve the confirmed identity at its remote path on a concurrent edit or an occupied target.
+                // Normal reconciliation will then adopt or preserve the offline destination separately.
+                let old_path = disk::local_path(&root, &base.path)?;
+                if !old_path.try_exists()? {
+                    let original = sync.content(&step.id, &base)?;
+                    disk::replace(&root, &base.path, None, &original)?;
+                }
+            }
+        }
+        sync.state.relocations.remove(0);
+        sync.save()?;
+    }
     sync.save()?;
     let cache_path = state_dir.join("scan-cache.json");
     let old_cache = disk::current(&cache_path)?

@@ -43,6 +43,7 @@ type Props = {
   origin: string;
   changed: () => Promise<void>;
   dirty: (flag: boolean) => void;
+  batchSave: {current: (() => Promise<string>) | undefined};
   notify: (msg: string) => void;
   preferences: UserPreferences;
   updatePluginSetting: (pluginId: string, settings: unknown) => void;
@@ -100,6 +101,7 @@ export default function Editor({
   vault,
   origin,
   changed,
+  batchSave,
   dirty,
   notify,
   preferences,
@@ -267,6 +269,21 @@ export default function Editor({
     draft.write(source.current.text === saved.current ? null : source.current.text);
     dirty(source.current.text !== saved.current);
   }
+  const writtenVersion = useRef("");
+  useEffect(() => {
+    batchSave.current =
+      !pluginDirty && (markdown || plain)
+        ? async () => {
+            await save();
+            if (!alive.current || source.current.text !== saved.current)
+              throw Error("保存后草稿又有修改，请重试");
+            return writtenVersion.current;
+          }
+        : undefined;
+    return () => {
+      batchSave.current = undefined;
+    };
+  });
   async function saveBytes(data: Uint8Array) { await persistBytes(data); }
   async function persistBytes(data: Uint8Array): Promise<Record<string,string> | undefined> {
     const out = await (
@@ -276,6 +293,7 @@ export default function Editor({
       })
     ).json();
     if (!alive.current) return;
+    writtenVersion.current = out.version_id;
     setBase(out.version_id);
     await changed();
     notify("已保存新版本");

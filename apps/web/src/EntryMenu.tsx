@@ -1,3 +1,4 @@
+import type { useEntrySelection } from "./useEntrySelection";
 import type { NoteStars } from "./StarredNotes";
 import { PhoneSheet } from "./PhoneUI";
 import {
@@ -75,7 +76,9 @@ export function EntryMenus({
   paths,
   children,
   onChange,
+  selection,
 }: {
+  selection:ReturnType<typeof useEntrySelection>;
   io?: EntryIO;
   stars: NoteStars;
   phone?: boolean;
@@ -236,6 +239,61 @@ export function EntryMenus({
       {stars.has(menu.path) ? "取消加星" : "加星"}
     </button>
   );
+  const grouped =
+    !!menu &&
+    !menu.background &&
+    !!menu.trigger.closest(".entry-row") &&
+    selection.selected(menu.path);
+  function batchAction(label: string, run: () => void) {
+    return (
+      <button
+        role="menuitem"
+        onClick={() => {
+          close(true);
+          run();
+        }}
+      >
+        {label}
+      </button>
+    );
+  }
+  const groupItems = grouped && (
+    <>
+      {batchAction("移动到…", () => selection.act("move"))}
+      {batchAction("复制到…", () => selection.act("copy"))}
+      {!selection.mac && batchAction("剪切", () => selection.clipboard("move"))}
+      {batchAction("复制项目", () => selection.clipboard("copy"))}
+      {batchAction("新建文件夹并移入…", () => selection.act("group"))}
+      {batchAction("移入回收站", () => selection.act("delete"))}
+    </>
+  );
+  const clip = selection.commands.clip;
+  const pasteItems = menu && isFolder(menu.path) && clip && (
+    <>
+      {batchAction(
+        clip.op === "move"
+          ? `在此移动 ${clip.sources.length} 项`
+          : `粘贴 ${clip.sources.length} 项`,
+        () =>
+          selection.paste(menu.background ? undefinedIfVirtual(menu) : menu.path),
+      )}
+      {selection.mac &&
+        clip.op === "copy" &&
+        batchAction(`在此移动 ${clip.sources.length} 项`, () =>
+          selection.paste(
+            menu.background ? undefinedIfVirtual(menu) : menu.path,
+            true,
+          ),
+        )}
+    </>
+  );
+  function undefinedIfVirtual(m: Menu) {
+    return m.trigger.hasAttribute("data-virtual") ? undefined : m.path;
+  }
+  const undoItem =
+    menu?.background &&
+    selection.commands.canUndo &&
+    batchAction("撤销移动", selection.commands.undo);
   const subItems =
     sub?.label === "新建"
       ? [...creationItems]
@@ -243,14 +301,20 @@ export function EntryMenus({
   return (
     <div
       className="entry-events"
+      onDragStart={selection.dragStart} onDragOver={selection.dragOver} onDrop={selection.drop} onDragEnd={selection.dragEnd}
       onContextMenu={(e) => {
         const row = rowOf(e.target);
         if (!io || !row) return;
         e.preventDefault();
+        if ((hold.current || suppress.current) && row.matches('.entry-row') && selection.android && !(e.target as Element).closest('.entry-more')) {
+          if (!suppress.current) selection.androidHold(row.dataset.libraryPath!);
+          cancelHold();suppress.current=true;return;
+        }
         if (hold.current) suppress.current = true;
         show(row, e.clientX, e.clientY);
       }}
       onKeyDown={(e) => {
+        selection.keyDown(e);if(e.defaultPrevented)return;
         const row = rowOf(e.target);
         if (
           row &&
@@ -262,6 +326,7 @@ export function EntryMenus({
         }
       }}
       onPointerDown={(e) => {
+        selection.rememberPointer(e.pointerType);
         suppress.current = false;
         cancelHold();
         const row = rowOf(e.target);
@@ -272,6 +337,7 @@ export function EntryMenus({
           y,
           id: window.setTimeout(() => {
             suppress.current = true;
+            if (row.matches('.entry-row') && !(e.target as Element).closest('.entry-more') && selection.androidHold(row.dataset.libraryPath!)) {cancelHold();return;}
             show(row, x, y);
           }, 520),
         };
@@ -321,11 +387,11 @@ export function EntryMenus({
             role="menu"
             aria-label={sub?.label || "项目操作"}
           >
-            {sub ? (
+            {grouped ? groupItems : sub ? (
               subItems.map((label) => item(label))
             ) : (
               <>
-                {item("新建", true)}
+                {pasteItems}{undoItem}{item("新建", true)}
                 {menu.path && !menu.background && (
                   <>
                     {item("重命名")}
@@ -352,6 +418,7 @@ export function EntryMenus({
         createPortal(
           <>
             <MenuPanel label="项目操作" anchor={menu} onKeyDown={key}>
+              {grouped ? groupItems : <>{pasteItems}{undoItem}
               {item("新建", true)}
               {menu.path && !menu.background && (
                 <>
@@ -371,7 +438,7 @@ export function EntryMenus({
                 </>
               )}
               <hr />
-              {item("更多", true)}
+              {item("更多", true)}</>}
             </MenuPanel>
             {sub && (
               <MenuPanel label={sub.label} anchor={sub} child onKeyDown={key}>

@@ -38,6 +38,50 @@ fn two_devices_and_web_converge() -> Result<()> {
     let sync_a = || synchronize(&origin, &token, vault, &a, &state_root.join(vault));
     let state_b = temp.path().join("state-b");
     let sync_b = || synchronize(&origin, &token, vault, &b, &state_b.join(vault));
+    // Two tracked notes may share every byte but have independent histories.
+    for name in ["one.md", "two.md"] {
+        fs::write(a.join("daily").join(name), "same bytes")?;
+    }
+    fs::create_dir(a.join("archive"))?;
+    fs::write(a.join("archive/keep.md"), "target")?;
+    sync_a()?;
+    let read_ids = || -> Result<serde_json::Value> {
+        Ok(serde_json::from_slice(&fs::read(
+            state_root.join(vault).join("state.json"),
+        )?)?)
+    };
+    let before = read_ids()?;
+    let book = Notebook::open(&state_root, vault)?;
+    let files = book.library()?;
+    let items = ["one.md", "two.md"].iter().map(|name| {
+        let source = format!("daily/{name}");
+        serde_json::from_value(json!({"key":Uuid::new_v4().to_string(),"source":source,"destination":format!("archive/{name}"),"expected":{(source.clone()):files[&source]}}))
+    }).collect::<std::result::Result<Vec<_>,_>>()?;
+    let first = book.change_entries("move", &items)?;
+    assert!(first.iter().all(|r| r.error.is_none()));
+    for (id, file) in before["files"].as_object().unwrap() {
+        if let Some(name) = file["path"].as_str().and_then(|p| p.strip_prefix("daily/")) {
+            assert_eq!(book.file_id(&format!("archive/{name}"))?.as_ref(), Some(id));
+        }
+    }
+    drop(book);
+    let replay = Notebook::open(&state_root, vault)?.change_entries("move", &items)?;
+    assert_eq!(replay[0].versions, first[0].versions);
+    fs::write(a.join("archive/two.md"), "edited offline after move")?;
+    sync_a()?;
+    sync_b()?;
+    let after = read_ids()?;
+    for (id, f) in before["files"].as_object().unwrap() {
+        let p = f["path"].as_str().unwrap();
+        if let Some(name) = p.strip_prefix("daily/") {
+            assert_eq!(after["files"][id]["path"], format!("archive/{name}"));
+        }
+    }
+    assert_eq!(
+        fs::read_to_string(b.join("archive/two.md"))?,
+        "edited offline after move"
+    );
+    assert!(b.join("daily/.wenote-folder.json").is_file());
     let path = "daily/早安.md";
     let original = b"# title\r\n\r\none\r\ntwo\r\nthree\r\nfour\r\nfive\r\n";
     fs::write(a.join(path), original)?;

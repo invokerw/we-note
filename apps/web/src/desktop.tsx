@@ -1,3 +1,5 @@
+import { notifyEntryChange } from "./libraryEntries";
+import type { BatchResult } from "./batchEntries";
 import { readNativePage } from "./assistant/nativePage";
 import { askAction } from "./actionDialog";
 import Choice from "./Choice";
@@ -494,7 +496,54 @@ function Workspace({
     });
     notify("已保存到 " + dest);
   };
+  const batchScope = JSON.stringify([binding.origin, binding.owner || account, vault]);
+  const writtenHash = useRef("");
   const entries: EntryIO = {
+    local: true,
+    batchScope,
+    draft: () =>
+      dirty
+        ? {
+            path,
+            edit: () => panes.setPane("doc"),
+            save: pluginDirty
+              ? undefined
+              : async () => {
+                  const submitted = await save();
+                  if (source.current.text !== submitted)
+                    throw Error("保存后草稿又有修改，请重试");
+                  return writtenHash.current;
+                },
+          }
+        : undefined,
+    batch: async (operation, items) => {
+      const results = await local<BatchResult[]>(vault, "change_entries", {
+        operation,
+        items,
+      });
+      if (operation === "move" || operation === "delete") {
+        for (const item of results.filter((r) => !r.error)) {
+          stars.changePaths(
+            item.source,
+            operation === "move" ? item.destination : undefined,
+          );
+          if (!path || !containsEntry(item.source, path)) continue;
+          const next =
+            operation === "move"
+              ? item.destination + path.slice(item.source.length)
+              : "";
+          choose(next);
+          if (recentKey) localStorage.setItem(recentKey, next);
+          if (!next) {
+            setPluginBytes(null);
+            setText("");
+            setSaved("");
+            setPluginDirty(false);
+          }
+        }
+      }
+      return results;
+    },
     revisions,
     read: async (p) =>
       fromBase64(
@@ -506,6 +555,7 @@ function Workspace({
         base: null,
         data: base64(bytes),
       });
+      notifyEntryChange(batchScope);
     },
     change: async (operation, source, destination, expected) => {
       const affected =
@@ -517,7 +567,9 @@ function Workspace({
         destination,
         expected,
       });
-      if (operation !== "copy") stars.changePaths(source, operation === "move" ? destination : undefined);
+      notifyEntryChange(batchScope);
+      if (operation !== "copy")
+        stars.changePaths(source, operation === "move" ? destination : undefined);
       if (affected) {
         if (operation === "delete") {
           choose("");
@@ -582,6 +634,7 @@ function Workspace({
     const submitted = source.current.text;
     const raw = source.current.serialize();
     const hash = await local<string>(vault, "save", { path, base, text: raw });
+    writtenHash.current = hash;
     setBase(hash);
     setSaved(submitted);
     await load();

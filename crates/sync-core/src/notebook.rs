@@ -1,3 +1,5 @@
+mod batch;
+pub use batch::{BatchItem, BatchResult};
 use super::{api::Api, digest, disk, identifier, State};
 use anyhow::{bail, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -9,6 +11,10 @@ use std::{
     path::{Path, PathBuf},
 };
 use unicode_normalization::UnicodeNormalization;
+
+fn fold_path(path: &str) -> String {
+    path.nfc().collect::<String>().to_uppercase().to_lowercase()
+}
 
 pub(crate) const DRAFT_PREFIX: &str = "https://wenote-draft.invalid/assets/";
 
@@ -94,15 +100,15 @@ impl Notebook {
     /// Join the current disk contents with the last confirmed sync manifest.
     pub fn mcp_catalog(&self) -> Result<Vec<Value>> {
         let state: State = serde_json::from_slice(&fs::read(self.state_dir.join("state.json"))?)?;
-        let tracked: BTreeMap<_, _> = state.files.iter().map(|(id, file)| (&file.path, (id, file))).collect();
+        let tracked = state.local_owners();
         let mut entries = Vec::new();
         for (path, hash) in self.library()? {
             let known = tracked.get(&path);
-            let confirmed = known.filter(|(_, f)| f.hash == hash);
+            let confirmed = known.and_then(|id| state.files.get(id)).filter(|f| f.path==path && f.hash==hash);
             entries.push(json!({
-                "id": known.map(|(id, _)| id.as_str()).unwrap_or(&path),
+                "id": known.map(String::as_str).unwrap_or(&path),
                 "path": path, "version": hash, "hash": hash,
-                "confirmedVersion": confirmed.map(|(_, f)| &f.version),
+                "confirmedVersion": confirmed.map(|f| &f.version),
                 "conflict": state.conflicts.values().any(|c| c.path == path) || state.conflicts.contains_key(&path)
             }));
         }
@@ -360,6 +366,13 @@ impl Notebook {
             .write(true)
             .open(self.state_dir.join("lock"))?;
         lock.try_lock_exclusive().context("正在同步，请稍后重试")?;
+        let files = self.library()?;
+        self.change_locked(operation, source, destination, expected, &files, &uuid::Uuid::new_v4().to_string())
+    }
+    fn change_locked(
+        &self, operation: &str, source: &str, destination: &str,
+        expected: &BTreeMap<String,String>, files: &BTreeMap<String,String>, trash_batch: &str,
+    ) -> Result<()> {
         let folder = source.ends_with('/');
         let name = source.strip_suffix('/').unwrap_or(source);
         let from = if folder {
@@ -367,7 +380,6 @@ impl Notebook {
         } else {
             self.path(name)?
         };
-        let files = self.library()?;
         let selected: BTreeMap<_, _> = files
             .iter()
             .filter(|(p, _)| *p == source || (folder && p.starts_with(source)))
@@ -400,16 +412,13 @@ impl Notebook {
                 }
             }
         }
-        let trash_batch = uuid::Uuid::new_v4().to_string();
         let to = match operation {
             "delete" => self.state_dir.join("trash").join(&trash_batch).join(name),
             "move" | "copy" => {
                 let dest = destination.strip_suffix('/').unwrap_or(destination);
                 if folder != destination.ends_with('/')
                     || (folder
-                        && destination
-                            .to_lowercase()
-                            .starts_with(&source.to_lowercase()))
+                        && fold_path(destination).starts_with(&fold_path(source)))
                 {
                     bail!("无效的目标路径")
                 }
@@ -417,10 +426,10 @@ impl Notebook {
                 if !folder && !disk::legacy_note(&path) && !disk::text_bytes(&fs::read(&from)?) {
                     bail!("此格式仅支持 UTF-8 文本")
                 }
-                let key = dest.to_lowercase();
+                let key = fold_path(dest);
                 if path.try_exists()?
                     || files.keys().any(|p| {
-                        let p = p.to_lowercase();
+                        let p = fold_path(p);
                         p == key
                             || p.starts_with(&(key.clone() + "/"))
                             || key.starts_with(&(p + "/"))
@@ -445,7 +454,7 @@ impl Notebook {
             )?;
         }
         if operation != "copy" {
-            match fs::rename(&from, &to) {
+            match disk::rename_free(&from, &to) {
                 Ok(()) => return Ok(()),
                 Err(err)
                     if operation == "delete"
@@ -468,7 +477,7 @@ impl Notebook {
                     if folder {
                         disk::atomic(&batch.join(".wenote"), name.as_bytes())?;
                     }
-                    fs::rename(from, location)?;
+                    disk::rename_free(&from, &location)?;
                     return Ok(());
                 }
                 Err(err) => return Err(err.into()),
@@ -489,7 +498,7 @@ impl Notebook {
             };
             disk::atomic(&dest, &bytes)?;
         }
-        fs::rename(&staged, &to)?;
+        disk::rename_free(&staged, &to)?;
         Ok(())
     }
     fn path(&self, path: &str) -> Result<PathBuf> {
@@ -762,11 +771,7 @@ impl Notebook {
     }
     pub fn file_id(&self, path: &str) -> Result<Option<String>> {
         let state: State = serde_json::from_slice(&fs::read(self.state_dir.join("state.json"))?)?;
-        Ok(state
-            .files
-            .into_iter()
-            .find(|(_, f)| f.path == path)
-            .map(|(id, _)| id))
+        Ok(state.local_owners().remove(path))
     }
 }
 

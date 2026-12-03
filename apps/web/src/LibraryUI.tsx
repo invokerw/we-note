@@ -1,3 +1,5 @@
+import { useEntrySelection } from "./useEntrySelection";
+import "./batchEntries.css";
 import { Button } from "antd";
 import { AppstoreOutlined, PlusOutlined, StarOutlined } from "@ant-design/icons";
 import type { NoteStars } from "./StarredNotes";
@@ -568,6 +570,115 @@ export function LibraryPanes({
       notes: notes.sort(compare),
     };
   }, [paths, q, folder, reverse, currentOnly, result, starredOnly, stars]);
+  const shownRows = useMemo(
+    () => [...directories.map(([p]) => p), ...notes],
+    [directories, notes],
+  );
+  const searching = !!q && (result?.query !== q || !!result.error);
+  const destination = q || starredOnly ? null : folder;
+  const selection = useEntrySelection({
+    io: entries,
+    disabled: busy || trash.active,
+    paths,
+    rows: shownRows,
+    scope: JSON.stringify([
+      historyKey,
+      folder,
+      query,
+      starredOnly,
+      currentOnly,
+      trash.active,
+    ]),
+    folder: destination,
+    loading: searching,
+    phone,
+    browse: pickFolder,
+  });
+  const { commands } = selection;
+  const [options, showOptions] = useState(false);
+  const selectTrigger =
+    entries &&
+    !selection.mode &&
+    (selection.ios && phone ? (
+      <button aria-label="列表更多" onClick={() => showOptions(true)}>
+        <PhoneIcon name="more" />
+      </button>
+    ) : (
+      <button className="batch-select-trigger" onClick={selection.enter}>
+        选择
+      </button>
+    ));
+  const tools = (
+    <>
+      <button disabled={searching} onClick={selection.all}>
+        全选
+      </button>
+      <button
+        disabled={!selection.count || commands.busy}
+        onClick={() => selection.act("move")}
+      >
+        移动到…
+      </button>
+      {!selection.handheld && commands.recent.length > 0 && (
+        <Popup label="最近移动目标" icon="▾">
+          {commands.recent.map((p) => (
+            <button
+              key={p}
+              disabled={!selection.count}
+              onClick={() => selection.act("move", p)}
+            >
+              移到 {p || "我的文件夹"}
+            </button>
+          ))}
+        </Popup>
+      )}
+      <Popup label="批量更多操作" icon="•••">
+        <button disabled={!selection.count} onClick={() => selection.act("copy")}>
+          复制到…
+        </button>
+        {!selection.mac && (
+          <button
+            disabled={!selection.count}
+            onClick={() => selection.clipboard("move")}
+          >
+            剪切
+          </button>
+        )}
+        <button
+          disabled={!selection.count}
+          onClick={() => selection.clipboard("copy")}
+        >
+          复制项目
+        </button>
+        <button
+          disabled={!selection.count}
+          onClick={() => selection.act("group")}
+        >
+          新建文件夹并移入…
+        </button>
+        <button
+          disabled={!selection.count}
+          onClick={() => selection.act("delete")}
+        >
+          移入回收站
+        </button>
+      </Popup>
+    </>
+  );
+  const toolbar = selection.mode && (
+    <div className="batch-bar" role="toolbar" aria-label="批量操作">
+      <span aria-live="polite">已选 {selection.count} 项</span>
+      {!(phone && selection.ios) && tools}
+      <button onClick={selection.exit}>取消</button>
+    </div>
+  );
+  function rowProps(p: string) {
+    return {
+      "data-selected": selection.selected(p) || undefined,
+      "data-cut": selection.cut(p) || undefined,
+      draggable: !!entries && !selection.handheld && !commands.busy,
+    };
+  }
   const listTitle = q ? "搜索结果" : starredOnly ? "加星" : folder === null ? "全部笔记" : entryName(folder);
   const emptyMessage = starredOnly
     ? "还没有加星的笔记。右键笔记或点击笔记右上角的星形按钮即可加星。"
@@ -620,6 +731,7 @@ export function LibraryPanes({
   );
   return (
     <EntryMenus
+      selection={selection}
       paths={paths}
       phone={phone}
       stars={stars}
@@ -654,7 +766,7 @@ export function LibraryPanes({
           ))}
         </nav>
       )}
-      {phone && pane === "list" && (
+      {phone && pane === "list" && !selection.mode && (
         <nav className="phone-tabs" aria-label="笔记库导航">
           <button
             aria-current={!trash.active && !starredOnly && folder === null ? "page" : undefined}
@@ -684,6 +796,10 @@ export function LibraryPanes({
           </button>
         </nav>
       )}
+      {phone && selection.ios && selection.mode && pane === 'list' && <nav className="phone-tabs batch-phone-actions" aria-label="所选项目操作">{tools}</nav>}
+      {options && <PhoneSheet title="列表更多" close={()=>showOptions(false)}><button onClick={()=>{showOptions(false);selection.enter();}}>选择</button></PhoneSheet>}
+      {commands.modal}
+      {selection.box && <div aria-hidden="true" className="entry-marquee" style={selection.box}/>}
       {tablet ? (
         <dialog ref={drawer} className="directory-drawer" aria-label="笔记库目录" onCancel={() => setPane("list")}>
           <button type="button" onClick={() => setPane("list")}>关闭目录</button>
@@ -691,7 +807,7 @@ export function LibraryPanes({
         </dialog>
       ) : sidebar}
       <section className="note-list-pane" aria-label="笔记列表">
-        {phone && (
+        {phone && !selection.mode && (
           <header className="phone-head phone-library-head">
             {avatar}
             {!trash.active && folder && (
@@ -705,6 +821,7 @@ export function LibraryPanes({
             <h1>
               {trash.active ? "回收站" : listTitle}
             </h1>
+            {!trash.active && selectTrigger}
             <button aria-label="打开笔记库目录" onClick={() => setPane("nav")}>
               <PhoneIcon name="folder" />
             </button>
@@ -728,7 +845,7 @@ export function LibraryPanes({
             {phone ? <PhoneIcon name="sort" /> : "⇅"}
           </button>
         </div>
-        {!phone && (
+        {!phone && !selection.mode && (
           <div className="list-title">
             {folder !== null && !q && (
               <button
@@ -740,18 +857,23 @@ export function LibraryPanes({
                 ‹
               </button>
             )}
-            <strong>{listTitle}</strong>
+            <strong>{listTitle}</strong>{selectTrigger}
           </div>
         )}
-        <div
+        {toolbar}
+        {selection.dragLabel && <span className="batch-drag-label" role="status">{selection.dragLabel}</span>}
+        {q && result?.query!==q && <small role="status">正在搜索…</small>}
+        {commands.feedback}
+        <div ref={selection.list} onPointerDown={selection.marquee} data-selecting={selection.mode || undefined} data-virtual={destination===null || undefined}
           className="list-scroll"
           data-library-path={folder || ""}
           data-library-background
-          tabIndex={-1}
+          tabIndex={0}
         >
           {directories.map(([dir, count]) => (
-            <div className="entry-row" key={dir} data-library-path={dir}>
-              <button className="entry" onClick={() => {history.remember(query);pickFolder(dir);}}>
+            <div className="entry-row" key={dir} data-library-path={dir} {...rowProps(dir)}>
+              {selection.checkbox(dir)}
+              <button className="entry" onClick={e => selection.click(dir,e,()=>{history.remember(query);pickFolder(dir);})}>
                 <span>
                   <i className="folder-icon" />
                   <MatchText text={entryName(dir)} term={q}/>
@@ -762,14 +884,15 @@ export function LibraryPanes({
             </div>
           ))}
           {notes.map((path) => (
-            <div className="entry-row" key={path} data-library-path={path}>
+            <div className="entry-row" key={path} data-library-path={path} {...rowProps(path)}>
+              {selection.checkbox(path)}
               <button
                 className={"entry" + (active === path ? " current" : "")}
                 aria-label={path.split("/").at(-1)}
                 title={path}
                 disabled={busy}
                 aria-current={active === path ? "page" : undefined}
-                onClick={() => {history.remember(query);open(path);}}
+                onClick={e => selection.click(path,e,()=>{history.remember(query);open(path);})}
               >
                 <span>
                   <i className="file-icon" aria-hidden="true">

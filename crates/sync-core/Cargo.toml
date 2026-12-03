@@ -16,3 +16,10 @@ uuid = { version="1", features=["v4","serde"] }
 unicode-normalization = "0.1"
 diffy = "0.4"
 same-file = "1"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version="0.61", features=["Win32_Storage_FileSystem"] }
+winapi-util = "0.1"

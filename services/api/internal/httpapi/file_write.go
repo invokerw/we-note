@@ -125,3 +125,24 @@ func (a *API) manageTrash(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]int{"retained": held})
 }
+
+func (a *API) changeEntries(w http.ResponseWriter, r *http.Request) {
+	user, ok := a.authenticatedUser(w, r)
+	if !ok {
+		return
+	}
+	var input struct {
+		Operation string            `json:"operation"`
+		Items     []store.BatchItem `json:"items"`
+	}
+	if err := decodeJSONLimit(w, r, &input, 16<<20); err != nil {
+		writeError(w, 400, "INVALID_REQUEST", err.Error())
+		return
+	}
+	results, err := a.repository.ChangeEntries(r.Context(), user.ID, r.PathValue("vault_id"), input.Operation, input.Items)
+	if err != nil {
+		resourceError(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"results": results})
+}
