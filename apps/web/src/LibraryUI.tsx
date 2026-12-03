@@ -596,18 +596,20 @@ export function LibraryPanes({
   });
   const { commands } = selection;
   const [options, showOptions] = useState(false);
-  const selectTrigger =
-    entries &&
-    !selection.mode &&
-    (selection.ios && phone ? (
-      <button aria-label="列表更多" onClick={() => showOptions(true)}>
-        <PhoneIcon name="more" />
-      </button>
-    ) : (
-      <button className="batch-select-trigger" onClick={selection.enter}>
-        选择
-      </button>
-    ));
+  function menuCommand(action: () => void) {
+    showOptions(false);
+    action();
+  }
+  const listMenuItems = <>
+    {phone && selection.ios && !selection.mode && <button onClick={() => menuCommand(selection.enter)}>选择</button>}
+    <button aria-label={commands.undoLabel} disabled={!commands.canUndo} onClick={() => menuCommand(commands.undo)}>
+      {commands.undoLabel}{!phone && <kbd>{selection.mac ? "⌘Z" : "Ctrl+Z"}</kbd>}
+    </button>
+    <button disabled={!commands.hasDetails} onClick={() => menuCommand(commands.showDetails)}>上次文件操作…</button>
+  </>;
+  const listMenu = entries && (phone ? <button aria-label="列表更多" aria-haspopup="dialog" onClick={() => showOptions(true)}><PhoneIcon name="more" /></button>
+    : <Popup label="列表更多" icon={<PhoneIcon name="more" />}>{listMenuItems}</Popup>);
+  const selectTrigger = entries && !(selection.ios && phone) && <button className="batch-select-trigger" onClick={selection.enter}>选择</button>;
   const tools = (
     <>
       <button disabled={searching} onClick={selection.all}>
@@ -797,7 +799,8 @@ export function LibraryPanes({
         </nav>
       )}
       {phone && selection.ios && selection.mode && pane === 'list' && <nav className="phone-tabs batch-phone-actions" aria-label="所选项目操作">{tools}</nav>}
-      {options && <PhoneSheet title="列表更多" close={()=>showOptions(false)}><button onClick={()=>{showOptions(false);selection.enter();}}>选择</button></PhoneSheet>}
+      {options && <PhoneSheet title="列表更多" close={() => showOptions(false)}>{listMenuItems}</PhoneSheet>}
+      {commands.feedback}
       {commands.modal}
       {selection.box && <div aria-hidden="true" className="entry-marquee" style={selection.box}/>}
       {tablet ? (
@@ -825,6 +828,7 @@ export function LibraryPanes({
             <button aria-label="打开笔记库目录" onClick={() => setPane("nav")}>
               <PhoneIcon name="folder" />
             </button>
+            {!trash.active && listMenu}
           </header>
         )}
         {trash.active ? <>
@@ -833,7 +837,7 @@ export function LibraryPanes({
             <h1>回收站</h1>
           </div>}
           {trash.list}
-        </> : <><div className="list-search">
+        </> : <><div className={phone && selection.mode ? "list-search batch-phone-search" : "list-search"}>
           {tablet && <button aria-label="打开目录" onClick={() => setPane("nav")}><PhoneIcon name="folder" /></button>}
           <SearchField input={input} query={query} change={search} folder={folder} currentOnly={currentOnly} setCurrentOnly={setCurrentOnly} starredOnly={starredOnly} history={history}/>
           <button
@@ -844,6 +848,7 @@ export function LibraryPanes({
           >
             {phone ? <PhoneIcon name="sort" /> : "⇅"}
           </button>
+          {selection.mode && listMenu}
         </div>
         {!phone && !selection.mode && (
           <div className="list-title">
@@ -857,13 +862,12 @@ export function LibraryPanes({
                 ‹
               </button>
             )}
-            <strong>{listTitle}</strong>{selectTrigger}
+            <strong>{listTitle}</strong><div className="batch-list-menu">{selectTrigger}{listMenu}</div>
           </div>
         )}
         {toolbar}
         {selection.dragLabel && <span className="batch-drag-label" role="status">{selection.dragLabel}</span>}
         {q && result?.query!==q && <small role="status">正在搜索…</small>}
-        {commands.feedback}
         <div ref={selection.list} onPointerDown={selection.marquee} data-selecting={selection.mode || undefined} data-virtual={destination===null || undefined}
           className="list-scroll"
           data-library-path={folder || ""}

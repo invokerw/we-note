@@ -84,11 +84,13 @@ export function PhoneSheet({
   children,
   close,
   back,
+  dismissLabel = "取消",
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
   back?: () => void;
+  dismissLabel?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     heading = useRef<HTMLHeadingElement>(null),
@@ -130,7 +132,7 @@ export function PhoneSheet({
       </header>
       {children}
       <button className="sheet-cancel" onClick={close}>
-        取消
+        {dismissLabel}
       </button>
     </dialog>,
     document.body,

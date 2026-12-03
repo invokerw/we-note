@@ -322,6 +322,7 @@ async function enter(restoring) {
 async function logout() {
   const who = account,
     token = session?.token;
+  if (who) window.dispatchEvent(new CustomEvent("wenote-account-signout", {detail: [who.origin, who.owner]}));
   account = null;
   localStorage.removeItem(activeKey);
   editor = false;

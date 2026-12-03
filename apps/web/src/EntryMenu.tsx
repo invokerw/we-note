@@ -292,8 +292,10 @@ export function EntryMenus({
   }
   const undoItem =
     menu?.background &&
-    selection.commands.canUndo &&
-    batchAction("撤销移动", selection.commands.undo);
+    <button role="menuitem" aria-label={selection.commands.undoLabel} disabled={!selection.commands.canUndo}
+      onClick={() => {close(true); selection.commands.undo();}}>
+      {selection.commands.undoLabel}{!phone && <kbd>{selection.mac ? "⌘Z" : "Ctrl+Z"}</kbd>}
+    </button>;
   const subItems =
     sub?.label === "新建"
       ? [...creationItems]

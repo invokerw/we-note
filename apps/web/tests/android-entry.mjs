@@ -39,6 +39,7 @@ try {
           case "is_android": return true;
           case "recent_notebook": return JSON.parse(localStorage.getItem("native-recent"));
           case "mobile_control": {
+            if (args.action === "feedbackTimeout") { window.timeoutRequest = args.payload; return {milliseconds: args.payload.duration + 2000}; }
             let session = JSON.parse(sessionStorage.getItem("native-session"));
             if (args.action === "startSession") session = {...args.payload, background: false};
             if (args.action === "updateVaults") Object.assign(session, args.payload);
@@ -306,14 +307,34 @@ try {
   assert.equal(await page.evaluate(() => window.readingVault), "one");
   await button("选择").click();
   await page.getByRole("checkbox", {name: "选择 待整理.md", exact: true}).check();
+  const more = button("列表更多");
+  assert.ok(await more.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  }), "the top-right file menu must have its own touch target in selection mode");
+  await more.click();
+  await page.getByRole("dialog", {name:"列表更多"}).getByRole("button", {name:"取消"}).click();
   await button("移动到…").click();
   const moveTo = page.getByRole("dialog");
   await moveTo.getByLabel("搜索目标文件夹").fill("归档");
   await moveTo.getByRole("button", {name: "归档/", exact: true}).click();
   await moveTo.getByRole("button", {name: "移动到这里"}).click();
-  const banner = page.locator(".batch-result strong");
-  const pending = "已写入本地，待同步";
-  await banner.filter({hasText: `已移动 1 项到 归档/ · ${pending}`}).waitFor();
+  const toast = page.locator(".batch-toast");
+  await toast.getByText("已在本机移动 1 项，待同步").waitFor();
+  assert.equal(await page.locator(".batch-bar").count(), 0);
+  await page.waitForFunction(() => window.timeoutRequest?.duration === 3000);
+  await page.waitForTimeout(3200);
+  assert.ok(await toast.isVisible(), "honor the Android accessibility timeout");
+  await toast.waitFor({state:"hidden", timeout:4000});
+  const details = page.getByRole("dialog", {name:"上次文件操作"});
+  const banner = details.locator("strong");
+  const pending = "待同步";
+  async function history() {
+    await button("列表更多").click();
+    await button("上次文件操作…").click();
+    await details.waitFor();
+  }
+  await history();
   async function tick() {
     await page.evaluate(() => new Promise(resolve => {
       window.addEventListener("sync-settings-updated", () => resolve(), {once: true});
@@ -331,9 +352,12 @@ try {
   assert.ok((await banner.innerText()).endsWith(pending));
   await page.evaluate(() => { window.failBook = null; });
   await tick();
-  await banner.filter({hasText: "已移动 1 项到 归档/ · 已同步"}).waitFor();
-  await button("撤销移动").click();
-  await banner.filter({hasText: `已撤销移动 1 项 · ${pending}`}).waitFor();
+  await banner.filter({hasText: "已将 1 项移入「归档」，已同步"}).waitFor();
+  assert.equal(await toast.count(), 0);
+  await button("关闭").click();
+  await button("列表更多").click();
+  await button("撤销移动 1 项").click();
+  await toast.getByText("已在本机撤销移动 1 项，待同步").waitFor();
   // A delayed notification from the move cannot acknowledge a later undo.
   const reads = await page.evaluate(() => {
     const before = window.completedReads;
@@ -341,13 +365,16 @@ try {
     return before;
   });
   await page.waitForFunction(before => window.completedReads > before, reads);
-  assert.ok((await banner.innerText()).endsWith(pending));
+  assert.ok((await toast.innerText()).endsWith(pending));
   await tick();
-  const undone = banner.filter({hasText: "已撤销移动 1 项 · 已同步"});
-  await undone.waitFor();
+  await toast.getByText("已撤销移动 1 项，已同步").waitFor();
+  const undone = banner.filter({hasText: "已撤销移动 1 项，已同步"});
   await page.evaluate(() => sessionStorage.setItem("test-offline", "1"));
   await page.reload();
+  await history();
   await undone.waitFor();
+  await button("关闭").click();
+  assert.equal(await toast.count(), 0);
   assert.equal(await syncCount(), 0, "a restored receipt can be confirmed offline");
   await page.evaluate(() => sessionStorage.removeItem("test-offline"));
   await workspace.click();
@@ -399,6 +426,7 @@ try {
   assert.equal(await page.getByRole("switch", {name:"Android 后台同步"}).isChecked(), false);
   await logout();
   await signedOut();
+  assert.equal(await page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith("wenote-batch:")).length), 0);
   assert.equal(await page.evaluate(() => localStorage.getItem("origin")), "http://localhost:8080/",
     "the existing notebook and assistant scopes keep their original server string");
   await button("切换服务器").click();

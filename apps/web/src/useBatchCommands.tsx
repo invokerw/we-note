@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  BatchDetails,
+  BatchToast,
+  batchSummary,
+  type Job,
+  type Step,
+} from "./BatchFeedback";
 import { askAction } from "./actionDialog";
 import { containsEntry, parentFolder } from "./entryPaths";
 import type { EntryIO } from "./libraryEntries";
@@ -8,33 +15,15 @@ import {
   snapshot,
   type BatchItem,
   type BatchOp,
-  type BatchResult,
   type Source,
 } from "./batchEntries";
 import {
   BatchDialog,
-  rootLabel,
   type Action,
   type BatchRequest,
   type Choice,
 } from "./BatchDialog";
 
-type Step = BatchItem & {
-  status: "ready" | "sent" | "done" | "failed" | "skipped";
-  reason?: string;
-  receipt?: BatchResult;
-};
-type Job = {
-  op: "move" | "copy" | "delete";
-  steps: Step[];
-  dir: string;
-  reverse?: boolean;
-  create?: BatchItem;
-  created?: BatchResult;
-  cleanup?: BatchItem;
-  notice?: string;
-  afterSync?: number;
-};
 const key = () => crypto.randomUUID();
 const itemOf = ({
   source,
@@ -70,6 +59,7 @@ export function useBatchCommands(
   folder: string | null,
   finish: (done: string[]) => void,
   browse: (p: string) => void,
+  phone: boolean,
 ) {
   const [request, setRequest] = useState<BatchRequest>(),
     [job, setJob] = useState<Job>(),
@@ -79,8 +69,22 @@ export function useBatchCommands(
     op: "copy" | "move";
     sources: Source[];
   }>();
-  const [recent, setRecent] = useState<string[]>([]),
-    [warning, warn] = useState("");
+  const [recent, setRecent] = useState<string[]>([]);
+  const [details, setDetails] = useState(false);
+  const [toast, setToast] = useState<{
+    id: number;
+    announcement: string;
+    warning?: string;
+  }>();
+  const serial = useRef(0);
+  const dismiss = useCallback(() => setToast(undefined), []);
+  function warn(warning: string) {
+    setToast({ id: ++serial.current, announcement: warning, warning });
+  }
+  function showDetails() {
+    dismiss();
+    setDetails(true);
+  }
   const scope = io?.batchScope,
     journal = "wenote-batch:" + scope,
     recentKey = "wenote-destinations:" + scope,
@@ -108,9 +112,12 @@ export function useBatchCommands(
         : undefined;
     setClip(undefined);
     setRequest(undefined);
-    warn("");
+    dismiss();
+    setDetails(false);
     function otherOperation(event: Event) {
       if ((event as CustomEvent<string>).detail === scope && !locked.current) {
+        dismiss();
+        setDetails(false);
         setJob(undefined);
         setLastMove(undefined);
         store(sessionStorage, undoKey, null);
@@ -135,7 +142,6 @@ export function useBatchCommands(
     if (!io || locked.current) return;
     locked.current = true;
     setBusy(true);
-    warn("");
     let submitted = false;
     const batch = async (op: BatchOp, items: BatchItem[]) => {
       const results = await io.batch(op, items);
@@ -219,6 +225,8 @@ export function useBatchCommands(
       }
       if (active.current !== scope) return;
       submitted = true;
+      dismiss();
+      setDetails(false);
       setRequest(undefined);
       j.notice = undefined;
       persist(j);
@@ -260,16 +268,29 @@ export function useBatchCommands(
       }
     } catch (e) {
       j.notice = String(e);
-      if (active.current === scope) warn(String(e));
+      if (!submitted && active.current === scope) warn(String(e));
     } finally {
       if (active.current === scope && submitted) {
         persist(j);
         const completed = j.steps.filter((s) => s.status === "done");
-        if (completed.length) {
-          const undoable = j.op === "move" && !j.reverse ? j : undefined;
+        const settled = j.steps.filter(
+          (s) => s.status === "done" || s.status === "skipped",
+        );
+        if (settled.length) finish(settled.map((s) => s.source));
+        if (completed.length || j.created) {
+          let undoable: Job | undefined;
+          if (j.reverse) {
+            const previous = stored(sessionStorage, undoKey, lastMove);
+            const remaining = previous?.steps.filter(
+              (s) =>
+                s.status === "done" &&
+                !completed.some((r) => r.source === s.destination),
+            );
+            if (previous && remaining?.length)
+              undoable = { ...previous, steps: remaining };
+          } else if (j.op === "move" && completed.length) undoable = j;
           setLastMove(undoable);
           store(sessionStorage, undoKey, undoable);
-          finish(completed.map((s) => s.source));
           if (j.op === "move")
             setClip((c) => {
               if (!c) return c;
@@ -289,10 +310,17 @@ export function useBatchCommands(
             store(localStorage, recentKey, next);
           }
         }
+        setToast({
+          id: ++serial.current,
+          announcement: batchSummary(j, io.local ? "待同步" : undefined),
+        });
         try {
           await io.refresh();
         } catch (e) {
-          warn(String(e));
+          j.notice = [j.notice, `列表刷新失败：${String(e)}`]
+            .filter(Boolean)
+            .join(" · ");
+          persist(j);
         }
       }
       locked.current = false;
@@ -316,7 +344,7 @@ export function useBatchCommands(
       steps: choice.plans.map((p) => ({
         ...p,
         key: key(),
-        status: p.skip || p.invalid ? "skipped" : "ready",
+        status: p.invalid ? "failed" : p.skip ? "skipped" : "ready",
         reason: p.skip || p.invalid,
       })),
     };
@@ -344,7 +372,6 @@ export function useBatchCommands(
         ? parentFolder(sources[0].source)
         : folder || "");
     const req = { action, sources, dir, direct: target !== undefined };
-    warn("");
     if (req.direct && (action === "copy" || action === "move")) {
       const plans = planBatch(action, sources, dir, paths);
       if (!plans.some((p) => p.conflict)) {
@@ -355,7 +382,11 @@ export function useBatchCommands(
     setRequest(req);
   }
   function undo() {
-    if (!lastMove || locked.current) return;
+    if (!canUndo || !lastMove || locked.current) return;
+    if (job?.reverse && canRetry) {
+      void execute(job, true);
+      return;
+    }
     const steps: Step[] = lastMove.steps.flatMap((s) =>
       s.receipt && s.status === "done"
         ? [
@@ -381,9 +412,15 @@ export function useBatchCommands(
     void execute({ op: "move", steps, dir: "", reverse: true, cleanup });
   }
   const done = job?.steps.filter((s) => s.status === "done").length || 0;
-  const [confirmed, setConfirmed] = useState<{scope: string; count: number}>();
+  const [confirmed, setConfirmed] = useState<{
+    scope: string;
+    count: number;
+  }>();
   const local = io?.local;
-  const synced = confirmed && confirmed.scope === scope && confirmed.count > (job?.afterSync ?? 0);
+  const synced =
+    confirmed &&
+    confirmed.scope === scope &&
+    confirmed.count > (job?.afterSync ?? 0);
   const waiting = !!local && done > 0 && !synced;
   useEffect(() => {
     if (!waiting || !local || !scope) return;
@@ -391,9 +428,12 @@ export function useBatchCommands(
     const check = async () => {
       try {
         const count = await local.completedSyncs();
-        if (listening) setConfirmed(prior =>
-          prior?.scope === scope && prior.count >= count ? prior : {scope, count},
-        );
+        if (listening)
+          setConfirmed((prior) =>
+            prior?.scope === scope && prior.count >= count
+              ? prior
+              : { scope, count },
+          );
       } catch {
         // Keep the receipt pending until its vault is available again.
       }
@@ -418,65 +458,38 @@ export function useBatchCommands(
     !!job &&
     (job.steps.some((s) => ["ready", "sent", "failed"].includes(s.status)) ||
       !!job.cleanup);
-  const summary =
-    job &&
-    (job.reverse
-      ? "已撤销移动"
-      : { move: "已移动", copy: "已复制", delete: "已移入回收站" }[job.op]) +
-      ` ${done} 项` +
-      (done && !job.reverse && job.op !== "delete"
-        ? `到 ${rootLabel(job.dir)}`
-        : "") +
-      (local && done ? (synced ? " · 已同步" : " · 已写入本地，待同步") : "");
-  const feedback = (job || warning) && (
-    <div className="batch-result" role="status">
-      {job && (
-        <>
-          <strong>{summary}</strong>
-          {(["skipped", "failed", "sent", "ready"] as const).map((v, i) => {
-            const n = job.steps.filter((s) => s.status === v).length;
-            return (
-              n > 0 && (
-                <span key={v}>
-                  {["跳过", "失败", "等待确认", "待重试"][i]} {n} 项{" "}
-                </span>
-              )
-            );
-          })}
-          {canUndo && (
-            <button disabled={busy} onClick={undo}>
-              撤销移动
-            </button>
-          )}
-          {canRetry && (
-            <button disabled={busy} onClick={() => void execute(job, true)}>
-              重试未完成项
-            </button>
-          )}
-          {done > 0 && !job.reverse && job.op !== "delete" && (
-            <button onClick={() => browse(job.dir)}>查看位置</button>
-          )}
-          <details>
-            <summary>操作明细</summary>
-            {job.steps.map((s) => (
-              <div key={s.key}>
-                {s.source}
-                {s.destination && ` → ${s.destination}`} ·{" "}
-                {s.reason ||
-                  {
-                    done: "完成",
-                    ready: "待重试",
-                    sent: "等待确认",
-                    failed: "失败",
-                    skipped: "跳过",
-                  }[s.status]}
-              </div>
-            ))}
-          </details>
-        </>
+  const sync = local && done ? (synced ? "已同步" : "待同步") : undefined;
+  const message = toast?.warning || (job && batchSummary(job, sync));
+  const undoCount =
+    lastMove?.steps.filter((s) => s.status === "done").length || 0;
+  const feedback = (
+    <>
+      <span className="batch-announcement" role="status" aria-atomic="true">
+        {toast && <span key={toast.id}>{toast.announcement}</span>}
+      </span>
+      {toast && message && (
+        <BatchToast
+          key={toast.id}
+          message={message}
+          dismiss={dismiss}
+          timeoutPreference={io?.timeoutPreference}
+          view={job && (canRetry || job.notice) ? showDetails : undefined}
+        />
       )}
-      {(warning || job?.notice) && <span>{warning || job?.notice}</span>}
-    </div>
+      {details && job && (
+        <BatchDetails
+          phone={phone}
+          job={job}
+          sync={sync}
+          close={() => setDetails(false)}
+          retry={canRetry && !busy ? () => void execute(job, true) : undefined}
+          browse={() => {
+            setDetails(false);
+            browse(job.dir);
+          }}
+        />
+      )}
+    </>
   );
   return {
     busy,
@@ -485,7 +498,11 @@ export function useBatchCommands(
     recent: locations,
     start,
     undo,
-    canUndo,
+    canUndo: canUndo && !busy,
+    undoCount,
+    undoLabel: undoCount ? `撤销移动 ${undoCount} 项` : "撤销移动",
+    hasDetails: !!job,
+    showDetails,
     feedback,
     modal: request && (
       <BatchDialog

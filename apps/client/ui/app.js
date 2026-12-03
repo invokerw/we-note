@@ -337,6 +337,7 @@ byId("logout").onclick = async () => {
   void invoke("logout", { origin: sessionOrigin, token }).catch(
     () => {},
   );
+  window.dispatchEvent(new CustomEvent("wenote-account-signout", {detail: [sessionOrigin, accountEmail || restoredBinding]}));
   token = "";
   sessionOrigin = "";
   refreshToken = "";

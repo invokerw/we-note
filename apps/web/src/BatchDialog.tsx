@@ -66,7 +66,7 @@ export function BatchDialog({
   const collisions = plans.filter((p) => p.conflict);
   const showConflicts = conflicts && collisions.length > 0;
   const blocked = plans.find((p) => p.invalid)?.invalid;
-  const disabled = !!blocked || badName || plans.every((p) => !!p.skip);
+  const disabled = !!blocked || badName || !plans.length;
   const folderCount = sources.filter((s) => isFolder(s.source)).length;
   const insideCount = paths.filter(
     (p) =>

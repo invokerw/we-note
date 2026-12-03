@@ -8,7 +8,7 @@
   box-sizing: border-box;
   position: relative;
 }
-.layout[data-assistant="closed"] :is(.document-head, .phone-head, .new-path) {
+.layout[data-assistant="closed"] :is(.document-head, .phone-head, .new-path, .batch-phone-search) {
   padding-inline-end: var(--assistant-actions-end);
 }
 .layout[data-assistant="open"] {

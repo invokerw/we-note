@@ -22,6 +22,7 @@ try {
     }),
   );
   await page.addInitScript(() => {
+    Object.defineProperty(navigator, "platform", {value: "MacIntel"});
     const books = {
       alice: [
         { id: "one", name: "工作" },
@@ -91,7 +92,10 @@ try {
                 throw Error("网络中断");
               }
               return { device_id: "local" };
+            case "set_file_undo": window.fileUndoCount = args.count; return null;
             case "notebook":
+              if (args.operation.action === "completed_syncs") return 0;
+              if (args.operation.action === "change_entries") return args.operation.items.map(i => ({...i, versions:{[i.destination]:"new"}}));
               if (args.operation.action === "library" && args.vault === "one") return {"草稿.txt": "rev"};
               if (args.operation.action === "read_bytes") return {data: btoa("draft"), hash: "rev"};
               return args.operation.operation === "me"
@@ -137,8 +141,26 @@ try {
     .filter({ hasText: "生活：Error: 网络中断" })
     .waitFor();
   assert.equal(await page.locator("#storage-description").innerText(), String.raw`C:\Users\测试\Documents\alice`);
+  // Restore a previous window receipt and route the native Edit action according to focus.
+  await page.evaluate(origin => {
+    const scope = JSON.stringify([origin, "alice", "one"]);
+    const move = {op:"move", dir:"", steps:[{key:"prior", source:"旧/草稿.txt", destination:"草稿.txt", status:"done", expected:{}, receipt:{versions:{"草稿.txt":"rev"}}}]};
+    sessionStorage.setItem("wenote-last-move:" + scope, JSON.stringify(move));
+  }, oldServer);
   await page.getByText("重试未完成的笔记库").click();
   const select = page.getByLabel("切换笔记库");
+  const files = page.locator(".list-scroll");
+  await files.focus();
+  await page.waitForFunction(() => window.fileUndoCount === 1);
+  await page.getByLabel("搜索笔记").focus();
+  await page.waitForFunction(() => window.fileUndoCount === null);
+  await page.evaluate(() => window.dispatchEvent(new Event("wenote-file-undo")));
+  assert.equal(await page.evaluate(() => window.log.filter(([,args]) => args.operation?.action === "change_entries").length),0);
+  await files.focus();
+  await page.waitForFunction(() => window.fileUndoCount === 1);
+  await page.evaluate(() => {window.dispatchEvent(new Event("wenote-file-undo")); window.dispatchEvent(new Event("wenote-file-undo"));});
+  await page.locator(".batch-toast").getByText("已在本机撤销移动 1 项，待同步").waitFor();
+  assert.equal(await page.evaluate(() => window.log.filter(([,args]) => args.operation?.action === "change_entries").length),1);
   await page.getByRole("button", {name: "草稿.txt", exact: true}).click();
   const editor = page.locator(".document .cm-content");
   await editor.focus();

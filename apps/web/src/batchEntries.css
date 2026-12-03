@@ -1,8 +1,31 @@
-.layout .list-title .batch-select-trigger {
-  left: auto;
-  right: 9px;
+.layout .list-title .batch-list-menu {
+  position: absolute;
+  inset-inline-end: 6px;
+  display: flex;
+  align-items: center;
+}
+.layout .batch-list-menu button {
+  position: static;
   font-size: 13px;
+}
+.layout .batch-list-menu .batch-select-trigger {
   color: var(--accent);
+}
+.batch-list-menu .popup > button {
+  display: grid;
+  place-items: center;
+}
+.list-title:has(.batch-list-menu) strong {
+  max-width: calc(100% - 150px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(.batch-list-menu, .list-search, .entry-menu) kbd {
+  float: right;
+  margin-inline-start: 16px;
+  color: var(--muted);
+  font: inherit;
 }
 .entry-select {
   position: absolute;
@@ -55,8 +78,7 @@
   outline: 2px dashed var(--muted, #8491a5);
   outline-offset: -2px;
 }
-.batch-bar,
-.batch-result {
+.batch-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -69,8 +91,7 @@
   font-weight: 600;
   margin-inline-end: auto;
 }
-.batch-bar button,
-.batch-result button {
+.batch-bar button {
   font-size: 12px;
   padding: 4px 6px;
 }
@@ -78,18 +99,80 @@
   inset-inline-start: auto;
   inset-inline-end: 0;
 }
-.batch-result {
-  max-height: 32%;
-  overflow: auto;
-  align-content: start;
+.batch-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-.batch-result strong,
-.batch-result details {
-  width: 100%;
+.batch-toast {
+  position: fixed;
+  z-index: 1200;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(
+    max(16px, env(safe-area-inset-bottom), var(--keyboard-gap, 0px)) +
+      var(--batch-bottom-bar, 0px)
+  );
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(32rem, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 11px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 4px 20px #17264029;
+  font:
+    500 14px/1.5 system-ui,
+    sans-serif;
   overflow-wrap: anywhere;
 }
-.batch-result summary {
-  cursor: pointer;
+body:has(.android-phone[data-pane="list"] .phone-tabs) .batch-toast {
+  --batch-bottom-bar: 66px;
+}
+.batch-toast button,
+.batch-detail-actions button {
+  flex: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+.batch-history {
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 32px));
+  max-height: 80dvh;
+  padding: 20px;
+}
+.batch-history h2 {
+  font-size: 18px;
+  margin: 0 0 12px;
+}
+.batch-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.batch-details p,
+.batch-details small {
+  color: var(--muted);
+}
+.batch-details ul {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  max-height: 43dvh;
+  overflow: auto;
+}
+.batch-details li {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
+.batch-detail-actions {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
 }
 .entry-marquee {
   position: fixed;
@@ -170,7 +253,7 @@
     padding-inline-start: 30px;
   }
   .batch-bar button,
-  .batch-result button,
+  .batch-toast button,
   .batch-dialog button,
   .batch-select-trigger,
   .phone-library-head button,

@@ -1,4 +1,4 @@
-import { notifyEntryChange } from "./libraryEntries";
+import { clearBatchHistory, notifyEntryChange } from "./libraryEntries";
 import type { BatchResult } from "./batchEntries";
 import { readNativePage } from "./assistant/nativePage";
 import { askAction } from "./actionDialog";
@@ -57,6 +57,20 @@ import {
 import "./style.css";
 import "./phone.css";
 import "./workspace.css";
+
+window.addEventListener("wenote-account-signout", event => {
+  const [origin, account] = (event as CustomEvent<[string, string]>).detail;
+  clearBatchHistory(origin, account);
+});
+function setFileUndo(count: number | null) {
+  return window.__TAURI__.core.invoke<void>("set_file_undo", { count });
+}
+async function timeoutPreference(duration: number, actionable: boolean) {
+  const result = await window.__TAURI__.core.invoke<{milliseconds: number}>("mobile_control", {
+    action: "feedbackTimeout", payload: {duration, actionable},
+  });
+  return result.milliseconds;
+}
 
 type TrashedFile = { external: boolean; batch: string; path: string };
 type Book = {id: string; name: string};
@@ -504,6 +518,8 @@ function Workspace({
   }), [local, vault]);
   const entries: EntryIO = {
     local: localSync,
+    timeoutPreference: binding.android ? timeoutPreference : undefined,
+    setFileUndo: !binding.mobile && !binding.android && /Mac/.test(navigator.platform) ? setFileUndo : undefined,
     batchScope,
     draft: () =>
       dirty

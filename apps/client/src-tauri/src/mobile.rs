@@ -68,6 +68,7 @@ pub async fn mobile_control(
             | "share"
             | "exportDocument"
             | "printNote"
+            | "feedbackTimeout"
     ) {
         return Err("未知移动端操作".into());
     }

@@ -43,6 +43,9 @@ try {
     write("收件箱/A.md", "one"),
     write("收件箱/B.md", "two"),
   ]);
+  const meeting = await write("收件箱/会议纪要.md", "meeting");
+  const plan = await write("产品/计划.md", "new plan");
+  const original = await write("客户/计划.md", "original plan");
   for (const [p, content] of [
     ["收件箱/空夹/.wenote-folder.json", mark],
     ["归档/保留.md", "original"],
@@ -74,9 +77,98 @@ try {
   const check = (p, path) =>
     p.getByRole("checkbox", { name: "选择 " + path, exact: true });
   const status = (p, s) =>
-    p.locator(".batch-result").getByText(s, { exact: false }).first().waitFor();
+    p.locator(".batch-toast").getByText(s, { exact: false }).first().waitFor();
+  async function undo(p, count) {
+    await btn(p, "列表更多").click();
+    await btn(p, `撤销移动 ${count} 项`).click();
+  }
   const doc = async () => (await api(base + "/files")).files;
   const p = await pageFor({ viewport: { width: 1440, height: 900 } }, "Win32");
+  for (const path of ["产品/计划.md", "客户/计划.md", "收件箱/会议纪要.md"])
+    await check(p, path).check();
+  await btn(p, "移动到…").click();
+  const chooser = p.getByRole("dialog");
+  await chooser.getByLabel("搜索目标文件夹").fill("客户");
+  await btn(chooser, "客户/").click();
+  await btn(chooser, "移动到这里").click();
+  await btn(chooser, "保留两者").click();
+  const toast = p.locator(".batch-toast");
+  await toast
+    .getByText("已将 2 项移入「客户」，另 1 项已在此处", { exact: true })
+    .waitFor();
+  assert.equal(
+    await p.locator(".batch-bar,.note-list-pane .batch-result").count(),
+    0,
+  );
+  const box = await toast.boundingBox();
+  assert.ok(box.x > 720 && box.y > 600);
+  assert.equal(
+    (await doc()).find((f) => f.file_id === plan.file_id).path,
+    "客户/计划 (2).md",
+  );
+  const listTop = (await p.locator(".list-scroll").boundingBox()).y;
+  await toast.hover();
+  await p.waitForTimeout(3100);
+  assert.equal(await toast.isVisible(), true, "hover pauses the success toast");
+  await p.mouse.move(20, 20);
+  await toast.waitFor({ state: "hidden", timeout: 5000 });
+  assert.equal((await p.locator(".list-scroll").boundingBox()).y, listTop);
+  await btn(p, "列表更多").click();
+  await btn(p, "上次文件操作…").click();
+  const details = p.getByRole("dialog", { name: "上次文件操作" });
+  await details.getByText("已在此处", { exact: true }).waitFor();
+  await details.getByText("客户/计划 (2).md", { exact: true }).waitFor();
+  await btn(details, "关闭").click();
+  // A wholly skipped move leaves the previous two-item move undoable.
+  await tree(p, "客户/").click();
+  await check(p, "客户/会议纪要.md").check();
+  await row(p, "客户/会议纪要.md").locator(".entry").press("Control+x");
+  await tree(p, "客户/").press("Control+v");
+  await status(p, "1 项已在此处");
+  const search = p.getByLabel("搜索笔记");
+  await search.pressSequentially("z");
+  await search.press(process.platform === "darwin" ? "Meta+z" : "Control+z");
+  assert.equal(await search.inputValue(), "");
+  assert.equal(
+    (await doc()).find((f) => f.file_id === meeting.file_id).path,
+    "客户/会议纪要.md",
+  );
+  // A failure belongs in the history. Its selection and the preceding undo stay available.
+  await p.route("**/entries", (route) =>
+    route.fulfill({
+      json: {
+        results: route
+          .request()
+          .postDataJSON()
+          .items.map((i) => ({ ...i, error: "来源版本已经改变" })),
+      },
+    }),
+  );
+  await check(p, "客户/会议纪要.md").check();
+  await btn(p, "移动到…").click();
+  await chooser.getByLabel("搜索目标文件夹").fill("收件箱");
+  await btn(chooser, "收件箱/").click();
+  await btn(chooser, "移动到这里").click();
+  await status(p, "1 项移动失败");
+  assert.ok(await check(p, "客户/会议纪要.md").isChecked());
+  await btn(p, "列表更多").click();
+  assert.ok(await btn(p, "撤销移动 2 项").isEnabled());
+  await btn(p, "上次文件操作…").click();
+  await details.getByText("来源版本已经改变", { exact: true }).waitFor();
+  await btn(details, "关闭").click();
+  await p.unroute("**/entries");
+  await p.reload();
+  await btn(p, "列表更多").click();
+  await btn(p, "撤销移动 2 项").click();
+  await toast.getByText("已撤销移动 2 项", { exact: true }).waitFor();
+  await btn(p, "全部笔记").click();
+  const restored = await doc();
+  for (const [file, path] of [
+    [plan, "产品/计划.md"],
+    [meeting, "收件箱/会议纪要.md"],
+    [original, "客户/计划.md"],
+  ])
+    assert.equal(restored.find((f) => f.file_id === file.file_id).path, path);
   await btn(p, "当前.md").click();
   await btn(p, "编辑模式").click();
   await btn(p, "分屏编辑").click();
@@ -90,13 +182,13 @@ try {
   await dialog.getByLabel("搜索目标文件夹").fill("归档");
   await btn(dialog, "归档/").click();
   await btn(dialog, "移动到这里").click();
-  await status(p, "已移动 3 项");
+  await status(p, "已将 3 项移入「归档」");
   assert.equal(await p.getByLabel("笔记源码").innerText(), "不要丢掉的草稿");
   assert.equal(
     (await doc()).find((f) => f.file_id === one.file_id).path,
     "归档/A.md",
   );
-  await btn(p, "撤销移动").click();
+  await undo(p, 3);
   await status(p, "已撤销移动 3 项");
   assert.equal(
     (await doc()).find((f) => f.file_id === two.file_id).path,
@@ -113,8 +205,8 @@ try {
   await btn(p, "返回选择").click();
   await btn(dialog, "移动到这里").click();
   await btn(p, "保存并继续").click();
-  await status(p, "已移动 1 项");
-  await btn(p, "撤销移动").click();
+  await status(p, "已将 1 项移入「归档」");
+  await undo(p, 1);
   await status(p, "已撤销移动 1 项");
   await tree(p, "收件箱/").click();
   await row(p, "收件箱/A.md").locator(".entry").click();
@@ -122,12 +214,12 @@ try {
     .locator(".entry")
     .dispatchEvent("click", { ctrlKey: true });
   await p.getByText("已选 2 项", { exact: true }).waitFor();
-  await row(p, "收件箱/A.md").getByText("阅读中", {exact:true}).waitFor();
+  await row(p, "收件箱/A.md").getByText("阅读中", { exact: true }).waitFor();
   await row(p, "收件箱/B.md").locator(".entry").press("Control+x");
   await tree(p, "归档/").click();
   await tree(p, "归档/").press("Control+v");
-  await status(p, "已移动 2 项");
-  await btn(p, "撤销移动").click();
+  await status(p, "已将 2 项移入「归档」");
+  await tree(p, "归档/").press("Control+z");
   await status(p, "已撤销移动 2 项");
   await btn(p, "全部笔记").click();
   await check(p, "甲/计划.mind.json").check();
@@ -136,9 +228,9 @@ try {
   dialog = p.getByRole("dialog");
   await btn(dialog, "移动到这里").click();
   await btn(dialog, "保留两者").click();
-  await status(p, "已移动 2 项");
+  await status(p, "已将 2 项移入「我的文件夹」");
   assert.ok((await doc()).some((f) => f.path === "计划 (2).mind.json"));
-  await btn(p, "撤销移动").click();
+  await undo(p, 2);
   await status(p, "已撤销移动 2 项");
   // A response dropped after the server commits is reconciled by replaying the same per-item IDs.
   await tree(p, "收件箱/").click();
@@ -157,11 +249,12 @@ try {
     } else await r.continue();
   });
   await btn(dialog, "创建并移入 2 项").click();
-  await status(p, "等待确认 2 项");
+  await status(p, "2 项等待确认");
+  await btn(p, "查看原因").click();
   await btn(p, "重试未完成项").click();
-  await status(p, "已移动 2 项");
+  await status(p, "已将 2 项移入「新组合」");
   await write("收件箱/新组合/后来.md", "keep me");
-  await btn(p, "撤销移动").click();
+  await undo(p, 2);
   await status(p, "已撤销移动 2 项");
   assert.ok((await doc()).some((f) => f.path === "收件箱/新组合/后来.md"));
   await p.unroute("**/entries");
@@ -175,7 +268,7 @@ try {
   await row(mac, "收件箱/A.md").locator(".entry").press("Meta+c");
   await tree(mac, "归档/").click();
   await tree(mac, "归档/").press("Meta+v");
-  await status(mac, "已复制 1 项");
+  await status(mac, "已将 1 项复制到「归档」");
   assert.ok(
     (await doc()).some(
       (f) => f.path === "收件箱/A.md" && f.file_id === one.file_id,
@@ -183,12 +276,12 @@ try {
   );
   await tree(mac, "").click();
   await tree(mac, "").press("Alt+Meta+v");
-  await status(mac, "已移动 1 项");
+  await status(mac, "已将 1 项移入「我的文件夹」");
   assert.equal(
     (await doc()).find((f) => f.file_id === one.file_id).path,
     "A.md",
   );
-  await btn(mac, "撤销移动").click();
+  await tree(mac, "").press("Meta+z");
   await status(mac, "已撤销移动 1 项");
   // Drag both checked files onto a tree folder, then undo while another process occupies just one original path.
   await tree(mac, "收件箱/").click();
@@ -196,14 +289,36 @@ try {
   await check(mac, "收件箱/B.md").check();
   await row(mac, "收件箱/A.md").dragTo(tree(mac, "归档/"));
   await btn(mac.getByRole("dialog"), "保留两者").click();
-  await status(mac, "已移动 2 项");
+  await status(mac, "已将 2 项移入「归档」");
   const replacement = await write("收件箱/A.md", "later");
-  await btn(mac, "撤销移动").click();
-  await status(mac, "已撤销移动 1 项");
-  await status(mac, "失败 1 项");
+  const listArea = await mac.locator(".list-scroll").boundingBox();
+  await mac.mouse.click(
+    listArea.x + listArea.width / 2,
+    listArea.y + listArea.height - 8,
+    { button: "right" },
+  );
+  await mac.getByRole("menuitem", { name: "撤销移动 2 项" }).click();
+  await status(mac, "已还原 1 项，另 1 项原位置已被占用");
+  await btn(mac, "查看原因").click();
+  await btn(mac.getByRole("dialog"), "重试未完成项").waitFor();
   assert.equal(
     (await doc()).find((f) => f.path === "收件箱/A.md").file_id,
     replacement.file_id,
+  );
+  const occupant = (await doc()).find((f) => f.file_id === replacement.file_id);
+  await api(`${base}/files/${occupant.file_id}`, "DELETE", {
+    base_version_id: occupant.current_version_id,
+    base_path: occupant.path,
+  });
+  const retryRequest = mac.waitForRequest(
+    (r) => r.url().endsWith("/entries") && r.method() === "POST",
+  );
+  await btn(mac.getByRole("dialog"), "重试未完成项").click();
+  assert.equal((await retryRequest).postDataJSON().items.length, 1);
+  await status(mac, "已撤销移动 2 项");
+  assert.equal(
+    (await doc()).find((f) => f.file_id === one.file_id).path,
+    "收件箱/A.md",
   );
   await mac.context().close();
   // The search includes descendants of matching folders. Select-all collapses them to one root.
@@ -242,8 +357,8 @@ try {
   await p.mouse.move(area.x + 2, last.y + last.height + 9);
   await p.mouse.down();
   await p.mouse.move(last.x + 60, last.y + last.height / 2, { steps: 5 });
-  await p.mouse.up();
   await p.getByText("已选 1 项", { exact: true }).waitFor();
+  await p.mouse.up();
   await btn(p, "取消").click();
   await check(p, "收件箱/空夹/").check();
   await check(p, "收件箱/B.md").check();

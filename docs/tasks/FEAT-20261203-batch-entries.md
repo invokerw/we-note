@@ -26,7 +26,7 @@
 
 ## 任务分支验收
 
-首轮受测功能提交 `41e9fee`（含主实现 `60ba036`），本轮修复提交 `be796e8`。独立环境保留在 `/Users/weifei/code/we-note/.worktrees/feature-batch-entries-20261203`，当前状态为 `DELIVERED`，Web、macOS、iOS 模拟器和 Android ARM64 安装包均可验收。
+首轮受测功能提交 `41e9fee`（含主实现 `60ba036`），本轮修复提交 `be796e8`。独立环境保留在 `/Users/weifei/code/we-note/.worktrees/feature-batch-entries-20261203`，上轮交付状态为 `DELIVERED`，Web、macOS、iOS 模拟器和 Android ARM64 安装包均可验收。
 
 | 端 | 入口及已验证范围 |
 | --- | --- |
@@ -95,3 +95,31 @@ GUESTCORE_DATA_DISK="$PWD/dist/platform/bluestacks/batch-data.qcow2" \
 | 原生同步回归 | `cargo test --offline -p wenote-sync` 通过。以 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19763` 运行 `cargo test --offline -p wenote-sync --test two_devices --test android_account --test account_storage -- --ignored` 所含四个服务集成用例，全部通过。覆盖失败、冲突、幂等重试与两个设备间的文件身份。 |
 
 自审核对了分批写入、创建与清理文件夹、幂等重试之间的确认顺序。结果取所有成功写入回执中最大的同步次数，已完成操作在离线重新打开时仍可确认。构建复查发现 Gradle 增量打包留下约 198 MB 填充，重新打包并在 BlueStacks 安装、复测了上表所列的最终签名包。独立服务继续运行于 `http://localhost:19763`（PID `95389`），验收账号可登录「批量整理验收」。
+
+### 完成提示与撤销入口设计评审
+
+2026-12-03 `CHANGES_REQUESTED`。用户指出批量操作结果占据工具栏与文件行之间的空间，希望完成后在右下角短暂提示，并要求细化键盘和菜单的撤销入口。本轮交付交互设计评审稿。截图中的例子为三项来源，其中两项移入「客户」，一项原本就在该目录。
+
+- 列表直接衔接工具栏与文件行，完成提示浮在工作区右下角。手机在底栏和安全区上方显示。检查提示出现、更新和消失时的滚动位置、焦点以及首行位置。
+- 用截图样例验收成功数、已在目标位置的跳过数，以及撤销后两个成功项各自的原路径和原名。确认提示消失后，在浏览态和选择态都能用列表菜单撤销。分别验证 macOS 的「编辑」菜单、各平台的快捷键和正文输入时的撤销。
+- 有失败时仍能主动查看原因和重试。安装版在本机写入后即可反馈，随后可在上次操作中核对本库同步状态。检查连续两批、切库、原路径被占用和撤销部分成功。后续 Android 验收沿用 BlueStacks Desktop。
+
+2026-12-03 `IN_PROGRESS`。用户确认以上方案并开始实现。以真实服务的 Web 交互、安装版入口、macOS 编辑菜单与 BlueStacks APK 验收右下角反馈、可找回的操作明细、一次撤销和焦点作用域。
+
+红灯。`WENOTE_TEST_ORIGIN=http://localhost:19763 node apps/web/tests/batch-library.mjs` 退出 1。真实服务完成截图中三项的移动和同名处理后，页面等待右下角「已将 2 项移入「客户」，另 1 项已在此处」超时。
+
+自审时在 360 CSS 像素宽的 BlueStacks 选择态点「列表更多」，实际打开了笔记助手。`node apps/web/tests/android-entry.mjs` 的真实触点命中断言随即复现（退出 1）。选择态的搜索栏现在沿用手机标题栏给助手按钮预留的空间。
+
+2026-12-03 `DELIVERED`。本轮在原任务分支实现并验收。批量结果在工作区右下角提示，普通成功默认显示 3 秒，带原因入口的提示默认显示 8 秒。手机把提示放在底部导航上方。列表「⋯」在浏览态与选择态均提供「撤销移动 N 项」和「上次文件操作…」。系统推荐时长、鼠标悬停和键盘焦点可延长阅读时间。
+
+| 实测项目 | 结果 |
+| --- | --- |
+| 截图中的三项 | 真实 Web 服务将「产品/计划.md」移为「客户/计划 (2).md」，将「收件箱/会议纪要.md」移入「客户」，并跳过目标目录原有的「计划.md」。成功后退出多选，右下角显示「已将 2 项移入「客户」，另 1 项已在此处」。悬停、提示消失和同窗口刷新后仍可撤销，两个成功项的文件 ID 与原路径逐一匹配。 |
+| 失败与重试 | 全部跳过或全部失败后仍可撤销上一次成功移动。部分撤销时保留占用原路径的文件，点「查看原因」后重试只发送剩余一项。在文本框按宿主系统的撤销键还原输入。真实右键菜单、Windows 风格 Ctrl+Z 和 Mac 风格 ⌘Z 通过浏览器回归。 |
+| macOS 原生菜单 | 通过本机 AppKit 实际调用「编辑 → 撤销移动 2 项」，核对 ⌘Z 修饰键，执行完成后文件撤销置灰。移回文本焦点时，系统菜单恢复 `undo:` 文本响应链。安装版入口回归同时验证搜索框、列表焦点和一次移动只执行一次逆操作。 |
+| BlueStacks Desktop | 最终 APK 安装于 Android 16 任务实例。长按混选「访谈/」「会议纪要.md」「排期.md」移入「春季改版」，3 秒提示收起后，从列表更多查看同步状态和明细，再撤销三个项目。服务端验证移动与还原前后的三份笔记、两份目录标记共五个 ID。触控坐标验证底栏顶边在 551 CSS 像素处，提示底边约 534，出现与消失时列表顶边均为 112。两种选择状态的「列表更多」均可点击。 |
+| 构建与回归 | Web 的 `npm run build`、`npm run build:desktop` 和 `node --test tests/*.test.mjs`（50 项）通过。`batch-library.mjs`、`entry-menu.mjs`、`android-entry.mjs`、`desktop-storage.mjs`、`ios-entry.mjs` 全部退出 0。Android 覆盖系统延长时长、当前库确认、旧同步事件、离线重开和触点命中。macOS 应用经 `codesign --verify --deep --strict` 校验，iOS 模拟器应用已重建。 |
+
+Android ARM64 调试包为 205,935,526 字节。APK ZIP、签名以及 BlueStacks 已安装 `base.apk` 的 SHA-256 均已核对，摘要为 `43fbc50ada056281b44c130cd49c509de30857cfd2f814b062be28e0b1eb7629`。BlueStacks 留在已恢复的收件箱。[最终 APK](../../dist/acceptance/android/WeNote-arm64-debug.apk) · [完成提示](../../dist/acceptance/android/bluestacks/16-move-toast.png) · [提示消失后的列表](../../dist/acceptance/android/bluestacks/17-clean-list.png) · [撤销菜单](../../dist/acceptance/android/bluestacks/18-list-more-undo.png) · [上次文件操作](../../dist/acceptance/android/bluestacks/19-last-operation.png) · [撤销结果](../../dist/acceptance/android/bluestacks/20-undo-toast.png)
+
+验收服务 `http://localhost:19763`，PID `95389`，日志 `dist/local/server.log`，停止命令 `./scripts/local.py stop`。已重新登录「批量整理验收」库。服务端协议和数据格式沿用兼容基线，本轮回滚可重新部署上一交付版客户端。[验收登录信息](../../dist/local/acceptance-account.json) · [macOS 应用](../../dist/acceptance/macos/WeNote.app) · [iOS 模拟器应用](../../dist/acceptance/ios/WeNote.app)

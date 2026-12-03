@@ -5,6 +5,8 @@ import android.app.job.*
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.view.accessibility.AccessibilityManager
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
@@ -165,6 +167,17 @@ class MobilePlugin(private val host: Activity) : Plugin(host) {
 
     override fun load(webView: android.webkit.WebView) {
         noteWebView = webView
+    }
+
+    @Command
+    fun feedbackTimeout(invoke: Invoke) {
+        val duration = invoke.getArgs().getInt("duration")
+        val manager = host.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+        val flags = AccessibilityManager.FLAG_CONTENT_TEXT or
+            (if (invoke.getArgs().getBoolean("actionable")) AccessibilityManager.FLAG_CONTENT_CONTROLS else 0)
+        val millis = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+            manager.getRecommendedTimeoutMillis(duration, flags) else duration
+        invoke.resolve(JSObject().put("milliseconds", millis))
     }
 
     @Command

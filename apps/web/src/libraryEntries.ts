@@ -21,6 +21,8 @@ export type EntryIO = {
   identities?: Record<string,string>;
   batch: (op: BatchOp, items: BatchItem[]) => Promise<BatchResult[]>;
   batchScope: string;
+  timeoutPreference?: (duration: number, actionable: boolean) => Promise<number>;
+  setFileUndo?: (count: number | null) => Promise<void>;
   local?: { vault: string; completedSyncs: () => Promise<number> };
   draft: () => { path: string; save?: () => Promise<string>; edit: () => void } | undefined;
   write: (path: string, bytes: Uint8Array) => Promise<void>;
@@ -39,6 +41,16 @@ export type EntryIO = {
 };
 export function notifyEntryChange(scope:string) {
   window.dispatchEvent(new CustomEvent('wenote-entry-change', {detail:scope}));
+}
+export function clearBatchHistory(origin: string, account?: string) {
+  for (const key of Object.keys(sessionStorage)) {
+    const match = /^wenote-(?:batch|last-move):(\[.*\])$/.exec(key);
+    if (!match) continue;
+    try {
+      const [site, owner] = JSON.parse(match[1]);
+      if (site === origin && (!account || owner === account)) sessionStorage.removeItem(key);
+    } catch { /* Ignore unrelated or obsolete keys. */ }
+  }
 }
 export const formats = {
   Markdown: "未命名.md",

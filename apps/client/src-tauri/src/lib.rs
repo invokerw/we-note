@@ -1,3 +1,5 @@
+#[cfg(target_os = "macos")]
+mod file_undo;
 #[cfg(any(target_os = "macos", windows))]
 mod updater;
 mod bars;
@@ -430,6 +432,14 @@ fn is_mobile() -> bool {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(file_undo::menu).on_menu_event(|app, event| {
+        if event.id().as_ref() == file_undo::MENU_ID {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.eval("window.dispatchEvent(new Event('wenote-file-undo'))");
+            }
+        }
+    });
     #[cfg(any(target_os = "macos", windows))]
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -468,6 +478,8 @@ pub fn run() {
             bars::set_mobile_bars,
             mcp_desktop_available,
             print_note,
+            #[cfg(target_os = "macos")]
+            file_undo::set_file_undo,
             mcp::mcp_open,
             mcp::mcp_close,
             mcp::mcp_reply,

@@ -16,6 +16,16 @@ import type { Action } from "./BatchDialog";
 const mime = "application/x-wenote-library-selection";
 const rowAt = (el: EventTarget | null) =>
   el instanceof Element ? el.closest<HTMLElement>("[data-library-path]") : null;
+function fileKeyTarget(target: EventTarget | null) {
+  return (
+    target instanceof Element &&
+    !!target.closest(".note-list-pane,.side-files") &&
+    !target.closest(
+      "input:not([type=checkbox]),textarea,select,[contenteditable]:not([contenteditable=false]),dialog,[role=menu],.popup-list",
+    ) &&
+    !document.querySelector("dialog[open],.entry-menu")
+  );
+}
 export function useEntrySelection({
   io: adapter,
   disabled,
@@ -73,9 +83,15 @@ export function useEntrySelection({
     exit();
     cursor.current = "";
   }, [scope]);
-  function resetFocus() {
+  function resetFocus(onlyFromList = false) {
     requestAnimationFrame(() => {
       if (document.querySelector("dialog[open]")) return;
+      if (
+        onlyFromList &&
+        document.activeElement !== document.body &&
+        !list.current?.contains(document.activeElement)
+      )
+        return;
       const buttons =
         list.current?.querySelectorAll<HTMLButtonElement>(".entry-row .entry");
       (
@@ -97,13 +113,58 @@ export function useEntrySelection({
       );
       if (remaining.length) select(new Set(remaining.map(identity)));
       else exit();
-      if (
-        document.activeElement === document.body ||
-        list.current?.contains(document.activeElement)
-      )
-        resetFocus();
+      resetFocus(true);
     },
     browse,
+    phone,
+  );
+  const undoAction = useRef(commands.undo);
+  undoAction.current = commands.undo;
+  const setFileUndo = adapter?.setFileUndo;
+  const available = io && commands.canUndo ? commands.undoCount : 0;
+  const lastPointer = useRef<EventTarget | null>(null);
+  useEffect(() => {
+    if (!setFileUndo) return;
+    let previous: number | null | undefined;
+    function focus(target: EventTarget | null) {
+      const count = fileKeyTarget(target) ? available : null;
+      if (count !== previous) {
+        previous = count;
+        void setFileUndo!(count).catch(() => {});
+      }
+    }
+    const onFocus = (e: Event) => focus(e.target);
+    // WebKit can leave focus on body when a pointer activates a list button.
+    const target = () =>
+      document.activeElement === document.body
+        ? lastPointer.current
+        : document.activeElement;
+    const onPointer = (e: Event) => {
+      lastPointer.current = e.target;
+      focus(e.target);
+    };
+    const onBlur = (e: FocusEvent) =>
+      focus(e.relatedTarget || lastPointer.current);
+    const onUndo = () => {
+      if (available && fileKeyTarget(target())) undoAction.current();
+    };
+    focus(target());
+    document.addEventListener("focusin", onFocus);
+    document.addEventListener("focusout", onBlur);
+    document.addEventListener("pointerdown", onPointer, true);
+    window.addEventListener("wenote-file-undo", onUndo);
+    return () => {
+      document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("focusout", onBlur);
+      document.removeEventListener("pointerdown", onPointer, true);
+      window.removeEventListener("wenote-file-undo", onUndo);
+    };
+  }, [available, setFileUndo]);
+  useEffect(
+    () => () => {
+      void setFileUndo?.(null).catch(() => {});
+    },
+    [setFileUndo],
   );
   function setRows(items: string[]) {
     setMode(true);
@@ -178,11 +239,7 @@ export function useEntrySelection({
       commands.busy ||
       e.nativeEvent.isComposing ||
       e.nativeEvent.keyCode === 229 ||
-      el.closest(
-        "input:not([type=checkbox]),textarea,select,[contenteditable=true],dialog,[role=menu],.popup-list",
-      ) ||
-      document.querySelector("dialog[open],.entry-menu") ||
-      !el.closest(".note-list-pane,.side-files")
+      !fileKeyTarget(el)
     )
       return;
     const mod = mac ? e.metaKey : e.ctrlKey,
@@ -202,7 +259,13 @@ export function useEntrySelection({
         tree ? row?.dataset.libraryPath : (folder ?? undefined),
         mac && e.altKey,
       );
-    } else if (mod && k === "z" && !e.shiftKey && commands.canUndo) {
+    } else if (
+      mod &&
+      k === "z" &&
+      !e.shiftKey &&
+      !e.altKey &&
+      commands.canUndo
+    ) {
       commands.undo();
     } else if (
       ((!mac && k === "delete") || (mac && mod && k === "backspace")) &&
