@@ -91,3 +91,7 @@ BlueStacks 补充复现：用正确密码进入「出差资料」，按 Android 
 - 模拟器截图在 `dist/acceptance/android-two-rejected.png`、`android-folder-lock.png`、`android-file-lock.png`、`android-email-reset.png`、`android-remove-wrong.png` 和 `android-offline-note.png`（均位于同一目录）。本轮模拟器验收包含 Android 系统密钥存储的实际读写和本机 SMTP 完整投递。手机真机和外部邮箱仍待相应环境验证。
 
 2026-12-03 本轮转为 `DELIVERED`，受测提交为 `761a7c8`。提交前 `go test ./... -count=1` 与 `git diff --cached --check` 均退出 0。任务分支 `codex/feature-reading-password-20261203` 与 BlueStacks 验收环境继续保留。
+
+## 用户验收与合并
+
+2026-12-03 用户确认「验收完毕」，任务转为 `ACCEPTED`。验收对应实现提交 `761a7c8` 和交付记录 `6841b2f`，包含阅读密码至少 3 个字符、本机 BlueStacks 的首次设置、解锁、取消保护、邮件重置及离线阅读。
