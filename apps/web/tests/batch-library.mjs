@@ -122,6 +122,12 @@ try {
   // A wholly skipped move leaves the previous two-item move undoable.
   await tree(p, "客户/").click();
   await check(p, "客户/会议纪要.md").check();
+  await btn(p, "移动到…").click();
+  assert.ok(
+    await btn(chooser, "移动到这里").isDisabled(),
+    "the current folder is unavailable when every item is already there",
+  );
+  await btn(chooser, "取消").click();
   await row(p, "客户/会议纪要.md").locator(".entry").press("Control+x");
   await tree(p, "客户/").press("Control+v");
   await status(p, "1 项已在此处");
