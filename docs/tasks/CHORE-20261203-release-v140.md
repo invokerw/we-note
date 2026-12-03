@@ -39,3 +39,9 @@ GitHub 已于 2026-12-03 18:08（北京时间）公开 `v1.4.0`。五平台构�
 - `node dist/release-check/audit-updates.mjs dist/v1.4.0 v1.4.0` 使用正式公钥独立验证 macOS、Windows 发布字节及签名内的版本。公开 `latest.json` 的 SHA-256 为 `91fada0fbf5ac7d14f445281bd9576eaafaa520038472f097583797534e4e43c`，匿名稳定入口和指定标签内容一致。`python3 dist/release-check/audit-image.py v1.4.0 d4e17ff785344ebff7123baf810686f95a9b2743` 核验公开 GHCR 镜像的 amd64、arm64 配置、版本、最低客户端及源码提交。索引摘要 `sha256:c7247ed339dd31b45b8eb9ac4eb69f00d62965e54d2b9144a3c8e1436e1e2be2`，两份镜像均通过 CI 实际启动与登录检查。[正式版及五平台下载](https://github.com/invokerw/we-note/releases/tag/v1.4.0)
 - 首个仅测试修正 `1bb9085` 在三个系统复测。Ubuntu 已通过原同步冲突步骤，随后 `apps/web/tests/batch-library.mjs:481` 的窄屏长文件名样本没有触发预期换行。补充条件为让样本在不同桌面字库模拟的手机视口都足够长，以文字矩形实际纵向位置验证两行，并保留复选、图标、溢出及点击目标断言。
 - `python3 dist/release-check/batch-browser.py --baseline` 退出 0，原样本在本机 Android 与 iPhone 模拟视口均分两行，Ubuntu 的同一断言已在托管 runner 上失败。用包含可换行英文词组的较长路径和最后一行中心点重跑 `python3 dist/release-check/batch-browser.py` 退出 0，覆盖三种触屏入口。独立的[桌面自动更新安装验收](https://github.com/invokerw/we-note/actions/runs/47085628556)也全部通过，覆盖 Windows、Intel Mac 和 Apple 芯片 Mac。
+
+## 任务分支验收
+
+- 公开标签 `v1.4.0` 指向 `d4e17ff`。`codex/chore-release-v140-20261203` 的受测提交为 `919d788`。`git diff --exit-code v1.4.0 156083d` 排除两个已复核的浏览器测试文件后退出 0。两项修正均已在本地任务分支集成。`WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 在第二项修正后再次退出 0。Ubuntu 24.04、Windows 和 macOS 的构建、单测及端到端验收均通过。[三平台复测](https://github.com/invokerw/we-note/actions/runs/47088281576)
+- 在[本机笔记库](http://localhost:18740/?vault=t338cmff)用 `release-140@example.invalid` 登录，打开「受保护/计划.md」并输入验收阅读密码，再进入选择模式混选文件与文件夹，移动后点撤销，可核对原路径和内容。登录及阅读密码见本次交付消息或本机 `dist/local/release-acceptance.json`。已校验的安装包保存在任务 worktree 的 `dist/v1.4.0/`。[GitHub 下载与升级说明](https://github.com/invokerw/we-note/releases/tag/v1.4.0)
+- 2026-12-03 完成自审，状态记为 `DELIVERED`。核对正式标签、已公开的 9 个附件、双架构服务镜像、三个桌面更新安装作业和三平台浏览器回归。交付前通过本机服务再次登录并确认笔记库已有一条阅读保护规则。任务分支、工作目录和验收实例保留至用户验收。
