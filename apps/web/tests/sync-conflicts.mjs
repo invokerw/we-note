@@ -35,6 +35,15 @@ try {
               return { vault: "vault", name: "离线库", origin: "http://native.test", token: "test", generation: "previous-binding" };
             if (command !== "notebook") return null;
             switch (args.operation.action) {
+              case "reading_state":
+                return {
+                  owner: true,
+                  configured: false,
+                  verified: true,
+                  email: "",
+                  version: 0,
+                  rules: [],
+                };
               case "library":
                 return {};
               case "conflicts":
