@@ -23,3 +23,18 @@
 自审发现已移动的本地文件在首次同步前无法按新路径取得原 ID。补充的双端测试先得到 `None`，修正离线目录查询后通过。针对进程在移动与回执之间退出、同内容文件替换原路径，新增本地恢复与撤销身份测试并通过。复查拖入正文、已选项与范围起点的独立性、撤销时占用的原路径和新建文件夹内后来加入的文件，修正事件作用域、无覆盖发布和新文件夹所有权判断。服务端 schema 与客户端最低版本配置沿用 `v1.3.1`。本任务在任务分支验收，正式 release 随后按仓库发布流程处理。
 
 界面自审补充。在验收账号上实际查看三栏工作区时，已读行和已选行使用了相近的底色。为正在打开的行补上「阅读中」文字。`batch-library.mjs` 新断言先因缺少标识而失败，修正后全套批量浏览器用例通过。保留 `dist/local/混选验收.png` 供比对。
+
+## 任务分支验收
+
+受测功能提交 `41e9fee`（含主实现 `60ba036`）。独立环境保留在 `/Users/weifei/code/we-note/.worktrees/feature-batch-entries-20261203`，整体状态仍为 `IN_PROGRESS`，Web、macOS 和 iOS 模拟器可先行验收。
+
+| 端 | 入口及已验证范围 |
+| --- | --- |
+| Web 和服务 | `http://localhost:19763/?vault=7jbn5vyv`，PID `95389`。已验证账号 `batch-review@wenote.test` 可登录并打开「批量整理验收」。验收口令随交付消息提供。日志在 `dist/local/server.log`，数据在 `services/api/data`，在本 worktree 用 `./scripts/local.py status` 查看、`./scripts/local.py stop` 停止。 |
+| macOS ARM64 | `dist/acceptance/macos/WeNote.app`。从任务路径运行 `open dist/acceptance/macos/WeNote.app`，选用本机验收服务器。 |
+| iPhone / iPad | ARM64 模拟器通用包 `dist/acceptance/ios/WeNote.app`，`UIDeviceFamily` 为 `1,2`。在专用 iPad 模拟器用 XCTest 实际登录、打开目标目录、取消保留选区、移动样例笔记并撤销。覆盖安装时遇到 Documents 目录重新定位和重新登录提示。 |
+| Android | ARM64 原生库 `target/aarch64-linux-android/debug/libwenote_client.so` 已编译。长按多选、操作表和取消保留选区通过浏览器触屏回归。Gradle 在组装 APK 时报告 Android SDK Platform 37.0 与 Build Tools 36 的 SDK 许可尚未接受。自动审批拒绝代为接受许可，需用户明确授权才能继续本机打包。 |
+
+验收可在「收件箱」混选 `访谈/`、`会议纪要.md` 和 `排期.md`，拖入左侧 `项目/春季改版/`。点「查看位置」核对这三项，再点「撤销移动」核对原目录。选中正文时同时显示「阅读中」。另有 `客户/计划.md` 与 `产品/计划.md` 可用于验证同名预览、保留两者与分别还原。
+
+最终 iPad 包在全新 `WeNote-Batch-Final` 模拟器（`26BDE4C0-4FE4-46CB-B5B0-66BCE11F6FA3`）上完成首次登录、选择、取消、移动及撤销。XCTest 最终结果为 1 通过、0 失败。Android SDK 许可授权是本轮剩余的打包前提。
