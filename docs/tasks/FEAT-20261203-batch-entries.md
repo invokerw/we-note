@@ -158,7 +158,7 @@ Android ARM64 调试包为 205,935,526 字节。APK ZIP、签名以及 BlueStack
 
 红灯。连接 `19763` 的 `batch-library.mjs` 在 Android 触屏进入多选后断言失败。已选的 `收件箱/A.md` 仍有类型图标元素，但浏览器判定该图标不可见。
 
-2026-12-03 `DELIVERED`。选框占用行首单独的触控区，图标和名称依次排在右侧。取消多选后，图标回到浏览时的位置。此次调整沿用已有的选择、移动和撤销逻辑。回滚可使用 `7d54566` 的客户端。
+2026-12-03 `DELIVERED`。受测提交 `f1a7c7d`。选框占用行首单独的触控区，图标和名称依次排在右侧。取消多选后，图标回到浏览时的位置。此次调整沿用已有的选择、移动和撤销逻辑。回滚可使用 `7d54566` 的客户端。
 
 - 在 360 CSS 像素宽的 BlueStacks Desktop 上，已选的「访谈/」「会议纪要.md」和未选的「排期.md」都显示各自的类型图标。三个选框的触控区均为 48 × 72 CSS 像素，触控区右边缘与图标相距 4 CSS 像素。分别点图标、选框和名称，计数每次只变化一项。完成三项移动和撤销后，从服务端按五个原 ID 核对了目录标记、文件与路径。模拟器停在收件箱的两项混选画面。[混选截图](../../dist/acceptance/android/bluestacks/27-touch-icons.png) · [移动提示](../../dist/acceptance/android/bluestacks/28-touch-icons-move.png) · [撤销提示](../../dist/acceptance/android/bluestacks/29-touch-icons-undo.png)
 - BlueStacks 实际加载 `index-BNihZ8SD.css`。安装包签名验证通过，设备与交付包的 SHA-256 均为 `3126264b8e55b444107c4e53484203db1545db8a835b548662943710ce29be9a`。[实测 APK](../../dist/acceptance/android/WeNote-selection-review-arm64.apk) · [iOS 模拟器应用](../../dist/acceptance/ios/WeNote.app)
