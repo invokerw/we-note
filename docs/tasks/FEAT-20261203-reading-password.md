@@ -58,3 +58,7 @@
 | iOS（Apple 芯片 Mac 上的模拟器） | 解压 `dist/acceptance/WeNote-iOS-Simulator.zip`，对已启动的模拟器执行 `xcrun simctl install booted /解压目录/WeNote.app`，在模拟器内连接 `http://localhost:18973`。模拟器应用通过本机代码签名校验。 |
 
 验收库实测截图在 `dist/acceptance/folder-lock.png` 和 `dist/acceptance/file-lock.png`。本轮验证包含浏览器、手机视口、同步核心及三种安装包的构建和签名。手机真机上的系统密钥存储、外部邮箱投递及 Windows/Linux 安装包仍待对应环境验证。
+
+## 验收交付
+
+2026-12-03 转为 `DELIVERED`。受测功能提交为 `fc63e01`，基线设计提交为 `12e70dc`。已核对暂存差异并通过 `git diff --cached --check`，验收数据和安装包留在本 worktree 的独立运行目录。下一步由用户在 `codex/feature-reading-password-20261203` 验收本次实现。
