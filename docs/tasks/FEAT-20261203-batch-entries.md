@@ -33,9 +33,9 @@
 | Web 和服务 | `http://localhost:19763/?vault=7jbn5vyv`，PID `95389`。已验证账号 `batch-review@wenote.test` 可登录并打开「批量整理验收」。验收口令随交付消息提供。日志在 `dist/local/server.log`，数据在 `services/api/data`，在本 worktree 用 `./scripts/local.py status` 查看、`./scripts/local.py stop` 停止。 |
 | macOS ARM64 | `dist/acceptance/macos/WeNote.app`。从任务路径运行 `open dist/acceptance/macos/WeNote.app`，选用本机验收服务器。 |
 | iPhone / iPad | ARM64 模拟器通用包 `dist/acceptance/ios/WeNote.app`，`UIDeviceFamily` 为 `1,2`。在专用 iPad 模拟器用 XCTest 实际登录、打开目标目录、取消保留选区、移动样例笔记并撤销。覆盖安装时遇到 Documents 目录重新定位和重新登录提示。 |
-| Android ARM64 | `dist/acceptance/android/WeNote-arm64-debug.apk`。已验证 APK 签名和安装包内的原生库。长按混选、操作表和取消保留选区通过浏览器触屏回归。当前未连接 Android 设备，真机安装待验收。 |
+| Android ARM64 | `dist/acceptance/android/WeNote-arm64-debug.apk`。已验证签名和安装包内的原生库。BlueStacks Desktop 的 Android 16 ARM64 实例已通过长按混选、取消、移动、撤销和冷启动检查。操作结果的同步提示有一项显示缺陷，见下方实测记录。 |
 
-验收可在「收件箱」混选 `访谈/`、`会议纪要.md` 和 `排期.md`，拖入左侧 `项目/春季改版/`。点「查看位置」核对这三项，再点「撤销移动」核对原目录。选中正文时同时显示「阅读中」。另有 `客户/计划.md` 与 `产品/计划.md` 可用于验证同名预览、保留两者与分别还原。
+首轮验收在「收件箱」混选 `访谈/`、`会议纪要.md` 和 `排期.md`，拖入左侧 `项目/春季改版/`。点「查看位置」核对这三项，再点「撤销移动」核对原目录。选中正文时同时显示「阅读中」。另有 `客户/计划.md` 与 `产品/计划.md` 可用于验证同名预览、保留两者与分别还原。
 
 最终 iPad 包在全新 `WeNote-Batch-Final` 模拟器（`26BDE4C0-4FE4-46CB-B5B0-66BCE11F6FA3`）上完成首次登录、选择、取消、移动及撤销。XCTest 最终结果为 1 通过、0 失败。首轮 Android 打包在 SDK 许可处暂停，随后按用户授权完成。
 
@@ -54,4 +54,26 @@ Android 手机开启 USB 调试并连接本机后，在任务 worktree 中运行
 ```sh
 ./dist/platform/android/platform-tools/adb install -r dist/acceptance/android/WeNote-arm64-debug.apk
 ./dist/platform/android/platform-tools/adb reverse tcp:19763 tcp:19763
+```
+
+### BlueStacks Desktop APK 验收
+
+2026-12-03 用户指定用 BlueStacks Desktop 验收已交付的 ARM64 APK。使用任务验收账号，实际长按混选一个目录和两个文件，取消选择目标后核对原选区，移动后核对目标目录，再撤销并核对原路径及同步结果。
+
+BlueStacks Desktop `16.0.3.7020`，Android 16（API 36），`arm64-v8a`，540 × 960、240 dpi。已有 WeNote 与本轮 APK 的签名不同。使用原先已开启本机 ADB 的实例配置，在任务专用数据盘 `dist/platform/bluestacks/batch-data.qcow2` 上全新安装。设备端 `base.apk` 的 SHA-256 与交付 APK 完全一致，原实例数据盘保留。验收账号通过 APK 登录本地服务 `http://127.0.0.1:19763`。本轮样例位于库「批量整理验收」的 `BlueStacks 验收/` 下。
+
+| 验收场景 | 在 APK 和服务端观察到的结果 |
+| --- | --- |
+| 长按与混选 | 在 `收件箱/` 长按 `访谈/`，显示「已选 1 项」。再点 `会议纪要.md` 和 `排期.md`，三项均勾选并显示「已选 3 项」。[混选截图](../../dist/acceptance/android/bluestacks/02-mixed-selection.png) |
+| 取消选择目标 | 从「移动到…」打开目录选择器并点「取消」，三项仍逐一勾选，原路径保留。[取消后的选区](../../dist/acceptance/android/bluestacks/04-after-cancel.png) |
+| 整夹移动 | 移入 `项目/春季改版/` 后，来源显示 0 项。从「查看位置」看到三项，打开 `访谈/` 仍有 `访谈提纲.md` 和 `空目录/`。服务端按原文件 ID 找到了移动后的笔记和目录标记。[目标目录](../../dist/acceptance/android/bluestacks/07-target-contents.png) · [文件夹内容](../../dist/acceptance/android/bluestacks/08-folder-contents.png) |
+| 撤销与冷启动 | 点击「撤销移动」后，目标显示 0 项，三项回到收件箱。服务端核对三份笔记、空目录标记、目标目录标记共五个原始 ID 与路径均一致。冷启动 APK 恢复登录，再次进入收件箱仍看到三项。样例以外的七个条目的路径和 ID 均与测试前一致。[撤销结果](../../dist/acceptance/android/bluestacks/10-restored-source.png) · [冷启动后](../../dist/acceptance/android/bluestacks/11-cold-restart.png) |
+
+**待修复的显示问题。** 移动和撤销后，结果栏显示「已写入本地，待同步」。在服务端已经确认相同文件 ID 回到原路径后，再次读取 Android 结果栏，仍显示「待同步」。`apps/web/src/useBatchCommands.tsx` 根据本地模式和成功项数拼接这句提示，当前回执没有跟随此次同步完成而更新。
+
+BlueStacks 验收窗口保留在 `BlueStacks 验收/收件箱/`。从任务 worktree 重新打开专用数据盘时，先正常退出 BlueStacks，再运行以下命令。启动后重新建立 `19763` 的本机端口转发即可复验。
+
+```sh
+GUESTCORE_DATA_DISK="$PWD/dist/platform/bluestacks/batch-data.qcow2" \
+  "/Library/Application Support/BlueStacks_polar/bin/player" --guest --present=embed --chrome=mac --id=1
 ```
