@@ -59,6 +59,12 @@ fn two_devices_and_web_converge() -> Result<()> {
     }).collect::<std::result::Result<Vec<_>,_>>()?;
     let first = book.change_entries("move", &items)?;
     assert!(first.iter().all(|r| r.error.is_none()));
+    let before_move = book.completed_syncs_at_open;
+    assert!(before_move > 0);
+    assert_eq!(first[0].completed_syncs, before_move);
+    let failed_sync = synchronize(&origin, "invalid-access-token", vault, &a, &state_root.join(vault));
+    assert!(failed_sync.is_err());
+    assert_eq!(read_ids()?["completed_syncs"], before_move);
     for (id, file) in before["files"].as_object().unwrap() {
         if let Some(name) = file["path"].as_str().and_then(|p| p.strip_prefix("daily/")) {
             assert_eq!(book.file_id(&format!("archive/{name}"))?.as_ref(), Some(id));
@@ -71,6 +77,10 @@ fn two_devices_and_web_converge() -> Result<()> {
     sync_a()?;
     sync_b()?;
     let after = read_ids()?;
+    assert_eq!(after["completed_syncs"], before_move + 1);
+    // An idempotent replay retains the original write's sync boundary after restart.
+    let replay = Notebook::open(&state_root, vault)?.change_entries("move", &items)?;
+    assert_eq!(replay[0].completed_syncs, before_move);
     for (id, f) in before["files"].as_object().unwrap() {
         let p = f["path"].as_str().unwrap();
         if let Some(name) = p.strip_prefix("daily/") {
@@ -115,8 +125,10 @@ fn two_devices_and_web_converge() -> Result<()> {
     fs::write(a.join(path), "# mac\n")?;
     fs::write(b.join(path), "# pc\n")?;
     sync_a()?;
+    let before_conflict = Notebook::open(&state_b, vault)?.completed_syncs_at_open;
     let conflicts = sync_b()?.conflicts;
     assert_eq!(conflicts.len(), 1);
+    assert_eq!(Notebook::open(&state_b, vault)?.completed_syncs_at_open, before_conflict);
     assert_eq!(fs::read_to_string(b.join(&conflicts[0]))?, "# pc\n");
     sync_b()?;
     sync_a()?;

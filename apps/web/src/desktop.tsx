@@ -498,8 +498,12 @@ function Workspace({
   };
   const batchScope = JSON.stringify([binding.origin, binding.owner || account, vault]);
   const writtenHash = useRef("");
+  const localSync = useMemo(() => ({
+    vault,
+    completedSyncs: () => local<number>(vault, "completed_syncs"),
+  }), [local, vault]);
   const entries: EntryIO = {
-    local: true,
+    local: localSync,
     batchScope,
     draft: () =>
       dirty

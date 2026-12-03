@@ -199,6 +199,7 @@ enum LocalAction {
     },
     List,
     Library,
+    CompletedSyncs,
     McpCatalog,
     Trash,
     ReadTrash {
@@ -346,6 +347,7 @@ async fn notebook(
                 .map(|hits| serde_json::json!(hits)),
             McpCatalog => book.mcp_catalog().map(|items| serde_json::json!(items)),
             Library => book.library().map(|v| serde_json::json!(v)),
+            CompletedSyncs => Ok(serde_json::json!(book.completed_syncs_at_open)),
             ChangeEntries { operation, items } => book
                 .change_entries(&operation, &items)
                 .map(|results| serde_json::json!(results)),

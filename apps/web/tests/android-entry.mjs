@@ -20,6 +20,9 @@ try {
     const books = [{ id: "one", name: "工作笔记" }, { id: "two", name: "读书笔记" }];
     const expires = Date.now() + 3600000;
     window.syncs = [];
+    window.completedReads = 0;
+    const completed = JSON.parse(sessionStorage.getItem("completed-syncs") || "{}");
+    const files = {"待整理.md": "revision", "归档/保留.md": "keep"};
     window.addEventListener("open-notebook", e => { window.readingVault = e.detail.vault; });
     const interval = window.setInterval.bind(window);
     window.setInterval = (fn, delay, ...args) => {
@@ -60,7 +63,11 @@ try {
               window.syncs.push({...args, vault:book.id, root:""});
               if (window.holdSync) await new Promise(resolve => { window.releaseSync = resolve; });
               if (sessionStorage.getItem("fail") || window.failBook === book.id) errors[book.id] = "测试网络中断";
-              else reports[book.id] = {uploaded:0, downloaded:1, conflicts:[], device_id:"android"};
+              else {
+                completed[book.id] = (completed[book.id] || 0) + 1;
+                sessionStorage.setItem("completed-syncs", JSON.stringify(completed));
+                reports[book.id] = {uploaded:0, downloaded:1, conflicts:[], device_id:"android"};
+              }
             }
             return {vaults, reports, errors};
           }
@@ -71,7 +78,22 @@ try {
             localStorage.setItem("native-recent", JSON.stringify({ vault: args.vault, origin: args.origin }));
             return { uploaded: 0, downloaded: 1, revision: 1, conflicts: [], device_id: "android" };
           case "devices": return {devices: args.remove ? [{id:"android", name:"手机"}] : [{id:"android", name:"手机"}, {id:"other", name:"平板"}]};
-          case "notebook": return args.operation.operation === "me" ? { email: "one@test.invalid" } : {};
+          case "notebook": {
+            const op = args.operation;
+            if (op.action === "library") return args.vault === "one" ? {...files} : {};
+            if (op.action === "completed_syncs") {
+              window.completedReads++;
+              return completed[args.vault] || 0;
+            }
+            if (op.action === "change_entries") return op.items.map(({key, source, destination}) => {
+              const hash = files[source];
+              if (!hash) throw Error(`没有来源文件 ${source}`);
+              delete files[source];
+              files[destination] = hash;
+              return {key, source, destination, versions: {[destination]: hash}, completed_syncs: completed[args.vault] || 0};
+            });
+            return op.operation === "me" ? { email: "one@test.invalid" } : {};
+          }
           default: return null;
         }
       }},
@@ -282,6 +304,52 @@ try {
   await workspace.waitFor();
   assert.deepEqual(await page.evaluate(() => window.syncs.slice(-2).map(s => s.vault)), ["one", "two"]);
   assert.equal(await page.evaluate(() => window.readingVault), "one");
+  await button("选择").click();
+  await page.getByRole("checkbox", {name: "选择 待整理.md", exact: true}).check();
+  await button("移动到…").click();
+  const moveTo = page.getByRole("dialog");
+  await moveTo.getByLabel("搜索目标文件夹").fill("归档");
+  await moveTo.getByRole("button", {name: "归档/", exact: true}).click();
+  await moveTo.getByRole("button", {name: "移动到这里"}).click();
+  const banner = page.locator(".batch-result strong");
+  const pending = "已写入本地，待同步";
+  await banner.filter({hasText: `已移动 1 项到 归档/ · ${pending}`}).waitFor();
+  async function tick() {
+    await page.evaluate(() => new Promise(resolve => {
+      window.addEventListener("sync-settings-updated", () => resolve(), {once: true});
+      window.tickSync();
+    }));
+  }
+  const beforeOffline = await syncCount();
+  await page.evaluate(() => { sessionStorage.setItem("test-offline", "1"); window.tickSync(); });
+  assert.equal(await syncCount(), beforeOffline);
+  assert.ok((await banner.innerText()).endsWith(pending));
+  await page.evaluate(() => sessionStorage.removeItem("test-offline"));
+  // This notebook fails while the second one succeeds.
+  await page.evaluate(() => { window.failBook = "one"; });
+  await tick();
+  assert.ok((await banner.innerText()).endsWith(pending));
+  await page.evaluate(() => { window.failBook = null; });
+  await tick();
+  await banner.filter({hasText: "已移动 1 项到 归档/ · 已同步"}).waitFor();
+  await button("撤销移动").click();
+  await banner.filter({hasText: `已撤销移动 1 项 · ${pending}`}).waitFor();
+  // A delayed notification from the move cannot acknowledge a later undo.
+  const reads = await page.evaluate(() => {
+    const before = window.completedReads;
+    window.dispatchEvent(new CustomEvent("notebook-synced", {detail: "one"}));
+    return before;
+  });
+  await page.waitForFunction(before => window.completedReads > before, reads);
+  assert.ok((await banner.innerText()).endsWith(pending));
+  await tick();
+  const undone = banner.filter({hasText: "已撤销移动 1 项 · 已同步"});
+  await undone.waitFor();
+  await page.evaluate(() => sessionStorage.setItem("test-offline", "1"));
+  await page.reload();
+  await undone.waitFor();
+  assert.equal(await syncCount(), 0, "a restored receipt can be confirmed offline");
+  await page.evaluate(() => sessionStorage.removeItem("test-offline"));
   await workspace.click();
   await chooseOption(page.getByRole("combobox", {name:"切换笔记库"}), "读书笔记");
   await workspace.waitFor();
@@ -341,7 +409,7 @@ try {
   await workspace.waitFor();
   assert.equal(await page.evaluate(() => window.syncs.at(-1).origin), "http://localhost:8080/",
     "logging in again must use the exact origin recorded in existing Android sync bindings");
-  console.log("Android bundled entry passed phone layout, theme, retry, empty and multiple vaults, settings and restored session.");
+  console.log("Android bundled entry passed phone layout, theme, retry, batch move/undo sync status, multiple vaults, settings and restored session.");
 } finally {
   await browser.close();
 }

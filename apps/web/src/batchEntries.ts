@@ -16,6 +16,7 @@ export type BatchItem = Source & {
 };
 export type BatchResult = Pick<BatchItem, "key" | "source" | "destination"> & {
   versions: Versions;
+  completed_syncs?: number;
   identities?: Versions;
   error?: string;
 };

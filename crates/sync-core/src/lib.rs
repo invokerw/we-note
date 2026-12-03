@@ -61,6 +61,8 @@ struct State {
     revision: u64,
     files: BTreeMap<String, Entry>,
     #[serde(default)]
+    completed_syncs: u64,
+    #[serde(default)]
     conflicts: BTreeMap<String, Conflict>,
     #[serde(default)]
     pending: Option<Pending>,
@@ -623,6 +625,7 @@ pub fn synchronize_while(
             root: root.clone(),
             device: api.device()?,
             revision: 0,
+            completed_syncs: 0,
             files: BTreeMap::new(),
             conflicts: BTreeMap::new(),
             pending: None,
@@ -715,9 +718,13 @@ pub fn synchronize_while(
     sync.state.revision = manifest.snapshot_revision;
     sync.report.revision = manifest.snapshot_revision;
     sync.report.device_id = sync.state.device.clone();
-    sync.save()?;
     if cache != old_cache {
         disk::atomic(&cache_path, &serde_json::to_vec(&cache)?)?;
     }
+    // Batch writes take the same vault lock. A later completed pass has seen those writes.
+    if sync.report.conflicts.is_empty() {
+        sync.state.completed_syncs += 1;
+    }
+    sync.save()?;
     Ok(sync.report)
 }

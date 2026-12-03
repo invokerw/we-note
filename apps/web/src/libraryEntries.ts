@@ -21,7 +21,7 @@ export type EntryIO = {
   identities?: Record<string,string>;
   batch: (op: BatchOp, items: BatchItem[]) => Promise<BatchResult[]>;
   batchScope: string;
-  local?: boolean;
+  local?: { vault: string; completedSyncs: () => Promise<number> };
   draft: () => { path: string; save?: () => Promise<string>; edit: () => void } | undefined;
   write: (path: string, bytes: Uint8Array) => Promise<void>;
   read: (path: string) => Promise<Uint8Array>;

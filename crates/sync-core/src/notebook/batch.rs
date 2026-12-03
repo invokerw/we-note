@@ -21,6 +21,8 @@ pub struct BatchResult {
     pub source: String,
     pub destination: String,
     pub versions: Versions,
+    #[serde(default)]
+    pub completed_syncs: u64,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub identities: Versions,
     pub error: Option<String>,
@@ -130,7 +132,10 @@ impl Notebook {
                 identities.insert(p.clone(), id);
             }
         }
+        let state_path = state_dir.join("state.json");
+        let mut state: State = serde_json::from_slice(&fs::read(&state_path)?)?;
         let receipt = BatchResult {
+            completed_syncs: state.completed_syncs,
             identities,
             key: item.key.clone(),
             source: item.source.clone(),
@@ -138,8 +143,6 @@ impl Notebook {
             versions,
             error: None,
         };
-        let state_path = state_dir.join("state.json");
-        let mut state: State = serde_json::from_slice(&fs::read(&state_path)?)?;
         // Receipts and the queue survive restarts. Reapplying the same queue suffix is harmless even after a crash between writes.
         if !intent.moves.is_empty() && !state.relocations.ends_with(&intent.moves) {
             state.relocations.extend(intent.moves.clone());
@@ -332,6 +335,7 @@ impl Notebook {
                         source: item.source.clone(),
                         destination: item.destination.clone(),
                         versions: Versions::new(),
+                        completed_syncs: state.completed_syncs,
                         identities: Versions::new(),
                         error: Some(e.to_string()),
                     });

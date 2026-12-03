@@ -7,6 +7,7 @@ import {
   planBatch,
   snapshot,
   type BatchItem,
+  type BatchOp,
   type BatchResult,
   type Source,
 } from "./batchEntries";
@@ -32,6 +33,7 @@ type Job = {
   created?: BatchResult;
   cleanup?: BatchItem;
   notice?: string;
+  afterSync?: number;
 };
 const key = () => crypto.randomUUID();
 const itemOf = ({
@@ -135,6 +137,14 @@ export function useBatchCommands(
     setBusy(true);
     warn("");
     let submitted = false;
+    const batch = async (op: BatchOp, items: BatchItem[]) => {
+      const results = await io.batch(op, items);
+      for (const result of results) {
+        if (!result.error && result.completed_syncs !== undefined)
+          j.afterSync = Math.max(j.afterSync ?? 0, result.completed_syncs);
+      }
+      return results;
+    };
     try {
       const pending = j.steps.filter(
         (s) =>
@@ -213,7 +223,7 @@ export function useBatchCommands(
       j.notice = undefined;
       persist(j);
       if (j.create && !j.created) {
-        const [made] = await io.batch("mkdir", [j.create]);
+        const [made] = await batch("mkdir", [j.create]);
         if (made.error) throw Error(made.error);
         j.created = made;
         persist(j);
@@ -230,7 +240,7 @@ export function useBatchCommands(
           step.reason = undefined;
         }
         persist(j);
-        const results = await io.batch(j.op, part.map(itemOf));
+        const results = await batch(j.op, part.map(itemOf));
         const byKey = new Map(results.map((r) => [r.key, r]));
         for (const step of part) {
           const receipt = byKey.get(step.key);
@@ -242,7 +252,7 @@ export function useBatchCommands(
         persist(j);
       }
       if (j.cleanup && j.steps.every((s) => s.status === "done")) {
-        const [removed] = await io.batch("delete", [j.cleanup]);
+        const [removed] = await batch("delete", [j.cleanup]);
         j.notice = removed.error
           ? "已保留新文件夹：" + removed.error
           : undefined;
@@ -371,6 +381,38 @@ export function useBatchCommands(
     void execute({ op: "move", steps, dir: "", reverse: true, cleanup });
   }
   const done = job?.steps.filter((s) => s.status === "done").length || 0;
+  const [confirmed, setConfirmed] = useState<{scope: string; count: number}>();
+  const local = io?.local;
+  const synced = confirmed && confirmed.scope === scope && confirmed.count > (job?.afterSync ?? 0);
+  const waiting = !!local && done > 0 && !synced;
+  useEffect(() => {
+    if (!waiting || !local || !scope) return;
+    let listening = true;
+    const check = async () => {
+      try {
+        const count = await local.completedSyncs();
+        if (listening) setConfirmed(prior =>
+          prior?.scope === scope && prior.count >= count ? prior : {scope, count},
+        );
+      } catch {
+        // Keep the receipt pending until its vault is available again.
+      }
+    };
+    const onSync = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === local.vault) void check();
+    };
+    const onVisible = () => {
+      if (!document.hidden) void check();
+    };
+    window.addEventListener("notebook-synced", onSync);
+    document.addEventListener("visibilitychange", onVisible);
+    void check();
+    return () => {
+      listening = false;
+      window.removeEventListener("notebook-synced", onSync);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [waiting, local, scope, job?.afterSync]);
   const canUndo = !!lastMove && !job?.steps.some((s) => s.status === "sent");
   const canRetry =
     !!job &&
@@ -385,7 +427,7 @@ export function useBatchCommands(
       (done && !job.reverse && job.op !== "delete"
         ? `到 ${rootLabel(job.dir)}`
         : "") +
-      (io?.local && done ? " · 已写入本地，待同步" : "");
+      (local && done ? (synced ? " · 已同步" : " · 已写入本地，待同步") : "");
   const feedback = (job || warning) && (
     <div className="batch-result" role="status">
       {job && (

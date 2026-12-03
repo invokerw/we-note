@@ -27,6 +27,8 @@ pub struct TrashedFile {
 
 /// Local editor operations are restricted to a folder previously bound by the sync engine.
 pub struct Notebook {
+    /// Completed syncs in the atomic state snapshot used to open this notebook.
+    pub completed_syncs_at_open: u64,
     state_dir: PathBuf,
     root: PathBuf,
     origin: String,
@@ -43,6 +45,7 @@ impl Notebook {
             bail!("笔记目录绑定已变更")
         };
         Ok(Self {
+            completed_syncs_at_open: binding.completed_syncs,
             state_dir,
             root: binding.root,
             origin: binding.origin,
@@ -783,6 +786,7 @@ mod entry_tests {
     fn search_saved_text_without_a_server() -> Result<()> {
         let data = tempfile::tempdir()?;
         let book = Notebook {
+            completed_syncs_at_open: 0,
             root: data.path().to_owned(),
             state_dir: data.path().join("state"),
             vault: "test".into(),
@@ -805,6 +809,7 @@ mod entry_tests {
     fn restore_note_uses_existing_parent_or_vault_root() -> Result<()> {
         let data = tempfile::tempdir()?;
         let book = Notebook {
+            completed_syncs_at_open: 0,
             root: data.path().join("notes"),
             state_dir: data.path().join("state"),
             vault: "test".into(),
@@ -836,6 +841,7 @@ mod entry_tests {
     fn folder_changes_check_snapshot_and_keep_original_bytes() -> Result<()> {
         let data = tempfile::tempdir()?;
         let book = Notebook {
+            completed_syncs_at_open: 0,
             root: data.path().join("notes"),
             state_dir: data.path().join("state"),
             vault: "vault".into(),
