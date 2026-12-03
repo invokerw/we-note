@@ -26,15 +26,32 @@
 
 ## 任务分支验收
 
-受测功能提交 `41e9fee`（含主实现 `60ba036`）。独立环境保留在 `/Users/weifei/code/we-note/.worktrees/feature-batch-entries-20261203`，整体状态仍为 `IN_PROGRESS`，Web、macOS 和 iOS 模拟器可先行验收。
+受测功能提交 `41e9fee`（含主实现 `60ba036`）。独立环境保留在 `/Users/weifei/code/we-note/.worktrees/feature-batch-entries-20261203`，当前状态为 `DELIVERED`，Web、macOS、iOS 模拟器和 Android ARM64 安装包均可验收。
 
 | 端 | 入口及已验证范围 |
 | --- | --- |
 | Web 和服务 | `http://localhost:19763/?vault=7jbn5vyv`，PID `95389`。已验证账号 `batch-review@wenote.test` 可登录并打开「批量整理验收」。验收口令随交付消息提供。日志在 `dist/local/server.log`，数据在 `services/api/data`，在本 worktree 用 `./scripts/local.py status` 查看、`./scripts/local.py stop` 停止。 |
 | macOS ARM64 | `dist/acceptance/macos/WeNote.app`。从任务路径运行 `open dist/acceptance/macos/WeNote.app`，选用本机验收服务器。 |
 | iPhone / iPad | ARM64 模拟器通用包 `dist/acceptance/ios/WeNote.app`，`UIDeviceFamily` 为 `1,2`。在专用 iPad 模拟器用 XCTest 实际登录、打开目标目录、取消保留选区、移动样例笔记并撤销。覆盖安装时遇到 Documents 目录重新定位和重新登录提示。 |
-| Android | ARM64 原生库 `target/aarch64-linux-android/debug/libwenote_client.so` 已编译。长按多选、操作表和取消保留选区通过浏览器触屏回归。Gradle 在组装 APK 时报告 Android SDK Platform 37.0 与 Build Tools 36 的 SDK 许可尚未接受。自动审批拒绝代为接受许可，需用户明确授权才能继续本机打包。 |
+| Android ARM64 | `dist/acceptance/android/WeNote-arm64-debug.apk`。已验证 APK 签名和安装包内的原生库。长按混选、操作表和取消保留选区通过浏览器触屏回归。当前未连接 Android 设备，真机安装待验收。 |
 
 验收可在「收件箱」混选 `访谈/`、`会议纪要.md` 和 `排期.md`，拖入左侧 `项目/春季改版/`。点「查看位置」核对这三项，再点「撤销移动」核对原目录。选中正文时同时显示「阅读中」。另有 `客户/计划.md` 与 `产品/计划.md` 可用于验证同名预览、保留两者与分别还原。
 
-最终 iPad 包在全新 `WeNote-Batch-Final` 模拟器（`26BDE4C0-4FE4-46CB-B5B0-66BCE11F6FA3`）上完成首次登录、选择、取消、移动及撤销。XCTest 最终结果为 1 通过、0 失败。Android SDK 许可授权是本轮剩余的打包前提。
+最终 iPad 包在全新 `WeNote-Batch-Final` 模拟器（`26BDE4C0-4FE4-46CB-B5B0-66BCE11F6FA3`）上完成首次登录、选择、取消、移动及撤销。XCTest 最终结果为 1 通过、0 失败。首轮 Android 打包在 SDK 许可处暂停，随后按用户授权完成。
+
+### Android 验收包补交
+
+2026-12-03 用户明确授权接受本次 APK 构建所需的 Android SDK 许可。本轮验收要求为生成 ARM64 调试 APK，并核对签名、包名和安装包内的原生库。
+
+已使用官方 SDK Manager 安装 Android SDK Platform 37.0 和 Build Tools 36.0.0。重新构建共享前端，从本 worktree 生成调试 APK，包名 `com.wenote.desktop`，最低 API 24，目标 API 37。
+
+- `apksigner verify --verbose` 通过 APK Signature Scheme v2 验签。`aapt dump badging` 确认启动入口为 `com.wenote.desktop.MainActivity`，ABI 为 `arm64-v8a`。
+- 安装包通过 ZIP 完整性检查。包内 `lib/arm64-v8a/libwenote_client.so` 是 AArch64 ELF，与本轮编译结果逐字节一致。APK 共 205,928,982 字节，SHA-256 为 `ca383175545f1e291633248160aa70a8706d523bc745e3a6bbbeed4e45998b88`。
+- 重跑 `apps/web/tests/batch-library.mjs` 和 `apps/web/tests/android-entry.mjs`，均通过。验收账号可登录本地服务，样例文件和目标目录均已核对。
+
+Android 手机开启 USB 调试并连接本机后，在任务 worktree 中运行以下命令。打开 WeNote，服务器填写 `http://127.0.0.1:19763`，使用验收账号进入「批量整理验收」。
+
+```sh
+./dist/platform/android/platform-tools/adb install -r dist/acceptance/android/WeNote-arm64-debug.apk
+./dist/platform/android/platform-tools/adb reverse tcp:19763 tcp:19763
+```
