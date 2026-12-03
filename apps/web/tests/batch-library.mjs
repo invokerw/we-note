@@ -122,6 +122,7 @@ try {
     .locator(".entry")
     .dispatchEvent("click", { ctrlKey: true });
   await p.getByText("已选 2 项", { exact: true }).waitFor();
+  await row(p, "收件箱/A.md").getByText("阅读中", {exact:true}).waitFor();
   await row(p, "收件箱/B.md").locator(".entry").press("Control+x");
   await tree(p, "归档/").click();
   await tree(p, "归档/").press("Control+v");

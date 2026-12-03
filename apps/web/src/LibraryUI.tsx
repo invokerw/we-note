@@ -899,6 +899,7 @@ export function LibraryPanes({
                     {path.split(".").at(-1)?.slice(0, 1).toUpperCase()}
                   </i>
                   <MatchText text={entryName(path)} term={q}/>
+                  {selection.mode && active === path && <span className="entry-reading">阅读中</span>}
                 </span>
                 {phone ? (
                   (q || folder === null) &&
