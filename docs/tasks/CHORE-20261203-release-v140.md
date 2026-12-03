@@ -53,3 +53,4 @@ GitHub 已于 2026-12-03 18:08（北京时间）公开 `v1.4.0`。五平台构�
 - 本地 `main` 从 `b10fb07` 快进至 `220a371`。`git merge-base --is-ancestor` 核实交付提交 `85a591c`、复测提交 `156083d` 及正式标签提交 `d4e17ff` 均已合入。产品文件与交付提交完全相同，主工作区的桌面更新和批量整理测试 4 项通过。已再次核对远端附注标签对象 `6e8bf32` 及其目标 `d4e17ff`。
 - 已对照 GitHub 发布记录逐一核验 9 个附件的大小与 SHA-256。停服后的验收数据库、日志、验收脚本和二进制共 33 份，已逐文件核对本机副本，SQLite `quick_check` 返回 `ok`。[本机发布归档](../../dist/acceptance/CHORE-20261203-release-v140-85a591c/) · [附件校验清单](../../dist/acceptance/CHORE-20261203-release-v140-85a591c/SHA256SUMS)
 - 2026-12-03 19:04（上海时间）核对清理结果。验收服务 PID `66032` 已停止，端口 `18740` 已释放。两个已合入的本地分支 `codex/chore-release-v140-20261203` 和 `codex/test-release-v140-20261203` 均已删除。原 worktree 干净，处于 `220a371` 的 detached HEAD。Codex 将其作为本聊天的主工作目录，归档操作返回 `The task's primary checkout cannot be removed.`。待聊天移回主检出后可移除该 worktree，再将账本登记为 `MERGED`。
+- 2026-12-03 19:18（上海时间）复核，交付提交 `85a591c` 及复测提交 `156083d` 已在本地 `main`。核对发布附件及验收归档后，已移除停在 `220a371` 的 worktree，状态更新为 `MERGED`。

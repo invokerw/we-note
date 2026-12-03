@@ -26,3 +26,5 @@
 ## 正式构建修复
 
 构建 46630471737 的 Android `buildSrc` 插件从 Gradle Plugin Portal 解析 Kotlin 2.3.21 失败，同一依赖可从 Maven Central 获取。验收 46630471792 在页面重载后还未渲染助手开关就判断面板状态，随后等待「模型设置」超时。验收要求补充为 Android 插件依赖从正式仓库解析，浏览器测试等待实际开关就绪再打开面板。
+
+2026-12-03 按用户要求移除本机 worktree。提交 `5efe3d9` 保存在本地任务分支。5 个安装包与 GitHub Release 的 SHA-256 一致，验收数据库、日志和校验脚本已备份在 `release-v110/`。[本机验收备份](../../dist/acceptance-backups/worktrees-20261203.tar.gz)

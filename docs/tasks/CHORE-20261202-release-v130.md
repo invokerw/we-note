@@ -47,3 +47,5 @@
 本机验收时，用交付消息中的普通账号 `release-130@example.invalid` 登录并打开 `发布验收.md`。独立实例 PID 为 `65523`，服务日志 `dist/local/server.log`，需要停止时在本任务 worktree 执行 `./scripts/local.py stop`。[本机验收入口](http://localhost:18730/?vault=9w1krpfv)
 
 已核验的正式附件保存在本 worktree 的 `dist/v1.3.1/`。Mac 可执行 `open dist/v1.3.1/WeNote-v1.3.1-macos-universal.dmg`，Windows 运行 x64 EXE，Linux 安装 amd64 DEB，Android 安装 ARM64 APK，iPhone IPA 自行签名后安装。macOS 和 Windows 从 v1.2.1 或更早版本升级时先覆盖安装一次，后续可从「个人设置 → 客户端更新」进入。
+
+2026-12-03 按用户要求移除本机 worktree。交付提交 `abb0426` 已在本地 `main`。9 个发布附件与 GitHub Release 的 SHA-256 一致，验收数据库、日志和校验脚本已备份在 `release-v130/`。[本机验收备份](../../dist/acceptance-backups/worktrees-20261203.tar.gz)

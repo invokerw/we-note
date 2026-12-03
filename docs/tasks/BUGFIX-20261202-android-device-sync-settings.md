@@ -56,3 +56,5 @@ BlueStacks 使用 `127.0.0.1:6610`，物理分辨率 540 × 960，密度 240 dpi
 主工作区的 `dist/acceptance/BUGFIX-20261202-android-device-sync-settings-0b33e2e/` 保留 12 个验收文件，已逐一比对 SHA-256。运行 `./scripts/local.py stop` 关闭 18642 服务并确认端口释放，BlueStacks 的任务端口转发已清理，专用 iPhone 模拟器已关机。
 
 本地任务分支已通过 `git branch -d` 删除。原 worktree 干净，处于 `9d87d4b` 的 detached HEAD。Codex 将其作为此聊天的主工作目录，归档时报 `The task's primary checkout cannot be removed.`。待聊天移出该目录后可移除 worktree，再按账本定义登记 `MERGED`。
+
+2026-12-03 19:18（上海时间）复核，合并提交 `9d87d4b` 已在本地 `main`。已核对归档中的 12 个验收文件、备份验收数据库和日志，并移除任务 worktree。状态更新为 `MERGED`。[本机验收备份](../../dist/acceptance-backups/worktrees-20261203.tar.gz)
