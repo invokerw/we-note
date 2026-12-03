@@ -16,3 +16,9 @@ GitHub 上一正式版为 `v1.3.1`（`3edc53c`）。本次纳入主线已验收�
 ## 验证与交付记录
 
 2026-12-03 按发布请求转入 `IN_PROGRESS`。先核对主线与上一版的发布配置，随后验证版本元数据、运行 Go 与 Rust 回归、旧数据升级演练和 Web 构建。五平台安装包及镜像由正式标签触发构建。
+
+- 基线版本断言以状态 1 退出，`tauri.conf.json` 的默认值为 `0.1.0`。上一正式标签独有五平台编排、Android Gradle 配置、Mac 双架构检查、版本门槛及已发布的说明。接入 `v1.3.1` 及其纯文档交付提交 `abb0426`，保留账本两边的任务行和主线的 Apple 设备配置。客户端、API、Rust 工作区与镜像的版本元数据统一到 `1.4.0`。[公开发行说明](../releases/v1.4.0.md)
+- `go test -mod=readonly ./...`（`services/api`）、`cargo test --offline --locked -p wenote-sync`、`cargo metadata --offline --locked --no-deps --format-version 1` 均退出 0。Tauri、Apple plist 和工程、Web、Go、Docker、Cargo 锁文件和最低版本逐项核对通过。
+- `python3 tests/release/check-web.py` 7 项、`node --test tests/release/desktop-updater.mjs apps/web/tests/batch-entries.test.mjs` 4 项均通过。`./scripts/local.py start --port 18740` 和 `npm run build:desktop --prefix apps/web` 退出 0，任务实例使用最低客户端 `1.1.0` 与本版下载页，`scripts/check-release-web.sh` 及 `tests/release/check-login.py` 通过。
+- 由 `git archive v1.3.1 services/api` 编译原版二进制。`python3 tests/release/client-upgrade.py dist/release-check/previous/wenote-v1.3.1 dist/local/wenote-api` 退出 0。`python3 dist/release-check/upgrade-v140.py` 使用旧版创建带真实 PNG 和历史正文的库。首次试跑发现样本没有目标目录，补入目录后全程通过。旧会话、文件 ID、编辑及重启、逐字节附件和 `settings.key` 均保留。原库初始无保护，移动与撤销成功，开启保护后原协议同步得到 426、锁定的正文得到 423。用 v1.3.1 在升级前的备份副本上读回正文、历史和图片，两份数据库完整性检查通过。
+- 在临时站点用 Chrome 运行 `node apps/web/tests/batch-library.mjs`、`node apps/web/tests/reading-password.mjs`，混选、草稿、冲突、撤销、三种触屏入口、文件和目录解锁通过。此次浏览器回归覆盖无收件箱路径，邮件重置由 Go 权限与邮件测试覆盖。单跑 `cargo test --offline --locked -p wenote-sync --test reading sync_defers_locked_edits_then_uploads_after_unlock -- --ignored` 退出 0。
