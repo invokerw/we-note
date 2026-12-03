@@ -203,3 +203,9 @@ BlueStacks Desktop 的「文件整理合并复测」库已打开「受保护资�
 绿灯与自审。已核对单项菜单、批量选择器、剪切粘贴、拖放和撤销所走的共用权限检查。服务端按操作类型处理阅读权限确认，继续校验来源、目的地和目录中每项的当前授权。`go test ./... -count=1` 通过，覆盖移出整夹、单文件移动、未解锁拒绝、移回后恢复继承保护、自设密码随文件往返以及复制确认。`reading-password.mjs` 在 `19764` 通过，直接移动后按原 ID 取得正文，撤销后读取返回 `423`，复制经确认后成功。`batch-library.mjs`、安装版的 `android-entry.mjs`、`ios-entry.mjs`、`desktop-storage.mjs`、50 项 Web 单测和 Web、安装版前端构建均退出 0。`cargo test --locked --offline --workspace` 以及连接 `19764` 的五项 Rust 集成用例通过，覆盖受保护的批量移动、回执重放及撤销。
 
 兼容性复核。数据库、对象和最低客户端版本沿用 `v1.3.1` 兼容基线。旧请求中的 `confirm_exposure` 字段仍可读取。升级时先更新服务端，再刷新网页或更新安装包。回滚时将客户端和服务端恢复至 `94d0332`。
+
+2026-12-03 `DELIVERED`。受测提交 `0a19c9e`，分支 `codex/feature-batch-entries-20261203`，工作区 `.worktrees/feature-batch-entries-20261203`。
+
+- 在 BlueStacks Desktop 上打开「受保护资料」并输入阅读密码，长按「交接记录.md」，选「移动到… → 公开目录 → 移动到这里」。下一步即显示「已将 1 项移入『公开目录』，已同步」。等提示消失，从「列表更多 → 撤销移动 1 项」还原。移动和撤销全过程均未出现阅读权限变化确认框。服务端用同一文件 ID 核对了两条路径及正文，移出后无需阅读授权即可读取，撤销后需授权。设备留在已恢复的原目录。[移动完成](../../dist/acceptance/direct-public-move/bluestacks/31-public-move-direct.png) · [撤销完成](../../dist/acceptance/direct-public-move/bluestacks/32-public-undo.png)
+- 实测的 Android ARM64 APK 已安装在任务专用的 `com.wenote.desktop.selectionmergecheck`。已校验 APK 签名、包内原生库及设备安装包 SHA-256，实测包摘要为 `5fecf17c006e8818f3d8de20f279e937fba4c470e0d62310d7b1700b082c6782`。同批 macOS ARM64 调试应用使用本地签名并通过严格签名校验，iOS ARM64 模拟器应用已构建。[实测 APK](../../dist/acceptance/direct-public-move/WeNote-review-arm64.apk) · [macOS 应用](../../dist/acceptance/direct-public-move/macos/WeNote.app) · [iOS 模拟器应用](../../dist/acceptance/direct-public-move/ios/WeNote.app)
+- Web 验收入口 `http://localhost:19764/?vault=ggmzggmx`，BlueStacks 通过本机端口转发访问 `http://127.0.0.1:19764`。已验证 `merge-device@wenote.test` 可登录并打开「文件整理合并复测」，目录阅读密码为 `2468`。独立服务 PID `60326`，日志 `dist/local/merge-test/server.log`，停止命令 `python3 dist/local/stop-merge-test.py`。[验收账号与登录密码](../../dist/local/merge-device/account.json)
