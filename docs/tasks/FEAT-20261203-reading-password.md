@@ -89,3 +89,5 @@ BlueStacks 补充复现：用正确密码进入「出差资料」，按 Android 
 - 最终已在本机 BlueStacks 上覆盖安装 `dist/acceptance/WeNote-Android-arm64.apk`，SHA-256 为 `93b48d0c9d121655757a073a996bc49af3c37459d92e6bb3c36e7c8fe538a298`。使用 `pm path` 定位实际安装包并比对摘要，结果一致。`apksigner verify` 与 `zipalign -c -P 16 4` 均通过。在此包上使用全新已验证账号再次从首次设密走到邮件重置、取消、离线阅读，最后回到「清单.md」锁页。
 - [本轮验收库](http://localhost:18973/?vault=hb1ksces) 的账号为 `android@example.test`，已在模拟器登录验证，阅读密码与账号密码随交付消息提供。「出差资料」和「清单.md」均已设置保护。独立服务在 18973 运行，当前 PID 为 `41513`，数据、日志、停止命令及 18975 的本机收件箱沿用上轮配置。现有 macOS 和 iOS 模拟器交付包也已从本次 worktree 更新。
 - 模拟器截图在 `dist/acceptance/android-two-rejected.png`、`android-folder-lock.png`、`android-file-lock.png`、`android-email-reset.png`、`android-remove-wrong.png` 和 `android-offline-note.png`（均位于同一目录）。本轮模拟器验收包含 Android 系统密钥存储的实际读写和本机 SMTP 完整投递。手机真机和外部邮箱仍待相应环境验证。
+
+2026-12-03 本轮转为 `DELIVERED`，受测提交为 `761a7c8`。提交前 `go test ./... -count=1` 与 `git diff --cached --check` 均退出 0。任务分支 `codex/feature-reading-password-20261203` 与 BlueStacks 验收环境继续保留。
