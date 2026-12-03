@@ -136,8 +136,8 @@ func TestReadingResetKeepsLoginAndInvalidatesEveryVaultGrant(t *testing.T) {
 	}
 	var vaults []string
 	var grants []string
-	const old = "first reading password"
-	const next = "new reading password"
+	const old = "123"
+	const next = "读🔐本"
 	for i, name := range []string{"个人", "工作"} {
 		v, e := repo.CreateVault(ctx, user.ID, name)
 		if e != nil {
@@ -149,6 +149,12 @@ func TestReadingResetKeepsLoginAndInvalidatesEveryVaultGrant(t *testing.T) {
 		}
 		input := store.ReadingInput{Action: "protect", Path: "draft.md"}
 		if i == 0 {
+			for _, short := range []string{"1", "读🔐"} {
+				input.NewPassword = short
+				if _, e = repo.ChangeReading(ctx, user.ID, v.ID, input); e == nil {
+					t.Fatalf("accepted a short reading password %q", short)
+				}
+			}
 			input.NewPassword = old
 		}
 		if _, e = repo.ChangeReading(ctx, user.ID, v.ID, input); e != nil {
@@ -186,6 +192,9 @@ func TestReadingResetKeepsLoginAndInvalidatesEveryVaultGrant(t *testing.T) {
 		if repo.ResetReading(ctx, bad, next) == nil {
 			t.Fatal("invalid reset accepted")
 		}
+	}
+	if err = repo.ResetReading(ctx, fresh, "🔐锁"); err == nil {
+		t.Fatal("reset accepted a two-character password")
 	}
 	if err = repo.ResetReading(ctx, fresh, next); err != nil {
 		t.Fatal(err)

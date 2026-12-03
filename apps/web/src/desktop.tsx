@@ -1,5 +1,5 @@
 import { ReadingGate, useReadingPassword } from "./ReadingPassword";
-import {readingHeader} from "./readingSession";
+import { readingGrants, readingHeader } from "./readingSession";
 import { readNativePage } from "./assistant/nativePage";
 import { askAction } from "./actionDialog";
 import Choice from "./Choice";
@@ -364,9 +364,23 @@ function Workspace({
     };
   }, []);
   const leave=async()=>{if(!dirty)return true;if(!await askAction("放弃尚未保存的编辑？","放弃编辑"))return false;pluginDraft.current=null;return true;};
+  async function prepareBrowse(target: string) {
+    const leavingProtection = path && reading.rules.some(rule =>
+      containsEntry(rule.path, path) && !containsEntry(rule.path, target));
+    if (!leavingProtection) return true;
+    if (!await leave()) return false;
+    choose("");
+    setText("");
+    setSaved("");
+    setPluginBytes(null);
+    setPluginDirty(false);
+    needsOpen.current = "";
+    return true;
+  }
   async function back() {
     if (busy) return;
     if (panes.pane === "doc") {
+      if (!await prepareBrowse(panes.folder || "")) return;
       reading.navigate(panes.folder || "");
       panes.setPane("list");
       return;
@@ -380,7 +394,10 @@ function Workspace({
       return;
     }
     if (panes.folder !== null || panes.starredOnly) {
-      panes.browse(panes.folder ? parentFolder(panes.folder) : null);
+      const parent = panes.folder ? parentFolder(panes.folder) : null;
+      if (!await prepareBrowse(parent || "")) return;
+      reading.navigate(parent || "");
+      panes.browse(parent);
       return;
     }
     setSettingsOpen(true);
@@ -484,7 +501,14 @@ function Workspace({
       needsOpen.current=p;choose(p);setPluginBytes(null);setBase(null);setText('');setSaved('');setPluginDirty(false);setView('笔记');panes.setPane('doc');return;
     }
     const plugin = handler(p);
-    if(!Object.hasOwn(revisions,p) && readingHeader() && navigator.onLine){const token=await session();if(token){await local(vault,'reading_sync',{token});await load();}}
+    if (!Object.hasOwn(revisions, p) && navigator.onLine && readingGrants.size > 0 &&
+      [...readingGrants.values()].every(grant => grant.startsWith("read_"))) {
+      const token = await session();
+      if (token) {
+        await local(vault, "reading_sync", {token});
+        await load();
+      }
+    }
     const result = await local<{ data: string; hash: string }>(vault, "read_bytes", { path: p });
     if(generation!==openGeneration.current || policyRef.current.blocker(p))return;
     const bytes = fromBase64(result.data);
@@ -826,7 +850,7 @@ function Workspace({
         phone={phone}
         stars={stars}
         reading={reading}
-        onBrowse={async target=>{if(path && reading.rules.some(r=>containsEntry(r.path,path) && !containsEntry(r.path,target))){if(!await leave())return false;choose('');setText('');setSaved('');setPluginBytes(null);setPluginDirty(false);needsOpen.current='';}return true;}}
+        onBrowse={prepareBrowse}
         paths={files}
         entries={entries}
         panes={panes}

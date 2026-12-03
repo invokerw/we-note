@@ -4,6 +4,7 @@ import { Button, Input, Modal, Radio, type InputRef } from "antd";
 import { containsEntry, entryName, isFolder } from "./libraryEntries";
 import { askAction } from "./actionDialog";
 import { readingGrants } from "./readingSession";
+import { newReadingPasswordError } from "./readingPasswordValidation";
 import "./readingPassword.css";
 
 export type Rule = {
@@ -330,6 +331,7 @@ export function useReadingPassword(
         )}
         {notice && (
           <Modal
+            className="reading-password-dialog"
             open
             title="阅读密码"
             onCancel={() => setNotice("")}
@@ -459,13 +461,12 @@ function ReadingDialog({
   const inputLabel = first ? "设置阅读密码" : "当前阅读密码";
   async function confirm() {
     if (busy) return;
-    if (first && [...password].length < 8) {
-      setError("阅读密码至少需要 8 个字符");
-      return;
-    }
-    if (first && repeat !== password) {
-      setError("两次输入的阅读密码不一致");
-      return;
+    if (first) {
+      const error = newReadingPasswordError(password, repeat);
+      if (error) {
+        setError(error);
+        return;
+      }
     }
     if (d.shares && !shares) {
       setError("请选择如何处理已有分享");
@@ -483,6 +484,7 @@ function ReadingDialog({
   }
   return (
     <Modal
+      className="reading-password-dialog"
       open
       getContainer={() =>
         document.querySelector<HTMLDialogElement>("dialog[open]") ||

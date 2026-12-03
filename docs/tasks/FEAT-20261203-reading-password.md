@@ -62,3 +62,30 @@
 ## 验收交付
 
 2026-12-03 转为 `DELIVERED`。受测功能提交为 `fc63e01`，基线设计提交为 `12e70dc`。已核对暂存差异并通过 `git diff --cached --check`，验收数据和安装包留在本 worktree 的独立运行目录。下一步由用户在 `codex/feature-reading-password-20261203` 验收本次实现。
+
+## 2026-12-03 补充需求与本机 Android 验收
+
+用户将阅读密码下限调整为 3 个字符，并指定使用本机 BlueStacks 验收 Android。任务从 `DELIVERED` 转为 `CHANGES_REQUESTED`，沿用当前功能分支和独立服务。
+
+- 首次设置和邮件重置接受恰好 3 个字符，拒绝 1 至 2 个字符。短密码提交失败后可以在原处重试。按 Unicode 码点计数，覆盖数字、汉字和补充平面字符。
+- 使用已有阅读密码继续解锁，账号登录密码沿用现有规则。
+- 在本机 BlueStacks 中安装任务分支 APK，从条目操作进入首设，验证 2 个字符的错误提示、3 个字符加锁，文件夹与单篇笔记的解锁、离开重新上锁、取消保护及邮件重置后的新密码。记录模拟器和 APK、实际操作及可复验的入口。
+
+BlueStacks 补充复现：用正确密码进入「出差资料」，按 Android 系统返回键离开，再点该目录，错误地直接看到「行程.md」。验收增加系统返回再次进目录要求验证，并在保留草稿的情况下处理离开保护范围的导航。
+
+另在模拟器保持网络连接，断开本任务的服务端口，用三个字符解锁已缓存笔记。正确密码通过本机校验，正文却因继续尝试同步而未打开。增加该网络状态下直接打开本地内容的验收。
+
+在笔记锁页打开「取消阅读密码」，按系统返回键，旧界面退到了弹窗下方的列表。验收要求系统返回只关闭当前密码弹窗，并保留原锁页。
+
+### 三字符规则与 Android 复验
+
+- 在旧服务上执行 `go test ./internal/httpapi -run TestReadingResetKeepsLoginAndInvalidatesEveryVaultGrant -count=1`，三字符首设返回 `INVALID_READING_PASSWORD`，退出 1。旧网页回归退出 1，旧 APK 在本机 BlueStacks 输入三个字符也显示「阅读密码至少需要 8 个字符」。更新后 `go test ./...` 退出 0。两个库可用同一个三字符密码，重置时两个 Unicode 码点被拒，包含汉字和表情的三个码点可成功重置。
+- 网页回归在独立站点和临时已验证账号运行 `node apps/web/tests/reading-password.mjs` 并退出 0，覆盖首设、错密、文件和文件夹、手机直达链接和从邮件页面重置。网页首设和重置共用校验，按 Unicode 码点计数。本次调整没有数据库迁移，原有长阅读密码仍可用，账号密码继续使用原规则。
+- 使用本机 BlueStacks Desktop 16.0.3 的 ARM64 实例，Android 16（API 36），540 × 960，240 dpi，ADB 为 `127.0.0.1:6610`。通过 `adb reverse tcp:18973 tcp:18973` 和 `adb reverse tcp:18975 tcp:18975` 连接本任务服务和收件箱。APK 以 `adb install -r` 覆盖安装，从启动器入口登录并同步专用验收库。
+- 在 Android 应用内从「文件夹 → 出差资料 → 行尾操作」首次设置，2 位留在原弹窗，3 位设置成功。验证错误密码、正确密码、目录内笔记，以及给「清单.md」单独加锁时复用同一个密码。给文件取消保护时先输错再输对，正文随后可以直接阅读，最终已给样例恢复保护。
+- Android 从文件菜单请求重置邮件，在模拟器内用保持未登录的 Chrome 打开本机收件箱中的链接。2 位、两次不一致均可就地更正，3 位提交成功，刷新后再次使用原链接被拒。回到 WeNote，原阅读密码被拒，新密码可解锁。
+- 在安装版回归中复现系统返回离开目录仍可读取、服务不可达时打开本地笔记仍尝试同步两个问题。修复后在同一 BlueStacks 实测系统返回再进目录需要验证。撤掉本任务的 18973 端口转发后，输错被拒，输入新的 3 位密码从 Android 安全存储验证并读到「带齐验收资料。」。随后恢复转发。直接保护和离线场景均由 `apps/web/tests/android-entry.mjs` 回归覆盖。
+- 取消弹窗的系统返回回归先在原实现停在「取消阅读密码」弹窗。修复后，从 APK 的文件锁页打开取消弹窗，系统返回只收起弹窗，留在原文件锁页。本轮完整 `node apps/web/tests/android-entry.mjs`、`node apps/web/tests/ios-entry.mjs` 及 `node apps/web/tests/desktop-storage.mjs` 均退出 0。
+- 最终已在本机 BlueStacks 上覆盖安装 `dist/acceptance/WeNote-Android-arm64.apk`，SHA-256 为 `93b48d0c9d121655757a073a996bc49af3c37459d92e6bb3c36e7c8fe538a298`。使用 `pm path` 定位实际安装包并比对摘要，结果一致。`apksigner verify` 与 `zipalign -c -P 16 4` 均通过。在此包上使用全新已验证账号再次从首次设密走到邮件重置、取消、离线阅读，最后回到「清单.md」锁页。
+- [本轮验收库](http://localhost:18973/?vault=hb1ksces) 的账号为 `android@example.test`，已在模拟器登录验证，阅读密码与账号密码随交付消息提供。「出差资料」和「清单.md」均已设置保护。独立服务在 18973 运行，当前 PID 为 `41513`，数据、日志、停止命令及 18975 的本机收件箱沿用上轮配置。现有 macOS 和 iOS 模拟器交付包也已从本次 worktree 更新。
+- 模拟器截图在 `dist/acceptance/android-two-rejected.png`、`android-folder-lock.png`、`android-file-lock.png`、`android-email-reset.png`、`android-remove-wrong.png` 和 `android-offline-note.png`（均位于同一目录）。本轮模拟器验收包含 Android 系统密钥存储的实际读写和本机 SMTP 完整投递。手机真机和外部邮箱仍待相应环境验证。

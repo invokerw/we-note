@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { request } from "./api";
 import { Cover } from "./LibraryUI";
+import { newReadingPasswordError } from "./readingPasswordValidation";
 
 const titles = {
   "reading-reset": "重置笔记阅读密码",
@@ -68,11 +69,19 @@ export function AccountAction({
                   });
                   setMessage("邮箱已验证，可以登录。");
                   break;
-                case "reading-reset":
-                  if (password !== form.get("repeat")) throw Error("两次输入的阅读密码不一致");
-                  await request("", "/api/v1/auth/reading-password/reset", "POST", {token:secret,new_password:password});
+                case "reading-reset": {
+                  const error = newReadingPasswordError(String(password ?? ""), String(form.get("repeat") ?? ""));
+                  if (error) {
+                    setMessage(error);
+                    return;
+                  }
+                  await request("", "/api/v1/auth/reading-password/reset", "POST", {
+                    token: secret,
+                    new_password: password,
+                  });
                   setMessage("阅读密码已重置，请返回 WeNote，用新密码解锁");
                   break;
+                }
                 case "reset":
                   await request("", "/api/v1/auth/password/reset", "POST", {
                     token: secret,
@@ -139,7 +148,7 @@ export function AccountAction({
               <input
                 type="password"
                 name="password"
-                minLength={8}
+                minLength={name === "reading-reset" ? undefined : 8}
                 required
                 autoComplete={
                   name === "resend" ? "current-password" : "new-password"
@@ -147,7 +156,7 @@ export function AccountAction({
               />
             </label>
           )}
-          {name === "reading-reset" && <label>重复新的密码<input name="repeat" type="password" minLength={8} autoComplete="new-password" required /></label>}
+          {name === "reading-reset" && <label>重复新的密码<input name="repeat" type="password" autoComplete="new-password" required /></label>}
           <button className="primary" disabled={busy}>
             {name === "reading-reset" ? "确定" : titles[name]}
           </button>

@@ -71,10 +71,33 @@ try {
             localStorage.setItem("native-recent", JSON.stringify({ vault: args.vault, origin: args.origin }));
             return { uploaded: 0, downloaded: 1, revision: 1, conflicts: [], device_id: "android" };
           case "devices": return {devices: args.remove ? [{id:"android", name:"手机"}] : [{id:"android", name:"手机"}, {id:"other", name:"平板"}]};
-          case "notebook":
-            if (args.operation.action === "reading_state")
-                return { owner: true, configured: false, verified: true, email: "", version: 0, rules: [] };
- return args.operation.operation === "me" ? { email: "one@test.invalid" } : {};
+          case "notebook": {
+            const { action, body, operation } = args.operation;
+            if (window.protectedFolder) {
+              const offline = window.offlineReadingFile;
+              const grant = offline ? "offline_android_test" : "read_android_test";
+              const path = offline ? "缓存.md" : "资料/";
+              const open = args.readingGrants === grant;
+              if (action === "reading_state") return {
+                owner: true, configured: true, verified: true, email: "", version: 1,
+                rules: [{ id: 1, path, open }],
+              };
+              if (action === "reading_change" && body.action === "unlock" && body.password === "123")
+                return { grant };
+              if (action === "reading_sync" && offline) throw Error("服务不可达");
+              if (action === "library") {
+                if (!open) return {};
+                if (!offline) return {"资料/行程.md": "version"};
+                await new Promise(resolve => setTimeout(resolve, 100));
+                return {"缓存.md": "version"};
+              }
+              if (action === "read_bytes" && offline && open)
+                return {data: btoa("# Cached offline"), hash: "version"};
+            }
+            if (action === "reading_state")
+              return { owner: true, configured: false, verified: true, email: "", version: 0, rules: [] };
+            return operation === "me" ? { email: "one@test.invalid" } : {};
+          }
           default: return null;
         }
       }},
@@ -344,6 +367,31 @@ try {
   await workspace.waitFor();
   assert.equal(await page.evaluate(() => window.syncs.at(-1).origin), "http://localhost:8080/",
     "logging in again must use the exact origin recorded in existing Android sync bindings");
+  await page.evaluate(() => { window.protectedFolder = true; window.dispatchEvent(new Event("focus")); });
+  await button("文件夹").click();
+  const protectedFolder = page.locator('.entry-row[data-library-path="资料/"] .entry');
+  await protectedFolder.click();
+  const folderGate = page.getByRole("form", {name: "输入阅读密码解锁文件夹"});
+  await folderGate.getByLabel("请输入阅读密码").fill("123");
+  await folderGate.getByRole("button", {name: "解锁", exact:true}).click();
+  await button("行程.md").waitFor();
+  await page.evaluate(() => window.androidBack());
+  await protectedFolder.click();
+  await folderGate.waitFor();
+  assert.equal(await button("行程.md").isVisible(), false, "system Back must relock the folder");
+  // The device still has Wi-Fi when its bound server is unreachable.
+  await page.evaluate(() => { window.offlineReadingFile = true; window.dispatchEvent(new Event("focus")); });
+  await button("笔记").click();
+  await button("缓存.md").click();
+  const fileGate = page.getByRole("form", {name: "输入阅读密码解锁笔记"});
+  await fileGate.getByRole("button", {name: "取消阅读密码", exact: true}).click();
+  const removeReading = page.getByRole("dialog", {name: "取消阅读密码", exact: true});
+  await removeReading.getByLabel("当前阅读密码").waitFor();
+  await page.evaluate(() => window.androidBack());
+  await removeReading.waitFor({state: "hidden"});
+  await fileGate.getByLabel("请输入阅读密码").fill("123");
+  await fileGate.getByRole("button", {name: "解锁", exact:true}).click();
+  await page.getByRole("heading", {name: "Cached offline", exact:true}).waitFor();
   console.log("Android bundled entry passed phone layout, theme, retry, empty and multiple vaults, settings and restored session.");
 } finally {
   await browser.close();

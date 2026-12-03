@@ -202,8 +202,9 @@ type ReadingResult struct {
 }
 
 func newReadingHash(plain string) (string, error) {
-	if utf8.RuneCountInString(plain) < 8 || len(plain) > 1024 {
-		return "", fileError(400, "INVALID_READING_PASSWORD", "阅读密码至少需要 8 个字符，最长 1024 字节")
+	const minimumLength = 3
+	if utf8.RuneCountInString(plain) < minimumLength || len(plain) > 1024 {
+		return "", fileError(400, "INVALID_READING_PASSWORD", fmt.Sprintf("阅读密码至少需要 %d 个字符，最长 1024 字节", minimumLength))
 	}
 	return password.Hash(plain)
 }

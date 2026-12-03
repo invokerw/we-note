@@ -51,10 +51,15 @@ try {
     await page.getByRole("menuitem", { name: action, exact: true }).click();
   };
   const dialog = () => page.getByRole("dialog").last();
-  const secret = "Reading-test-2026";
+  const secret = process.env.WENOTE_TEST_READING_PASSWORD || "Reading-test-2026";
+  const renewed = "读🔐本";
   await menu("项目/", "设置阅读密码…");
   await dialog().waitFor();
   if (await dialog().getByLabel("再次输入阅读密码").count()) {
+    await dialog().getByLabel("设置阅读密码", { exact: true }).fill("读🔐");
+    await dialog().getByLabel("再次输入阅读密码").fill("读🔐");
+    await dialog().getByRole("button", { name: "确定", exact: true }).click();
+    await dialog().getByText("阅读密码至少需要 3 个字符").waitFor();
     await dialog().getByLabel("设置阅读密码", { exact: true }).fill(secret);
     await dialog().getByLabel("再次输入阅读密码").fill(secret);
   }
@@ -117,10 +122,15 @@ try {
       await dialog().getByRole("button", { name: "确定", exact: true }).click();
       const other = await browser.newPage();
       await other.goto(inbox);
-      const link = other.locator('a[href*="#reading-reset="]').first();
+      const link = other.getByText(email, { exact: true }).first()
+        .locator('xpath=following-sibling::pre[1]/following-sibling::p[1]/a[contains(@href,"#reading-reset=")]');
       const href = await link.getAttribute("href");
       assert.ok(href);
       await other.goto(href);
+      await other.getByLabel("设置新的密码").fill("🔐文");
+      await other.getByLabel("重复新的密码").fill("🔐文");
+      await other.getByRole("button", { name: "确定", exact: true }).click();
+      await other.getByText(/阅读密码至少需要 3 个字符/).waitFor();
       await other.getByLabel("设置新的密码").fill(next);
       await other.getByLabel("重复新的密码").fill(next + "x");
       await other.getByRole("button", { name: "确定", exact: true }).click();
@@ -137,14 +147,14 @@ try {
       await other.getByText(/链接已失效/).waitFor();
       await other.close();
     };
-    await reset(secret + "-new");
+    await reset(renewed);
     await page
       .locator('.folder-row[data-library-path="项目/"] .folder-name')
       .click();
     await folder.getByLabel("请输入阅读密码").fill(secret);
     await folder.getByRole("button", { name: "解锁", exact: true }).click();
     await folder.getByText("阅读密码不正确，请重试").waitFor();
-    await folder.getByLabel("请输入阅读密码").fill(secret + "-new");
+    await folder.getByLabel("请输入阅读密码").fill(renewed);
     await folder.getByRole("button", { name: "解锁", exact: true }).click();
     await page.getByRole("button", { name: "计划.md", exact: true }).waitFor();
     await page.getByRole("button", { name: "全部笔记", exact: true }).click();
