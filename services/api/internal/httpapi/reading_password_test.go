@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"net/http/httptest"
 	"strings"
@@ -39,7 +40,7 @@ func TestReadingPasswordProtectsFolderAndNestedFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	child, err := repo.WriteFile(ctx, user.ID, vault.ID, "", "create_file", "", store.FileWrite{Path: "folder/child.md", Content: []byte("child")})
+	child, err := repo.WriteFile(ctx, user.ID, vault.ID, "", "create_file", "", store.FileWrite{Path: "folder/nested/child.md", Content: []byte("child")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,6 +54,9 @@ func TestReadingPasswordProtectsFolderAndNestedFile(t *testing.T) {
 		req := httptest.NewRequest(method, base+path, bytes.NewReader(raw))
 		req.Header.Set("Authorization", login)
 		req.Header.Set("X-WeNote-Reading", grant)
+		if path == "/entry" {
+			req.Header.Set("Idempotency-Key", rand.Text())
+		}
 		res := httptest.NewRecorder()
 		mux.ServeHTTP(res, req)
 		if res.Code != status {
@@ -132,6 +136,31 @@ func TestReadingPasswordProtectsFolderAndNestedFile(t *testing.T) {
 	if result := copyChild("", true); result.Error == "" {
 		t.Fatal("a replay must respect the current reading grant")
 	}
+
+	// Move a whole inherited folder out, then restore its child through the file API.
+	moveFolder := store.EntryChange{Operation: "move", Source: "folder/nested/", Destination: "nested/", Expected: map[string]string{child.Path: child.Version}}
+	call("POST", "/entry", "", moveFolder, 423)
+	call("POST", "/entry", folder, moveFolder, 204)
+	childURL := "/files/" + child.FileID
+	if got := call("GET", childURL+"/content", "", nil, 200).Body.String(); got != "child" {
+		t.Fatal(got)
+	}
+	restore := store.FileWrite{BasePath: "nested/child.md", Path: child.Path, BaseHash: child.Hash}
+	call("PATCH", childURL, "", restore, 423)
+	call("PATCH", childURL, folder, restore, 200)
+	call("GET", childURL+"/content", "", nil, 423)
+	call("PATCH", childURL, folder, store.FileWrite{BasePath: child.Path, Path: "published.md", BaseHash: child.Hash}, 200)
+	call("GET", childURL+"/content", "", nil, 200)
+
+	// A file's own reading password still follows its ID into the public folder.
+	noteURL := "/files/" + note.FileID
+	moveNote := store.FileWrite{BasePath: note.Path, Path: "contract.md", BaseHash: note.Hash}
+	call("PATCH", noteURL, folder, moveNote, 423)
+	call("PATCH", noteURL, both, moveNote, 200)
+	call("GET", noteURL+"/content", "", nil, 423)
+	call("GET", noteURL+"/content", both, nil, 200)
+	call("PATCH", noteURL, both, store.FileWrite{BasePath: "contract.md", Path: note.Path, BaseHash: note.Hash}, 200)
+
 	call("POST", "/reading-password", both, map[string]string{"action": "remove", "path": "folder/", "password": "bad"}, 403)
 	call("POST", "/reading-password", both, map[string]string{"action": "remove", "path": "folder/", "password": "shared reading password"}, 200)
 	call("GET", "/files/"+note.FileID+"/content", "", nil, 423)

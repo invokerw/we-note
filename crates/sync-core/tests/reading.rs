@@ -134,9 +134,9 @@ fn sync_defers_locked_edits_then_uploads_after_unlock() -> anyhow::Result<()> {
     let local =
         std::collections::BTreeMap::from([(path.to_string(), readable.library()?[path].clone())]);
     let versions = readable.reading_versions(&token, &local, &Default::default())?;
-    let item = json!({"key":uuid::Uuid::new_v4(),"source":path,"destination":"review.md","expected":versions,"confirm_exposure":true});
+    let item = json!({"key":uuid::Uuid::new_v4(),"source":path,"destination":"review.md","expected":versions});
     let moved = readable.reading_batch(&token, "move", vec![item.clone()])?;
-    assert!(moved[0]["versions"]["review.md"].is_string());
+    assert!(moved[0]["versions"]["review.md"].is_string(), "{moved:?}");
     assert_eq!(readable.reading_batch(&token, "move", vec![item])?, moved);
     let undo = json!({"key":uuid::Uuid::new_v4(),"source":"review.md","destination":path,"expected":moved[0]["versions"]});
     let undone = readable.reading_batch(&token, "move", vec![undo])?;

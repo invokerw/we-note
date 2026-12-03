@@ -184,3 +184,22 @@ Android ARM64 调试包为 205,935,526 字节。APK ZIP、签名以及 BlueStack
 BlueStacks Desktop 的「文件整理合并复测」库已打开「受保护资料/交接记录.md」移到「公开目录/」的确认提示。点「继续」后，在列表更多菜单中点「撤销移动 1 项」可将文件移回。回到受保护目录时按提示输入阅读密码。[确认画面](../../dist/acceptance/integration-94d0332/bluestacks/30-protected-move.png) · [集成验收 APK](../../dist/acceptance/integration-94d0332/WeNote-merge-review-arm64.apk)
 
 本轮入口 `http://localhost:19764/?vault=ggmzggmx`，验收账号 `merge-device@wenote.test` 已验证可登录。服务 PID `57524`，日志 `dist/local/merge-test/server.log`，停止命令 `python3 dist/local/stop-merge-test.py`。原任务分支、worktree 和两个任务实例保留至本轮确认。
+
+### 移动到公开目录不再确认阅读权限
+
+2026-12-03 `CHANGES_REQUESTED`。用户验收集成版本时指出，移动到公开目录和移出加密目录不需要「目标位置的这份内容将可以直接阅读」提示。选好目标后直接移动，批量操作在右下角显示完成结果，可从列表更多、系统编辑菜单或快捷键撤销。复制仅继承上级保护的项目到普通目录时，仍需确认副本的阅读权限。
+
+验收条件补充如下。
+
+- Web、桌面安装版、Android、iOS 的单项移动、批量移动、拖放、剪切粘贴、快捷移动和撤销都直接执行，无需确认移动后的阅读权限。
+- 服务端的 `/entries` 批量移动、单文件移动以及同步移动请求不带 `confirm_exposure` 也能成功。来源或目的地当前仍锁定时，原有阅读密码解锁仍然生效。
+- 仅由上级目录保护的项目移动到公开目录后可直接读取。撤销回原受保护目录后再次按原规则锁定。项目自设阅读密码随项目移动并继续生效。
+- 复制到公开目录仍需要 `confirm_exposure`，既有复制授权、分享处理、幂等重放和旧客户端请求保持兼容。
+
+本轮先在 `apps/web/tests/reading-password.mjs`、`services/api/internal/httpapi/reading_password_test.go` 和 Rust 阅读密码同步测试中加入失败回归，再修改前端移动准备、服务端移动校验并重建 Web、桌面和 Android ARM64 包。验收入口沿用 `http://localhost:19764/?vault=ggmzggmx`，BlueStacks Desktop 使用任务专用 APK 验证移动完成提示、撤销及移动前后的服务端访问权限。
+
+红灯。在旧版 `19764` 实例运行 `node apps/web/tests/reading-password.mjs`，点击「移动到这里」后仍看到确认框（退出 1）。`go test ./internal/httpapi -run '^TestReadingPasswordProtectsFolderAndNestedFile$' -count=1` 的已解锁目录移动返回 `409 READING_CONFIRM_EXPOSURE`，预期为 `204`（退出 1）。`cargo test --locked --offline -p wenote-sync --test reading -- --ignored` 对应的服务集成用例收到相同错误，回执没有目标版本（Cargo 退出 101）。
+
+绿灯与自审。已核对单项菜单、批量选择器、剪切粘贴、拖放和撤销所走的共用权限检查。服务端按操作类型处理阅读权限确认，继续校验来源、目的地和目录中每项的当前授权。`go test ./... -count=1` 通过，覆盖移出整夹、单文件移动、未解锁拒绝、移回后恢复继承保护、自设密码随文件往返以及复制确认。`reading-password.mjs` 在 `19764` 通过，直接移动后按原 ID 取得正文，撤销后读取返回 `423`，复制经确认后成功。`batch-library.mjs`、安装版的 `android-entry.mjs`、`ios-entry.mjs`、`desktop-storage.mjs`、50 项 Web 单测和 Web、安装版前端构建均退出 0。`cargo test --locked --offline --workspace` 以及连接 `19764` 的五项 Rust 集成用例通过，覆盖受保护的批量移动、回执重放及撤销。
+
+兼容性复核。数据库、对象和最低客户端版本沿用 `v1.3.1` 兼容基线。旧请求中的 `confirm_exposure` 字段仍可读取。升级时先更新服务端，再刷新网页或更新安装包。回滚时将客户端和服务端恢复至 `94d0332`。

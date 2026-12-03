@@ -73,19 +73,38 @@ try {
     .getByRole("form", { name: "输入阅读密码解锁文件夹" });
   await folder.getByLabel("请输入阅读密码").fill(secret);
   await folder.getByRole("button", { name: "解锁", exact: true }).click();
-  // Moving an inherited item out of a protected folder requires the existing exposure choice.
   const button = name => page.getByRole("button", { name, exact: true });
+  const rootFolder = dialog().getByRole("button", { name: "我的文件夹", exact: true }).last();
+  const exposure = page.getByText("目标位置的这份内容将可以直接阅读。", { exact: true });
+  const moved = page.locator(".batch-toast").getByText(/已将 1 项移入/);
+  const planID = items["项目/计划.md"].file_id;
+  const readPlan = () => fetch(`${origin}/api/v1/vaults/${vault}/files/${planID}/content`, {
+    headers: { Authorization: "Bearer " + token },
+  });
   await button("选择").click();
   await button("计划.md").click();
   await button("移动到…").click();
-  await dialog().getByRole("button", { name: "我的文件夹", exact: true }).click();
+  await rootFolder.click();
   await dialog().getByRole("button", { name: "移动到这里", exact: true }).click();
-  await page.getByText("目标位置的这份内容将可以直接阅读。", { exact: true }).waitFor();
-  await button("继续").click();
-  await page.locator(".batch-toast").getByText(/已将 1 项移入/).waitFor();
+  await moved.or(exposure).first().waitFor();
+  assert.equal(await exposure.isVisible(), false, "移到公开目录应直接完成");
+  await moved.waitFor();
+  const publicPlan = await readPlan();
+  assert.equal(publicPlan.status, 200);
+  assert.equal(await publicPlan.text(), "# 项目/计划.md 验收正文");
   await button("列表更多").click();
   await button("撤销移动 1 项").click();
   await page.locator(".batch-toast").getByText(/撤销移动 1 项/).waitFor();
+  assert.equal((await readPlan()).status, 423);
+  await button("选择").click();
+  await button("计划.md").click();
+  await button("批量更多操作").click();
+  await button("复制到…").click();
+  await rootFolder.click();
+  await dialog().getByRole("button", { name: "复制到这里", exact: true }).click();
+  await exposure.waitFor();
+  await button("继续").click();
+  await page.locator(".batch-toast").getByText(/已将 1 项复制到/).waitFor();
   await page.getByRole("button", { name: "计划.md", exact: true }).click();
   await page.getByRole("button", { name: "全部笔记", exact: true }).click();
   await menu("合同.md", "设置阅读密码…");

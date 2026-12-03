@@ -113,7 +113,7 @@ func (r *Repository) ReadingSearch(ctx context.Context, vault, q, tag string) ([
 }
 
 // Evaluate source and destination before changing any path so the share lookup still sees the published file identity.
-func checkReadingMove(ctx context.Context, tx *sql.Tx, rules ReadingRules, vault, src, dst, shares string, expose, moving bool) error {
+func checkReadingMove(ctx context.Context, tx *sql.Tx, rules ReadingRules, vault, src, dst, operation, shares string, confirmExposure bool) error {
 	if src == "" || dst == "" || len(rules) == 0 {
 		return nil
 	}
@@ -123,10 +123,10 @@ func checkReadingMove(ctx context.Context, tx *sql.Tx, rules ReadingRules, vault
 		inherited = inherited || (rule.Path != src && entryContains(rule.Path, src))
 		destination = destination || entryContains(rule.Path, dst)
 	}
-	if inherited && !own && !destination && !expose {
+	if operation == "copy" && inherited && !own && !destination && !confirmExposure {
 		return fileError(409, "READING_CONFIRM_EXPOSURE", "目标位置的这份内容将可以直接阅读，请确认")
 	}
-	if moving && destination && !inherited && !own {
+	if operation == "move" && destination && !inherited && !own {
 		var n int
 		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM (`+readingLinks+`)`, vault, src).Scan(&n); err != nil {
 			return err

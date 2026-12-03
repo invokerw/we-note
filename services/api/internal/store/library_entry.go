@@ -161,7 +161,7 @@ func (r *Repository) changeEntry(ctx context.Context, user, vault, key string, i
 		return err
 	}
 	if in.Operation != "delete" {
-		if err = checkReadingMove(ctx, tx, rules, vault, src, dst, in.Shares, in.Expose, in.Operation == "move"); err != nil {
+		if err = checkReadingMove(ctx, tx, rules, vault, src, dst, in.Operation, in.Shares, in.Expose); err != nil {
 			return err
 		}
 	}

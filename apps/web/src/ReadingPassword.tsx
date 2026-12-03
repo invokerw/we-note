@@ -226,7 +226,7 @@ export function useReadingPassword(
   async function moveOptions(
     source: string,
     destination: string,
-    operation: string,
+    operation: BatchOp,
   ) {
     if (!state.configured) return {};
     let latest = await io.state();
@@ -245,7 +245,7 @@ export function useReadingPassword(
     if (!destination) return {};
     const from = latest.rules.filter((r) => containsEntry(r.path, source));
     const to = latest.rules.some((r) => containsEntry(r.path, destination));
-    if (!to && from.length && !from.some((r) => r.path === source)) {
+    if (operation === "copy" && !to && from.length && !from.some((r) => r.path === source)) {
       if (
         !(await askAction(
           "目标位置的这份内容将可以直接阅读。",

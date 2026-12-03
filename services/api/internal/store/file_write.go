@@ -179,7 +179,7 @@ func (r *Repository) WriteFile(ctx context.Context, user, vault, id, operation, 
 			if e = tx.QueryRowContext(ctx, `SELECT path FROM files WHERE id=? AND vault_id=?`, id, vault).Scan(&src); e != nil {
 				return result, e
 			}
-			if e = checkReadingMove(ctx, tx, rules, vault, src, input.Path, input.Shares, input.Expose, true); e != nil {
+			if e = checkReadingMove(ctx, tx, rules, vault, src, input.Path, "move", input.Shares, input.Expose); e != nil {
 				return result, e
 			}
 		}
