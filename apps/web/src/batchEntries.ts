@@ -12,10 +12,14 @@ export type Source = { source: string; expected: Versions };
 export type BatchItem = Source & {
   key: string;
   destination: string;
+  shares?: string;
+  confirm_exposure?: boolean;
+  serverVersions?: boolean;
   identities?: Versions;
 };
 export type BatchResult = Pick<BatchItem, "key" | "source" | "destination"> & {
   versions: Versions;
+  serverVersions?: boolean;
   completed_syncs?: number;
   identities?: Versions;
   error?: string;

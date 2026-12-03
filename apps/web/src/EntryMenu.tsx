@@ -1,4 +1,5 @@
 import type { useEntrySelection } from "./useEntrySelection";
+import type { Reading } from "./ReadingPassword";
 import type { NoteStars } from "./StarredNotes";
 import { PhoneSheet } from "./PhoneUI";
 import {
@@ -71,6 +72,7 @@ function MenuPanel({
 }
 export function EntryMenus({
   io,
+  reading,
   stars,
   phone = false,
   paths,
@@ -80,6 +82,7 @@ export function EntryMenus({
 }: {
   selection:ReturnType<typeof useEntrySelection>;
   io?: EntryIO;
+  reading?: Reading;
   stars: NoteStars;
   phone?: boolean;
   paths: string[];
@@ -296,6 +299,13 @@ export function EntryMenus({
       onClick={() => {close(true); selection.commands.undo();}}>
       {selection.commands.undoLabel}{!phone && <kbd>{selection.mac ? "⌘Z" : "Ctrl+Z"}</kbd>}
     </button>;
+  const rule = reading?.rules.find(r=>r.path === menu?.path);
+  const inherited = reading?.rules.filter(r=>menu && r.path !== menu.path && containsEntry(r.path,menu.path)).at(-1);
+  const readingItems = menu?.path && !menu.background && reading?.state.owner && <>
+    {inherited && <small>由「{entryName(inherited.path)}」保护</small>}
+    <button role="menuitem" onClick={()=>{void reading.start(rule ? 'remove' : 'protect',menu.path);close();}}>{rule?'取消阅读密码…':'设置阅读密码…'}</button>
+    {reading.state.configured && <button role="menuitem" onClick={()=>{void reading.start('mail',menu.path);close();}}>重置阅读密码…</button>}
+  </>;
   const subItems =
     sub?.label === "新建"
       ? [...creationItems]
@@ -408,6 +418,7 @@ export function EntryMenus({
                     )}
                   </>
                 )}
+                {readingItems}
                 {item("更多", true)}
                 {menu.path && !menu.background && item("删除")}
               </>
@@ -440,6 +451,7 @@ export function EntryMenus({
                 </>
               )}
               <hr />
+              {readingItems}
               {item("更多", true)}</>}
             </MenuPanel>
             {sub && (

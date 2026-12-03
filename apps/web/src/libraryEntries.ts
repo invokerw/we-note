@@ -19,6 +19,7 @@ export type Change = "move" | "copy" | "delete";
 export type EntryIO = {
   revisions: Record<string, string>;
   identities?: Record<string,string>;
+  prepareBatch?: (op: BatchOp, item: BatchItem, reverse: boolean) => Promise<BatchItem>;
   batch: (op: BatchOp, items: BatchItem[]) => Promise<BatchResult[]>;
   batchScope: string;
   timeoutPreference?: (duration: number, actionable: boolean) => Promise<number>;

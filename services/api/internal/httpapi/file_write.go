@@ -64,7 +64,42 @@ func (a *API) trash(w http.ResponseWriter, r *http.Request) {
 		resourceError(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"files": files, "items": items, "can_manage": vault.OwnerUserID == user.ID})
+	rules, err := a.repository.ReadingRules(r.Context(), vault.ID)
+	if err != nil {
+		resourceError(w, err)
+		return
+	}
+	visible := files[:0]
+	for _, f := range files {
+		if rules.Visible(f.Path) {
+			visible = append(visible, f)
+		}
+	}
+	filtered := items[:0]
+	folders := map[string]bool{}
+	for _, i := range items {
+		if i.Kind == "file" && !rules.Visible(i.Name) {
+			if b := rules.Blocker(i.Name); b != nil && b.Path == i.Folder && !folders[i.Batch] {
+				folders[i.Batch] = true
+				i.Name = i.Folder
+				i.ID = ""
+				filtered = append(filtered, i)
+			}
+			continue
+		}
+		if i.Kind == "asset" && len(rules) > 0 {
+			e := a.repository.CheckReadingAsset(r.Context(), store.Asset{Vault: vault.ID, ID: i.ID})
+			if isReadingLock(e) {
+				continue
+			}
+			if e != nil {
+				resourceError(w, e)
+				return
+			}
+		}
+		filtered = append(filtered, i)
+	}
+	writeJSON(w, 200, map[string]any{"files": visible, "items": filtered, "can_manage": vault.OwnerUserID == user.ID})
 }
 func (a *API) versionContent(w http.ResponseWriter, r *http.Request) {
 	if !a.canReadFiles(w, r) {

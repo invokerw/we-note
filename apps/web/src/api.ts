@@ -1,3 +1,4 @@
+import { readingHeader } from "./readingSession";
 import { multipart, multipartThreshold } from "./multipart";
 import { CLIENT_VERSION, CLIENT_VERSION_HEADER } from "./clientVersion";
 export type Vault = { id: string; name: string };
@@ -98,6 +99,10 @@ export async function request(
     [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
   };
   if (token) headers.Authorization = "Bearer " + (await accessToken(token));
+  if (token && (path.startsWith("/api/v1/vaults/") || path === "/api/v1/share-links" || path.startsWith("/assets/"))) {
+    const grants = readingHeader();
+    if (grants) headers["X-WeNote-Reading"] = grants;
+  }
   const raw = body instanceof Blob;
   if (body !== undefined && !raw) headers["Content-Type"] = "application/json";
   if (method !== "GET") headers["Idempotency-Key"] = crypto.randomUUID();

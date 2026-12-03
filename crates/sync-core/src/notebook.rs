@@ -29,10 +29,11 @@ pub struct TrashedFile {
 pub struct Notebook {
     /// Completed syncs in the atomic state snapshot used to open this notebook.
     pub completed_syncs_at_open: u64,
-    state_dir: PathBuf,
-    root: PathBuf,
-    origin: String,
-    vault: String,
+    pub(crate) grants: String,
+    pub(crate) state_dir: PathBuf,
+    pub(crate) root: PathBuf,
+    pub(crate) origin: String,
+    pub(crate) vault: String,
 }
 impl Notebook {
     pub fn open(data: &Path, vault: &str) -> Result<Self> {
@@ -46,6 +47,7 @@ impl Notebook {
         };
         Ok(Self {
             completed_syncs_at_open: binding.completed_syncs,
+            grants: String::new(),
             state_dir,
             root: binding.root,
             origin: binding.origin,
@@ -89,7 +91,9 @@ impl Notebook {
         disk::atomic(&path, key.as_bytes())?;
         Ok(json!(key))
     }
-    pub(crate) fn root_path(&self) -> &Path { &self.root }
+    pub(crate) fn root_path(&self) -> &Path {
+        &self.root
+    }
     pub fn origin(&self) -> &str {
         &self.origin
     }
@@ -97,7 +101,12 @@ impl Notebook {
         Ok(self.library()?.into_keys().collect())
     }
     pub fn library(&self) -> Result<BTreeMap<String, String>> {
-        disk::scan(&self.root)
+        let policy = self.local_policy()?;
+        let entries = disk::scan_where(&self.root, &Default::default(), |p| {
+            self.blocker(&policy, p).is_none()
+        })?
+        .0;
+        Ok(entries)
     }
 
     /// Join the current disk contents with the last confirmed sync manifest.
@@ -105,7 +114,11 @@ impl Notebook {
         let state: State = serde_json::from_slice(&fs::read(self.state_dir.join("state.json"))?)?;
         let tracked = state.local_owners();
         let mut entries = Vec::new();
+        let policy = self.local_policy()?;
         for (path, hash) in self.library()? {
+            if super::reading::scopes(&policy, &path).next().is_some() {
+                continue;
+            }
             let known = tracked.get(&path);
             let confirmed = known.and_then(|id| state.files.get(id)).filter(|f| f.path==path && f.hash==hash);
             entries.push(json!({
@@ -186,6 +199,8 @@ impl Notebook {
             }
         }
         files.sort_by(|a, b| a.path.cmp(&b.path).then(a.batch.cmp(&b.batch)));
+        let policy = self.local_policy()?;
+        files.retain(|f| self.blocker(&policy, &f.path).is_none());
         Ok(files)
     }
     fn trashed_folder(batch: &Path) -> Result<Option<String>> {
@@ -201,6 +216,7 @@ impl Notebook {
         }
     }
     fn trashed_path(&self, item: &TrashedFile) -> Result<PathBuf> {
+        self.check_reading(&item.path)?;
         let root = self
             .trash_root(item.external)?
             .context("回收站项目不存在")?;
@@ -219,6 +235,7 @@ impl Notebook {
         Ok(source)
     }
     pub fn read_trash(&self, item: &TrashedFile) -> Result<Value> {
+        self.check_reading(&item.path)?;
         let path = self.trashed_path(item)?;
         if !path.is_file() || path.metadata()?.len() > 16 << 20 {
             bail!("无法预览此项目")
@@ -239,6 +256,7 @@ impl Notebook {
     }
     pub fn conflicts(&self) -> Result<BTreeMap<String, String>> {
         let state = self.sync_state()?;
+        let policy = self.local_policy()?;
         Ok(state
             .conflicts
             .into_iter()
@@ -249,6 +267,9 @@ impl Notebook {
                     .map(|e| e.path.clone())
                     .unwrap_or(conflict.path);
                 (copy, target)
+            })
+            .filter(|(copy, target)| {
+                self.blocker(&policy, copy).is_none() && self.blocker(&policy, target).is_none()
             })
             .collect())
     }
@@ -377,7 +398,25 @@ impl Notebook {
         expected: &BTreeMap<String,String>, files: &BTreeMap<String,String>, trash_batch: &str,
     ) -> Result<()> {
         let folder = source.ends_with('/');
+        self.check_reading(source)?;
+        self.check_reading(destination)?;
         let name = source.strip_suffix('/').unwrap_or(source);
+        let policy = self.local_policy()?;
+        if policy["scopes"].as_object().is_some_and(|s| !s.is_empty()) && folder {
+            for entry in
+                walkdir::WalkDir::new(disk::local_path(&self.root, name)?).follow_links(false)
+            {
+                let entry = entry?;
+                let relative = entry
+                    .path()
+                    .strip_prefix(&self.root)?
+                    .to_string_lossy()
+                    .replace(std::path::MAIN_SEPARATOR, "/");
+                if self.blocker(&policy, &relative).is_some() {
+                    bail!("请先解锁目录中的受保护项目")
+                }
+            }
+        }
         let from = if folder {
             disk::local_path(&self.root, name)?
         } else {
@@ -505,6 +544,7 @@ impl Notebook {
         Ok(())
     }
     fn path(&self, path: &str) -> Result<PathBuf> {
+        self.check_reading(path)?;
         disk::local_path(&self.root, path)
     }
     pub fn search_notes(&self, query: &str, paths: &[String]) -> Result<Vec<String>> {
@@ -513,7 +553,11 @@ impl Notebook {
         if term.is_empty() {
             return Ok(matches);
         }
+        let policy = self.local_policy()?;
         for path in paths {
+            if self.blocker(&policy, path).is_some() {
+                continue;
+            }
             if path.to_lowercase().ends_with(".xmind") {
                 continue;
             }
@@ -604,8 +648,35 @@ impl Notebook {
         Ok(url)
     }
     pub fn image(&self, url: &str, token: &str) -> Result<Value> {
+        self.image_for("", url, token)
+    }
+    pub fn remember_image_reader(&self, url: &str, note: &str) -> Result<()> {
+        if note.is_empty() {
+            return Ok(());
+        };
+        self.check_reading(note)?;
+        let path = self
+            .cache()
+            .join(&digest(url.as_bytes())[7..])
+            .join("readers")
+            .join(&digest(note.as_bytes())[7..]);
+        disk::atomic(&path, b"")
+    }
+    pub fn image_for(&self, note: &str, url: &str, token: &str) -> Result<Value> {
+        self.check_reading(note)?;
+        let guarded = self.local_policy()?["scopes"]
+            .as_object()
+            .is_some_and(|s| !s.is_empty());
         let cache = self.cache().join(&digest(url.as_bytes())[7..]);
-        if cache.join("type").is_file() {
+        if cache.join("type").is_file()
+            && (!guarded
+                || (!note.is_empty()
+                    && cache
+                        .join("readers")
+                        .join(&digest(note.as_bytes())[7..])
+                        .is_file()))
+        {
+            self.remember_image_reader(url, note)?;
             return Ok(
                 json!({"type":fs::read_to_string(cache.join("type"))?,"data":STANDARD.encode(fs::read(cache.join("bytes"))?)}),
             );
@@ -613,7 +684,7 @@ impl Notebook {
         if url.starts_with(DRAFT_PREFIX) {
             bail!("本机缺少草稿图片")
         }
-        let api = Api::new(&self.origin, token)?;
+        let api = Api::with_grants(&self.origin, token, &self.server_grants())?;
         let config = api.json(reqwest::Method::GET, "/api/v1/config", None, None)?;
         let prefix = format!(
             "{}/assets/",
@@ -624,6 +695,7 @@ impl Notebook {
         let route = url.strip_prefix(&prefix).context("external image")?;
         let (media, bytes) = api.asset_bytes(&self.vault, route)?;
         self.remember_asset(url, &media, &bytes)?;
+        self.remember_image_reader(url, note)?;
         Ok(json!({"type":media,"data":STANDARD.encode(bytes)}))
     }
     pub fn upload(
@@ -635,7 +707,7 @@ impl Notebook {
         encoded: &str,
     ) -> Result<String> {
         let bytes = STANDARD.decode(encoded)?;
-        let api = Api::new(&self.origin, token)?;
+        let api = Api::with_grants(&self.origin, token, &self.server_grants())?;
         let url = api.upload_asset(
             &self.vault,
             &self.file_id(path)?.context("笔记尚未同步")?,
@@ -661,7 +733,7 @@ impl Notebook {
         if let Some(scope) = scope {
             return self.create_export(token, &scope, None);
         }
-        let api = Api::new(&self.origin, token)?;
+        let api = Api::with_grants(&self.origin, token, &self.server_grants())?;
         let full = format!("/api/v1/vaults/{}{route}", self.vault);
         api.json(reqwest::Method::GET, &full, None, None)
     }
@@ -670,7 +742,7 @@ impl Notebook {
         if let Some(mode) = mode {
             options["mode"] = json!(mode);
         }
-        Api::new(&self.origin, token)?.json(
+        Api::with_grants(&self.origin, token, &self.server_grants())?.json(
             reqwest::Method::POST,
             &format!("/api/v1/vaults/{}/exports", self.vault),
             Some(options),
@@ -679,13 +751,13 @@ impl Notebook {
     }
     pub fn asset(&self, id: &str, token: &str) -> Result<Value> {
         identifier(id)?;
-        let api = Api::new(&self.origin, token)?;
+        let api = Api::with_grants(&self.origin, token, &self.server_grants())?;
         let (media, bytes) = api.asset_bytes(&self.vault, id)?;
         Ok(json!({"type":media,"data":STANDARD.encode(bytes)}))
     }
     pub fn download(&self, dir: &Path, token: &str, kind: &str, id: &str) -> Result<String> {
         identifier(id)?;
-        let api = Api::new(&self.origin, token)?;
+        let api = Api::with_grants(&self.origin, token, &self.server_grants())?;
         let base = format!("/api/v1/vaults/{}", self.vault);
         let (name, route, meta) = match kind {
             "asset" => {
@@ -787,6 +859,7 @@ mod entry_tests {
         let data = tempfile::tempdir()?;
         let book = Notebook {
             completed_syncs_at_open: 0,
+            grants: String::new(),
             root: data.path().to_owned(),
             state_dir: data.path().join("state"),
             vault: "test".into(),
@@ -810,6 +883,7 @@ mod entry_tests {
         let data = tempfile::tempdir()?;
         let book = Notebook {
             completed_syncs_at_open: 0,
+            grants: String::new(),
             root: data.path().join("notes"),
             state_dir: data.path().join("state"),
             vault: "test".into(),
@@ -842,6 +916,7 @@ mod entry_tests {
         let data = tempfile::tempdir()?;
         let book = Notebook {
             completed_syncs_at_open: 0,
+            grants: String::new(),
             root: data.path().join("notes"),
             state_dir: data.path().join("state"),
             vault: "vault".into(),
@@ -949,8 +1024,8 @@ impl Notebook {
         if !last {
             return Ok(Value::Null);
         }
-        let result =
-            Api::new(&self.origin, token)?.preview_import(&self.vault, fs::File::open(&file)?);
+        let result = Api::with_grants(&self.origin, token, &self.server_grants())?
+            .preview_import(&self.vault, fs::File::open(&file)?);
         let _ = fs::remove_file(file);
         result
     }
@@ -964,7 +1039,7 @@ impl Notebook {
     pub fn import_action(&self, token: &str, id: &str, folder: Option<String>) -> Result<Value> {
         identifier(id)?;
         let route = format!("/api/v1/vaults/{}/imports/{id}", self.vault);
-        let api = Api::new(&self.origin, token)?;
+        let api = Api::with_grants(&self.origin, token, &self.server_grants())?;
         if let Some(folder) = folder {
             api.json(
                 reqwest::Method::POST,

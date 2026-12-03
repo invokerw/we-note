@@ -96,6 +96,9 @@ try {
             case "notebook":
               if (args.operation.action === "completed_syncs") return 0;
               if (args.operation.action === "change_entries") return args.operation.items.map(i => ({...i, versions:{[i.destination]:"new"}}));
+              if (args.operation.action === "reading_state")
+                return { owner: true, configured: false, verified: true, email: "", version: 0, rules: [] };
+
               if (args.operation.action === "library" && args.vault === "one") return {"草稿.txt": "rev"};
               if (args.operation.action === "read_bytes") return {data: btoa("draft"), hash: "rev"};
               return args.operation.operation === "me"

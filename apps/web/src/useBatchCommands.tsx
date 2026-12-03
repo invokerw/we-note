@@ -30,12 +30,18 @@ const itemOf = ({
   destination,
   expected,
   identities,
+  shares,
+  confirm_exposure,
+  serverVersions,
   key,
 }: BatchItem): BatchItem => ({
   source,
   destination,
   expected,
   identities,
+  shares,
+  confirm_exposure,
+  serverVersions,
   key,
 });
 function stored<T>(storage: Storage, name: string, fallback: T): T {
@@ -202,7 +208,7 @@ export function useBatchCommands(
       if (retry && !j.reverse) {
         const rev = latest.current?.revisions || io.revisions;
         const changes = pending
-          .filter((s) => s.status === "failed")
+          .filter((s) => s.status === "failed" && !s.serverVersions)
           .map((s) => [s, snapshot([s.source], rev)[0]] as const)
           .filter(
             ([s, n]) =>
@@ -230,7 +236,12 @@ export function useBatchCommands(
       setRequest(undefined);
       j.notice = undefined;
       persist(j);
+      const prepare = async (op: BatchOp, item: BatchItem) => {
+        if (io.prepareBatch) Object.assign(item, await io.prepareBatch(op, itemOf(item), !!j.reverse));
+      };
       if (j.create && !j.created) {
+        await prepare("mkdir", j.create);
+        persist(j);
         const [made] = await batch("mkdir", [j.create]);
         if (made.error) throw Error(made.error);
         j.created = made;
@@ -243,12 +254,24 @@ export function useBatchCommands(
           j.notice = "离线，未发送的项目可在联网后重试";
           break;
         }
+        const sending: Step[] = [];
         for (const step of part) {
+          if (step.status !== "sent") {
+            try {
+              await prepare(j.op, step);
+            } catch (error) {
+              step.status = "failed";
+              step.reason = String(error);
+              continue;
+            }
+          }
+          sending.push(step);
           step.status = "sent";
           step.reason = undefined;
         }
         persist(j);
-        const results = await batch(j.op, part.map(itemOf));
+        if (!sending.length) continue;
+        const results = await batch(j.op, sending.map(itemOf));
         const byKey = new Map(results.map((r) => [r.key, r]));
         for (const step of part) {
           const receipt = byKey.get(step.key);
@@ -260,6 +283,8 @@ export function useBatchCommands(
         persist(j);
       }
       if (j.cleanup && j.steps.every((s) => s.status === "done")) {
+        await prepare("delete", j.cleanup);
+        persist(j);
         const [removed] = await batch("delete", [j.cleanup]);
         j.notice = removed.error
           ? "已保留新文件夹：" + removed.error
@@ -396,6 +421,7 @@ export function useBatchCommands(
               destination: s.source,
               expected: s.receipt.versions,
               identities: s.receipt.identities,
+              serverVersions: s.receipt.serverVersions,
               status: "ready",
             },
           ]
@@ -408,6 +434,7 @@ export function useBatchCommands(
       destination: "",
       expected: lastMove.created.versions,
       identities: lastMove.created.identities,
+      serverVersions: lastMove.created.serverVersions,
     };
     void execute({ op: "move", steps, dir: "", reverse: true, cleanup });
   }

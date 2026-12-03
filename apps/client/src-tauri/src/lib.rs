@@ -1,11 +1,11 @@
 #[cfg(target_os = "macos")]
 mod file_undo;
-#[cfg(any(target_os = "macos", windows))]
-mod updater;
 mod bars;
 mod mcp;
 mod model;
 mod storage;
+#[cfg(any(target_os = "macos", windows))]
+mod updater;
 mod webpage;
 use sha2::{Digest, Sha256};
 #[cfg(target_os = "android")]
@@ -123,9 +123,42 @@ async fn logout(origin: String, token: String) -> Result<(), String> {
     .await
     .map_err(|e| e.to_string())?
 }
+mod reading_store;
 #[derive(serde::Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 enum LocalAction {
+    ReadingState {
+        token: String,
+    },
+    ReadingChange {
+        token: String,
+        body: serde_json::Value,
+    },
+    ReadingMail {
+        token: String,
+    },
+    ReadingSync {
+        token: String,
+    },
+    ReadingVersions {
+        token: String,
+        expected: std::collections::BTreeMap<String, String>,
+        identities: std::collections::BTreeMap<String, String>,
+    },
+    ReadingBatch {
+        token: String,
+        operation: String,
+        items: Vec<serde_json::Value>,
+    },
+    ReadingEntry {
+        token: String,
+        operation: String,
+        source: String,
+        destination: String,
+        expected: std::collections::BTreeMap<String, String>,
+        shares: Option<String>,
+        confirm_exposure: Option<bool>,
+    },
     Conflicts,
     ConflictPreview {
         copy: String,
@@ -236,11 +269,13 @@ enum LocalAction {
         text: String,
     },
     StageImage {
+        path: Option<String>,
         name: String,
         media: String,
         data: String,
     },
     Image {
+        path: Option<String>,
         url: String,
         token: String,
     },
@@ -257,6 +292,7 @@ async fn notebook(
     app: tauri::AppHandle,
     vault: String,
     session_origin: Option<String>,
+    reading_grants: Option<String>,
     owner: Option<String>,
     operation: LocalAction,
 ) -> Result<serde_json::Value, String> {
@@ -269,7 +305,8 @@ async fn notebook(
             Some(owner) => wenote_sync::storage::open_book(&data, &owner, &vault),
             None => wenote_sync::notebook::Notebook::open(&data, &vault),
         }
-        .map_err(|e| format!("{e:#}"))?;
+        .map_err(|e| format!("{e:#}"))?
+        .using_grants(reading_grants);
         if let Some(origin) = session_origin {
             if origin != book.origin() {
                 return Err("请登录此笔记目录绑定的服务".into());
@@ -278,6 +315,40 @@ async fn notebook(
         use base64::{engine::general_purpose::STANDARD, Engine};
         use LocalAction::*;
         match operation {
+            ReadingState { token } => book.reading_state(&token),
+            ReadingChange { token, body } => {
+                book.reading_change(&token, body, &reading_store::SystemStore::new(&app))
+            }
+            ReadingMail { token } => Api::new(book.origin(), &token).and_then(|api| {
+                api.json(
+                    reqwest::Method::POST,
+                    "/api/v1/me/reading-password/reset-mail",
+                    None,
+                    None,
+                )
+            }),
+            ReadingVersions { token, expected, identities } => book
+                .reading_versions(&token, &expected, &identities)
+                .map(|versions| serde_json::json!(versions)),
+            ReadingBatch { token, operation, items } => book.reading_batch(&token, &operation, items),
+            ReadingEntry {
+                token,
+                operation,
+                source,
+                destination,
+                expected,
+                shares,
+                confirm_exposure,
+            } => book.reading_entry(
+                &token,
+                &operation,
+                &source,
+                &destination,
+                &expected,
+                shares.as_deref(),
+                confirm_exposure.unwrap_or(false),
+            ),
+            ReadingSync { token } => book.sync_readable(&token).map(|_| serde_json::Value::Null),
             Profile {
                 token,
                 operation,
@@ -285,7 +356,8 @@ async fn notebook(
             } => Api::new(book.origin(), &token).and_then(|api| api.profile(&operation, body)),
             UploadKey { slot, complete } => book.upload_key(&slot, complete.as_deref()),
             Transfer { token, request } => {
-                Api::new(book.origin(), &token).and_then(|api| api.transfer(&vault, request))
+                Api::with_grants(book.origin(), &token, &book.server_grants())
+                    .and_then(|api| api.transfer(&vault, request))
             }
             ImportChunk {
                 token,
@@ -366,10 +438,18 @@ async fn notebook(
             Save { path, base, text } => book
                 .save(&path, base.as_deref(), &text)
                 .map(serde_json::Value::String),
-            StageImage { name, media, data } => book
-                .stage_image(&name, &media, &data)
-                .map(serde_json::Value::String),
-            Image { url, token } => book.image(&url, &token),
+            StageImage {
+                path,
+                name,
+                media,
+                data,
+            } => book.stage_image(&name, &media, &data).and_then(|url| {
+                book.remember_image_reader(&url, path.as_deref().unwrap_or(""))?;
+                Ok(url.into())
+            }),
+            Image { path, url, token } => {
+                book.image_for(path.as_deref().unwrap_or(""), &url, &token)
+            }
             Upload {
                 path,
                 name,

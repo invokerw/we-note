@@ -4,6 +4,7 @@ pub mod storage;
 mod api;
 mod disk;
 pub mod notebook;
+pub mod reading;
 use anyhow::{bail, Context, Result};
 pub use api::{Api, AssetTransfer};
 use api::{Manifest, Receipt, Remote};
@@ -173,6 +174,9 @@ impl Sync<'_> {
             );
         }
         Ok(Manifest {
+            reading_locked: Vec::new(),
+            reading_deferred_ids: Vec::new(),
+            reading_policy: None,
             snapshot_revision: delta.to_revision,
             files: files.into_values().collect(),
         })
@@ -581,6 +585,17 @@ pub fn synchronize(
     synchronize_while(origin, token, vault, root, state_dir, || true)
 }
 
+fn deferred_by_reading(err: &anyhow::Error) -> bool {
+    err.downcast_ref::<api::HttpError>()
+        .is_some_and(|response| {
+            response.status == 423
+                || matches!(
+                    response.code.as_deref(),
+                    Some("READING_CONFIRM_EXPOSURE" | "READING_SHARES")
+                )
+        })
+}
+
 /// Finish the current file operation before yielding a stopped background job.
 pub fn synchronize_while(
     origin: &str,
@@ -588,6 +603,17 @@ pub fn synchronize_while(
     vault: &str,
     root: &Path,
     state_dir: &Path,
+    active: impl Fn() -> bool,
+) -> Result<Report> {
+    synchronize_granted(origin, token, vault, root, state_dir, "", active)
+}
+pub(crate) fn synchronize_granted(
+    origin: &str,
+    token: &str,
+    vault: &str,
+    root: &Path,
+    state_dir: &Path,
+    grants: &str,
     active: impl Fn() -> bool,
 ) -> Result<Report> {
     let check = || {
@@ -615,7 +641,7 @@ pub fn synchronize_while(
         .open(state_dir.join("lock"))?;
     lock.try_lock_exclusive()
         .context("另一个同步任务正在运行")?;
-    let api = Api::new(origin, token)?;
+    let api = Api::with_grants(origin, token, grants)?;
     notebook::Notebook::recover_batch(&root, &state_dir)?;
     let state: State = match disk::current(&state_dir.join("state.json"))? {
         Some(bytes) => serde_json::from_slice(&bytes)?,
@@ -643,9 +669,21 @@ pub fn synchronize_while(
         report: Report::default(),
     };
     check()?;
-    sync.flush()?;
-    while let Some(step) = sync.state.relocations.first().cloned() {
+    if let Err(e) = sync.flush() {
+        if !deferred_by_reading(&e) {
+            return Err(e);
+        }
+        // The local bytes and last confirmed base survive. Reconcile recreates the operation on unlock.
+        sync.state.pending = None;
+    }
+    let mut deferred_ids = BTreeSet::new();
+    let mut index = 0;
+    while let Some(step) = sync.state.relocations.get(index).cloned() {
         check()?;
+        if deferred_ids.contains(&step.id) {
+            index += 1;
+            continue;
+        }
         if let Some(base) = sync
             .state
             .files
@@ -665,6 +703,13 @@ pub fn synchronize_while(
                 Some(&base),
                 None,
             ) {
+                if deferred_by_reading(&err) {
+                    sync.state.pending = None;
+                    deferred_ids.insert(step.id);
+                    index += 1;
+                    sync.save()?;
+                    continue;
+                }
                 if !err
                     .downcast_ref::<api::HttpError>()
                     .is_some_and(|e| matches!(e.status, 404 | 409))
@@ -680,7 +725,7 @@ pub fn synchronize_while(
                 }
             }
         }
-        sync.state.relocations.remove(0);
+        sync.state.relocations.remove(index);
         sync.save()?;
     }
     sync.save()?;
@@ -688,9 +733,56 @@ pub fn synchronize_while(
     let old_cache = disk::current(&cache_path)?
         .and_then(|data| serde_json::from_slice(&data).ok())
         .unwrap_or_default();
-    let (mut local, cache, bytes_read) = disk::scan_cached(&root, &old_cache)?;
-    sync.report.scan_bytes = bytes_read;
     let manifest = sync.remote_manifest()?;
+    if let Some(policy) = &manifest.reading_policy {
+        reading::cache_policy(&state_dir, policy)?;
+    }
+    let mut skipped: BTreeSet<_> = manifest
+        .reading_deferred_ids
+        .iter()
+        .filter_map(|id| sync.state.files.get(id).map(|e| e.path.clone()))
+        .collect();
+    // A queued rename may give a protected file an ordinary-looking local name.
+    for step in &sync.state.relocations {
+        skipped.insert(step.source.clone());
+        if !step.destination.is_empty() {
+            skipped.insert(step.destination.clone());
+        }
+    }
+    let mut aliases = serde_json::Map::new();
+    for p in &skipped {
+        if !manifest
+            .reading_locked
+            .iter()
+            .any(|r| reading::contains(r, p))
+        {
+            aliases.insert(reading::scope_key(p), true.into());
+        }
+    }
+    for (copy, conflict) in &sync.state.conflicts {
+        if manifest.reading_deferred_ids.contains(&conflict.file_id) {
+            skipped.insert(copy.clone());
+            aliases.insert(reading::scope_key(copy), true.into());
+        }
+    }
+    let deferred_path = state_dir.join("reading-deferred.json");
+    if !aliases.is_empty() {
+        let mut pending: serde_json::Map<String, serde_json::Value> =
+            disk::current(&deferred_path)?
+                .map(|v| serde_json::from_slice(&v))
+                .transpose()?
+                .unwrap_or_default();
+        pending.extend(aliases.clone());
+        disk::atomic(&deferred_path, &serde_json::to_vec(&pending)?)?;
+    }
+    let (mut local, cache, bytes_read) = disk::scan_where(&root, &old_cache, |path| {
+        !skipped.contains(path)
+            && !manifest
+                .reading_locked
+                .iter()
+                .any(|rule| reading::contains(rule, path))
+    })?;
+    sync.report.scan_bytes = bytes_read;
     let paths: BTreeSet<_> = manifest
         .files
         .iter()
@@ -705,7 +797,9 @@ pub fn synchronize_while(
         .collect();
     for remote in &manifest.files {
         check()?;
-        sync.reconcile(remote, &mut local, &paths, &prior_hashes)?
+        if !deferred_ids.contains(&remote.file_id) {
+            sync.reconcile(remote, &mut local, &paths, &prior_hashes)?;
+        }
     }
     for (path, hash) in local {
         check()?;
@@ -715,14 +809,21 @@ pub fn synchronize_while(
         };
         sync.send(Method::POST, "", &path, None, Some(&bytes))?;
     }
-    sync.state.revision = manifest.snapshot_revision;
+    if deferred_path.exists() {
+        disk::atomic(&deferred_path, &serde_json::to_vec(&aliases)?)?;
+    }
+    sync.state.revision = if manifest.reading_locked.is_empty() && deferred_ids.is_empty() {
+        manifest.snapshot_revision
+    } else {
+        0
+    };
     sync.report.revision = manifest.snapshot_revision;
     sync.report.device_id = sync.state.device.clone();
     if cache != old_cache {
         disk::atomic(&cache_path, &serde_json::to_vec(&cache)?)?;
     }
     // Batch writes take the same vault lock. A later completed pass has seen those writes.
-    if sync.report.conflicts.is_empty() {
+    if sync.report.conflicts.is_empty() && sync.state.relocations.is_empty() {
         sync.state.completed_syncs += 1;
     }
     sync.save()?;

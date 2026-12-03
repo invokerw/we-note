@@ -103,6 +103,51 @@ fn stage_folder(root: &Path) -> Result<tempfile::TempDir> {
     Ok(temp)
 }
 impl Notebook {
+    /// Translate the selected local hashes into server revisions before the journal sends a guarded batch.
+    pub fn reading_versions(
+        &self,
+        token: &str,
+        expected: &Versions,
+        identities: &Versions,
+    ) -> Result<Versions> {
+        self.sync_readable(token)?;
+        let state: State = serde_json::from_slice(&fs::read(self.state_dir.join("state.json"))?)?;
+        let local = self.library()?;
+        let owners = state.local_owners();
+        let mut versions = Versions::new();
+        for (path, hash) in expected {
+            let entry = owners
+                .get(path)
+                .and_then(|id| state.files.get(id))
+                .filter(|entry| {
+                    entry.path == *path && entry.hash == *hash && local.get(path) == Some(hash)
+                })
+                .context("目录内容已更改，请刷新后重试")?;
+            if let Some(inode) = identities.get(path) {
+                if identity(&disk::local_path(&self.root, path)?)? != *inode {
+                    bail!("项目已被替换，请保留现有内容")
+                }
+            }
+            versions.insert(path.clone(), entry.version.clone());
+        }
+        Ok(versions)
+    }
+
+    pub fn reading_batch(&self, token: &str, operation: &str, items: Vec<Value>) -> Result<Value> {
+        let api = Api::with_grants(&self.origin, token, &self.server_grants())?;
+        let response = api.json(
+            reqwest::Method::POST,
+            &format!("/api/v1/vaults/{}/entries", self.vault),
+            Some(json!({"operation":operation,"items":items})),
+            None,
+        )?;
+        self.sync_readable(token)?;
+        Ok(response
+            .get("results")
+            .context("服务端未返回批量操作结果")?
+            .clone())
+    }
+
     fn finish_intent(
         root: &Path,
         state_dir: &Path,
@@ -225,6 +270,9 @@ impl Notebook {
             }
             let changes = || -> Result<Intent> {
                 disk::relative(item.source.trim_end_matches('/'))?;
+                if op == "mkdir" {
+                    self.check_reading(&item.source)?;
+                }
                 if op != "delete" {
                     let dst = if op == "mkdir" {
                         &item.source
@@ -349,6 +397,30 @@ impl Notebook {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mkdir_checks_the_parent_reading_rule() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let state_dir = temp.path().join("v");
+        let root = temp.path().join("notes");
+        fs::create_dir_all(root.join("private"))?;
+        fs::create_dir(&state_dir)?;
+        fs::File::create(state_dir.join("lock"))?;
+        write_json(
+            &state_dir.join("state.json"),
+            &json!({"origin":"http://test","vault":"v","root":root.canonicalize()?,"device":"d","revision":0,"files":{}}),
+        )?;
+        let mut policy = json!({"version": 1, "rules":[{"path":"private/","id":1}], "scopes":{}});
+        policy["scopes"][crate::reading::scope_key("private/")] = 1.into();
+        crate::reading::cache_policy(&state_dir, &policy)?;
+        let item = serde_json::from_value(
+            json!({"key":Uuid::new_v4(),"source":"private/new/","destination":"private/new/","expected":{}}),
+        )?;
+        let book = Notebook::open(temp.path(), "v")?;
+        assert!(book.change_entries("mkdir", &[item])?[0].error.is_some());
+        assert!(!root.join("private/new").exists());
+        Ok(())
+    }
 
     #[test]
     fn interrupted_move_replays_once_and_undo_checks_disk_identity() -> Result<()> {

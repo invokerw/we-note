@@ -39,6 +39,13 @@ export function useAndroidBack(enabled: boolean, back: () => void) {
       const modal = Array.from(
         document.querySelectorAll<HTMLDialogElement>("dialog[open]"),
       ).at(-1);
+      const readingDialog = Array.from(
+        (modal || document).querySelectorAll<HTMLElement>(".reading-password-dialog"),
+      ).filter(element => element.getClientRects().length).at(-1);
+      if (readingDialog) {
+        readingDialog.querySelector<HTMLButtonElement>(".ant-modal-close")?.click();
+        return;
+      }
       if (modal) {
         modal.dispatchEvent(new Event("cancel", { cancelable: true }));
         return;

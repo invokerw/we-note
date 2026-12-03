@@ -1,5 +1,6 @@
 import { useEntrySelection } from "./useEntrySelection";
 import "./batchEntries.css";
+import { ReadingGate, LockMark, type Reading } from "./ReadingPassword";
 import { Button } from "antd";
 import { AppstoreOutlined, PlusOutlined, StarOutlined } from "@ant-design/icons";
 import type { NoteStars } from "./StarredNotes";
@@ -367,10 +368,12 @@ type Panes = ReturnType<typeof usePanes>;
 type Folder = { prefix: string; children: Map<string, Folder> };
 function FolderRows({
   node,
+  reading,
   active,
   select,
 }: {
   node: Folder;
+  reading?: Reading;
   active: string | null;
   select: (p: string) => void;
 }) {
@@ -401,7 +404,7 @@ function FolderRows({
           onClick={() => select(node.prefix)}
         >
           <i className="folder-icon" />
-          {label}
+          {label}{reading?.rules.some(r=>r.path===node.prefix) && <LockMark/>}
         </button>
       </div>
       {expanded && !!node.children.size && (
@@ -409,7 +412,7 @@ function FolderRows({
           {Array.from(node.children.values(), (child) => (
             <FolderRows
               key={child.prefix}
-              node={child}
+              reading={reading} node={child}
               active={active}
               select={select}
             />
@@ -419,10 +422,11 @@ function FolderRows({
     </li>
   );
 }
-export function FolderTree({ paths, active, select, includeRoot = true }: {
+export function FolderTree({ paths, active, select, reading, includeRoot = true }: {
   paths: string[];
   active: string | null;
   select: (path: string) => void;
+  reading?: Reading;
   includeRoot?: boolean;
 }) {
   const tree = useMemo(() => {
@@ -441,8 +445,8 @@ export function FolderTree({ paths, active, select, includeRoot = true }: {
     return root;
   }, [paths]);
   return <ul className="folders">{includeRoot
-    ? <FolderRows node={tree} active={active} select={select} />
-    : Array.from(tree.children.values(), child => <FolderRows key={child.prefix} node={child} active={active} select={select} />)}
+    ? <FolderRows reading={reading} node={tree} active={active} select={select} />
+    : Array.from(tree.children.values(), child => <FolderRows reading={reading} key={child.prefix} node={child} active={active} select={select} />)}
   </ul>;
 }
 export function LibraryPanes({
@@ -460,8 +464,10 @@ export function LibraryPanes({
   stars,
   historyKey,
   allNotes,
+  onBrowse,
   listActions,
   entries,
+  reading,
   busy = false,
   libraryTitle,
   phone = false,
@@ -481,8 +487,10 @@ export function LibraryPanes({
   stars: NoteStars;
   historyKey: string;
   allNotes?: () => boolean | Promise<boolean>;
+  onBrowse?: (path:string)=>Promise<boolean>;
   listActions?: ReactNode;
   entries?: EntryIO;
+  reading?: Reading;
   busy?: boolean;
   libraryTitle: string;
 }) {
@@ -500,6 +508,8 @@ export function LibraryPanes({
   const input = useRef<HTMLInputElement>(null);
   async function pickFolder(path: string | null) {
     if (trash.active && path !== null && allNotes && !await allNotes()) return;
+    if(onBrowse && !await onBrowse(path || ""))return;
+    reading?.navigate(path || "");
     panes.browse(path);
   }
   useEffect(() => {
@@ -712,10 +722,10 @@ export function LibraryPanes({
         </button>
         <button aria-label="加星" className={"all-notes" + (starredOnly && !trash.active ? " current" : "")}
           aria-current={starredOnly && !trash.active ? "page" : undefined}
-          onClick={async () => { if (!trash.active || !allNotes || await allNotes()) panes.browse(null, true); }}>
+          onClick={async () => { if (!trash.active || !allNotes || await allNotes()) {if(onBrowse && !await onBrowse(""))return;reading?.navigate("");panes.browse(null, true);} }}>
           <StarOutlined />加星
         </button>
-        <FolderTree paths={paths} active={trash.active ? null : folder} select={pickFolder} />
+        <FolderTree reading={reading} paths={paths} active={trash.active ? null : folder} select={pickFolder} />
         <button className={"sidebar-trash" + (trash.active ? " current" : "")} aria-current={trash.active ? "page" : undefined}
           disabled={trash.disabled} onClick={trash.open}><PhoneIcon name="trash" />回收站</button>
       </div>
@@ -746,7 +756,7 @@ export function LibraryPanes({
       paths={paths}
       phone={phone}
       stars={stars}
-      io={busy ? undefined : entries}
+      reading={reading} io={busy ? undefined : entries}
       onChange={(src, dst) => {
         if (!src) pickFolder(dst);
         else if (folder !== null && folder.startsWith(src))
@@ -874,6 +884,7 @@ export function LibraryPanes({
             <strong>{listTitle}</strong><div className="batch-list-menu">{selectTrigger}{listMenu}</div>
           </div>
         )}
+        {!q && folder && reading?.blocker(folder) ? <ReadingGate key={reading.blocker(folder)!.path} path={reading.blocker(folder)!.path} reading={reading}/> : <>
         {toolbar}
         {selection.dragLabel && <span className="batch-drag-label" role="status">{selection.dragLabel}</span>}
         {q && result?.query!==q && <small role="status">正在搜索…</small>}
@@ -890,9 +901,10 @@ export function LibraryPanes({
                 <span>
                   <i className="folder-icon" />
                   <MatchText text={entryName(dir)} term={q}/>
+                  {reading?.rules.some(r => r.path === dir) && <LockMark/>}
                   {inheritedLabel(dir)}
                 </span>
-                <small>{count} 篇笔记</small>
+                <small>{reading?.blocker(dir) ? "已锁定" : `${count} 篇笔记`}</small>
               </button>
               {entries && <EntryMore name={dir} />}
             </div>
@@ -914,6 +926,7 @@ export function LibraryPanes({
                     {path.split(".").at(-1)?.slice(0, 1).toUpperCase()}
                   </i>
                   <MatchText text={entryName(path)} term={q}/>
+                  {reading?.rules.some(r => r.path === path) && <LockMark/>}
                   {selection.mode && active === path && <span className="entry-status">阅读中</span>}
                   {inheritedLabel(path)}
                 </span>
@@ -944,7 +957,7 @@ export function LibraryPanes({
         </div>
         <footer>
           总共 {directories.length + notes.length} 项{!phone && listActions}
-        </footer></>}
+        </footer></>}</>}
       </section>
     </EntryMenus>
   );

@@ -6,11 +6,15 @@ import { Popup } from "../LibraryUI";
 import { handler, invoke, type DocumentAction } from "./registry";
 const MindCanvas = lazy(() => import("./MindCanvas"));
 
+export type PluginDraft = {key:string; text:string; base:string};
 export function PluginEditor({
   path,
   bytes,
   save,
   saveHost,
+  saver,
+  draft,
+  draftKey,
   actionHost,
   output,
   dirty,
@@ -19,6 +23,9 @@ export function PluginEditor({
   path: string;
   bytes: Uint8Array;
   save: (bytes: Uint8Array) => Promise<void>;
+  draft?: {current:PluginDraft | null};
+  draftKey?:string;
+  saver?: {current: (()=>Promise<void>) | null};
   saveHost: HTMLElement | null;
   actionHost: HTMLElement | null;
   output: ExportFile;
@@ -48,6 +55,9 @@ export function PluginEditor({
         file.current = doc;
         originalMindText.current = doc.text;
         savedText.current = doc.text;
+        if(draft && draft.current?.key===draftKey && draft.current && draft.current.base===doc.text){
+          doc.edit(draft.current.text);setModified(true);dirty(true);
+        }
         setText(doc.text);
         setReady(true);
       }
@@ -65,6 +75,7 @@ export function PluginEditor({
     dirty(v);
   }
   function edit(value: string) {
+    if(draft && draftKey)draft.current=value===savedText.current?null:{key:draftKey,text:value,base:savedText.current};
     file.current.edit(value);
     setText(value);
     mark(value !== savedText.current);
@@ -95,9 +106,18 @@ export function PluginEditor({
     if (live.current) {
       original.current = data;
       savedText.current = submitted;
+      if(draft && draftKey)draft.current=file.current.text===submitted?null:{key:draftKey,base:submitted,text:file.current.text};
       mark(file.current.text !== submitted);
     }
   }
+  useEffect(() => {
+    if (!saver) return;
+    saver.current = async () => {
+      if (!ready || locked.current) throw Error("正在处理文件，请稍后重试");
+      await persist();
+    };
+    return () => {saver.current = null;};
+  });
   const isMind = id === "com.wenote.mind.json";
   function saveChanges() {
     if (modified || file.current.text !== savedText.current) void run(persist);

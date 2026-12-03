@@ -1,5 +1,7 @@
 import { clearBatchHistory, notifyEntryChange } from "./libraryEntries";
-import type { BatchResult } from "./batchEntries";
+import type { BatchResult, Versions } from "./batchEntries";
+import { ReadingGate, useReadingPassword } from "./ReadingPassword";
+import { readingGrants, readingHeader } from "./readingSession";
 import { readNativePage } from "./assistant/nativePage";
 import { askAction } from "./actionDialog";
 import Choice from "./Choice";
@@ -114,6 +116,7 @@ function notebookCommand(owner?: string) {
       vault,
       owner,
       sessionOrigin: args.token ? localStorage.getItem("origin") : null,
+      readingGrants: args.background ? "" : (args.readingGrant ?? readingHeader()),
       operation: { action, ...args },
     });
   };
@@ -122,10 +125,12 @@ function isAsset(src: string) {
   return src.startsWith("https://wenote-draft.invalid/assets/") || /^https?:\/\/[^/]+\/assets\/(?:asset_[\w-]+|(?:[\w-]+\/[\w-]+\/)?\d{4}\/\d{2}\/\d{2}\/[a-f0-9]{64}|[\w-]+\/[\w-]+\/\d{4}\/\d{2}\/\d{2}\/[a-f0-9]{16})$/.test(src);
 }
 function LocalImage({
+  path,
   binding,
   src,
   alt,
 }: {
+  path:string;
   binding: Binding;
   src: string;
   alt: string;
@@ -141,7 +146,7 @@ function LocalImage({
         .catch(() => "")
         .then((token) =>
           local<{ type: string; data: string }>(binding.vault, "image", {
-            url: src,
+            url: src, path,
             token,
           }),
         )
@@ -150,13 +155,13 @@ function LocalImage({
             set(`data:${a.type};base64,${a.data}`);
         })
         .catch(() => {
-          if (live) set(src);
+          if (live) set("");
         });
     } else if (src.startsWith("https://")) set(src);
     return () => {
       live = false;
     };
-  }, [binding, src]);
+  }, [binding, src,path]);
   return url ? (
     <img src={url} alt={alt} referrerPolicy="no-referrer" />
   ) : (
@@ -196,7 +201,7 @@ function Workspace({
     [mode, setMode] = useState<Mode>("read"),
     [message, notify] = useState(""),
     [busy, setBusy] = useState(false);
-  const files = useMemo(
+  const diskFiles = useMemo(
     () => Object.entries(revisions).map(([p, h]) => entryPath(p, h)),
     [revisions],
   );
@@ -263,6 +268,28 @@ function Workspace({
   const vault = binding.vault,
     dirty = pluginDirty || text !== saved,
     editing = mode === "crepe" || mode === "edit" || mode === "split";
+  const pluginDraft=useRef<import("./plugins/PluginEditor").PluginDraft|null>(null);
+  const pluginSaver=useRef<(()=>Promise<void>) | null>(null);
+  const session=async()=>navigator.onLine ? binding.access().catch(()=>"") : "";
+  const reading=useReadingPassword(binding.account==='local' ? '' : vault, {
+    state:async()=>local(vault,'reading_state',{token:await session()}),
+    change:async body=>{const token=await session();if(token && (body.action==='inspect' || body.action==='protect'))await local(vault,'reading_sync',{token});return local(vault,'reading_change',{token,body});},
+    unlocked:async grant=>{if(grant.startsWith('read_'))await local(vault,'reading_sync',{token:await binding.access()});},
+    mail:async()=>{await local(vault,'reading_mail',{token:await binding.access()});},verifyURL:(binding.origin || '')+'/#resend',
+  }, load, async target=>{
+    if(!dirty || !containsEntry(target,path))return true;
+    if(!await askAction('当前编辑有尚未保存的修改。','保存并继续',false,'返回编辑'))return false;
+    if(pluginDirty){if(!pluginSaver.current)throw Error('请先保存当前文件');await pluginSaver.current();}else await save();return true;
+  });
+  const files=useMemo(()=>reading.ready ? reading.paths(diskFiles) : [],[diskFiles,reading.ready,reading.state]);
+  const gate=reading.blocker(path),folderGate=panes.folder && reading.blocker(panes.folder);
+  const policyRef=useRef(reading);policyRef.current=reading;
+  const openGeneration=useRef(0),needsOpen=useRef('');
+  useEffect(()=>{
+    if(!reading.ready || gate || folderGate){++openGeneration.current;return;}
+    if(path && needsOpen.current===path){needsOpen.current='';void run(()=>open(path,true));}
+  },[reading.ready,gate?.path,folderGate && folderGate.path,path]);
+  useEffect(()=>{if(gate?.path.endsWith('/') && !folderGate)panes.browse(gate.path);},[gate?.path,folderGate && folderGate.path]);
   const [desktopTransport, setDesktopTransport] = useState(false);
   useEffect(() => { void window.__TAURI__.core.invoke<boolean>('mcp_desktop_available', {}).then(value => setDesktopTransport(value === true)).catch(() => {}); }, []);
   const principal = account || (binding.restoredBinding && `binding:${binding.restoredBinding}`);
@@ -280,7 +307,7 @@ function Workspace({
   }, [account, binding, local, vault]);
   const connection = useMcp({
     scope: principal && vault ? JSON.stringify([localStorage.getItem('origin'), principal, vault]) : '',
-    vault, desktop: desktopTransport, backend: nativeBackend((action, args) => local(vault, action, args)),
+    vault, desktop: desktopTransport, backend: nativeBackend((action, args) => local(vault, action, {...args,background:true})),
     dirty: p => dirty && p === path, dirtyPath: dirty ? path : '',
     changed: (target, previous, deleted) => { void run(async () => {
       await load();
@@ -352,10 +379,25 @@ function Workspace({
       editorIdle.current?.(false);
     };
   }, []);
-  const leave = async () => !dirty || (await askAction("放弃尚未保存的编辑？", "放弃编辑"));
+  const leave=async()=>{if(!dirty)return true;if(!await askAction("放弃尚未保存的编辑？","放弃编辑"))return false;pluginDraft.current=null;return true;};
+  async function prepareBrowse(target: string) {
+    const leavingProtection = path && reading.rules.some(rule =>
+      containsEntry(rule.path, path) && !containsEntry(rule.path, target));
+    if (!leavingProtection) return true;
+    if (!await leave()) return false;
+    choose("");
+    setText("");
+    setSaved("");
+    setPluginBytes(null);
+    setPluginDirty(false);
+    needsOpen.current = "";
+    return true;
+  }
   async function back() {
     if (busy) return;
     if (panes.pane === "doc") {
+      if (!await prepareBrowse(panes.folder || "")) return;
+      reading.navigate(panes.folder || "");
       panes.setPane("list");
       return;
     }
@@ -368,7 +410,10 @@ function Workspace({
       return;
     }
     if (panes.folder !== null || panes.starredOnly) {
-      panes.browse(panes.folder ? parentFolder(panes.folder) : null);
+      const parent = panes.folder ? parentFolder(panes.folder) : null;
+      if (!await prepareBrowse(parent || "")) return;
+      reading.navigate(parent || "");
+      panes.browse(parent);
       return;
     }
     setSettingsOpen(true);
@@ -401,17 +446,15 @@ function Workspace({
       confirmImport: async (id, folder) => local(vault, "import_action", {token: await binding.access(), id, folder}),
       cancelImport: async id => local(vault, "import_action", {token: await binding.access(), id}),
       createExport: async (scope, portable) => {
-        await local(vault, "create_export", {
+        const job=async(grant?:string)=>{await local(vault, "create_export", {readingGrant:grant,
           token: await binding.access(),
           scope,
           mode: portable ? "portable" : null,
-        });
+        });};if(reading.rules.length)reading.exportWith(job);else await job();
       },
-      save: async (kind, id) => local<string>(vault, "download", {
-        kind, id, token: await binding.access(),
-      }),
+      save: async (kind, id) => {const job=async(grant?:string)=>local<string>(vault,"download",{kind,id,token:await binding.access(),readingGrant:grant});if(kind==='export' && reading.rules.length){reading.exportWith(async grant=>{notify('已保存到 '+await job(grant));});return;}return job();},
     }),
-    [binding],
+    [binding,reading.state],
   );
   const [conflictsOpen, setConflictsOpen] = useState(false);
   const conflictAction = useCallback(<T,>(action:string, args?:Record<string, unknown>) => local<T>(vault, action, args),[vault]);
@@ -468,8 +511,22 @@ function Workspace({
       return;
     }
     if (!discardConfirmed && !await leave()) return;
+    const generation=++openGeneration.current;
+    policyRef.current.navigate(p);
+    if(!policyRef.current.ready || policyRef.current.blocker(p)){
+      needsOpen.current=p;choose(p);setPluginBytes(null);setBase(null);setText('');setSaved('');setPluginDirty(false);setView('笔记');panes.setPane('doc');return;
+    }
     const plugin = handler(p);
+    if (!Object.hasOwn(revisions, p) && navigator.onLine && readingGrants.size > 0 &&
+      [...readingGrants.values()].every(grant => grant.startsWith("read_"))) {
+      const token = await session();
+      if (token) {
+        await local(vault, "reading_sync", {token});
+        await load();
+      }
+    }
     const result = await local<{ data: string; hash: string }>(vault, "read_bytes", { path: p });
+    if(generation!==openGeneration.current || policyRef.current.blocker(p))return;
     const bytes = fromBase64(result.data);
     const doc = openTextDocument(plugin, bytes);
     setLocalHandler(handlerKey(p));
@@ -536,11 +593,28 @@ function Workspace({
                 },
           }
         : undefined,
-    batch: async (operation, items) => {
-      const results = await local<BatchResult[]>(vault, "change_entries", {
-        operation,
-        items,
+    prepareBatch: async (op, item, reverse) => {
+      const prepared = await reading.prepareBatch(op, item, reverse, () => local<Versions>(vault, "library"));
+      if (!prepared) return item;
+      if (prepared.serverVersions) return prepared;
+      const expected = await local<Versions>(vault, "reading_versions", {
+        token: await binding.access(), expected: prepared.expected, identities: item.identities ?? {},
       });
+      return { ...prepared, expected, serverVersions: true };
+    },
+    batch: async (operation, items) => {
+      const ordinary = items.filter(item => !item.serverVersions);
+      const guarded = items.filter(item => item.serverVersions);
+      const results = ordinary.length ? await local<BatchResult[]>(vault, "change_entries", { operation, items: ordinary }) : [];
+      if (guarded.length) {
+        const remote = await local<BatchResult[]>(vault, "reading_batch", {
+          token: await binding.access(), operation,
+          items: guarded.map(({ key, source, destination, expected, shares, confirm_exposure }) =>
+            ({ key, source, destination, expected, shares, confirm_exposure })),
+        });
+        results.push(...remote.map(item => ({ ...item, serverVersions: true })));
+        await reading.refresh(true);
+      }
       if (operation === "move" || operation === "delete") {
         for (const item of results.filter((r) => !r.error)) {
           stars.changePaths(
@@ -581,7 +655,9 @@ function Workspace({
       const affected =
         path && operation !== "copy" && containsEntry(source, path);
       if (affected && dirty) throw Error("请先保存正在编辑的笔记");
-      await local(vault, "change_entry", {
+      const options=await reading.moveOptions(source,destination,operation);
+      const guarded=reading.rules.some(r=>containsEntry(source,r.path) || containsEntry(r.path,source) || (!!destination && containsEntry(r.path,destination)));
+      await local(vault, guarded ? "reading_entry" : "change_entry", { ...options, ...(guarded?{token:await binding.access()}:{}),
         operation,
         source,
         destination,
@@ -604,7 +680,7 @@ function Workspace({
     },
     refresh: load,
     output,
-    image: (src, alt) => <LocalImage binding={binding} src={src} alt={alt} />,
+    image: (src, alt) => <LocalImage path={path} binding={binding} src={src} alt={alt} />,
     openCreated: async (p) => {
       if (!dirty) await open(p, true, phone);
     },
@@ -669,7 +745,7 @@ function Workspace({
     checkPicture(f);
     if (f.size > 256 << 20) throw Error("图片超过 256 MiB");
     async function stage() {
-      const url = await local<string>(vault,"stage_image",{name:f.name,media:f.type,data:base64(new Uint8Array(await f.arrayBuffer()))});
+      const url = await local<string>(vault,"stage_image",{path,name:f.name,media:f.type,data:base64(new Uint8Array(await f.arrayBuffer()))});
       notify("图片已存到本机，保存笔记并同步后将生成正式地址");
       return url;
     }
@@ -746,7 +822,7 @@ function Workspace({
       key={path + localHandler}
       path={path}
       bytes={pluginBytes}
-      save={savePlugin}
+      draft={pluginDraft} draftKey={JSON.stringify([vault,path])} saver={pluginSaver} save={savePlugin}
       output={output}
       dirty={setPluginDirty}
       notify={notify}
@@ -774,7 +850,7 @@ function Workspace({
           upload={uploadFile}
           imageURL={async url => {
             if (!isAsset(url)) return url;
-            const asset = await local<{ type: string; data: string }>(vault, "image", { url, token: await binding.access().catch(() => "") });
+            const asset = await local<{ type: string; data: string }>(vault, "image", { path,url, token: await binding.access().catch(() => "") });
             return `data:${asset.type};base64,${asset.data}`;
           }}
           key={path}
@@ -800,7 +876,7 @@ function Workspace({
           }
           io={{
             image: (src, alt) => (
-              <LocalImage binding={binding} src={src} alt={alt} />
+              <LocalImage path={path} binding={binding} src={src} alt={alt} />
             ),
             link: (href) => {
               if (
@@ -863,6 +939,8 @@ function Workspace({
       <LibraryPanes key={vault}
         phone={phone}
         stars={stars}
+        reading={reading}
+        onBrowse={prepareBrowse}
         paths={files}
         entries={entries}
         panes={panes}
@@ -942,6 +1020,7 @@ function Workspace({
         if (!await binding.synchronize?.()) throw Error("请完成同步后查看导入的笔记");
         await load(); setSettingsOpen(false); setView("笔记"); choose(""); setSaved(text); setPluginDirty(false); setPluginBytes(null); panes.browse(folder ? folder + "/" : null);
       }}/>} preferences={preferences} updatePluginSetting={updatePluginSetting}/>}
+      {reading.dialogs}
       <AppShell.Main className="workspace">
         {phone && view !== "笔记" && (
           <header className="phone-head">
@@ -955,7 +1034,7 @@ function Workspace({
             {message}
           </p>
         )}
-        {view !== "笔记" ? (
+        {!reading.ready ? <p role="status">{reading.error || "正在读取保护状态…"}</p> : view === "笔记" && folderGate ? null : view === "笔记" && gate ? <ReadingGate key={gate.path} reading={reading} path={gate.path} back={phone?back:undefined}/> : view !== "笔记" ? (
           selectedTrash?.kind === 'file' ? <TrashDocument key={selectedTrash.key} entry={selectedTrash} read={readTrash}
             io={{image:entries.image}} action={trashAction} canPurge busy={busy}/> : <article className="trash-blank"/>
         ) : (
@@ -1058,7 +1137,7 @@ function Workspace({
           </article>
         )}
       </AppShell.Main>
-      <AssistantPanel readPage={readNativePage} credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='笔记'?path:''} paths={files} openFile={p=>void run(()=>open(p))} accountSettings={assistantSettings}/>
+      <AssistantPanel readPage={readNativePage} credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='笔记' && !reading.rules.some(r=>containsEntry(r.path,path))?path:''} paths={files.filter(p=>!reading.rules.some(r=>containsEntry(r.path,p)))} openFile={p=>void run(()=>open(p))} accountSettings={assistantSettings}/>
     </WorkspaceShell>
   );
 }

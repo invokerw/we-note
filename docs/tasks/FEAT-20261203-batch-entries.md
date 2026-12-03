@@ -169,3 +169,10 @@ Android ARM64 调试包为 205,935,526 字节。APK ZIP、签名以及 BlueStack
 ## 用户验收与合并
 
 2026-12-03 用户确认「验收完毕」，任务转为 `ACCEPTED`。受测实现为 `f1a7c7d`，交付记录为 `5fea9fb`。
+
+本地 `main` 在验收期间合入了阅读密码。任务分支集成 `417df83`，核对了两项已验收功能交会的目录菜单、触屏列表、撤销回执和原生同步。
+
+- 交叉回归最初发现批量接口拒收已有的移出保护范围确认，本机在上锁目录创建子目录的测试也失败。现在批量沿用同一解锁、分享和移出确认，按每项保留成功回执。服务端重放回执时核对当前授权。安装版按服务器确认的版本撤销受保护项目。
+- 一个设备离线重命名、另一个设备给该文件上锁的同步用例最初返回 HTTP 423。同步现保留原文件身份及待办项，继续同步普通笔记。解除保护后原移动完成。Rust 集成同时验证了上锁时的本地编辑、受保护批量移动、幂等重试和撤销。
+- `go test ./... -count=1`、`cargo test --locked --offline --workspace`、Web 的 50 项单测，以及两个前端构建通过。在独立的 `19764` 实例运行 `batch-library.mjs`、`reading-password.mjs` 及 Rust 的 `reading`、`two_devices`、`android_account` 和 `account_storage` 五个服务集成用例，全部通过。安装版 `android-entry.mjs`、`ios-entry.mjs` 和 `desktop-storage.mjs` 回归通过。
+- 从集成工作区构建 ARM64 APK，独立复测包在 BlueStacks Desktop 安装后摘要为 `1b70535fb42830c29395a544b1b83a0548839d7ea26a887d4c3f2a18e82cfeed`。实测已选与未选图标、点选框与名称、长按混选、移动和撤销。在浏览器确认继承保护的笔记移出目录前会提示，撤销可移回。BlueStacks 的三个项目撤销后，服务端五个文件与目录标记的 ID 及路径均与原始记录一致。

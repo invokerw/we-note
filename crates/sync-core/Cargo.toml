@@ -16,6 +16,7 @@ uuid = { version="1", features=["v4","serde"] }
 unicode-normalization = "0.1"
 diffy = "0.4"
 same-file = "1"
+ring = "0.17"
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["fs"] }

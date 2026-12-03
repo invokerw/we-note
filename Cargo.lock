@@ -4891,6 +4891,7 @@ dependencies = [
  "objc2-app-kit",
  "objc2-ui-kit",
  "reqwest 0.12.28",
+ "security-framework",
  "semver",
  "serde",
  "serde_json",
@@ -4902,6 +4903,7 @@ dependencies = [
  "tokio",
  "wenote-sync",
  "windows",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4913,6 +4915,7 @@ dependencies = [
  "diffy",
  "fs2",
  "reqwest 0.12.28",
+ "ring",
  "rustix",
  "same-file",
  "serde",

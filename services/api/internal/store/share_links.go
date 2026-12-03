@@ -69,6 +69,9 @@ func (r *Repository) CreateLink(ctx context.Context, user, key string, q LinkOpt
 	if err = ownedVaultTx(ctx, tx, user, q.Vault); err != nil {
 		return l, err
 	}
+	if err := checkReadingTargets(ctx, tx, q.Vault, "", q.Paths...); err != nil {
+		return l, err
+	}
 	// Persist a fingerprint of the non-secret options. Password equality is checked with its salted verifier.
 	options := q
 	options.Password = ""
