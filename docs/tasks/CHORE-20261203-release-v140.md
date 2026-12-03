@@ -45,3 +45,7 @@ GitHub 已于 2026-12-03 18:08（北京时间）公开 `v1.4.0`。五平台构�
 - 公开标签 `v1.4.0` 指向 `d4e17ff`。`codex/chore-release-v140-20261203` 的受测提交为 `919d788`。`git diff --exit-code v1.4.0 156083d` 排除两个已复核的浏览器测试文件后退出 0。两项修正均已在本地任务分支集成。`WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 在第二项修正后再次退出 0。Ubuntu 24.04、Windows 和 macOS 的构建、单测及端到端验收均通过。[三平台复测](https://github.com/invokerw/we-note/actions/runs/47088281576)
 - 在[本机笔记库](http://localhost:18740/?vault=t338cmff)用 `release-140@example.invalid` 登录，打开「受保护/计划.md」并输入验收阅读密码，再进入选择模式混选文件与文件夹，移动后点撤销，可核对原路径和内容。登录及阅读密码见本次交付消息或本机 `dist/local/release-acceptance.json`。已校验的安装包保存在任务 worktree 的 `dist/v1.4.0/`。[GitHub 下载与升级说明](https://github.com/invokerw/we-note/releases/tag/v1.4.0)
 - 2026-12-03 完成自审，状态记为 `DELIVERED`。核对正式标签、已公开的 9 个附件、双架构服务镜像、三个桌面更新安装作业和三平台浏览器回归。交付前通过本机服务再次登录并确认笔记库已有一条阅读保护规则。任务分支、工作目录和验收实例保留至用户验收。
+
+## 用户验收与合并
+
+2026-12-03，用户确认「验收完毕」。已验收的交付提交为 `85a591c`，公开发布标签 `v1.4.0` 对应 `d4e17ff`。任务状态转为 `ACCEPTED`。合并前，本地 `main@b10fb07` 为交付提交的祖先，两个工作区均干净，可直接快进合并。
