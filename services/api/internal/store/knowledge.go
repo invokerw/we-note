@@ -106,6 +106,10 @@ func metadata(data []byte) Metadata {
 
 // Index immutable bytes on demand. Every read joins the current live version, including legacy notes and sync writes.
 func (r *Repository) refreshIndex(ctx context.Context, vault string) error {
+	rules, e := r.ReadingRules(ctx, vault)
+	if e != nil {
+		return e
+	}
 	rows, err := r.db.QueryContext(ctx, activeFileQuery+` AND f.current_version_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM note_index i WHERE i.file_id=f.id AND i.version_id=f.current_version_id AND i.format=f.format)`, vault)
 	if err != nil {
 		return err
@@ -120,6 +124,9 @@ func (r *Repository) refreshIndex(ctx context.Context, vault string) error {
 		if e != nil {
 			rows.Close()
 			return e
+		}
+		if rules.Blocker(f.Path) != nil {
+			continue
 		}
 		items = append(items, item{f.ID, *f.CurrentVersionID, f.Format, f.CurrentContentHash, f.CurrentContentSize})
 	}
@@ -183,7 +190,11 @@ func (r *Repository) Tags(ctx context.Context, vault string) (map[string]int, er
 	if err := r.refreshIndex(ctx, vault); err != nil {
 		return nil, err
 	}
-	rows, e := r.db.QueryContext(ctx, `SELECT t.value,count(*) FROM files f JOIN note_index i ON i.file_id=f.id AND i.version_id=f.current_version_id AND i.format=f.format JOIN json_each(i.metadata,'$.tags') t WHERE f.vault_id=? AND f.is_deleted=0 GROUP BY t.value`, vault)
+	rules, err := r.ReadingRules(ctx, vault)
+	if err != nil {
+		return nil, err
+	}
+	rows, e := r.db.QueryContext(ctx, `SELECT t.value,count(*) FROM files f JOIN note_index i ON i.file_id=f.id AND i.version_id=f.current_version_id AND i.format=f.format JOIN json_each(i.metadata,'$.tags') t WHERE f.vault_id=? AND f.is_deleted=0 AND `+readableIndexedPath+` GROUP BY t.value`, vault, rules.lockedJSON())
 	if e != nil {
 		return nil, e
 	}
@@ -226,7 +237,11 @@ func (r *Repository) Relations(ctx context.Context, vault, id string) (Metadata,
 	if err := r.refreshIndex(ctx, vault); err != nil {
 		return out, nil, err
 	}
-	rows, e := r.db.QueryContext(ctx, `SELECT f.id,f.path,i.metadata`+indexedNotes+` ORDER BY f.path`, vault)
+	rules, err := r.ReadingRules(ctx, vault)
+	if err != nil {
+		return out, nil, err
+	}
+	rows, e := r.db.QueryContext(ctx, `SELECT f.id,f.path,i.metadata`+indexedNotes+` AND `+readableIndexedPath+` ORDER BY f.path`, vault, rules.lockedJSON())
 	if e != nil {
 		return out, nil, e
 	}

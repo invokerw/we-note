@@ -1,3 +1,4 @@
+import { ReadingGate, useReadingPassword } from "./ReadingPassword";
 import { askAction } from "./actionDialog";
 import Choice from "./Choice";
 import {
@@ -248,6 +249,21 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   const dirty = useRef(false),
     picker = useRef<HTMLInputElement>(null);
   const base = `/api/v1/vaults/${vault}`;
+  const pluginDraft=useRef<import("./plugins/PluginEditor").PluginDraft|null>(null);
+  const saveBeforeProtect = useRef<(() => Promise<void>) | null>(null);
+  const reading = useReadingPassword(vault, {
+    state:async () => (await request(token,base+"/reading-password")).json(),
+    change:async body => (await request(token,base+"/reading-password","POST",body)).json(),
+    mail:async () => { await request(token,"/api/v1/me/reading-password/reset-mail","POST"); }, verifyURL:"/#resend",
+  }, list, async path => {
+    if (!dirty.current || !note || !containsEntry(path,note.path)) return true;
+    if (!await askAction("当前编辑有尚未保存的修改。", "保存并继续", false, "返回编辑")) return false;
+    if (!saveBeforeProtect.current) throw Error("请先保存当前修改");
+    await saveBeforeProtect.current(); return true;
+  });
+  const folderGate = panes.folder && reading.blocker(panes.folder);
+  const fileGate = note && reading.blocker(note.path);
+  useEffect(()=>{if(fileGate?.path.endsWith('/') && !folderGate)panes.browse(fileGate.path);},[fileGate?.path,folderGate && folderGate.path]);
   const [mcpDirty, setMcpDirty] = useState(false);
   const credentialOwner = profile.email ? JSON.stringify([location.origin, profile.email]) : "";
   const connection = useMcp({
@@ -268,7 +284,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   async function leave() {
     if (!dirty.current) return true;
     if (!(await askAction("放弃尚未保存的编辑？", "放弃编辑"))) return false;
-    discardOnLeave.current = note?.file_id ?? null;
+    pluginDraft.current=null;discardOnLeave.current = note?.file_id ?? null;
     return true;
   }
   async function listVaults() {
@@ -278,14 +294,29 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     if (!v.length) panes.setPane("nav");
     setVault((x) => x || v.find(item => item.id === initialLocation.current.get("vault"))?.id || v[0]?.id || "");
   }
+  const activeVault=useRef(vault);activeVault.current=vault;
+  const listRequest=useRef(0),initialSelection=useRef("");
   async function list() {
     if (!vault) return;
+    const revision=++listRequest.current;
     const next: Note[] = (await (await request(token, base + "/files")).json())
       .files;
+    if(activeVault.current!==vault || revision!==listRequest.current)return;
     setFiles(next);
-    setNote((n) =>
-      n ? next.find((f) => f.file_id === n.file_id) || null : null,
-    );
+    const wanted=initialLocation.current.get("note");
+    if(wanted && initialLocation.current.get("vault")===vault){
+      const entry=next.find(f=>f.file_id===wanted);
+      if(entry){initialLocation.current=new URLSearchParams();panes.browse(entry.path.includes('/')?entry.path.slice(0,entry.path.lastIndexOf('/')+1):null);setNote(entry);panes.setPane('doc');return;}
+      const located=await (await request(token,base+'/reading-password?note='+encodeURIComponent(wanted))).json();
+      if(activeVault.current!==vault || revision!==listRequest.current)return;
+      if(located.locked?.endsWith('/')){panes.browse(located.locked);setNote(null);return;}
+    }
+    const state=await (await request(token,base+"/reading-password")).json();
+    if(activeVault.current!==vault || revision!==listRequest.current)return;
+    const first=initialSelection.current!==vault;
+    initialSelection.current=vault;
+    setNote(n=>n ? next.find(f=>f.file_id===n.file_id) ?? (state.rules.some((r:{path:string;open:boolean})=>!r.open && containsEntry(r.path,n.path)) ? n : null) : first ? next.find(f=>entryPath(f.path,f.current_content_hash)===f.path) ?? null : null);
+
   }
   useEffect(() => {
     run(listVaults);
@@ -325,31 +356,11 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     ).catch((e) => msg(String(e)));
   }
   useEffect(() => {
-    let live = true;
     panes.browse(null);
     setFiles([]);
     setNote(null);
     setView("files");
-    if (vault)
-      run(async () => {
-        const result = await (await request(token, base + "/files")).json();
-        if (live) {
-          setFiles(result.files);
-          const wanted = vault === initialLocation.current.get("vault") &&
-            (result.files as Note[]).find(f => f.file_id === initialLocation.current.get("note"));
-          if (wanted) {
-            panes.setPane("doc");
-            initialLocation.current = new URLSearchParams();
-          }
-          setNote(wanted || (result.files as Note[]).find(
-              (f) => entryPath(f.path, f.current_content_hash) === f.path,
-            ) || null,
-          );
-        }
-      });
-    return () => {
-      live = false;
-    };
+    if (vault) void run(list);
   }, [vault]);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
@@ -368,6 +379,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   }, [token, base, view, trashRevision]);
   async function openTrash() {
     if (!await leave()) return;
+    reading.navigate("");
     setNote(null);
     setTrash(undefined);
     setTrashSelected("");
@@ -391,6 +403,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     return Array.from(rows.values()).sort((a,b) => Number(b.kind === 'folder') - Number(a.kind === 'folder'));
   }, [trash]);
   const selectedTrash = trashEntries?.find(item => item.key === trashSelected);
+  const trashGate=selectedTrash && reading.trashBlocker(selectedTrash.path,selectedTrash.kind==='file'?selectedTrash.key:undefined);
   const readTrash = useCallback(async (entry: TrashEntry) => new Uint8Array(await
     (await request(token,`${base}/trash/files/${entry.key}/content`)).arrayBuffer()),[token,base]);
   async function changeTrash(operation: 'restore' | 'purge' | 'empty', entry?: TrashEntry) {
@@ -438,6 +451,8 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
       return;
     }
     if (await leave()) {
+      if(panes.folder && !n.path.startsWith(panes.folder) && folderGate)panes.browse(null);
+      reading.navigate(n.path);
       setView("files");
       setNote(n);
       panes.setPane("doc");
@@ -469,7 +484,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     const file = byPath.get(path);
     if (file) select(file);
   };
-  const paths = files.map((f) => entryPath(f.path, f.current_content_hash));
+  const paths = reading.ready ? reading.paths(files.map((f) => entryPath(f.path, f.current_content_hash))) : [];
   const entries: EntryIO = {
     revisions: Object.fromEntries(
       files.map((f) => [f.path, f.current_version_id]),
@@ -497,14 +512,18 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         containsEntry(source, note.path)
       )
         throw Error("请先保存正在编辑的笔记");
-      await request(token, base + "/entry", "POST", {
+      const hidden=reading.rules.filter(r=>!r.open && (containsEntry(source,r.path) || containsEntry(r.path,source)));
+      const options=await reading.moveOptions(source,destination,operation);
+      let unseen:Record<string,string>={};
+      if(hidden.length){const fresh:Note[]=(await (await request(token,base+"/files")).json()).files;unseen=Object.fromEntries(fresh.filter(f=>containsEntry(source,f.path) && !(f.path in expected) && hidden.some(r=>containsEntry(r.path,f.path))).map(f=>[f.path,f.current_version_id]));}
+      await request(token, base + "/entry", "POST", { ...options,
         operation,
         source,
         destination,
-        expected,
+        expected:{...unseen,...expected},
       });
     },
-    refresh: list,
+    refresh: async()=>{await reading.refresh(true);},
     output: browserExport,
     image: (src, alt) => (
       <AssetImage src={src} alt={alt} token={token} origin={origin} />
@@ -523,6 +542,8 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     <WorkspaceShell className={phone ? "layout android-phone" : "layout"} data-pane={panes.pane} data-columns={panes.columns}>
       <LibraryPanes
         key={vault}
+        reading={reading}
+        onBrowse={async target=>{initialLocation.current=new URLSearchParams();if(note && reading.rules.some(r=>containsEntry(r.path,note.path) && !containsEntry(r.path,target))){if(!await leave())return false;setNote(null);} return true;}}
         phone={phone}
         panes={panes}
         stars={stars}
@@ -549,7 +570,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         historyKey={vault}
         trash={{active:view === 'trash',disabled:!vault,open:openTrash,list:<TrashList phone={phone}
           entries={trashEntries} error={trashError} selected={trashSelected} action={trashAction} busy={trashBusy} canPurge={!!trash?.can_manage}
-          select={entry => {setTrashSelected(entry.key);panes.setPane(entry.kind === 'file' ? 'doc' : 'list');}}
+          select={entry => {reading.navigate(entry.path);setTrashSelected(entry.key);panes.setPane(entry.kind === 'file' || reading.trashBlocker(entry.path) ? 'doc' : 'list');}}
           footer={!!trashEntries?.length && trash?.can_manage && <button disabled={trashBusy} onClick={() => run(() => changeTrash('empty'))}>清空回收站</button>}/>}}
         allNotes={() => { if (view === 'trash') setView('files'); return true; }}
         listActions={
@@ -558,6 +579,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
           </button>
         }
       />
+      {reading.dialogs}
       {nameDialog && <LibraryNameDialog title={nameDialog === "vault" ? "新建笔记库" : "上传笔记"}
         label={nameDialog === "vault" ? "笔记库名称" : "保存路径"}
         initialValue={nameDialog === "vault" ? "" : nameDialog.name} action={nameDialog === "vault" ? "创建" : "上传"}
@@ -572,7 +594,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         createAtPath={async (path, bytes) => { if (await leave()) await create(path, bytes); }}
         browse={folder => { setView("files"); panes.browse(folder); }} />}
       {settingsOpen && <PersonalSettings mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={logout} preferences={preferences} updatePluginSetting={updatePluginSetting}
-        exportPanel={vault ? <LibraryResources vaultName={vaults.find(v => v.id === vault)?.name || vault} base={base} token={token} onImported={list} viewFolder={async folder => { if (!await leave()) return; setNote(null); setView("files"); panes.browse(folder ? folder + "/" : null); closeSettings(); }}/> : <p>请先选择笔记库。</p>}
+        exportPanel={vault ? <LibraryResources authorize={reading.exportWith} vaultName={vaults.find(v => v.id === vault)?.name || vault} base={base} token={token} onImported={list} viewFolder={async folder => { if (!await leave()) return; setNote(null); setView("files"); panes.browse(folder ? folder + "/" : null); closeSettings(); }}/> : <p>请先选择笔记库。</p>}
         audit={<Audit token={token}/>} manage={profile.admin && <a href="/gm" onClick={async e => { if (!dirty.current) return; e.preventDefault(); if (await leave()) location.assign("/gm"); }}>服务端管理</a>}
         shares={<Sharing token={token} vaults={vaults}/>}/>}
       <AppShell.Main className="workspace">
@@ -599,14 +621,15 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
             </button>
           </div>
         )}
-        {view === "files" && note ? (
+        {vault && !reading.ready ? <p role="status">{reading.error || "正在读取保护状态…"}</p> : view === "files" && folderGate ? null : view === "files" && fileGate ? <ReadingGate key={fileGate.path} reading={reading} path={fileGate.path} back={phone ? ()=>{reading.navigate(panes.folder || '');panes.setPane('list');} : undefined}/> : view === "files" && note ? (
           <>
             <Editor
               key={JSON.stringify([note.file_id, note.path, editorRevision])}
               {...{
                 note,
                 stars,
-                phoneBack: phone ? () => panes.setPane("list") : undefined,
+                phoneBack: phone ? () => {reading.navigate(panes.folder || "");panes.setPane("list");} : undefined,
+                pluginDraft, saveBeforeProtect,protectedNote:reading.rules.some(r=>containsEntry(r.path,note.path)),
                 toggleFocus: panes.toggleFocus,
                 focused: panes.columns === 1,
                 actions: (
@@ -649,14 +672,14 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
               {vault ? "写一篇笔记" : "创建笔记库"}
             </Button>
           </article>
-        ) : selectedTrash?.kind === 'file' ? (
+        ) : trashGate ? <ReadingGate reading={reading} path={trashGate.path} ruleID={trashGate.id} back={phone?()=>panes.setPane("list"):undefined}/> : selectedTrash?.kind === 'file' ? (
           <TrashDocument key={selectedTrash.key} entry={selectedTrash} read={readTrash} io={{image:entries.image}}
             action={trashAction} busy={trashBusy} canPurge={!!trash?.can_manage}/>
         ) : (
           <article className="trash-blank" aria-label="回收站空白内容区" />
         )}
       </AppShell.Main>
-      <AssistantPanel readPage={async (url, signal, accept) => (await request(token, "/api/v1/me/webpage", "POST", {url, accept}, {}, signal)).json()} credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='files' ? note?.path??'':''} paths={paths} openFile={openPath} accountSettings={assistantSettings}/>
+      <AssistantPanel readPage={async (url, signal, accept) => (await request(token, "/api/v1/me/webpage", "POST", {url, accept}, {}, signal)).json()} credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='files' && !reading.rules.some(r=>containsEntry(r.path,note?.path || '')) ? note?.path??'':''} paths={paths.filter(p=>!reading.rules.some(r=>containsEntry(r.path,p)))} openFile={openPath} accountSettings={assistantSettings}/>
     </WorkspaceShell>
   );
 }

@@ -291,6 +291,10 @@ func (r *Repository) AcceptShare(ctx context.Context, user, id, target, folder s
 
 func (r *Repository) selectSnapshot(ctx context.Context, tx *sql.Tx, vault string, paths, assetIDs []string) (Snapshot, error) {
 	snap := Snapshot{Files: []SnapshotFile{}, Assets: []Asset{}}
+	rules, e := loadReadingRules(ctx, tx, vault)
+	if e != nil {
+		return snap, e
+	}
 	if len(paths) == 0 || len(assetIDs) != 0 {
 		return snap, fileError(400, "INVALID_SHARE", "choose notes or folders to share")
 	}
@@ -320,6 +324,9 @@ func (r *Repository) selectSnapshot(ctx context.Context, tx *sql.Tx, vault strin
 			}
 		}
 		if selected && f.CurrentVersionID != nil {
+			if err := rules.Check(f.Path); err != nil {
+				return snap, err
+			}
 			snap.Files = append(snap.Files, SnapshotFile{Path: f.Path, Version: *f.CurrentVersionID, Hash: f.CurrentContentHash, Size: f.CurrentContentSize, StorageKey: f.CurrentStorageKey})
 		}
 	}

@@ -1,0 +1,60 @@
+# 文件与文件夹阅读密码
+
+2026-12-03 登记为 `PLANNED`，用户已验收需求并要求开始实现，转为 `IN_PROGRESS`。任务分支验收。基线为 `main` 的 `12e70dc`，同时是[已验收设计](../文件与文件夹阅读密码设计.md)的来源提交。分支为 `codex/feature-reading-password-20261203`，worktree 为 `/Users/weifei/code/we-note/.worktrees/feature-reading-password-20261203`。
+
+## 用户需求与验收
+
+用户要求参考有道云笔记，用统一阅读密码从文件或文件夹右键设置保护。首次设置创建密码，取消时核对密码。忘记密码给账号发送重置邮件，打开邮件链接设置新密码。图 1 至图 4 及详细验收步骤见已验收设计。
+
+- 首设原子生效、跨库复用，文件夹继承，单独保护的子项再次验证。
+- 中栏文件夹和右栏文件各自解锁，取消保护需核对当前阅读密码，离开范围重新上锁。
+- 已验证邮箱找回，单次、限时、专用令牌，重置废止既有解锁授权。
+- 搜索、历史、图片、导出、分享与同步执行一致的保护判断。跨端验证本地和离线行为。
+- 用共享主题和 Ant Design 输入框、按钮、弹窗接入 Web 和安装版的三栏或手机逐页界面。
+
+## 兼容与交付计划
+
+本地发布标签 `v1.3.1` 为数据基线。SQLite 增量添加密码、授权和保护记录，旧账号、库和文件初始无保护。备份服务器数据卷后启动新服务，验证普通库读写与保护接口，再更新客户端。旧端对受保护数据应收到锁定或升级提示。若需回滚，关闭新服务并恢复升级前匹配版本的数据卷，避免旧程序提供受保护内容。
+
+先运行 Go 权限和邮件回归，再接入共享工作区、安装版、同步及回归测试。从本 worktree 构建并启动独立服务，保留测试账号、端口、数据目录和日志供任务分支验收。
+
+## 实现与验证记录
+
+- 红阶段 `go test ./internal/httpapi -run TestReadingPasswordProtectsFolderAndNestedFile -count=1` 退出 1。首设请求返回 404，基线没有阅读密码接口。
+- 同一用例在实现后通过。服务端在 SQLite 事务中设置账号密码和首个保护项。文件跟随稳定 ID，目录按路径段继承。每次读取都校验库权限与阅读授权。账号重置密码后，跨库的旧授权一并失效。
+- 安装版红阶段运行 `cargo test --offline -p wenote-sync --test reading`，锁定目录下的本地草稿仍可被读取，测试失败。补上本地文件和助手目录的授权判断后测试通过。锁住目录时，磁盘上的草稿保留，普通笔记可以继续同步。
+- Web 和安装版共用 `ReadingPassword.tsx`。左栏和中栏的条目菜单、手机行尾更多、锁页和取消弹窗都可进入对应流程。密码输入、确认弹窗、主按钮和分享选项使用 Ant Design 的 `Input.Password`、`Modal`、`Button` 和 `Radio.Group`，沿用 `WorkspaceShell` 的 `ConfigProvider`。现有 Mantine `AppShell` 负责三栏与窄屏导航，后续迁移布局时可直接复用锁页组件。邮件链接走独立的账号操作页。
+- 自审复查了锁定期间的本地修改、移动和复制时的继承关系、旧客户端同步、邮件二次提交和后台助手读取入口。修正手机直达链接在解锁父目录后回到目标文件的行为，并根据实机浏览器截图调正了锁图标的位置。
+
+### 回归结果
+
+以下命令均在任务 worktree 执行，退出状态为 0。
+
+| 验证 | 实际操作与结果 |
+| --- | --- |
+| 服务端 | 在 `services/api` 执行 `go test ./...`。覆盖跨库共用密码、目录与文件嵌套、授权撤销、受保护内容读取、已有分享取舍，以及重置邮件发送失败、链接过期、替换与重复使用。 |
+| 本地与同步 | `cargo test --offline --workspace` 通过。另在独立服务上执行 `cargo test --offline -p wenote-sync --test reading sync_defers_locked_edits_then_uploads_after_unlock -- --ignored`。上锁时远端保留原版，本机保留修改，普通笔记上传成功。解锁后私有笔记上传成功。 |
+| 网页与重置邮件 | `npm run build --prefix apps/web`、`npm run build:desktop --prefix apps/web` 通过。为临时已验证账号设置 `WENOTE_TEST_ORIGIN`、`WENOTE_TEST_EMAIL`、`WENOTE_TEST_PASSWORD` 和 `WENOTE_TEST_MAILBOX` 后执行 `node apps/web/tests/reading-password.mjs`。宽屏验证右键首设、中栏及右栏锁页、错密重试和撤销。手机视口验证直达链接及刷新重新上锁。独立未登录浏览器从本机 SMTP 邮件重置成功，重复提交被拒，原登录密码仍可用。 |
+| 安装版入口 | 分别运行 `node apps/web/tests/android-entry.mjs`、`ios-entry.mjs`、`desktop-storage.mjs`、`desktop-updater.mjs`（后面三项同目录），四项通过。安装版桥接回归使用模拟平台接口，Rust 测试另行覆盖离线校验与版本变更。 |
+| 升级已有库 | 从 `v1.3.1` 源码构建旧服务，在旧数据库创建账号、笔记库和笔记，停服后对同一数据目录启动本版本。`python3 dist/upgrade-baseline/check.py` 验证原账号登录、文件 ID、版本和正文，升级后初始保护项为零。同一实例的 `node apps/web/tests/entry-menu.mjs`、`node apps/web/tests/trash.mjs` 均通过。旧协议客户端同步含保护项的库收到 HTTP 426。 |
+
+### 任务分支验收环境
+
+以下路径均相对于本任务 worktree。网页、服务和安装版来自同一份源码。
+
+| 入口 | 验收操作 |
+| --- | --- |
+| [阅读密码体验库](http://localhost:18973/?vault=kca32t1c) | 使用 `reader@example.test` 登录。选中「客户资料」在中栏解锁，选中「方案.mind.json」在右栏解锁后可见「方案讨论」画布。两个对象共用一个阅读密码。 |
+| [首次设置体验库](http://localhost:18973/?vault=0xpsbtcz) | 使用 `first@example.test` 登录。这个账号尚未设置阅读密码，可选择一个文件或文件夹完成首设，再给另一项设置并确认密码复用。两组账号的凭据随交付消息提供。 |
+| [本机验收收件箱](http://localhost:18975) | 从锁页或右键菜单请求重置，在收件箱打开对应账号最新一封邮件。SMTP 监听本机 18974，收件箱只处理验收域名 `example.test`。 |
+| 服务与日志 | 在 worktree 使用 `./scripts/local.py start --port 18973` 启动，交付时 PID 为 `32646`。健康检查 `curl -fsS http://localhost:18973/healthz`，数据在 `services/api/data/`，日志在 `dist/local/server.log`。任务服务通过 `./scripts/local.py stop` 停止。本机收件箱由 `python3 dist/local/mailbox.py` 运行。 |
+
+### 客户端产物与验证范围
+
+| 平台 | 产物与使用方式 |
+| --- | --- |
+| macOS（Apple 芯片） | 解压 `dist/acceptance/WeNote-macOS.zip`，打开 `WeNote.app`，服务端填写 `http://localhost:18973`。本机 ad hoc 签名通过 `codesign --verify --deep --strict`。 |
+| Android（ARM64） | `adb install -r dist/acceptance/WeNote-Android-arm64.apk` 安装调试包。用 USB 连接时运行 `adb reverse tcp:18973 tcp:18973`，应用内填 `http://localhost:18973`。APK 通过 `apksigner verify`。 |
+| iOS（Apple 芯片 Mac 上的模拟器） | 解压 `dist/acceptance/WeNote-iOS-Simulator.zip`，对已启动的模拟器执行 `xcrun simctl install booted /解压目录/WeNote.app`，在模拟器内连接 `http://localhost:18973`。模拟器应用通过本机代码签名校验。 |
+
+验收库实测截图在 `dist/acceptance/folder-lock.png` 和 `dist/acceptance/file-lock.png`。本轮验证包含浏览器、手机视口、同步核心及三种安装包的构建和签名。手机真机上的系统密钥存储、外部邮箱投递及 Windows/Linux 安装包仍待对应环境验证。

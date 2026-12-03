@@ -69,6 +69,9 @@ try {
             case 'account_vaults':
               return { vaults: [{ id: 'one', name: '工作' }] };
             case 'notebook':
+              if (args.operation.action === "reading_state")
+                return { owner: true, configured: false, verified: true, email: "", version: 0, rules: [] };
+
               if (args.operation.action === 'library')
                 return { '草稿.txt': 'rev', '导图.mind.json': 'map' };
               if (args.operation.action === 'read_bytes') {

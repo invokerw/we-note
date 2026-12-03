@@ -215,6 +215,16 @@ func (r *Repository) emptyTrash(ctx context.Context, vault string, expired bool)
 	}
 	held := 0
 	for _, i := range items {
+		if !expired {
+			if err = r.checkTrashReading(ctx, vault, i.Kind, i.ID); err != nil {
+				var se *SyncError
+				if errors.As(err, &se) && se.Status == 423 {
+					held++
+					continue
+				}
+				return held, err
+			}
+		}
 		err = r.purgeItem(ctx, vault, i.Kind, i.ID)
 		if errors.Is(err, errPinned) {
 			held++
@@ -254,6 +264,9 @@ func (r *Repository) changeTrashFolder(ctx context.Context, user, vault, operati
 		return ErrNotFound
 	}
 	for _, id := range ids {
+		if err := checkReadingTargets(ctx, tx, vault, id); err != nil {
+			return err
+		}
 		if operation == "purge" {
 			err = r.purgeItemTx(ctx, tx, vault, "file", id)
 		} else {
@@ -299,8 +312,14 @@ func (r *Repository) ManageTrash(ctx context.Context, user, vault, operation, ki
 	case "empty":
 		return r.emptyTrash(ctx, vault, false)
 	case "purge":
+		if err := r.checkTrashReading(ctx, vault, kind, id); err != nil {
+			return 0, err
+		}
 		return 0, r.purgeItem(ctx, vault, kind, id)
 	case "restore":
+		if err := r.checkTrashReading(ctx, vault, kind, id); err != nil {
+			return 0, err
+		}
 		if kind != "asset" {
 			return 0, ErrNotFound
 		}
@@ -316,4 +335,11 @@ func (r *Repository) ManageTrash(ctx context.Context, user, vault, operation, ki
 	default:
 		return 0, ErrNotFound
 	}
+}
+
+func (r *Repository) checkTrashReading(ctx context.Context, vault, kind, id string) error {
+	if kind == "file" {
+		return r.CheckReadingFile(ctx, vault, id)
+	}
+	return r.CheckReadingAsset(ctx, Asset{Vault: vault, ID: id})
 }

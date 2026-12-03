@@ -12,6 +12,8 @@ import (
 
 // A trailing slash denotes a folder. Expected pins the complete set of notes the user saw.
 type EntryChange struct {
+	Shares      string            `json:"shares,omitempty"`
+	Expose      bool              `json:"confirm_exposure,omitempty"`
 	Operation   string            `json:"operation"`
 	Source      string            `json:"source"`
 	Destination string            `json:"destination"`
@@ -58,6 +60,21 @@ func (r *Repository) ChangeEntry(ctx context.Context, user, vault, key string, i
 	if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
+	rules, err := loadReadingRules(ctx, tx, vault)
+	if err != nil {
+		return err
+	}
+	if err = rules.Check(src); err != nil {
+		return err
+	}
+	if in.Operation != "delete" {
+		if err = rules.Check(dst); err != nil {
+			return err
+		}
+		if err = checkReadingMove(ctx, tx, rules, vault, src, dst, in.Shares, in.Expose, in.Operation == "move"); err != nil {
+			return err
+		}
+	}
 	rows, err := tx.QueryContext(ctx, `SELECT id,path,COALESCE(current_version_id,''),current_content_hash,current_content_size FROM files WHERE vault_id=? AND is_deleted=0 ORDER BY path`, vault)
 	if err != nil {
 		return err
@@ -93,19 +110,41 @@ func (r *Repository) ChangeEntry(ctx context.Context, user, vault, key string, i
 		return conflict
 	}
 	for _, f := range entries {
+		if err := rules.Check(f.path); err != nil {
+			return err
+		}
+		if in.Operation != "delete" {
+			if err := rules.Check(dst + strings.TrimPrefix(f.path, src)); err != nil {
+				return err
+			}
+		}
 		changeKey, err := newID("op")
 		if err != nil {
 			return err
 		}
-		_, err = r.writeFileTx(ctx, tx, vault, f.id, op, changeKey, FileWrite{BasePath: f.path, BaseVersion: f.version, Device: "web_" + user, Path: dst + strings.TrimPrefix(f.path, src)}, f.content)
+		result, err := r.writeFileTx(ctx, tx, vault, f.id, op, changeKey, FileWrite{BasePath: f.path, BaseVersion: f.version, Device: "web_" + user, Path: dst + strings.TrimPrefix(f.path, src)}, f.content)
 		if err != nil {
 			return err
+		}
+		if in.Operation == "copy" {
+			if _, err = tx.ExecContext(ctx, `INSERT INTO reading_rules(vault,file_id) SELECT vault,? FROM reading_rules WHERE vault=? AND file_id=?`, result.FileID, vault, f.id); err != nil {
+				return err
+			}
 		}
 		if folder && in.Operation == "delete" {
 			if _, err = tx.ExecContext(ctx, `INSERT INTO trash_folder_members(vault_id,item,batch,folder) VALUES(?,?,?,?)`, vault, f.id, key, src); err != nil {
 				return err
 			}
 		}
+	}
+	if folder && in.Operation == "move" {
+		_, err = tx.ExecContext(ctx, `UPDATE reading_rules SET folder=?1 || substr(folder,length(?2)+1) WHERE vault=?3 AND instr(folder,?2)=1`, dst, src, vault)
+	}
+	if folder && in.Operation == "copy" {
+		_, err = tx.ExecContext(ctx, `INSERT INTO reading_rules(vault,folder) SELECT vault,?1 || substr(folder,length(?2)+1) FROM reading_rules WHERE vault=?3 AND instr(folder,?2)=1`, dst, src, vault)
+	}
+	if err != nil {
+		return err
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO file_requests(vault_id,operation_id,fingerprint,response) VALUES(?,?,?,'{}')`, vault, key, fingerprint); err != nil {
 		return err

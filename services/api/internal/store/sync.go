@@ -86,6 +86,8 @@ type SyncPullResult struct {
 }
 
 type SyncManifestResult struct {
+	ReadingLocked        []string             `json:"reading_locked,omitempty"`
+	ReadingDeferred      []string             `json:"reading_deferred_ids,omitempty"`
 	Mode                 string               `json:"mode"`
 	VaultID              string               `json:"vault_id"`
 	DeviceID             string               `json:"device_id"`
@@ -309,6 +311,9 @@ func (r *Repository) SubmitSyncChange(ctx context.Context, request SyncSubmitReq
 		return SyncSubmitResult{}, fmt.Errorf("begin sync transaction: %w", err)
 	}
 	defer tx.Rollback()
+	if err := checkReadingTargets(ctx, tx, request.VaultID, request.FileID, request.Path); err != nil {
+		return SyncSubmitResult{}, err
+	}
 
 	var currentRevision int64
 	if err := tx.QueryRowContext(ctx, `SELECT current_revision FROM vaults WHERE id = ?`, request.VaultID).Scan(&currentRevision); err != nil {
@@ -659,6 +664,13 @@ func (r *Repository) PullSyncChanges(ctx context.Context, vaultID, deviceID stri
 		return SyncPullResult{}, err
 	}
 	defer tx.Rollback()
+	var protected bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM reading_rules WHERE vault=?)`, vaultID).Scan(&protected); err != nil {
+		return SyncPullResult{}, err
+	}
+	if protected {
+		return SyncPullResult{}, fileError(409, "READING_SYNC_MANIFEST", "请刷新受保护的笔记库清单")
+	}
 	var currentRevision, minRevision int64
 	if err := tx.QueryRowContext(ctx, `SELECT current_revision, min_available_revision FROM vaults WHERE id = ?`, vaultID).
 		Scan(&currentRevision, &minRevision); err != nil {
@@ -721,6 +733,11 @@ func (r *Repository) Manifest(ctx context.Context, vaultID, deviceID string) (Sy
 		return SyncManifestResult{}, err
 	}
 	defer tx.Rollback()
+	rules, err := loadReadingRules(ctx, tx, vaultID)
+	if err != nil {
+		return SyncManifestResult{}, err
+	}
+	var deferred []string
 	var currentRevision, minRevision int64
 	if err := tx.QueryRowContext(ctx, `SELECT current_revision, min_available_revision FROM vaults WHERE id = ?`, vaultID).
 		Scan(&currentRevision, &minRevision); err != nil {
@@ -755,13 +772,17 @@ func (r *Repository) Manifest(ctx context.Context, vaultID, deviceID string) (Sy
 			file.CurrentVersionID = &currentVersionID.String
 		}
 		file.IsDeleted = isDeleted != 0
+		if rules.FileBlocker(file.Path, file.ID) != nil {
+			deferred = append(deferred, file.ID)
+			continue
+		}
 		files = append(files, file)
 	}
 	if err := rows.Err(); err != nil {
 		return SyncManifestResult{}, fmt.Errorf("iterate manifest files: %w", err)
 	}
 	return SyncManifestResult{
-		Mode:                 "manifest",
+		Mode: "manifest", ReadingLocked: rules.LockedPaths(), ReadingDeferred: deferred,
 		VaultID:              vaultID,
 		DeviceID:             deviceID,
 		SnapshotRevision:     currentRevision,

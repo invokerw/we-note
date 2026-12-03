@@ -108,12 +108,14 @@ fn file_stamp(_: &fs::Metadata) -> Option<[i128; 7]> {
     None
 }
 
-pub fn scan(root: &Path) -> Result<BTreeMap<String, String>> {
-    Ok(scan_cached(root, &ScanCache::new())?.0)
+#[cfg(test)]
+fn scan(root: &Path) -> Result<BTreeMap<String, String>> {
+    Ok(scan_where(root, &ScanCache::new(), |_| true)?.0)
 }
-pub fn scan_cached(
+pub fn scan_where(
     root: &Path,
     old: &ScanCache,
+    allowed: impl Fn(&str) -> bool,
 ) -> Result<(BTreeMap<String, String>, ScanCache, u64)> {
     let mut files = BTreeMap::new();
     let mut keys = BTreeMap::new();
@@ -139,6 +141,9 @@ pub fn scan_cached(
             .to_str()
             .context("non-unicode filename")?
             .replace(std::path::MAIN_SEPARATOR, "/");
+        if !allowed(&p) {
+            continue;
+        }
         let stamp = file_stamp(&metadata);
         let cached = old.get(&p).filter(|item| Some(item.stamp) == stamp);
         let hash = match cached {

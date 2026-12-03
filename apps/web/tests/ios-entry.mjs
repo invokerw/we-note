@@ -92,6 +92,9 @@ try {
             case "sync":
               return { device_id: "ios-device" };
             case "notebook":
+              if (args.operation.action === "reading_state")
+                return { owner: true, configured: false, verified: true, email: "", version: 0, rules: [] };
+
               return args.operation?.operation === "me"
                 ? { email: "ios-user@test.invalid" }
                 : {};

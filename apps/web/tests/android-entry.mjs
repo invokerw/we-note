@@ -71,7 +71,10 @@ try {
             localStorage.setItem("native-recent", JSON.stringify({ vault: args.vault, origin: args.origin }));
             return { uploaded: 0, downloaded: 1, revision: 1, conflicts: [], device_id: "android" };
           case "devices": return {devices: args.remove ? [{id:"android", name:"手机"}] : [{id:"android", name:"手机"}, {id:"other", name:"平板"}]};
-          case "notebook": return args.operation.operation === "me" ? { email: "one@test.invalid" } : {};
+          case "notebook":
+            if (args.operation.action === "reading_state")
+                return { owner: true, configured: false, verified: true, email: "", version: 0, rules: [] };
+ return args.operation.operation === "me" ? { email: "one@test.invalid" } : {};
           default: return null;
         }
       }},

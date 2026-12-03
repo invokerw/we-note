@@ -1,0 +1,160 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+const origin = process.env.WENOTE_TEST_ORIGIN;
+const email = process.env.WENOTE_TEST_EMAIL;
+const password = process.env.WENOTE_TEST_PASSWORD;
+if (!origin || !email || !password)
+  throw Error("Set the disposable server and verified acceptance account");
+const browser = await chromium.launch({ channel: "chrome" });
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1360, height: 850 },
+  });
+  page.setDefaultTimeout(7000);
+  const credentials = { email, password };
+  async function api(route, payload, token = "") {
+    const response = await fetch(origin + "/api/v1/" + route, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token,
+      },
+      body: JSON.stringify(payload),
+    });
+    assert(response.ok, await response.clone().text());
+    return response.json();
+  }
+  const token = (await api("auth/login", credentials)).access_token;
+  const vault = (
+    await api("vaults", { name: "阅读密码验收 " + Date.now() }, token)
+  ).id;
+  const items = {};
+  for (const path of ["普通.md", "项目/计划.md", "合同.md"])
+    items[path] = await api(
+      `vaults/${vault}/files`,
+      {
+        path,
+        content: Buffer.from("# " + path + " 验收正文").toString("base64"),
+      },
+      token,
+    );
+  await page.addInitScript(
+    (token) => sessionStorage.setItem("wenote-session", token),
+    token,
+  );
+  await page.goto(origin + "/?vault=" + vault);
+  const menu = async (path, action) => {
+    await page
+      .locator(`[data-library-path="${path}"]`)
+      .first()
+      .click({ button: "right" });
+    await page.getByRole("menuitem", { name: action, exact: true }).click();
+  };
+  const dialog = () => page.getByRole("dialog").last();
+  const secret = "Reading-test-2026";
+  await menu("项目/", "设置阅读密码…");
+  await dialog().waitFor();
+  if (await dialog().getByLabel("再次输入阅读密码").count()) {
+    await dialog().getByLabel("设置阅读密码", { exact: true }).fill(secret);
+    await dialog().getByLabel("再次输入阅读密码").fill(secret);
+  }
+  await dialog().getByRole("button", { name: "确定", exact: true }).click();
+  await dialog().waitFor({ state: "hidden" });
+  await page
+    .locator('.folder-row[data-library-path="项目/"] .folder-name')
+    .click();
+  const folder = page
+    .locator(".note-list-pane")
+    .getByRole("form", { name: "输入阅读密码解锁文件夹" });
+  await folder.getByLabel("请输入阅读密码").fill(secret);
+  await folder.getByRole("button", { name: "解锁", exact: true }).click();
+  await page.getByRole("button", { name: "计划.md", exact: true }).click();
+  await page.getByRole("button", { name: "全部笔记", exact: true }).click();
+  await menu("合同.md", "设置阅读密码…");
+  await dialog().getByRole("button", { name: "确定", exact: true }).click();
+  await dialog().waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "合同.md", exact: true }).click();
+  const file = page
+    .locator("main")
+    .getByRole("form", { name: "输入阅读密码解锁笔记" });
+  await file.getByLabel("请输入阅读密码").fill("wrong");
+  await file.getByRole("button", { name: "解锁", exact: true }).click();
+  await file.getByText("阅读密码不正确，请重试").waitFor();
+  await file.getByRole("button", { name: "取消阅读密码", exact: true }).click();
+  await dialog().getByLabel("当前阅读密码").fill(secret);
+  await dialog().getByRole("button", { name: "确定", exact: true }).click();
+  await page.getByRole("heading", { name: "合同.md 验收正文" }).waitFor();
+  const mobile = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  await mobile.addInitScript(
+    (t) => sessionStorage.setItem("wenote-session", t),
+    token,
+  );
+  await mobile.goto(
+    origin + "/?vault=" + vault + "&note=" + items["项目/计划.md"].file_id,
+  );
+  const mobileFolder = mobile
+    .locator(".note-list-pane")
+    .getByRole("form", { name: "输入阅读密码解锁文件夹" });
+  await mobileFolder.getByLabel("请输入阅读密码").fill(secret);
+  await mobileFolder.getByRole("button", { name: "解锁", exact: true }).click();
+  await mobile
+    .getByRole("heading", { name: "项目/计划.md 验收正文" })
+    .waitFor();
+  await mobile.reload();
+  await mobileFolder.waitFor();
+  await mobile.close();
+  console.log("手机直达链接先验证文件夹、回到目标笔记、刷新重新上锁通过");
+  const inbox = process.env.WENOTE_TEST_MAILBOX;
+  if (inbox) {
+    const reset = async (next) => {
+      await menu("合同.md", "重置阅读密码…");
+      await dialog().getByRole("button", { name: "发送重置邮件" }).click();
+      await page.getByText("已发送，请查收邮件").waitFor();
+      await dialog().getByRole("button", { name: "确定", exact: true }).click();
+      const other = await browser.newPage();
+      await other.goto(inbox);
+      const link = other.locator('a[href*="#reading-reset="]').first();
+      const href = await link.getAttribute("href");
+      assert.ok(href);
+      await other.goto(href);
+      await other.getByLabel("设置新的密码").fill(next);
+      await other.getByLabel("重复新的密码").fill(next + "x");
+      await other.getByRole("button", { name: "确定", exact: true }).click();
+      await other.getByText(/两次输入的阅读密码不一致/).waitFor();
+      await other.getByLabel("重复新的密码").fill(next);
+      await other.getByRole("button", { name: "确定", exact: true }).click();
+      await other
+        .getByText("阅读密码已重置，请返回 WeNote，用新密码解锁")
+        .waitFor();
+      await other.reload();
+      await other.getByLabel("设置新的密码").fill(next);
+      await other.getByLabel("重复新的密码").fill(next);
+      await other.getByRole("button", { name: "确定", exact: true }).click();
+      await other.getByText(/链接已失效/).waitFor();
+      await other.close();
+    };
+    await reset(secret + "-new");
+    await page
+      .locator('.folder-row[data-library-path="项目/"] .folder-name')
+      .click();
+    await folder.getByLabel("请输入阅读密码").fill(secret);
+    await folder.getByRole("button", { name: "解锁", exact: true }).click();
+    await folder.getByText("阅读密码不正确，请重试").waitFor();
+    await folder.getByLabel("请输入阅读密码").fill(secret + "-new");
+    await folder.getByRole("button", { name: "解锁", exact: true }).click();
+    await page.getByRole("button", { name: "计划.md", exact: true }).waitFor();
+    await page.getByRole("button", { name: "全部笔记", exact: true }).click();
+    await reset(secret);
+    await api("auth/login", credentials);
+    console.log(
+      "本机 SMTP、未登录浏览器重置、一次性链接、旧密码拒绝与原登录密码通过",
+    );
+  }
+  console.log("文件夹中栏、文件右栏、错密与核密取消通过");
+} finally {
+  await browser.close();
+}

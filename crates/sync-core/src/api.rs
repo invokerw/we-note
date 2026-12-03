@@ -24,6 +24,12 @@ pub struct Remote {
 }
 #[derive(Deserialize)]
 pub struct Manifest {
+    #[serde(default)]
+    pub reading_locked: Vec<String>,
+    #[serde(default)]
+    pub reading_deferred_ids: Vec<String>,
+    #[serde(default)]
+    pub reading_policy: Option<Value>,
     pub snapshot_revision: u64,
     pub files: Vec<Remote>,
 }
@@ -110,6 +116,9 @@ fn checked(response: Response) -> Result<Response> {
 }
 impl Api {
     pub fn new(origin: &str, token: &str) -> Result<Self> {
+        Self::with_grants(origin, token, "")
+    }
+    pub fn with_grants(origin: &str, token: &str, grants: &str) -> Result<Self> {
         let url = Url::parse(origin)?;
         if !(url.scheme() == "https"
             || (url.scheme() == "http"
@@ -130,6 +139,10 @@ impl Api {
                         "X-WeNote-Client-Version",
                         HeaderValue::from_static(CLIENT_VERSION),
                     );
+                    headers.insert("X-WeNote-Reading-Sync", HeaderValue::from_static("1"));
+                    if !grants.is_empty() {
+                        headers.insert("X-WeNote-Reading", HeaderValue::from_str(grants)?);
+                    }
                     headers
                 })
                 .timeout(Duration::from_secs(60))
@@ -211,7 +224,11 @@ impl Api {
         if let Some(key) = key {
             req = req.header("Idempotency-Key", key)
         }
-        Ok(checked(req.send()?)?.json()?)
+        let response = checked(req.send()?)?;
+        if response.status().as_u16() == 204 {
+            return Ok(Value::Null);
+        }
+        Ok(response.json()?)
     }
     pub fn preview_import(&self, vault: &str, file: std::fs::File) -> Result<Value> {
         let response = self

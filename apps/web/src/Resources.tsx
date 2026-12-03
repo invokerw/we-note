@@ -15,8 +15,9 @@ export async function download(
   path: string,
   name: string,
   method = "GET",
+  grant?: string,
 ) {
-  const blob = await (await request(token, path, method)).blob();
+  const blob = await (await request(token, path, method, undefined, grant ? {"X-WeNote-Reading":grant} : {})).blob();
   const a = document.createElement("a");
   a.download = name;
   a.href = URL.createObjectURL(blob);
@@ -39,15 +40,23 @@ export function LibraryResources({
   base,
   token,
   vaultName,
+  authorize,
   onImported,
   viewFolder,
 }: {
+  authorize: (job:(grant:string)=>Promise<void>)=>void;
   base: string;
   token: string;
   vaultName: string;
   onImported: () => Promise<void>;
   viewFolder: (folder: string) => void;
 }) {
+  async function withGrant(job:(grant?:string)=>Promise<void>) {
+    try { await job(); } catch(e) {
+      if ((e as {code:string}).code !== 'READING_EXPORT_REQUIRED') throw e;
+      authorize(job);
+    }
+  }
   const client = useMemo<ResourceClient>(
     () => ({
       json: async (route) => (await request(token, base + route)).json(),
@@ -62,22 +71,22 @@ export function LibraryResources({
       cancelImport: async (id) => {
         await request(token, `${base}/imports/${id}`, "DELETE");
       },
-      createExport: async (scope, portable) => {
+      createExport: (scope, portable) => withGrant(async grant => {
         await request(
           token,
           base + "/exports",
           "POST",
-          portable ? { scope, mode: "portable" } : { scope },
+          portable ? { scope, mode: "portable" } : { scope }, grant ? {"X-WeNote-Reading":grant} : {},
         );
-      },
-      save: (kind, id, name) =>
+      }),
+      save: (kind, id, name) => withGrant(grant =>
         download(
           token,
           kind === "asset"
             ? "/assets/" + id
             : base + "/exports/" + id + "/download",
-          name,
-        ),
+          name, "GET", grant,
+        )),
     }),
     [base, token],
   );

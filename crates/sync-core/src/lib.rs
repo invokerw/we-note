@@ -4,6 +4,7 @@ pub mod storage;
 mod api;
 mod disk;
 pub mod notebook;
+pub mod reading;
 use anyhow::{bail, Context, Result};
 pub use api::{Api, AssetTransfer};
 use api::{Manifest, Receipt, Remote};
@@ -147,6 +148,9 @@ impl Sync<'_> {
             );
         }
         Ok(Manifest {
+            reading_locked: Vec::new(),
+            reading_deferred_ids: Vec::new(),
+            reading_policy: None,
             snapshot_revision: delta.to_revision,
             files: files.into_values().collect(),
         })
@@ -564,6 +568,17 @@ pub fn synchronize_while(
     state_dir: &Path,
     active: impl Fn() -> bool,
 ) -> Result<Report> {
+    synchronize_granted(origin, token, vault, root, state_dir, "", active)
+}
+pub(crate) fn synchronize_granted(
+    origin: &str,
+    token: &str,
+    vault: &str,
+    root: &Path,
+    state_dir: &Path,
+    grants: &str,
+    active: impl Fn() -> bool,
+) -> Result<Report> {
     let check = || {
         if active() {
             Ok(())
@@ -589,7 +604,7 @@ pub fn synchronize_while(
         .open(state_dir.join("lock"))?;
     lock.try_lock_exclusive()
         .context("另一个同步任务正在运行")?;
-    let api = Api::new(origin, token)?;
+    let api = Api::with_grants(origin, token, grants)?;
     let state: State = match disk::current(&state_dir.join("state.json"))? {
         Some(bytes) => serde_json::from_slice(&bytes)?,
         None => State {
@@ -614,15 +629,64 @@ pub fn synchronize_while(
         report: Report::default(),
     };
     check()?;
-    sync.flush()?;
+    if let Err(e) = sync.flush() {
+        if !e
+            .downcast_ref::<api::HttpError>()
+            .is_some_and(|e| e.status == 423)
+        {
+            return Err(e);
+        }
+        // The local bytes and last confirmed base survive. Reconcile recreates the operation on unlock.
+        sync.state.pending = None;
+    }
     sync.save()?;
     let cache_path = state_dir.join("scan-cache.json");
     let old_cache = disk::current(&cache_path)?
         .and_then(|data| serde_json::from_slice(&data).ok())
         .unwrap_or_default();
-    let (mut local, cache, bytes_read) = disk::scan_cached(&root, &old_cache)?;
-    sync.report.scan_bytes = bytes_read;
     let manifest = sync.remote_manifest()?;
+    if let Some(policy) = &manifest.reading_policy {
+        reading::cache_policy(&state_dir, policy)?;
+    }
+    let mut skipped: BTreeSet<_> = manifest
+        .reading_deferred_ids
+        .iter()
+        .filter_map(|id| sync.state.files.get(id).map(|e| e.path.clone()))
+        .collect();
+    let mut aliases = serde_json::Map::new();
+    for p in &skipped {
+        if !manifest
+            .reading_locked
+            .iter()
+            .any(|r| reading::contains(r, p))
+        {
+            aliases.insert(reading::scope_key(p), true.into());
+        }
+    }
+    for (copy, conflict) in &sync.state.conflicts {
+        if manifest.reading_deferred_ids.contains(&conflict.file_id) {
+            skipped.insert(copy.clone());
+            aliases.insert(reading::scope_key(copy), true.into());
+        }
+    }
+    let deferred_path = state_dir.join("reading-deferred.json");
+    if !aliases.is_empty() {
+        let mut pending: serde_json::Map<String, serde_json::Value> =
+            disk::current(&deferred_path)?
+                .map(|v| serde_json::from_slice(&v))
+                .transpose()?
+                .unwrap_or_default();
+        pending.extend(aliases.clone());
+        disk::atomic(&deferred_path, &serde_json::to_vec(&pending)?)?;
+    }
+    let (mut local, cache, bytes_read) = disk::scan_where(&root, &old_cache, |path| {
+        !skipped.contains(path)
+            && !manifest
+                .reading_locked
+                .iter()
+                .any(|rule| reading::contains(rule, path))
+    })?;
+    sync.report.scan_bytes = bytes_read;
     let paths: BTreeSet<_> = manifest
         .files
         .iter()
@@ -647,7 +711,14 @@ pub fn synchronize_while(
         };
         sync.send(Method::POST, "", &path, None, Some(&bytes))?;
     }
-    sync.state.revision = manifest.snapshot_revision;
+    if deferred_path.exists() {
+        disk::atomic(&deferred_path, &serde_json::to_vec(&aliases)?)?;
+    }
+    sync.state.revision = if manifest.reading_locked.is_empty() {
+        manifest.snapshot_revision
+    } else {
+        0
+    };
     sync.report.revision = manifest.snapshot_revision;
     sync.report.device_id = sync.state.device.clone();
     sync.save()?;

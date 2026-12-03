@@ -119,6 +119,21 @@ func (a *API) syncChanges(w http.ResponseWriter, r *http.Request) {
 		a.writeSyncError(w, r, endpoint, "POST", requestID, requestIDErr)
 		return
 	}
+	rules, err := a.repository.ReadingRules(r.Context(), vaultID)
+	if err != nil {
+		resourceError(w, err)
+		return
+	}
+	if len(rules) > 0 {
+		if r.Header.Get("X-WeNote-Reading-Sync") != "1" {
+			writeError(w, 426, "CLIENT_UPGRADE_REQUIRED", "请升级客户端以同步受保护的笔记库")
+			return
+		}
+		if mode == "pull" {
+			writeError(w, 409, "READING_SYNC_MANIFEST", "请刷新受保护的笔记库清单")
+			return
+		}
+	}
 	if mode == "pull" {
 		cursor, validationErr := parseNonNegativeInt(body, "last_server_revision")
 		if validationErr != nil {
@@ -257,7 +272,21 @@ func (a *API) syncManifest(w http.ResponseWriter, r *http.Request) {
 		a.writeSyncError(w, r, endpoint, "GET", requestID, err)
 		return
 	}
-	writeSyncSuccess(w, requestID, mapFromValue(result), endpoint, r.Method)
+	if len(result.ReadingLocked) > 0 && r.Header.Get("X-WeNote-Reading-Sync") != "1" {
+		writeError(w, 426, "CLIENT_UPGRADE_REQUIRED", "请升级客户端以同步受保护的笔记库")
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	body := mapFromValue(result)
+	if r.Header.Get("X-WeNote-Reading-Sync") == "1" {
+		policy, e := a.repository.NativeReadingState(r.Context(), user.ID, vaultID)
+		if e != nil {
+			resourceError(w, e)
+			return
+		}
+		body["reading_policy"] = policy
+	}
+	writeSyncSuccess(w, requestID, body, endpoint, r.Method)
 }
 
 func (a *API) createUploadSession(w http.ResponseWriter, r *http.Request) {

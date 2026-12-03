@@ -1,3 +1,4 @@
+import { askAction } from "./actionDialog";
 import Choice from "./Choice";
 import { DraftDialog, useNoteDraft } from "./NoteDraft";
 import { NoteHistory } from "./NoteHistory";
@@ -42,6 +43,9 @@ type Props = {
   vault: string;
   origin: string;
   changed: () => Promise<void>;
+  pluginDraft:{current:import("./plugins/PluginEditor").PluginDraft | null};
+  protectedNote:boolean;
+  saveBeforeProtect: {current: (() => Promise<void>) | null};
   dirty: (flag: boolean) => void;
   notify: (msg: string) => void;
   preferences: UserPreferences;
@@ -100,6 +104,9 @@ export default function Editor({
   vault,
   origin,
   changed,
+  saveBeforeProtect,
+  protectedNote,
+  pluginDraft,
   dirty,
   notify,
   preferences,
@@ -118,6 +125,7 @@ export default function Editor({
     shareDialog.current?.showModal();
   }
   async function generateLink() {
+    if(protectedNote && !await askAction("持链接者将可以阅读这个版本的独立快照。", "发布分享")) return;
     pendingShare.current ??= prepareNoteLink(token, vault, note.path, shareDays);
     setShareURL(await pendingShare.current());
     pendingShare.current = null;
@@ -149,6 +157,7 @@ export default function Editor({
     `/api/v1/vaults/${vault}/links/backlinks?file_id=${encodeURIComponent(note.file_id)}`)).json(), [token, vault, note.file_id]);
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
   const special = (!markdown && !plain) || bytes !== null;
+  const pluginSaver = useRef<(() => Promise<void>) | null>(null);
   const rich = useRef<RichWriting | null>(null);
   const source = useRef(new TextFile("")),
     saved = useRef("");
@@ -310,6 +319,15 @@ export default function Editor({
       setMode(markdown ? "split" : "edit");
     }
   }
+  useEffect(() => {
+    saveBeforeProtect.current = async () => {
+      if (pluginDirty) {
+        if (!pluginSaver.current) throw Error("请先保存当前文件");
+        await pluginSaver.current();
+      } else await save();
+    };
+    return () => { saveBeforeProtect.current = null; };
+  });
   const draftShare = pluginDirty || text !== saved.current;
   const editing = mode === "crepe" || mode === "edit" || mode === "split";
   function navigate(href: string, label: string) {
@@ -479,6 +497,7 @@ export default function Editor({
             <PluginEditor key={restoredVersion}
               path={note.path}
               bytes={bytes}
+              draft={pluginDraft} draftKey={JSON.stringify([vault,note.file_id])} saver={pluginSaver}
               save={saveBytes}
               output={browserExport}
               dirty={value => { setPluginDirty(value); dirty(value); }}

@@ -122,6 +122,9 @@ func (r *Repository) createAsset(ctx context.Context, user, vault, note, name, m
 	defer tx.Rollback()
 	params := []any{user, name, mt, hash, size}
 	if note != "" {
+		if err := checkReadingTargets(ctx, tx, vault, note); err != nil {
+			return a, err
+		}
 		var exists bool
 		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM files WHERE id=? AND vault_id=? AND is_deleted=0)`, note, vault).Scan(&exists); err != nil {
 			return a, err
@@ -369,6 +372,24 @@ func (r *Repository) copyLinkedImages(ctx context.Context, tx *sql.Tx, user, tar
 	for _, url := range r.assetReferences(data) {
 		assetPath, _ := r.assetPath(url)
 		parts := strings.Split(assetPath, "/")
+		source := target
+		if len(parts) == 6 {
+			source = parts[1]
+		}
+		rules, e := loadReadingRules(ctx, tx, source)
+		if e != nil {
+			return nil, e
+		}
+		if len(rules) > 0 {
+			a, e := r.assetForReference(ctx, tx, user, source, url)
+			if e == nil {
+				if e = checkReadingAsset(ctx, tx, rules, a); e != nil {
+					return nil, e
+				}
+			} else if !errors.Is(e, ErrNotFound) && !errors.Is(e, sql.ErrNoRows) {
+				return nil, e
+			}
+		}
 		if len(parts) != 6 || parts[1] == target {
 			continue
 		}

@@ -93,6 +93,7 @@ func NewMuxWithClientVersionPolicy(repository *store.Repository, policy ClientVe
 	for _, route := range []string{"assets", "search", "tags", "outline", "links/backlinks"} {
 		mux.HandleFunc("GET /api/v1/vaults/{vault_id}/"+route, api.knowledge)
 	}
+	api.readingRoutes(mux)
 	api.exportRoutes(mux)
 	api.importRoutes(mux)
 	mux.HandleFunc("GET /api/v1/me/avatar", api.avatar)
@@ -357,6 +358,7 @@ func (a *API) authenticatedUser(w http.ResponseWriter, r *http.Request) (model.U
 		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "could not validate access token")
 		return model.User{}, false
 	}
+	*r = *r.WithContext(store.WithReadingSession(r.Context(), strings.TrimSpace(strings.TrimPrefix(header, prefix)), r.Header.Get("X-WeNote-Reading")))
 	return user, true
 }
 

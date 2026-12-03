@@ -42,7 +42,7 @@ private object Binding {
 
     private fun file(ctx: Context) = AtomicFile(File(ctx.noBackupFilesDir, "sync-session"))
 
-    private fun key(): SecretKey {
+    fun key(alias: String = Binding.alias): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(alias, null) as? SecretKey)?.let {
             return it
@@ -165,6 +165,29 @@ class MobilePlugin(private val host: Activity) : Plugin(host) {
 
     override fun load(webView: android.webkit.WebView) {
         noteWebView = webView
+    }
+
+    @Command
+    fun readingVerifier(invoke: Invoke) = call(invoke) {
+        val args = invoke.getArgs()
+        val id = args.getString("key")
+        require(Regex("[0-9a-f]{64}").matches(id))
+        val target = AtomicFile(File(host.noBackupFilesDir, "reading-$id"))
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        val key = Binding.key("wenote-reading-verifier")
+        val result = JSONObject()
+        if (args.has("value")) {
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            val bytes = cipher.iv + cipher.doFinal(args.getString("value").toByteArray(Charsets.UTF_8))
+            val stream = target.startWrite()
+            try { stream.write(bytes); target.finishWrite(stream) }
+            catch (e: Exception) { target.failWrite(stream); throw e }
+        } else {
+            val bytes = target.readFully()
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
+            result.put("value", String(cipher.doFinal(bytes, 12, bytes.size - 12), Charsets.UTF_8))
+        }
+        result
     }
 
     @Command
