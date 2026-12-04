@@ -282,7 +282,16 @@
 .recovery-dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 @media (max-width: 720px) { .recovery-columns { grid-template-columns: 1fr; } .recovery-columns pre { max-height: 22vh; } }
 .conflict-switch { display: none; }
-.recovery-dialog textarea { display: block; width: 100%; min-height: 7rem; }
+
+.sync-conflicts-dialog .ant-modal-body { max-height: 60dvh; overflow: auto; }
+.conflict-list { list-style: none; padding: 0; margin: 0; }
+.conflict-list .ant-btn { justify-content: flex-start; height: auto; min-height: 36px; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.conflict-preview { display: grid; gap: 12px; }
+.conflict-preview :is(h3, h4, pre) { margin: 0; }
+.conflict-preview h3 { font-size: 1rem; }
+.conflict-preview .recovery-columns > section { min-width: 0; padding: 12px; border: 1px solid var(--ant-color-border-secondary); border-radius: var(--ant-border-radius); background: var(--ant-color-fill-quaternary); }
+.conflict-preview pre, .conflict-preview textarea { margin-top: 6px; }
+
 @media (max-width: 720px) {
   .conflict-switch { display: flex; gap: .5rem; }
   .recovery-columns[data-side=local] > [data-side=remote], .recovery-columns[data-side=remote] > [data-side=local] { display: none; }
@@ -301,29 +310,29 @@
 }
 .ios-client .wenote-choice input.ant-select-input { font-size: max(16px, 1em); }
 
-.device-sync-settings { display: grid; gap: 14px; overflow-wrap: anywhere; }
+.device-sync-settings, .desktop-update-panel { display: grid; gap: 14px; overflow-wrap: anywhere; }
 .device-sync-settings > section { min-width: 0; }
-.device-sync-settings .sync-overview { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--rail); }
-.sync-scope, .sync-option, .sync-device-heading, .device-sync-settings li { display: flex; align-items: center; gap: 12px; }
-.sync-scope > .anticon { color: var(--accent); font-size: 22px; }
-.sync-scope { min-width: 0; flex: 1 1 auto; }
-.device-sync-settings .sync-overview button { max-width: 100%; }
-.device-sync-settings .sync-overview output { flex-basis: 100%; margin: 0; }
-.sync-scope strong, .device-sync-settings small { display: block; }
-.sync-scope strong { font-size: 1.1rem; }
-.device-sync-settings small, .device-sync-settings output, .device-sync-settings code { color: var(--muted); font-size: .86rem; }
+.settings-overview { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--rail); }
+.settings-overview-heading, .settings-switch-row, .sync-device-heading, .device-sync-settings li { display: flex; align-items: center; gap: 12px; }
+.settings-overview-heading > .anticon { color: var(--accent); font-size: 22px; }
+.settings-overview-heading { min-width: 0; flex: 1 1 auto; }
+.settings-overview button { max-width: 100%; }
+.settings-overview-heading strong, .settings-overview-heading small, .settings-switch-row small, .device-sync-settings small { display: block; }
+.settings-overview-heading strong { font-size: 1.1rem; }
+.settings-overview-heading small, .settings-switch-row small, .device-sync-settings small, .device-sync-settings output, .device-sync-settings code { color: var(--muted); font-size: .86rem; }
 .device-sync-settings output { display: block; white-space: pre-wrap; margin: 8px 0 12px; }
-.sync-option, .sync-root, .sync-device-heading { padding: 10px 0; border-bottom: 1px solid var(--line); }
-.sync-option, .sync-device-heading { justify-content: space-between; }
-.settings-detail .sync-option label, .settings-detail .sync-root { margin: 0; }
-.sync-option label { flex: 1; cursor: pointer; }
-.sync-option small { margin-top: 2px; }
-.personal-settings .device-sync-settings button.ant-switch {
+.settings-overview output { flex-basis: 100%; margin: 0; }
+.settings-switch-row, .sync-root, .sync-device-heading { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.settings-switch-row, .sync-device-heading { justify-content: space-between; }
+.settings-switch-row label, .settings-detail .sync-root { margin: 0; }
+.settings-switch-row label { flex: 1; cursor: pointer; }
+.settings-switch-row small { margin-top: 2px; }
+.settings-switch-row button.ant-switch {
   flex: none; width: 44px; height: 22px; min-height: 22px; padding: 0; border-radius: 12px;
   background: var(--muted); border: 0;
 }
-.personal-settings .device-sync-settings button.ant-switch-checked { background: var(--ant-color-primary, #3566ce); }
-.sync-option .ant-switch::before { content: ""; position: absolute; inset: -13px 0; }
+.settings-switch-row button.ant-switch-checked { background: var(--ant-color-primary, #3566ce); }
+.settings-switch-row .ant-switch::before { content: ""; position: absolute; inset: -13px 0; }
 .device-sync-settings ul { list-style: none; padding: 0; margin: 0; }
 .device-sync-settings li { justify-content: space-between; border-bottom: 1px solid var(--line); }
 .device-sync-settings details { min-width: 0; flex: 1; }
@@ -331,3 +340,5 @@
 .device-sync-settings summary .anticon { color: var(--muted); }
 .device-sync-settings summary small { display: inline-block; margin-inline-start: 6px; }
 .device-sync-settings code { display: block; margin-bottom: 10px; overflow-wrap: anywhere; }
+
+.desktop-update-panel .update-notes { margin: 0; white-space: pre-wrap; max-height: 180px; overflow: auto; }
