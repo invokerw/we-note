@@ -39,11 +39,11 @@ export function useAndroidBack(enabled: boolean, back: () => void) {
       const modal = Array.from(
         document.querySelectorAll<HTMLDialogElement>("dialog[open]"),
       ).at(-1);
-      const readingDialog = Array.from(
-        (modal || document).querySelectorAll<HTMLElement>(".reading-password-dialog"),
+      const workspaceDialog = Array.from(
+        (modal || document).querySelectorAll<HTMLElement>(".reading-password-dialog, .sync-conflicts-dialog"),
       ).filter(element => element.getClientRects().length).at(-1);
-      if (readingDialog) {
-        readingDialog.querySelector<HTMLButtonElement>(".ant-modal-close")?.click();
+      if (workspaceDialog) {
+        workspaceDialog.querySelector<HTMLButtonElement>(".ant-modal-close")?.click();
         return;
       }
       if (modal) {

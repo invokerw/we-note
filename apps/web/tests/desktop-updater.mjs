@@ -25,13 +25,14 @@ try {
       core: {
         invoke: async (cmd, args = {}) => {
           window.log.push(cmd);
-          const current = '1.2.1',
+          const current = '1.4.0',
             version = '1.10.0';
           switch (cmd) {
             case 'desktop_update_info':
               return { current, configured: true };
             case 'desktop_update_check':
               if (window.checkError) throw window.checkError;
+              if (window.upToDate) return null;
               return { version, notes: '跨版本验收', ready: !!window.cached };
             case 'desktop_update_download':
               window.cached = true;
@@ -149,7 +150,7 @@ try {
     return panel;
   }
   await page.evaluate(() => {
-    window.required = '1.3.0';
+    window.required = '1.5.0';
     document.querySelector('#origin').dispatchEvent(new Event('change'));
   });
   await required.getByRole('button', { name: '返回本地笔记' }).click();
@@ -160,6 +161,41 @@ try {
     document.querySelector('#origin').dispatchEvent(new Event('change'));
   });
   let panel = await settings();
+  await page.evaluate(() => { window.upToDate = true; });
+  const check = panel.getByRole('button', { name: '检查更新', exact: true });
+  await check.click();
+  const overview = panel.getByRole('region', { name: '客户端版本' });
+  await overview.getByRole('status').getByText('已是最新版本', { exact: true }).waitFor();
+  assert.equal(await overview.getByRole('button', { name: '检查更新', exact: true }).count(), 1);
+  assert.match(await overview.innerText(), /1\.4\.0/);
+  const toggle = panel.getByRole('switch', { name: '自动下载更新' });
+  for (const [width, colorScheme] of [[1100, 'light'], [690, 'dark']]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ colorScheme });
+    await page.waitForFunction(scheme => document.documentElement.dataset.colorScheme === scheme, colorScheme);
+    await panel.getByText('自动下载更新', { exact: true }).click();
+    assert.equal(await toggle.isChecked(), true);
+    if (process.env.WENOTE_UI_PREVIEW_DIR)
+      await panel.screenshot({ path: `${process.env.WENOTE_UI_PREVIEW_DIR}/update-${colorScheme}.png`, animations: 'disabled' });
+    const row = await toggle.evaluate(el => {
+      const label = el.labels[0].getBoundingClientRect();
+      const track = el.getBoundingClientRect();
+      return { labelRight: label.right, left: track.left, right: track.right, height: track.height,
+        radius: parseFloat(getComputedStyle(el).borderRadius) };
+    });
+    assert.ok(row.labelRight <= row.left && row.radius >= row.height / 2,
+      `expected a labelled settings row with a pill-shaped switch on the right, got ${JSON.stringify(row)}`);
+    await panel.getByRole('button', { name: '设备与同步' }).click();
+    const sync = await panel.getByRole('switch', { name: '前台自动同步' }).boundingBox();
+    assert.ok(Math.abs(row.right - (sync.x + sync.width)) < 2 && row.height === sync.height);
+    await panel.getByRole('button', { name: '客户端更新' }).click();
+    await toggle.press('Space');
+    assert.equal(await toggle.isChecked(), false);
+  }
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.evaluate(() => { window.upToDate = false; });
+  await check.click();
   await panel.getByRole('button', { name: '下载更新', exact: true }).click();
   await page.evaluate(() => {
     window.checkError = { message: '清单无效', invalidated: true };

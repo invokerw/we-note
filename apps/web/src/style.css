@@ -44,7 +44,7 @@ button,
   line-height: 1.45;
   cursor: pointer;
 }
-button:where(:not(.ant-btn)):hover:enabled,
+button:where(:not(.ant-btn, .ant-switch)):hover:enabled,
 .file-action:hover {
   background: #eceef1;
 }
@@ -734,11 +734,11 @@ body:has(.auth.auth-style-night) {
   color: var(--ink);
   font-size: 14px;
 }
-.layout button:where(:not(.ant-btn)) {
+.layout button:where(:not(.ant-btn, .ant-switch)) {
   font-size: inherit;
   border-radius: 4px;
 }
-.layout button:where(:not(.ant-btn)):hover:enabled {
+.layout button:where(:not(.ant-btn, .ant-switch)):hover:enabled {
   background: #f0f3f7;
 }
 .layout .primary {
@@ -2276,7 +2276,7 @@ body:has(.auth.auth-style-night) {
   background: #18212d;
   border-color: #405065;
 }
-[data-color-scheme="dark"] button:where(:not(.ant-btn)):hover:enabled,
+[data-color-scheme="dark"] button:where(:not(.ant-btn, .ant-switch)):hover:enabled,
 [data-color-scheme="dark"] .file-action:hover {
   background: #202c3d;
 }
@@ -2310,7 +2310,7 @@ body:has(.auth.auth-style-night) {
   background: #0f141c;
   color: var(--ink);
 }
-[data-color-scheme="dark"] .layout button:where(:not(.ant-btn)):hover:enabled {
+[data-color-scheme="dark"] .layout button:where(:not(.ant-btn, .ant-switch)):hover:enabled {
   background: #202c3d;
 }
 [data-color-scheme="dark"] .layout .current {
