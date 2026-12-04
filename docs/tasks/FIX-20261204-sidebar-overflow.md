@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FIX-20261204-sidebar-overflow` · `bugfix` · 2026-12-04 |
-| 状态 | `IN_PROGRESS`，任务分支验收 |
+| 状态 | `DELIVERED`，任务分支待用户验收 |
 | 影响端 | 桌面客户端与 Web 工作区 |
 | 基线 | 本地 `main`，`79d72a7` |
 | 任务分支 | `codex/bugfix-sidebar-overflow-20261204` |
@@ -35,6 +35,7 @@
 | --- | --- | --- |
 | 2026-12-04 | `PLANNED` | 从本地 main 建立任务分支，登记截图中的实际行为及验收条件。 |
 | 2026-12-04 | `IN_PROGRESS` | 在 macOS 以浏览器测量侧栏及子元素，先运行失败回归，再修改共享样式。 |
+| 2026-12-04 | `DELIVERED` | 受测修复提交 `0478eeb`。已复查全部差异并运行 `git diff --check`、`git diff --cached --check`，均退出 0。任务分支、验收实例和 macOS 客户端保留，等待用户验收。 |
 
 ### 复现与定位
 
@@ -50,7 +51,7 @@
 | --- | --- | --- |
 | `npm run build --prefix apps/web` | 0 | TypeScript 检查与 Web 生产构建通过。 |
 | `WENOTE_TEST_ORIGIN=http://127.0.0.1:18794 node --test apps/web/tests/library-ui.mjs` | 0 | 14 项通过。深色矮窗口下文件树可滚至回收站、打开旧笔记列表，并可切换双栏和三栏。 |
-| `node apps/web/tests/desktop-storage.mjs` | 0 | 桌面生产前端在 1040、1024 像素及恢复原尺寸时侧栏宽度吻合；切库、恢复及离线流程通过。使用真实前端与既有原生接口夹具。 |
+| `node apps/web/tests/desktop-storage.mjs` | 0 | 桌面生产前端在 1040、1024 像素及恢复原尺寸时侧栏宽度吻合。切库、恢复及离线流程通过。使用真实前端与既有原生接口夹具。 |
 | `node dist/local/probe-sidebar.cjs after` | 0 | 普通账号实际登录，宽度 1040 / 1024 时滚动宽度与可视宽度均为 175，1280 时均为 201。900 像素时可从抽屉选文件夹，恢复至 1440 像素后可新建。复测截图为 `dist/local/sidebar-after.png`。 |
 | `xcrun swift -module-cache-path dist/local/swift-cache dist/local/check-sidebar-webkit.swift` | 0 | 在 macOS 原生 `WKWebView` 加载该账号的网页目录，1280、1040、1024、1440 像素窗口依次测得 201/201、175/175、175/175、201/201，按钮均为 144 像素宽。 |
 | `git diff --exit-code v1.4.0 -- services/api apps/client/src-tauri/tauri.conf.json` | 0 | 验收实例的 API 和桌面窗口配置与正式版一致，修复前建立的 Main 库、测试与测试2目录在修复后可读。 |
