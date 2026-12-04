@@ -4,6 +4,8 @@ import { ReadingGate, useReadingPassword } from "./ReadingPassword";
 import { readingGrants, readingHeader } from "./readingSession";
 import { readNativePage } from "./assistant/nativePage";
 import { askAction } from "./actionDialog";
+import { confirmDiscardEdits, useBeforeUnload } from "./unsavedChanges";
+import { bindCloseEditor } from "./desktopClose";
 import Choice from "./Choice";
 import { clearCredential, type AssistantSettingsStore } from "./assistant/credentials";
 import { AssistantPanel } from "./assistant/Panel";
@@ -23,7 +25,7 @@ import { fromBase64, type ExportFile } from "./plugins/archive";
 import { handler, handlerKey, openTextDocument } from "./plugins/registry";
 import PersonalSettings, { SettingsButton, useAccountProfile, type ProfileRequest } from "./PersonalSettings";
 import { TextFile } from "./markdown/textFile";
-import { useEffect, useRef, useState, useMemo, useCallback, useId } from "react";
+import { useEffect, useRef, useState, useMemo, useCallback, useEffectEvent, useLayoutEffect, useId } from "react";
 import { catalogVersion } from "./assistant/clientVersion";
 import { createRoot } from "react-dom/client";
 import type { RichWriting } from "./markdown/crepeSource";
@@ -97,6 +99,11 @@ type Binding = {
 declare global {
   interface Window {
     __TAURI__: {
+      window?: {
+        getCurrentWindow(): {
+          onCloseRequested(listener: (event: { preventDefault(): void }) => Promise<void>): Promise<() => void>;
+        };
+      };
       app?: {
         onBackButtonPress?: (
           listener: () => void,
@@ -379,7 +386,15 @@ function Workspace({
       editorIdle.current?.(false);
     };
   }, []);
-  const leave=async()=>{if(!dirty)return true;if(!await askAction("放弃尚未保存的编辑？","放弃编辑"))return false;pluginDraft.current=null;return true;};
+  async function leave() {
+    if (!dirty) return true;
+    if (!await confirmDiscardEdits()) return false;
+    pluginDraft.current = null;
+    return true;
+  }
+  useBeforeUnload(dirty);
+  const leaveOnClose = useEffectEvent(leave);
+  useLayoutEffect(() => bindCloseEditor({ leave: leaveOnClose, notify }), []);
   async function prepareBrowse(target: string) {
     const leavingProtection = path && reading.rules.some(rule =>
       containsEntry(rule.path, path) && !containsEntry(rule.path, target));
@@ -483,13 +498,6 @@ function Workspace({
     window.addEventListener("notebook-synced", synced);
     return () => { mounted = false; window.removeEventListener("notebook-synced", synced); };
   }, [vault]);
-  useEffect(() => {
-    function warn(e: BeforeUnloadEvent) {
-      if (dirty) e.preventDefault();
-    }
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
   async function run(fn: () => Promise<unknown>) {
     if (busy || installingDesktopUpdate()) return;
     const writing = editor.current?.hasFocus ? editor.current : rich.current?.focusedView();

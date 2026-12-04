@@ -52,9 +52,21 @@ try {
         !window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
     );
   assert(await guarded());
+  async function closePrompt() {
+    const [dialog] = await Promise.all([
+      page.waitForEvent("dialog"), page.close({ runBeforeUnload: true }),
+    ]);
+    assert.equal(dialog.type(), "beforeunload");
+    return dialog;
+  }
+  await page.evaluate(() => window.addEventListener("beforeunload", event => {
+    window.leaveSignal = event.returnValue;
+  }, { once: true }));
+  await (await closePrompt()).dismiss();
+  assert(await page.evaluate(() => window.leaveSignal), "also signal browsers using returnValue");
+  assert.equal(await editor.textContent(), "unsaved edits");
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("更多操作").click();
-  page.on("dialog", (d) => (d.type() === "prompt" ? d.dismiss() : d.accept()));
   await button("重命名").click();
   await page.getByRole("dialog", {name:"重命名"}).getByRole("button", {name:"取消"}).click();
   assert(await guarded(), "cancelled rename must keep unsaved protection");
@@ -70,7 +82,11 @@ try {
     await second.getByRole("dialog", { name: "恢复本地草稿" }).count(),
     0,
   );
-  await second.close();
+  await second.getByLabel("纯文本正文").click();
+  const unexpected = [];
+  second.once("dialog", async d => { unexpected.push(d.type()); await d.accept(); });
+  await Promise.all([second.waitForEvent("close"), second.close({ runBeforeUnload: true })]);
+  assert.deepEqual(unexpected, [], "an untouched file must close without prompting");
   const update = await fetch(
     `${origin}/api/v1/vaults/${vault.id}/files/${note.file_id}/content`,
     {
@@ -93,6 +109,8 @@ try {
     .filter({ hasText: "文件已有新版本" })
     .waitFor();
   assert.equal(await editor.textContent(), "unsaved edits");
+  await (await closePrompt()).dismiss();
+  page.once("dialog", d => d.accept());
   await page.reload();
   const recovery = page.getByRole("dialog", { name: "恢复本地草稿" });
   await recovery.getByText("new remote version", { exact: true }).waitFor();
@@ -105,9 +123,17 @@ try {
   );
   await button("保存").click();
   await button("已保存").waitFor();
+  const recordUnexpected = async d => { unexpected.push(d.type()); await d.accept(); };
+  page.on("dialog", recordUnexpected);
   await page.reload();
   await editor.waitFor();
   assert.equal(await recovery.count(), 0);
+  assert.deepEqual(unexpected, [], "saved files must reload without a prompt");
+  page.off("dialog", recordUnexpected);
+  await editor.fill("one last unsaved edit");
+  const closed = page.waitForEvent("close");
+  await (await closePrompt()).accept();
+  await closed;
 } finally {
   await browser.close();
 }

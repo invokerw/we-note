@@ -1,3 +1,4 @@
+import { listenForDesktopClose } from "../../web/src/desktopClose";
 import { startDesktopUpdates } from "../../web/src/desktopUpdate";
 import { mountClientUpgrade } from "../../web/src/UpgradeDialog";
 import "./auth-style.js";
@@ -23,6 +24,11 @@ Promise.all([
     if (mobile) {
       document.documentElement.classList.add(android ? "android-client" : "ios-client");
       syncMobileBars(invoke);
+    }
+    if (!mobile && !android) {
+      await listenForDesktopClose().catch(error => {
+        document.getElementById("status").textContent = `窗口关闭提醒初始化失败：${error}`;
+      });
     }
     if (supported) await (await import("./desktop-storage.js")).start();
     else await import("./app.js");

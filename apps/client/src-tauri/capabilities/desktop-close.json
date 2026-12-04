@@ -1,0 +1,7 @@
+{
+  "identifier": "desktop-close",
+  "description": "Let the local editor confirm a user-requested window close before Tauri destroys it.",
+  "windows": ["main"],
+  "platforms": ["macOS", "windows", "linux"],
+  "permissions": ["core:event:allow-listen", "core:window:allow-destroy"]
+}

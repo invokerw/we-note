@@ -86,6 +86,7 @@ try {
       [process.execPath, ["apps/web/tests/android-entry.mjs"]],
       [process.execPath, ["apps/web/tests/phase1.mjs"]],
       [process.execPath, ["apps/web/tests/recovery.mjs"]],
+      [process.execPath, ["apps/web/tests/desktop-close.mjs"]],
       [process.execPath, ["apps/web/tests/client-mcp.mjs"]],
       [process.execPath, ["apps/web/tests/assistant-browser.mjs"]],
       [process.execPath, ["apps/web/tests/assistant-credentials.mjs"]],
