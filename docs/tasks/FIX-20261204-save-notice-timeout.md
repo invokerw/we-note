@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FIX-20261204-save-notice-timeout` · `bugfix` · 2026-12-04 |
-| 状态 | `DELIVERED` · 受测提交 `caaedf9`，等待任务分支验收 |
+| 状态 | `ACCEPTED` · 用户已验收受测提交 `caaedf9` |
 | 影响端 | Web 与桌面、Android、iOS 共用的本地工作区 |
 | 基线 | 本地 `main@02abf870019edeb15cdb9f61a1a7107469698541` |
 | 任务分支 | `codex/bugfix-save-notice-timeout-20261204` |
@@ -67,3 +67,7 @@
 ## 本轮交付
 
 2026-12-04 `IN_PROGRESS` → `DELIVERED`。已在任务分支提交受测代码 `caaedf9`。`git diff --cached --check` 通过，验收服务的 `/healthz` 返回 `ok`。工作树、应用和示例笔记已保留，等待用户验收。
+
+## 用户验收
+
+2026-12-04 用户确认「验收完毕」，任务由 `DELIVERED` 转为 `ACCEPTED`。受测代码为 `caaedf9`，任务分支的交付记录为 `9e7c663`。
