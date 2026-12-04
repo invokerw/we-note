@@ -4,11 +4,11 @@
 | --- | --- |
 | 任务 ID / 类型 | `FEAT-20261204-unsaved-close` / `feature` |
 | 日期 / 影响端 | 2026-12-04 / web、desktop |
-| 状态 / 验收方式 | `ACCEPTED` / 任务分支验收 |
+| 状态 / 验收方式 | `MERGED` / 任务分支验收通过，已合入本地 `main` |
 | 基线 | `main`，`79d72a755900a9b47849a2ccf5859cf2df4d7be4` |
-| 分支 | `codex/feature-unsaved-close-20261204` |
-| worktree | `/Users/weifei/code/we-note/.worktrees/FEAT-20261204-unsaved-close` |
-| 验收环境 | Web 使用本任务独立实例，桌面从本 worktree 构建 |
+| 原任务分支 | `codex/feature-unsaved-close-20261204`（已删除） |
+| 原 worktree | `/Users/weifei/code/we-note/.worktrees/FEAT-20261204-unsaved-close`（已删除） |
+| 验收环境 | 专用服务已停止，产物及数据见[验收归档](#验收归档) |
 
 ## 用户原始需求
 
@@ -35,6 +35,7 @@ Web 提示由浏览器绘制。桌面继续使用当前文件切换所用的 `as
 - 2026-12-04 `IN_PROGRESS`：按需求实现并在任务分支验收。
 - 2026-12-04 `DELIVERED`：受测实现 `b77f828`，`git diff --check` 与 `git diff --cached --check` 均退出 0。网页及本机桌面包已就绪，等待用户验收。
 - 2026-12-04 `ACCEPTED`。用户确认“验收完毕”，验收实现为 `b77f828`，交付记录为 `c0d4530`。
+- 2026-12-04 `MERGED`。本地 `main` 快进至 `dc37699`，已核实包含实现、交付与验收提交。任务服务已停止，工作树和本地任务分支已删除。
 
 ## TDD 证据
 
@@ -49,11 +50,18 @@ Web 提示由浏览器绘制。桌面继续使用当前文件切换所用的 `as
 
 将原生关闭监听移到桌面窗口启动入口，避免切换笔记库时的异步订阅空档。窗口同时只处理一个关闭请求，文件切换对话框的答复只用于原操作。macOS 将窗口销毁或取消的结果交还给系统；通过 AppKit 原生退出复测。网页在有修改期间注册离开监听，确认留下后保留原有草稿恢复机制。共用前端和 Tauri 按平台配置。Windows、Linux 的系统窗口关闭和其他浏览器的原生弹窗待对应平台实机验收。
 
-## 验收环境
+## 验收时使用的环境
 
 - Web 登录入口 `http://127.0.0.1:18764/?vault=3tjd49wg`，账号 `unsaved-close@example.invalid`，已用 Chrome 从登录表单打开「关闭提醒.md」。密码随交付消息提供。
 - 在任务 worktree 运行 `./scripts/local.py start --port 18764`。PID `24874`，服务日志 `dist/local/server.log`，数据在 `services/api/data/`。`curl -fsS http://127.0.0.1:18764/healthz` 返回 `{"status":"ok"}`。验收后停止命令为 `./scripts/local.py stop`。
 - Apple 芯片 Mac 的独立客户端为 `target/debug/bundle/macos/WeNote.app`。在 `apps/client` 运行 `./node_modules/.bin/tauri build --ci --debug --config ../../dist/local/acceptance.tauri.json --bundles app -- --offline --locked` 退出 0。使用独立应用标识 `com.wenote.acceptance.unsavedclose`。`codesign --verify --deep --strict target/debug/bundle/macos/WeNote.app` 及 `python3 dist/local/clean-exit.py` 均退出 0，实际启动了交付包并验证无草稿时退出。
 - 桌面启动 `open target/debug/bundle/macos/WeNote.app`。首次进入「切换服务器」添加 `http://127.0.0.1:18764`，用以上账号登录并为验收笔记选择空目录。
 
-在两端打开「关闭提醒.md」，修改任意一行并尝试关闭。网页选择留下或桌面选择「取消」后应看到原编辑。保存后再关闭应直接离开。桌面再次修改后按 `⌘Q`，点「放弃编辑」应退出应用。任务分支、验收服务和客户端产物保留至用户验收。
+在两端打开「关闭提醒.md」，修改任意一行并尝试关闭。网页选择留下或桌面选择「取消」后应看到原编辑。保存后再关闭应直接离开。桌面再次修改后按 `⌘Q`，点「放弃编辑」应退出应用。
+
+## 验收归档
+
+- 集成主线的侧栏、同步冲突和更新设置修复时，解决了开发账本的新增行冲突。已逐文件核对本任务的 11 个代码及测试文件与受测提交 `b77f828` 一致。
+- 在集成后的任务工作树重新构建 Web 和桌面前端，运行 `WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 和 `node apps/web/tests/desktop-updater.mjs`，均退出 0。
+- 已归档交付时的 [macOS 客户端](../../dist/acceptance/FEAT-20261204-unsaved-close-b77f828/WeNote.app)、[网页产物](../../dist/acceptance/FEAT-20261204-unsaved-close-b77f828/web/)和[回归记录](../../dist/acceptance/FEAT-20261204-unsaved-close-b77f828/evidence/)。客户端和网页副本经逐文件核对，macOS 签名验证通过。
+- 从原工作树停止验收服务后，已确认端口 `18764` 释放。本机私有归档保留了 68 个服务数据文件及桌面测试笔记，副本通过逐文件比对，SQLite `PRAGMA quick_check` 返回 `ok`。
