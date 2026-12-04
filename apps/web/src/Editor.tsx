@@ -1,5 +1,6 @@
 import { DraftDialog, useNoteDraft } from "./NoteDraft";
 import { NoteHistory } from "./NoteHistory";
+import type { NotifyWorkspace } from "./useWorkspaceMessage";
 import { StarButton, type NoteStars } from "./StarredNotes";
 import { markdownWritingMode } from "./markdown/modes";
 import { NoteInfoToggle, NoteInfoPanel } from "./NoteInfo";
@@ -45,7 +46,7 @@ type Props = {
   saveBeforeProtect: {current: (() => Promise<void>) | null};
   dirty: (flag: boolean) => void;
   batchSave: {current: (() => Promise<string>) | undefined};
-  notify: (msg: string) => void;
+  notify: NotifyWorkspace;
   preferences: UserPreferences;
   updatePluginSetting: (pluginId: string, settings: unknown) => void;
 };
@@ -286,7 +287,7 @@ export default function Editor({
     writtenVersion.current = out.version_id;
     setBase(out.version_id);
     await changed();
-    notify("已保存新版本");
+    notify("已保存新版本", "success");
     return out.image_urls;
   }
   const alive = useRef(true);

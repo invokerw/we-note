@@ -50,6 +50,7 @@ import { TrashDocument, TrashList, type TrashEntry, type TrashAction } from "./T
 import { LibraryPanes, NoteHeading, usePanes } from "./LibraryUI";
 import { AppShell } from "@mantine/core";
 import { WorkspaceShell } from "./WorkspaceShell";
+import { useWorkspaceMessage } from "./useWorkspaceMessage";
 import { PhoneIcon, useAndroidPhone, useAndroidBack } from "./PhoneUI";
 import {
   loadLocalPreferences,
@@ -211,7 +212,7 @@ function Workspace({
     [saved, setSaved] = useState(""),
     [base, setBase] = useState<string | null>(null),
     [mode, setMode] = useState<Mode>("read"),
-    [message, notify] = useState(""),
+    [message, notify] = useWorkspaceMessage(),
     [busy, setBusy] = useState(false);
   const diskFiles = useMemo(
     () => Object.entries(revisions).map(([p, h]) => entryPath(p, h)),
@@ -472,7 +473,16 @@ function Workspace({
           mode: portable ? "portable" : null,
         });};if(reading.rules.length)reading.exportWith(job);else await job();
       },
-      save: async (kind, id) => {const job=async(grant?:string)=>local<string>(vault,"download",{kind,id,token:await binding.access(),readingGrant:grant});if(kind==='export' && reading.rules.length){reading.exportWith(async grant=>{notify('已保存到 '+await job(grant));});return;}return job();},
+      save: async (kind, id) => {
+        const download = async (grant?: string) => local<string>(vault, "download", {
+          kind, id, token: await binding.access(), readingGrant: grant,
+        });
+        if (kind === "export" && reading.rules.length) {
+          reading.exportWith(async grant => { notify("已保存到 " + await download(grant), "success"); });
+          return;
+        }
+        return download();
+      },
     }),
     [binding,reading.state],
   );
@@ -578,7 +588,7 @@ function Workspace({
       name,
       data: base64(bytes),
     });
-    notify("已保存到 " + dest);
+    notify("已保存到 " + dest, "success");
   };
   const batchScope = JSON.stringify([binding.origin, binding.owner || account, vault]);
   const writtenHash = useRef("");
@@ -719,7 +729,7 @@ function Workspace({
         }),
       );
       await load();
-      notify("已保存到本地目录");
+      notify("已保存到本地目录", "success");
     } finally {
       setBusy(false);
     }
@@ -747,7 +757,7 @@ function Workspace({
     setBase(hash);
     setSaved(submitted);
     await load();
-    notify("已保存到本地目录");
+    notify("已保存到本地目录", "success");
     return submitted;
   }
   function edit(next: string) {
@@ -927,7 +937,7 @@ function Workspace({
                     new URL(href).pathname.split("/").at(-1)!,
                     "附件",
                   );
-                  if (dest) notify("已保存到 " + dest);
+                  if (dest) notify("已保存到 " + dest, "success");
                 });
                 return true;
               }

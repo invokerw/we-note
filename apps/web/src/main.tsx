@@ -43,6 +43,7 @@ import { useMediaQuery } from "@mantine/hooks";
 import { PhoneIcon } from "./PhoneUI";
 import { AppShell } from "@mantine/core";
 import { WorkspaceShell } from "./WorkspaceShell";
+import { useWorkspaceMessage } from "./useWorkspaceMessage";
 import { LibraryResources } from "./Resources";
 import { rememberSession, base64, Note, request, Vault } from "./api";
 import { authStyleOptions, Cover, LibraryPanes, usePanes, type AuthStyle } from "./LibraryUI";
@@ -215,7 +216,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     [trashBusy,setTrashBusy] = useState(false),
     [trashError,setTrashError] = useState(''),
     [settingsOpen, setSettingsOpen] = useState(false),
-    [message, msg] = useState(""),
+    [message, msg] = useWorkspaceMessage(),
     [origin, setOrigin] = useState(location.origin),
     [preferences, setPreferences] =
       useState<UserPreferences>(loadLocalPreferences);

@@ -10,6 +10,7 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);
+  await page.clock.install();
   await page.route("https://storage.test/**", (route) =>
     route.fulfill({
       path: fileURLToPath(
@@ -107,6 +108,10 @@ try {
                 shared = shared.filter(link => link.id !== args.operation.id);
                 return null;
               }
+              if (args.operation.action === "export_bytes") {
+                if (window.exportError) throw Error("磁盘空间不足");
+                return `C:\\Users\\测试\\Downloads\\${args.operation.name}`;
+              }
               if (args.operation.action === "completed_syncs") return 0;
               if (args.operation.action === "change_entries") return args.operation.items.map(i => ({...i, versions:{[i.destination]:"new"}}));
               if (args.operation.action === "reading_state")
@@ -201,6 +206,30 @@ try {
   await page.locator(".batch-toast").getByText("已在本机撤销移动 1 项，待同步").waitFor();
   assert.equal(await page.evaluate(() => window.log.filter(([,args]) => args.operation?.action === "change_entries").length),1);
   await page.getByRole("button", {name: "草稿.txt", exact: true}).click();
+  async function downloadOriginal() {
+    await page.getByRole("button", { name: "更多操作", exact: true }).click();
+    await page.getByRole("button", { name: "下载原文件", exact: true }).click();
+  }
+  const savedPath = page.getByRole("status").filter({
+    hasText: String.raw`已保存到 C:\Users\测试\Downloads\草稿.txt`,
+  });
+  await downloadOriginal();
+  await savedPath.waitFor();
+  await page.clock.fastForward(2000);
+  await downloadOriginal();
+  await page.clock.fastForward(1500);
+  assert.ok(await savedPath.isVisible(), "a second export to the same path gets its full display time");
+  await page.clock.fastForward(1600);
+  await savedPath.waitFor({ state: "hidden", timeout: 1500 });
+
+  await downloadOriginal();
+  await savedPath.waitFor();
+  await page.evaluate(() => { window.exportError = true; });
+  await downloadOriginal();
+  const exportError = page.getByRole("status").filter({ hasText: "磁盘空间不足" });
+  await exportError.waitFor();
+  await page.clock.fastForward(4000);
+  assert.ok(await exportError.isVisible(), "an earlier save timer must leave a later error visible");
   const editor = page.locator(".document .cm-content");
   await editor.focus();
   await page.keyboard.insertText("保留这次编辑");
