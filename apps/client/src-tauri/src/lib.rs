@@ -63,11 +63,10 @@ async fn sync(
     {
         return Err("invalid vault".into());
     };
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join(&vault);
+    if storage::is_local_test(&app) && owner.is_none() {
+        return Err("测试笔记库需要绑定测试账号".into());
+    }
+    let dir = storage::data_dir(&app)?.join(&vault);
     #[cfg(target_os = "android")]
     let root = {
         if !root.as_os_str().is_empty() {
@@ -315,7 +314,7 @@ async fn notebook(
 ) -> Result<serde_json::Value, String> {
     #[cfg(any(target_os = "macos", windows))]
     let _activity = crate::updater::activity()?;
-    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let data = storage::data_dir(&app)?;
     let downloads = app.path().download_dir();
     tauri::async_runtime::spawn_blocking(move || {
         let book = match owner {
@@ -505,7 +504,7 @@ async fn devices(
 }
 #[tauri::command]
 async fn recent_notebook(app: tauri::AppHandle) -> Result<Option<serde_json::Value>, String> {
-    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let data = storage::data_dir(&app)?;
     wenote_sync::notebook::Notebook::recent(&data).map_err(|e| e.to_string())
 }
 #[tauri::command]
@@ -565,6 +564,7 @@ pub fn run() {
             model::model_stream,
             model::model_cancel,
             storage::account_storage_available,
+            storage::macos_local_test_origin,
             storage::choose_storage,
             storage::account_location,
             storage::account_vaults,
@@ -604,7 +604,14 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("start WeNote");
     #[cfg(target_os = "macos")]
-    let _quit_delegate = macos_quit::install(app.handle());
+    let _quit_delegate = {
+        if storage::is_local_test(app.handle()) {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_title("WeNote Local");
+            }
+        }
+        macos_quit::install(app.handle())
+    };
     app.run(|_, _| {});
 }
 

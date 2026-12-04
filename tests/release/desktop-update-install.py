@@ -125,6 +125,9 @@ def build_pair(out, url, fixture, keys, report_port=None):
                 "icon": [str(icons / "icon.icns"), str(icons / "icon.ico"), str(icons / "128x128.png")],
             },
         }
+        if MAC and fixture and version != BASELINE:
+            # Rehearse the release storage layout used by the installed v1.2.1 fixture.
+            config["plugins"]["wenote-local-test"] = False
         if os.name == "nt" and report_port is not None:
             # Only the disposable fixture posts progress from WebView2 to this loopback port.
             windows = json.loads((client / "src-tauri/tauri.conf.json").read_text())["app"]["windows"]

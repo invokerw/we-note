@@ -120,6 +120,17 @@ npm run build:desktop --prefix apps/web
 cargo run --locked -p wenote-desktop --release
 ```
 
+**macOS 本地测试包**使用独立应用 `WeNote Local.app`（`com.wenote.desktop.localtest`）。可在测试 worktree 根目录运行以下命令。
+
+```sh
+npm ci --prefix apps/client
+WENOTE_PUBLIC_URL=http://127.0.0.1:18947 ./scripts/local.py start --port 18947
+npm run macos:test --prefix apps/client
+open 'target/debug/bundle/macos/WeNote Local.app'
+```
+
+测试包只连接 `http://127.0.0.1:18947`。服务数据在当前 worktree 的 `services/api/data/`。首次使用全新服务时，在本机网页的 `/gm` 初始化并创建测试账号。测试笔记自动保存到 `~/Library/Application Support/com.wenote.desktop.localtest/notebooks/` 下的账号子目录。同一测试账号可跨构建继续使用。登录令牌仅保存在内存中。退出重开后可继续编辑已同步的笔记，在「个人设置 → 重新登录」恢复同步。
+
 **在本地模拟器测试 CI 构建**。需要测试某个平台且本地有对应的模拟器时，在 GitHub Actions 选择「Android 测试包」或「iOS 模拟器测试包」，点击「Run workflow」并选择分支。构建完成后，在该次运行的 Artifacts 区下载对应工件。
 
 - **Android**：Apple Silicon 上的 MuMu 选 `WeNote-android-arm64-v8a-debug`，x86-64 Android 模拟器选 `WeNote-android-x86_64-debug`。解压后把 APK 拖入模拟器。已连接 ADB 的设备可运行 `adb shell getprop ro.product.cpu.abi` 查看架构。测试包使用 CI 调试签名。若覆盖安装时提示签名冲突，可在新的模拟器实例中安装以保留原有数据。

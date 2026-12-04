@@ -132,7 +132,8 @@ jobs:
           out="../../release-assets/WeNote-$GITHUB_REF_NAME-$PLATFORM"
           root="../../target/$TARGET/release/bundle"
           if [[ "$PLATFORM" == macos-universal ]]; then
-            npm exec -- tauri build --ci --config release.json --target "$TARGET" --bundles app,dmg -- --locked
+            npm exec -- tauri build --ci --config src-tauri/tauri.conf.json --config release.json --target "$TARGET" --bundles app,dmg -- --locked
+            [[ $(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$root/macos/WeNote.app/Contents/Info.plist") == com.wenote.desktop ]]
             executable=$(/usr/libexec/PlistBuddy -c "Print CFBundleExecutable" "$root/macos/WeNote.app/Contents/Info.plist")
             bash ../../scripts/check-macos-universal.sh "$root/macos/WeNote.app/Contents/MacOS/$executable"
             cp "$root"/dmg/*.dmg "$out.dmg"

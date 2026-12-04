@@ -2,6 +2,7 @@
   "name": "wenote-client",
   "private": true,
   "scripts": {
+    "macos:test": "tauri build --ci --debug --bundles app -- --locked",
     "android": "tauri android build --apk --target aarch64",
     "ios": "tauri ios build --ci --target aarch64 --no-sign"
   },

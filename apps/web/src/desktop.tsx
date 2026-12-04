@@ -88,6 +88,7 @@ type Binding = {
   account?: string;
   origin?: string;
   restoredBinding?: string;
+  requiresLogin?: boolean;
   owner?: string;
   books?: Book[];
   refreshBooks?: () => Promise<Book[]>;
@@ -115,7 +116,7 @@ declare global {
     };
   }
 }
-function notebookCommand(owner?: string) {
+function notebookCommand(owner: string | undefined, origin: string | null) {
   return function local<T>(
     vault: string,
     action: string,
@@ -124,7 +125,7 @@ function notebookCommand(owner?: string) {
     return window.__TAURI__.core.invoke<T>("notebook", {
       vault,
       owner,
-      sessionOrigin: args.token ? localStorage.getItem("origin") : null,
+      sessionOrigin: args.token ? origin : null,
       readingGrants: args.background ? "" : (args.readingGrant ?? readingHeader()),
       operation: { action, ...args },
     });
@@ -144,7 +145,8 @@ function LocalImage({
   src: string;
   alt: string;
 }) {
-  const local = useMemo(() => notebookCommand(binding.owner), [binding.owner]);
+  const origin = binding.origin ?? localStorage.getItem("origin");
+  const local = useMemo(() => notebookCommand(binding.owner, origin), [binding.owner, origin]);
   const [url, set] = useState("");
   useEffect(() => {
     let live = true;
@@ -184,7 +186,8 @@ function Workspace({
   binding: Binding;
   close: () => void;
 }) {
-  const local = useMemo(() => notebookCommand(binding.owner), [binding.owner]);
+  const origin = binding.origin ?? localStorage.getItem("origin");
+  const local = useMemo(() => notebookCommand(binding.owner, origin), [binding.owner, origin]);
   const [books, setBooks] = useState(binding.books);
   const [switchError, setSwitchError] = useState("");
   useEffect(() => {
@@ -233,7 +236,7 @@ function Workspace({
   const profile = useAccountProfile(profileRequest);
   const account = binding.account || profile.email;
   const stars = useNoteStars(
-    account ? JSON.stringify([localStorage.getItem("origin"), account, binding.vault]) : undefined,
+    account ? JSON.stringify([origin, account, binding.vault]) : undefined,
     path => path, notify,
   );
   const originalHandler = useRef("");
@@ -302,7 +305,7 @@ function Workspace({
   const [desktopTransport, setDesktopTransport] = useState(false);
   useEffect(() => { void window.__TAURI__.core.invoke<boolean>('mcp_desktop_available', {}).then(value => setDesktopTransport(value === true)).catch(() => {}); }, []);
   const principal = account || (binding.restoredBinding && `binding:${binding.restoredBinding}`);
-  const credentialOwner = principal ? JSON.stringify([localStorage.getItem('origin'), principal]) : '';
+  const credentialOwner = principal ? JSON.stringify([origin, principal]) : '';
   const assistantSettings = useMemo<AssistantSettingsStore | undefined>(() => {
     if (!account || account === "local") return undefined;
     async function profile<T>(operation: string, body?: unknown) {
@@ -315,7 +318,7 @@ function Workspace({
     };
   }, [account, binding, local, vault]);
   const connection = useMcp({
-    scope: principal && vault ? JSON.stringify([localStorage.getItem('origin'), principal, vault]) : '',
+    scope: principal && vault ? JSON.stringify([origin, principal, vault]) : '',
     vault, desktop: desktopTransport, backend: nativeBackend((action, args) => local(vault, action, {...args,background:true})),
     dirty: p => dirty && p === path, dirtyPath: dirty ? path : '',
     changed: (target, previous, deleted) => { void run(async () => {
@@ -774,7 +777,7 @@ function Workspace({
         ? await multipart(
             f,
             [
-              localStorage.getItem("origin") || "",
+              origin || "",
               vault, path,
               (await transfer<{ id: string }>("user")).id,
             ],
@@ -1048,7 +1051,7 @@ function Workspace({
         }}
         browse={folder => { setView("笔记"); panes.browse(folder); }} />}
       {settingsOpen && <PersonalSettings shares={shareClient && <Sharing client={shareClient} vaults={books || [{id:vault, name:binding.name || vault}]}/>}
-        clientUpdate={desktopUpdate.info && <DesktopUpdatePanel/>} serverOrigin={binding.origin} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
+        clientUpdate={desktopUpdate.info && <DesktopUpdatePanel/>} serverOrigin={binding.origin} requiresLogin={binding.requiresLogin} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
         settings={binding.syncSettings} name={binding.name || vault} allBooks={!!binding.owner || !!binding.android}
         devices={async remove => window.__TAURI__.core.invoke("devices", { origin: binding.origin, token: await binding.access(), remove })}
       /> : <Button onClick={async () => { if (await leave()) close(); }}>登录以同步笔记库</Button>} exportPanel={<Resources vaultName={binding.name || vault} client={client} unavailable={binding.account === "local"} viewFolder={async folder => {

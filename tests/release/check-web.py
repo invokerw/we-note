@@ -1,3 +1,4 @@
+import json
 import shutil
 import socket
 import subprocess
@@ -44,6 +45,19 @@ class ReleaseWebTest(unittest.TestCase):
         workflow = (root / '.github/workflows/release.yml').read_text()
         self.assertIn('needs: [client, ios, server]', workflow)
         self.assertIn('uses: ./.github/workflows/ios.yml', workflow)
+
+    def test_macos_release_overrides_the_local_test_profile(self):
+        root = Path(__file__).resolve().parents[2]
+        tauri = root / 'apps/client/src-tauri'
+        release = json.loads((tauri / 'tauri.conf.json').read_text())
+        local = json.loads((tauri / 'tauri.macos.conf.json').read_text())
+        self.assertEqual((release['productName'], release['identifier']), ('WeNote', 'com.wenote.desktop'))
+        self.assertIs(release['plugins']['wenote-local-test'], False)
+        self.assertNotEqual(local['productName'], release['productName'])
+        self.assertNotEqual(local['identifier'], release['identifier'])
+        self.assertEqual(local['plugins']['wenote-local-test']['port'], 18947)
+        workflow = (root / '.github/workflows/release.yml').read_text()
+        self.assertIn('--config src-tauri/tauri.conf.json --config release.json --target "$TARGET" --bundles app,dmg', workflow)
 
     def test_macos_release_checks_both_slices_of_the_bundled_executable(self):
         root = Path(__file__).resolve().parents[2]

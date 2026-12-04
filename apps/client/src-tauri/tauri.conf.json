@@ -20,6 +20,7 @@
     }
   },
   "plugins": {
+    "wenote-local-test": false,
     "updater": {
       "endpoints": ["https://github.com/invokerw/we-note/releases/latest/download/latest.json"],
       "pubkey": "",

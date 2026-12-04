@@ -6,8 +6,10 @@ import { encryptRefresh, decryptRefresh } from "./session.js";
 
 const el = (id) => document.getElementById(id);
 
-const activeKey = "mac-active-account";
-const settingsKey = (owner) => `mac-library:${owner}`;
+let testOrigin;
+const activeKey = () => testOrigin ? "mac-local-test-account" : "mac-active-account";
+const settingsKey = (owner) => `${testOrigin ? "mac-local-test-library" : "mac-library"}:${owner}`;
+const signInMessage = "测试包已保留本地笔记。请在个人设置中重新登录后同步。";
 const read = (key) => JSON.parse(localStorage.getItem(key) || "null");
 let account,
   library,
@@ -125,6 +127,7 @@ function openEditor(id) {
         mobile,
         books,
         switchBook: openEditor,
+        requiresLogin: !!testOrigin && !session,
         access: () => access(owner),
         logout,
         synchronize: () =>
@@ -135,7 +138,7 @@ function openEditor(id) {
             automatic: library.auto !== false,
             currentDevices: Object.values(library.devices || {}),
             busy: !!syncing,
-            report: syncing ? el("status").textContent : library.report || "尚无同步记录",
+            report: syncing ? el("status").textContent : (testOrigin && !session ? signInMessage : library.report || "尚无同步记录"),
             retry: !!failures.length,
           }),
           setAutomatic(enabled) { library.auto = enabled; persist(); },
@@ -146,15 +149,17 @@ function openEditor(id) {
   );
 }
 async function saveRefresh(who, refresh) {
+  if (testOrigin) return;
   const saved = await encryptRefresh(who.owner, refresh);
   if (account !== who) return;
   who.credential = saved;
-  localStorage.setItem(activeKey, JSON.stringify(who));
+  localStorage.setItem(activeKey(), JSON.stringify(who));
 }
 async function access(owner) {
   const who = account;
   if (!who || owner !== who.owner) throw Error("请重新登录此账号");
   if (siteBlocked(who.origin)) throw Error("当前服务器要求升级客户端");
+  if (testOrigin && !session?.refresh) throw Error(signInMessage);
   if (session?.expires > Date.now() + 60000) return session.token;
   if (!refreshRequest)
     refreshRequest = (async () => {
@@ -184,6 +189,7 @@ async function syncAll({
   refresh = true,
   onlyMissing = false,
 } = {}) {
+  if (testOrigin && !session) return false;
   if (syncing) return syncing;
   if (installingDesktopUpdate() || siteBlocked(account?.origin)) return false;
   const who = account;
@@ -292,9 +298,17 @@ async function bind(path, separate) {
 }
 async function enter(restoring) {
   const who = account;
+  if (restoring && testOrigin && !available().length) {
+    await logout();
+    return;
+  }
   try {
     library.root = await invoke("account_location", { owner: who.owner });
   } catch (e) {
+    if (testOrigin) {
+      if (account === who) page("无法打开测试笔记目录", String(e));
+      return;
+    }
     if (mobile && !library.root) {
       try {
         const path = await invoke("choose_storage");
@@ -312,9 +326,9 @@ async function enter(restoring) {
     return;
   }
   if (account !== who) return;
-  if (restoring && library.complete && available().length) {
+  if (restoring && (library.complete || testOrigin) && available().length) {
     openEditor();
-    if (navigator.onLine) void syncAll({ open: false });
+    if (!testOrigin && navigator.onLine) void syncAll({ open: false });
   } else {
     await syncAll({ refresh: restoring, onlyMissing: restoring });
   }
@@ -324,7 +338,7 @@ async function logout() {
     token = session?.token;
   if (who) window.dispatchEvent(new CustomEvent("wenote-account-signout", {detail: [who.origin, who.owner]}));
   account = null;
-  localStorage.removeItem(activeKey);
+  localStorage.removeItem(activeKey());
   editor = false;
   page("登录 WeNote", "");
   el("login").inert = true;
@@ -338,7 +352,8 @@ async function logout() {
   failures = [];
   el("login").inert = false;
 }
-export async function start() {
+export async function start(localTestOrigin) {
+  testOrigin = localTestOrigin;
   bindUpdateSync(async () => { await syncing; });
   mobile = await invoke("is_mobile").catch(() => false);
   el("login").onsubmit = async (event) => {
@@ -346,7 +361,7 @@ export async function start() {
     if (el("login").inert) return;
     el("login").inert = true;
     try {
-      const origin = el("origin").value;
+      const origin = testOrigin || el("origin").value;
       if (siteBlocked(origin)) throw Error("当前服务器要求升级客户端");
       const email = el("email").value.trim().toLowerCase();
       const result = await invoke("login", {
@@ -355,7 +370,7 @@ export async function start() {
         password: el("password").value,
       });
       account = { owner: result.owner, email, origin: new URL(origin).origin };
-      rememberServer(account.origin);
+      if (!testOrigin) rememberServer(account.origin);
       el("password").value = "";
       session = {
         token: result.token,
@@ -365,7 +380,7 @@ export async function start() {
       library = read(settingsKey(account.owner)) || { ready: [], finished: [] };
       library.vaults = result.vaults;
       persist();
-      localStorage.setItem(activeKey, JSON.stringify(account));
+      localStorage.setItem(activeKey(), JSON.stringify(account));
       // This session remains usable when the WebView cannot persist a device key.
       await saveRefresh(account, result.refresh).catch(() => {});
       await enter(false);
@@ -432,9 +447,19 @@ export async function start() {
       void syncAll({ open: false });
   }, 15000);
   online();
-  account = read(activeKey);
+  account = read(activeKey());
+  if (testOrigin && account) {
+    const {owner, email, origin} = account;
+    account = origin === testOrigin ? {owner, email, origin} : null;
+    if (account) {
+      el("email").value = email;
+      localStorage.setItem(activeKey(), JSON.stringify(account));
+    } else {
+      localStorage.removeItem(activeKey());
+    }
+  }
   if (account && (library = read(settingsKey(account.owner)))) {
-    rememberServer(account.origin);
+    if (!testOrigin) rememberServer(account.origin);
     await enter(true);
   } else {
     account = null;

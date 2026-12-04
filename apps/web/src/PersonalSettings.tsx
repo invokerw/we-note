@@ -140,6 +140,7 @@ export default function PersonalSettings(props: {
   sync?: ReactNode;
   clientUpdate?: ReactNode;
   serverOrigin?: string;
+  requiresLogin?: boolean;
   manage?: ReactNode;
 }) {
   const { profile, phone } = props;
@@ -249,7 +250,9 @@ export default function PersonalSettings(props: {
                   </strong>
                 </div>
                 {props.serverOrigin && <p>当前服务器 <span>{props.serverOrigin}</span></p>}
-                {profile.loading ? (
+                {props.requiresLogin ? (
+                  <p role="status">测试包重启后可以继续编辑本地笔记，重新登录即可同步。</p>
+                ) : profile.loading ? (
                   <p role="status">正在连接账号…</p>
                 ) : profile.error && (
                   <div role="status">
@@ -375,7 +378,7 @@ export default function PersonalSettings(props: {
                       if (await props.confirmLeave()) props.logout();
                     }}
                   >
-                    退出登录
+                    {props.requiresLogin ? "重新登录" : "退出登录"}
                   </button>
                 )}
               </>

@@ -3,6 +3,8 @@ use wenote_sync::reading::VerifierStore;
 pub struct SystemStore<'a> {
     #[cfg(target_os = "android")]
     app: &'a tauri::AppHandle,
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    service: String,
     #[cfg(not(target_os = "android"))]
     marker: std::marker::PhantomData<&'a ()>,
 }
@@ -11,6 +13,12 @@ impl<'a> SystemStore<'a> {
         Self {
             #[cfg(target_os = "android")]
             app: _app,
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            service: if crate::storage::is_local_test(_app) {
+                format!("{}.reading-password", _app.config().identifier)
+            } else {
+                SERVICE.into()
+            },
             #[cfg(not(target_os = "android"))]
             marker: std::marker::PhantomData,
         }
@@ -21,10 +29,11 @@ const SERVICE: &str = "com.wenote.reading-password";
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 impl VerifierStore for SystemStore<'_> {
     fn get(&self, key: &str) -> Result<Vec<u8>> {
-        security_framework::passwords::get_generic_password(SERVICE, key).context("请联网解锁")
+        security_framework::passwords::get_generic_password(&self.service, key)
+            .context("请联网解锁")
     }
     fn set(&self, key: &str, v: &[u8]) -> Result<()> {
-        security_framework::passwords::set_generic_password(SERVICE, key, v)
+        security_framework::passwords::set_generic_password(&self.service, key, v)
             .context("系统钥匙串不可用")
     }
 }
