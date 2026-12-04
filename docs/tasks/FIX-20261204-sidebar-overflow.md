@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FIX-20261204-sidebar-overflow` · `bugfix` · 2026-12-04 |
-| 状态 | `ACCEPTED`，用户已完成验收 |
+| 状态 | `MERGED`，已合入本地 `main` |
 | 影响端 | 桌面客户端与 Web 工作区 |
 | 基线 | 本地 `main`，`79d72a7` |
 | 任务分支 | `codex/bugfix-sidebar-overflow-20261204` |
@@ -37,6 +37,7 @@
 | 2026-12-04 | `IN_PROGRESS` | 在 macOS 以浏览器测量侧栏及子元素，先运行失败回归，再修改共享样式。 |
 | 2026-12-04 | `DELIVERED` | 受测修复提交 `0478eeb`。已复查全部差异并运行 `git diff --check`、`git diff --cached --check`，均退出 0。任务分支、验收实例和 macOS 客户端保留，等待用户验收。 |
 | 2026-12-04 11:41（上海） | `ACCEPTED` | 用户确认「验收完毕」。确认受测修复 `0478eeb` 及交付提交 `b6912a8`，两者在 `apps` 下的内容一致。 |
+| 2026-12-04 11:45（上海） | `MERGED` | 本地 `main` 快进至 `da0ae55`。已核实修复提交和交付提交均在主分支，客户端代码与验收版一致。已停止本次实例并删除任务工作树和任务分支。 |
 
 ### 复现与定位
 
@@ -60,9 +61,15 @@
 
 自审覆盖共享样式的网页与桌面调用方、内容滚动和两个回归入口。桌面缩放用例结束时恢复测试原有视口，随后重跑桌面与网页回归均通过。两个新增检查分别随既有 `tests/e2e/desktop.mjs --browser` 入口执行。
 
-## 客户端与验收环境
+## 交付时的客户端与验收环境
 
 - 网页登录入口 `http://127.0.0.1:18794/`。普通账号 `sidebar-review@wenote.test` 已从登录表单验证，可访问 Main 库及其两个样例文件夹。密码随交付消息提供。
 - `./scripts/local.py start --port 18794` 已启动本地实例，PID `14054`。Web 产物 `apps/web/dist`，日志 `dist/local/server.log`，独立数据在 `services/api/data/`。`curl -fsS http://127.0.0.1:18794/healthz` 返回 `{"status":"ok"}`。从本 worktree 运行 `./scripts/local.py stop` 可停止。
 - macOS ARM64 产物位于 `target/debug/bundle/macos/WeNote.app`。在 `apps/client` 运行 `node_modules/.bin/tauri build --debug --bundles app --config '{"bundle":{"active":true,"macOS":{"signingIdentity":"-"}}}' --ci -- --locked --offline` 退出 0，已从本 worktree 构建桌面前端并打包。`codesign --verify --deep --strict target/debug/bundle/macos/WeNote.app` 退出 0。
 - 从本 worktree 运行 `open target/debug/bundle/macos/WeNote.app`，在登录页「切换服务器」中添加 `http://127.0.0.1:18794`，使用上述账号。进入 Main 后选三栏布局，将窗口缩至约 1040 像素宽，观察底部三个布局按钮下方，再打开「测试」和「测试2」。
+
+## 验收归档
+
+- 本机[macOS 验收包](../../dist/acceptance/FIX-20261204-sidebar-overflow-0478eeb/WeNote.app)、[Web 产物](../../dist/acceptance/FIX-20261204-sidebar-overflow-0478eeb/web/)和[前后截图及复核脚本](../../dist/acceptance/FIX-20261204-sidebar-overflow-0478eeb/evidence/)已保存。逐文件核对归档内容，macOS 包的 `codesign --verify --deep --strict` 检查通过。
+- 已从原 worktree 执行 `./scripts/local.py stop`，核实 PID 记录已移除，端口 `18794` 可重新绑定。停服后的 32 份验收数据已在同一归档目录下逐文件核对，SQLite `PRAGMA quick_check` 返回 `ok`。
+- `git merge-base --is-ancestor 0478eeb main`、`git merge-base --is-ancestor b6912a8 main` 和 `git diff --exit-code b6912a8 da0ae55 -- apps` 均退出 0。`git worktree list` 与 `git show-ref` 已核实本任务工作树和本地分支均已清理。
