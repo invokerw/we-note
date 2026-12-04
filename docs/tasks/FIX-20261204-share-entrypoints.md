@@ -2,7 +2,7 @@
 
 ## 任务登记
 
-2026-12-04，`bugfix`，Web、桌面及共用安装版工作区的 Android / iOS。任务分支 `codex/bugfix-share-entrypoints-20261204`，从本地 `main` 的 `79d72a7` 创建。worktree 为 `/Users/weifei/code/we-note/.worktrees/FIX-20261204-share-entrypoints`。在任务分支验收。
+2026-12-04，`bugfix`，Web、桌面及共用安装版工作区的 Android / iOS。任务分支 `codex/bugfix-share-entrypoints-20261204`，从本地 `main` 的 `79d72a7` 创建。验收在原 worktree `/Users/weifei/code/we-note/.worktrees/FIX-20261204-share-entrypoints` 完成。
 
 > 我发现分享功能找不到了。右键文件也没有。分享管理也没有了。你看下问题
 
@@ -46,16 +46,25 @@
 
 同日，任务分支集成了本地 `main` 已有的窄窗口侧栏修复、同步冲突弹窗和更新设置。分享实现与 `e2034db` 一致。集成提交 `7496e4d` 上，Web 和安装版前端构建、`WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser`、`node apps/web/tests/desktop-updater.mjs` 均退出 0。覆盖了文件右键、草稿、访客打开和撤销、窄窗口侧栏及安装版设置。该轮完成复测后继续保留验收环境，等待用户确认合并。
 
-1. 登录[网页验收库](http://localhost:19846/?vault=xzcspm13)，使用交付消息中的验收账号和密码。
+### 验收时的操作步骤
+
+1. 使用交付消息中的验收账号和密码，登录当时的网页验收库 `http://localhost:19846/?vault=xzcspm13`。
 2. 在文件列表右键 `资料/会议记录.md`（手机使用行尾「…」），选择「分享」→「生成链接」。复制到一个独立访客窗口，应能读到「周五已确认的会议记录。」；当前编辑的另一篇笔记可保留未保存修改。
 3. 打开头像 → 个人设置 → 我的分享。库中已经留有一条「会议记录」样例。找到刚生成的链接并点「停止分享」，确认后重新打开该链接，应显示不可访问。
-4. macOS 可运行 `open dist/acceptance/macos/WeNote.app`，在登录页「切换服务器」填 `http://localhost:19846`。登录同一账号，按提示选择验收用同步文件夹，再从文件菜单与个人设置验收。
+4. 打开独立 macOS 验收版，在登录页「切换服务器」填当时的服务地址 `http://localhost:19846`。登录同一账号，按提示选择验收用同步文件夹，再从文件菜单与个人设置验收。
 
-| 客户端或现场截图 | 本 worktree 中的产物 |
+| 客户端或现场截图 | 已归档的验收产物 |
 | --- | --- |
-| macOS 验收版（独立应用标识） | [WeNote.app](../../dist/acceptance/macos/WeNote.app) |
-| Android ARM64 调试包 | [WeNote-share-arm64.apk](../../dist/acceptance/WeNote-share-arm64.apk) |
-| iOS ARM64 模拟器包 | [WeNote.app](../../dist/acceptance/ios/WeNote.app) |
-| 网页实测界面 | [文件右键菜单](../../dist/acceptance/文件右键菜单.png) · [我的分享](../../dist/acceptance/我的分享.png) |
+| macOS 验收版（独立应用标识） | [WeNote.app](../../dist/acceptance/FIX-20261204-share-entrypoints-e2034db/macos/WeNote.app) |
+| Android ARM64 调试包 | [WeNote-share-arm64.apk](../../dist/acceptance/FIX-20261204-share-entrypoints-e2034db/WeNote-share-arm64.apk) |
+| iOS ARM64 模拟器包 | [WeNote.app](../../dist/acceptance/FIX-20261204-share-entrypoints-e2034db/ios/WeNote.app) |
+| 网页实测界面 | [文件右键菜单](../../dist/acceptance/FIX-20261204-share-entrypoints-e2034db/文件右键菜单.png) · [我的分享](../../dist/acceptance/FIX-20261204-share-entrypoints-e2034db/我的分享.png) |
 
-独立服务 `http://localhost:19846`，PID `16737`。`./scripts/local.py status` 显示运行中，`/healthz` 返回 `{"status":"ok"}`。独立数据在 `services/api/data/`，运行日志在 `dist/local/server.log`，全套回归日志在 `dist/local/e2e-final.log`。验收结束后可在本 worktree 运行 `./scripts/local.py stop`。
+## 合并与清理
+
+2026-12-04 14:08（上海时间），`MERGED`。本地 `main` 从 `6f086e5` 快进至 `f2f3756`。`git merge-base --is-ancestor` 已验证受测提交 `e2034db`、用户同意合并的记录 `9581f28` 和集成提交 `f2f3756` 均位于 `main`。
+
+- 集成时保留了关闭未保存文件的提醒，以及两项任务在账本中的记录。与各自基线逐文件对比，分享修复的 15 个源码和测试文件的增删内容与受测提交一致。
+- 两个前端构建、`cargo test --locked --offline --workspace` 和 `WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 均退出 0。浏览器覆盖文件右键、我的分享、访客阅读与撤销、未保存草稿和关闭提醒。[浏览器回归日志](../../dist/acceptance/FIX-20261204-share-entrypoints-e2034db/logs/merge-e2e.log)
+- 已从原 worktree 停止独立服务（原 PID `16737`），核实 `19846` 端口释放、PID 文件移除。已删除该任务 worktree 和本地分支，并用 `git worktree list` 和 `git show-ref` 复核。
+- 上表归档的是用户验收时的客户端和截图，16 份文件均已核对 SHA-256，两个 `.app` 的签名验证通过。停服后归档了 316 份验收数据，逐文件核对，SQLite `PRAGMA quick_check` 返回 `ok`。[网页产物及验收材料](../../dist/acceptance/FIX-20261204-share-entrypoints-e2034db/)
