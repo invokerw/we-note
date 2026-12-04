@@ -162,8 +162,13 @@ try {
   await mobile
     .getByRole("heading", { name: "项目/计划.md 验收正文" })
     .waitFor();
+  await mobile.getByRole("button", {name:"更多操作", exact:true}).click();
+  await mobile.getByRole("button", {name:"在笔记内查找", exact:true}).click();
+  const mobileFind = mobile.getByRole("search", {name:"笔记内查找"});
+  await mobileFind.getByRole("textbox").fill("验收正文"); await mobileFind.getByText("1/1").waitFor();
   await mobile.reload();
   await mobileFolder.waitFor();
+  assert.equal(await mobileFind.count(), 0);
   await mobile.close();
   console.log("手机直达链接先验证文件夹、回到目标笔记、刷新重新上锁通过");
   const inbox = process.env.WENOTE_TEST_MAILBOX;

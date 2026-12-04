@@ -503,6 +503,14 @@ try {
   await fileGate.getByLabel("请输入阅读密码").fill("123");
   await fileGate.getByRole("button", {name: "解锁", exact:true}).click();
   await page.getByRole("heading", {name: "Cached offline", exact:true}).waitFor();
+  await button("更多操作").click();
+  await page.getByRole("dialog", {name:"更多操作"}).getByRole("button", {name:"在笔记内查找"}).click();
+  const find = page.getByRole("search", {name:"笔记内查找"});
+  await find.getByRole("textbox").fill("Cached"); await find.getByText("1/1").waitFor();
+  await button("查找全部").click();
+  assert.ok((await button("查找全部").boundingBox()).width >= 48);
+  await page.evaluate(() => window.androidBack()); await find.waitFor({state:"hidden"});
+  await page.getByRole("heading", {name:"Cached offline", exact:true}).waitFor();
   await button("系统分享").waitFor();
   await button("更多操作").click();
   await page.getByRole("dialog", {name:"更多操作"}).getByRole("button", {name:"分享", exact:true}).click();

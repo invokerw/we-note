@@ -61,6 +61,13 @@ try {
   const dialog = page.getByRole('dialog', { name: '放弃编辑' });
   await button('draft.txt').click();
   const editor = page.getByRole('textbox', { name: '纯文本正文' });
+  await editor.fill('unsaved unsaved');
+  await page.keyboard.press('Control+f');
+  const find = page.getByRole('search', {name:'笔记内查找'});
+  await find.getByRole('textbox').fill('unsaved'); await find.getByText('1/2').waitFor();
+  await button('查找全部').click(); await button('下一处').click();
+  await find.getByText('2/2').waitFor(); await button('关闭查找').click();
+  assert.equal(await page.evaluate(() => getSelection().toString()), 'unsaved');
   await editor.fill('unsaved');
   await close();
   await dialog.getByText('放弃尚未保存的编辑？').waitFor();

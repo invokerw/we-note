@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 
-function literalPattern(term: string) {
-  return new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
-}
+import { literalPattern } from "./find/matches";
+
 export function MatchText({ text, term }: { text: string; term: string }) {
   if (!term) return <>{text}</>;
   const parts = [];

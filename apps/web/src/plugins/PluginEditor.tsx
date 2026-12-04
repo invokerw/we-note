@@ -1,4 +1,6 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { FindBinding, useFindMessage } from "../find/binding";
+import { textareaSurface } from "../find/textareaFind";
+import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { TextFile } from "../markdown/textFile";
 import { decodeText, utf8, type ExportFile } from "./archive";
@@ -53,11 +55,11 @@ export function PluginEditor({
       const doc = new TextFile(decodeText(data));
       if (active) {
         file.current = doc;
-        originalMindText.current = doc.text;
         savedText.current = doc.text;
         if(draft && draft.current?.key===draftKey && draft.current && draft.current.base===doc.text){
           doc.edit(draft.current.text);setModified(true);dirty(true);
         }
+        originalMindText.current = doc.text;
         setText(doc.text);
         setReady(true);
       }
@@ -119,6 +121,12 @@ export function PluginEditor({
     return () => {saver.current = null;};
   });
   const isMind = id === "com.wenote.mind.json";
+  const find = useContext(FindBinding), textarea = useRef<HTMLTextAreaElement>(null);
+  useFindMessage(error ? "正文不可用" : undefined);
+  useEffect(() => {
+    if (ready && !isMind && !error && textarea.current) return find?.attach(textareaSurface(textarea.current));
+  }, [find, ready, isMind, error]);
+  useEffect(() => { if (!isMind) find?.changed(); }, [text, find, isMind]);
   function saveChanges() {
     if (modified || file.current.text !== savedText.current) void run(persist);
   }
@@ -177,7 +185,7 @@ export function PluginEditor({
             <Suspense fallback="正在载入导图…"><MindCanvas source={originalMindText.current} change={edit}
               exportFile={caps.includes("export") ? exportCurrent : undefined} /></Suspense>
           ) : (
-            <textarea
+            <textarea ref={textarea}
               aria-label={plugin.wasm ? "插件文档" : plugin.manifest.name}
               value={text}
               readOnly={!caps.includes("edit")}

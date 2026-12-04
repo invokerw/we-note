@@ -1,3 +1,4 @@
+import { FindDocument, NoteFindBar } from "./find/NoteFind";
 import { DraftDialog, useNoteDraft } from "./NoteDraft";
 import { NoteHistory } from "./NoteHistory";
 import type { NotifyWorkspace } from "./useWorkspaceMessage";
@@ -357,7 +358,7 @@ export default function Editor({
       discard={() => void draft.decide()} restore={() => void draft.decide(value => { edit(value); setMode(markdown ? "split" : "edit"); })} />}
     {historyOpen && <NoteHistory token={token} path={path} name={title} draft={hasDraft}
       close={() => setHistoryOpen(false)} restore={restoreVersion} />}
-    <article
+    <FindDocument enabled={!!base}
       className="document"
       onPasteCapture={(e) => {
         const dropped = Array.from(e.clipboardData.files);
@@ -453,6 +454,7 @@ export default function Editor({
           </>
         }
       />
+      <NoteFindBar />
       <input
         type="file"
         hidden
@@ -519,7 +521,7 @@ export default function Editor({
         )}
         {panelOpen && <NoteInfoPanel id={panelId} metadata={setMetadataHost} load={loadBacklinks} open={hit => open(hit.file_id)} />}
       </div>
-    </article>
+    </FindDocument>
     </>
   );
 }

@@ -1,8 +1,10 @@
+import { readSurface } from "../find/dom";
+import { FindBinding, useFindMessage } from "../find/binding";
 import { createPortal } from "react-dom";
 import { boardText, boardStrokes, Whiteboard } from "./Whiteboard";
 import type { MarkdownMode } from "./modes";
 import type { RichWriting } from "./crepeSource";
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import SplitEditor from "./SplitEditor";
 import { inspect, linkTarget, taskCheckChange, type Branch } from "./document";
 import Source from "./Source";
@@ -152,6 +154,15 @@ export function Document({
     />
   );
   const strokes = markdown ? boardStrokes(text) : null;
+  const board = !!strokes && (mode === "crepe" || mode === "read");
+  const find = useContext(FindBinding);
+  useFindMessage(board ? "此画布没有可查找的文字" : undefined);
+  useLayoutEffect(() => {
+    if (board || mode !== "read" || !find) return;
+    const body = root.current?.querySelector<HTMLElement>(":scope > .reading, :scope > pre");
+    if (body) return find.attach(readSurface(body, root.current!));
+  }, [mode, board, find, markdown]);
+  useEffect(() => { if (mode === "read") find?.changed(); }, [text, mode, find]);
   if (strokes && (mode === "crepe" || mode === "read"))
     return (
       <Whiteboard

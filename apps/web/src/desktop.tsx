@@ -1,3 +1,4 @@
+import { FindDocument, NoteFindBar } from "./find/NoteFind";
 import { clearBatchHistory, notifyEntryChange } from "./libraryEntries";
 import type { BatchResult, Versions } from "./batchEntries";
 import { useNoteShare, type ShareClient } from "./NoteShare";
@@ -1088,7 +1089,7 @@ function Workspace({
           selectedTrash?.kind === 'file' ? <TrashDocument key={selectedTrash.key} entry={selectedTrash} read={readTrash}
             io={{image:entries.image}} action={trashAction} canPurge busy={busy}/> : <article className="trash-blank"/>
         ) : (
-          <article className={path ? "document" : "blank-document"}>
+          <FindDocument key={JSON.stringify([vault,path,localHandler])} enabled={!!path} className={path ? "document" : "blank-document"}>
             {!path && (
               <>
                 <h1>本地笔记库</h1>
@@ -1179,13 +1180,14 @@ function Workspace({
                     </>
                   }
                 />
+                <NoteFindBar />
                 <div className="document-body note-workspace">
                   <div className={pluginBytes ? "note-aux-view" : "note-content"}>{fileContent}</div>
                   {panelOpen && <NoteInfoPanel id={panelId} metadata={setMetadataHost} load={loadBacklinks} open={hit => run(() => open(hit.path))} />}
                 </div>
               </>
             )}
-          </article>
+          </FindDocument>
         )}
       </AppShell.Main>
       <AssistantPanel readPage={readNativePage} credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='笔记' && !reading.rules.some(r=>containsEntry(r.path,path))?path:''} paths={files.filter(p=>!reading.rules.some(r=>containsEntry(r.path,p)))} openFile={p=>void run(()=>open(p))} accountSettings={assistantSettings}/>

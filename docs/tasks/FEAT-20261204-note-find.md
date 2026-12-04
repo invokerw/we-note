@@ -4,7 +4,7 @@
 | --- | --- |
 | 任务 ID / 类型 | `FEAT-20261204-note-find` / `feature` |
 | 登记日期 / 影响端 | 2026-12-04 / Web、桌面、Android、iOS |
-| 状态 / 验收方式 | `PLANNED` / 在任务分支验收设计草案 |
+| 状态 / 验收方式 | `IN_PROGRESS` / 在任务分支验收功能 |
 | 基线 | 本地 `main`，`0302ff19fed084a8f7418d3151bf5422c05c1bed` |
 | 任务分支 | `codex/feature-note-find-20261204` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/FEAT-20261204-note-find` |
@@ -17,7 +17,7 @@
 
 ## 范围与验收条件
 
-本轮产物是可独立评审的设计稿。查找覆盖当前打开的整篇笔记，包括只读内容和未保存的编辑。虚线框按钮「查找全部」在笔记原位同时标出每一处命中。查找栏直接组合 Ant Design 组件。列表全文检索、历史/回收站/公开分享的独立快照、正文替换和图片 OCR 在此范围之外。
+已验收设计提交 `f4c3972`。本轮实现并在原任务分支交付。查找覆盖当前打开的整篇笔记，包括只读内容和未保存的编辑。虚线框按钮「查找全部」在笔记原位同时标出每一处命中。查找栏直接组合 Ant Design 组件。列表全文检索、历史/回收站/公开分享的独立快照、正文替换和图片 OCR 在此范围之外。
 
 - [x] **本轮设计验收**　核对参考图中「查找全部」的原位高亮、逐项定位、分屏计数、脑图折叠路径和无文字状态，以及 Ant Design 控件组合。
 - [ ] **实现验收 · 交互**　从标题菜单和快捷键查找。点「查找全部」后所有匹配同时高亮，滚动可见屏幕外的命中，上下项只切换当前项。再次点击回到逐项，换词、清空、关闭后清理旧标记。验证零命中、输入法、触屏返回和笔记列表搜索共存。
@@ -51,3 +51,12 @@
 - 2026-12-04，从本地 `main` 创建任务分支和独立 worktree，登记为 `PLANNED`。本轮按用户要求先验收设计，设计确认后提交本轮通过的文档。实现阶段由用户发起。
 
 - 2026-12-04，用户确认设计验收通过并授权开始功能实现。
+- `IN_PROGRESS`，任务 Web 实例 `http://localhost:18865`。`WENOTE_TEST_ORIGIN=http://localhost:18865 node apps/web/tests/note-find.mjs` 红阶段退出 1，真实用户创建笔记并打开标题菜单后，找不到「在笔记内查找」按钮。设计来源 `f4c3972`。
+- 第一轮 Web 构建及笔记内查找端到端用例退出 0，覆盖 Markdown 三模式、折叠节点及备注、标签、摘要、箭头、长文本与白板。自审发现 Crepe 的围栏代码使用独立 CodeMirror 节点视图，需要单独验证。
+
+## 实现验证与自审
+
+- `node --test apps/web/tests/note-find.test.mjs` 退出 0。覆盖 16 MiB 文本末尾、跨扫描块的不重叠匹配、emoji、10,000 个独立字段、取消高密度查询以及编辑后的当前位置。
+- `WENOTE_TEST_ORIGIN=http://localhost:18865 node apps/web/tests/note-find.mjs` 退出 0。实际打开笔记，在 Markdown 三种模式、Crepe 内嵌代码块、普通文本和脑图中定位，核对屏幕外高亮、分支展开及还原、子树聚焦、保存状态、原样导出及撤销。还覆盖选区带入、中文组词事件、360 像素宽度、白板与缺少 CSS Highlight API 的阅读环境。
+- `npm run build --prefix apps/web` 和 `npm run build:desktop --prefix apps/web` 均退出 0。`apps/web/tests/` 下的 `library-search.mjs`、`phase4.mjs`、`native-editors.mjs`、`reading-password.mjs`、`desktop-close.mjs`、`android-entry.mjs`、`ios-entry.mjs` 最终构建各退出 0。浏览器回归使用任务实例或脚本自建的临时实例；阅读锁使用已验证邮箱的专用回归账号。覆盖只读与可编辑 WASM 插件的解码文本、草稿、锁页、跨笔记搜索和本地离线入口。
+- 自审补充了 Crepe 内部 CodeMirror 的失败用例（原实现只有计数），复用了源码编辑器的可视区域装饰。插件沿用原生 textarea 的选区、输入法和撤销，用同步文本层显示高亮。脑图仅在布局调用中投影折叠状态，备注片段由 Ant Design Typography 显示；已验证保持查找时导出，临时展开不进入文件。iPhone 查找输入使用 16px，触屏工具提示不拦截第一次点击。`git diff --check` 退出 0。

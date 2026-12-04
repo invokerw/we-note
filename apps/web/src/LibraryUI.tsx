@@ -1,3 +1,4 @@
+import { FindMenuItem } from "./find/NoteFind";
 import { useEntrySelection } from "./useEntrySelection";
 import "./batchEntries.css";
 import { ReadingGate, LockMark, type Reading } from "./ReadingPassword";
@@ -280,6 +281,7 @@ export function NoteHeading({
                 <>
                   {change && <button onClick={() => setSheet("modes")}>编辑模式</button>}
                   <div onClick={() => setSheet(null)}>
+                    <FindMenuItem />
                     {more}
                   </div>
                 </>
@@ -319,6 +321,7 @@ export function NoteHeading({
         )}
         {fixedActions}
         <Popup label="更多操作" icon="•••">
+          <FindMenuItem />
           {more}
         </Popup>
       </div>

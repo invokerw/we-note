@@ -279,6 +279,9 @@ try {
   await upload("路线.xmind", raw);
   await page.getByRole("alert").filter({hasText: "UTF-8"}).waitFor();
   assert.equal(await button("保存").count(), 0);
+  await page.keyboard.press("Control+f");
+  await page.getByRole("search", {name:"笔记内查找"}).getByText("正文不可用").waitFor();
+  await click("关闭查找");
   assert.deepEqual(await exportBytes("下载原文件"), raw);
   const invalid = await fetch(origin + route, {
     method: "POST", headers: {Authorization: "Bearer " + token, "Content-Type": "application/json"},
@@ -333,6 +336,13 @@ try {
   await page.getByLabel("插件文档").waitFor();
   assert.equal(await page.getByLabel("插件文档").isEditable(), false);
   assert.equal(await button("保存").count(), 0);
+  const find = page.getByRole("search", {name:"笔记内查找"});
+  await page.getByLabel("插件文档").focus(); await page.keyboard.press("Control+f");
+  await find.getByRole("textbox").fill("WN1"); await find.getByText("无匹配").waitFor();
+  await find.getByRole("textbox").fill("磁盘"); await find.getByText("1/1").waitFor();
+  await click("查找全部");
+  await page.waitForFunction(() => Array.from(CSS.highlights.get("note-find-all")).some(r => r.toString() === "磁盘"));
+  await click("关闭查找");
   await click("查看转换结果");
   await page.getByRole("status").filter({hasText:"磁盘字节"}).waitFor();
   assert.equal(await page.getByLabel("插件文档").inputValue(), "磁盘字节");
@@ -349,6 +359,11 @@ try {
     assert.deepEqual(labels.slice(-5), ['保存', '加星', '分享', '笔记信息', '更多操作']);
   }
   const pluginText = page.getByLabel("插件文档");
+  await pluginText.fill("修改abc abc");
+  await page.keyboard.press("Control+f"); await find.getByRole("textbox").fill("abc");
+  await find.getByText("1/2").waitFor(); await click("查找全部");
+  await click("下一处"); await click("关闭查找");
+  assert.deepEqual(await pluginText.evaluate(t => [t.selectionStart,t.selectionEnd]), [6,9]);
   await pluginText.fill("修改abc");
   await checkHeadingOrder();
   await page.locator('.document-head').getByRole('button', {name:'英文转大写'}).click();

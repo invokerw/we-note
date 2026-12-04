@@ -50,6 +50,7 @@ export function useAndroidBack(enabled: boolean, back: () => void) {
         modal.dispatchEvent(new Event("cancel", { cancelable: true }));
         return;
       }
+      if (!window.dispatchEvent(new Event('wenote-find-back', {cancelable:true}))) return;
       if (!window.dispatchEvent(new Event('wenote-selection-back', {cancelable:true}))) return;
       latest.current();
     });
