@@ -56,6 +56,21 @@ test('新建笔记与命名弹窗使用相同的主按钮', async t => {
   await create.click(); await button(page,'Markdown').click();
   assert.equal(await color(button(page,'创建'),'backgroundColor'),background);
 });
+test('紧凑窗口的目录可以纵向滚动，底部布局按钮完整可用', async t => {
+  const page = await open(t, true, 1040);
+  await page.setViewportSize({ width: 1040, height: 300 });
+  const sidebar = page.getByRole('navigation', { name: '笔记库目录' });
+  const [content, visible] = await sidebar.evaluate(el => [el.scrollWidth, el.clientWidth]);
+  assert.equal(content, visible, '侧栏应适配可用宽度');
+  const files = sidebar.locator('.side-files');
+  assert.ok(await files.evaluate(el => el.scrollHeight > el.clientHeight));
+  await button(sidebar, '回收站').click();
+  await button(page, '旧笔记.md').waitFor();
+  assert.ok(await files.evaluate(el => el.scrollTop > 0));
+  await button(sidebar, '双栏布局').click();
+  await button(page, '展开目录').click();
+  await button(sidebar, '三栏布局').waitFor();
+});
 test('深色回收站正文和标题可读', async t => {
   const page=await open(t,true);
   await button(page,'回收站').click(); await button(page,'旧笔记.md').click();

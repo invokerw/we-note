@@ -789,7 +789,7 @@ body:has(.auth.auth-style-night) {
   color: var(--muted);
 }
 .sidebar .create-button {
-  margin: 0 8px 14px;
+  margin-bottom: 14px;
   min-height: 36px;
   font-weight: 600;
 }
