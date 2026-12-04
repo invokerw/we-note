@@ -168,6 +168,13 @@ try {
   const files = page.locator(".list-scroll");
   const draftRow = files.locator('.entry-row[data-library-path="草稿.txt"]');
   const draftButton = draftRow.getByRole("button", { name: "草稿.txt", exact: true });
+  await draftButton.waitFor();
+  const sidebar = page.getByRole("navigation", { name: "笔记库目录" });
+  for (const viewport of [{ width: 1040, height: 780 }, { width: 1024, height: 780 }, page.viewportSize()]) {
+    await page.setViewportSize(viewport);
+    const [content, visible] = await sidebar.evaluate(nav => [nav.scrollWidth, nav.clientWidth]);
+    assert.equal(content, visible, `${viewport.width}px 窗口中的侧栏应能完整显示`);
+  }
   await draftButton.hover();
   assert.equal(await draftRow.getByRole("checkbox").count(), 0);
   assert.ok(await draftRow.locator(".file-icon").isVisible());
