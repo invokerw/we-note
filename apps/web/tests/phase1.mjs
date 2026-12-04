@@ -79,7 +79,9 @@ try {
     document.querySelector(".cm-content")?.textContent.includes("/assets/"),
   );
   await button(a, "保存").click();
-  await a.getByRole("status").filter({ hasText: "已保存新版本" }).waitFor();
+  const savedNotice = a.getByRole("status").filter({ hasText: "已保存新版本" });
+  await savedNotice.waitFor();
+  await savedNotice.waitFor({ state: "hidden", timeout: 6000 });
   await button(a, "编辑模式").click();
   await button(a, "预览").click();
   await a.getByRole("heading", { name: "浏览器快照" }).waitFor();
