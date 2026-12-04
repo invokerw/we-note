@@ -57,3 +57,5 @@
 ## 分支验收
 
 2026-12-04 `DELIVERED`。受测功能提交 `3821ba9`，`git diff --check` 和 `git diff --cached --check` 均退出 0。任务分支、worktree、客户端及 18847 服务保留供用户验收。
+
+2026-12-04 `ACCEPTED`。用户确认「验收完毕」。受测修复为 `3821ba9`，交付提交为 `e44bbce`。已通过 `git diff --exit-code 3821ba9 e44bbce -- apps` 核对两者的客户端代码一致。
