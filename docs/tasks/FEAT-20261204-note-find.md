@@ -4,7 +4,7 @@
 | --- | --- |
 | 任务 ID / 类型 | `FEAT-20261204-note-find` / `feature` |
 | 登记日期 / 影响端 | 2026-12-04 / Web、桌面、Android、iOS |
-| 状态 / 验收方式 | `DELIVERED` / 在任务分支验收功能 |
+| 状态 / 验收方式 | `ACCEPTED` / 用户已在任务分支完成功能验收 |
 | 基线 | 本地 `main`，`0302ff19fed084a8f7418d3151bf5422c05c1bed` |
 | 任务分支 | `codex/feature-note-find-20261204` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/FEAT-20261204-note-find` |
@@ -78,3 +78,7 @@
 
 - iOS 实测中，打开软键盘时最后一行曾被挡住。为 `note-find.mjs` 补入 420px 可视高度用例，修订前退出 1（第三处的正文坐标超出可视范围），修订后退出 0。`1cb7c45` 按 Visual Viewport 调整正文高度，并在键盘尺寸变化后保持当前命中可见。最终构建和上述九组测试全部重跑通过。
 - 在 iPhone 17e 模拟器的实际 WKWebView 中保持键盘打开，输入 `a.b` 得到 `1/3`，点虚线按钮后 `a.b` 与 `A.B` 同时高亮。单次点击下一处依次显示 `2/3`、`3/3`，末行 `a.b` 位于键盘上方。截图保存在 `dist/acceptance/iPhone查找全部.png` 与 `dist/acceptance/iPhone末行定位.png`。
+
+## 用户验收
+
+2026-12-04，用户确认「验收完毕」。受测功能提交为 `1cb7c45`，交付记录为 `17d1cba`，任务由 `DELIVERED` 转为 `ACCEPTED`。
