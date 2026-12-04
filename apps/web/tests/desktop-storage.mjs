@@ -35,6 +35,7 @@ try {
     window.setInterval = (callback, delay, ...args) => delay === 15000 ? 0 : interval(callback, delay, ...args);
     window.log = [];
     let who;
+    let shared = [];
     window.__TAURI__ = {
       core: {
         invoke: async (command, args = {}) => {
@@ -94,6 +95,18 @@ try {
               return { device_id: "local" };
             case "set_file_undo": window.fileUndoCount = args.count; return null;
             case "notebook":
+              if (args.operation.action === "create_note_link") {
+                const {path, days, token_hash, key} = args.operation;
+                if (args.sessionOrigin !== "http://localhost:18473" || args.owner !== "alice" || args.operation.token !== "session" || !key || !/^[0-9a-f]{64}$/.test(token_hash)) throw Error("incorrect share request");
+                const link = {id:"link_" + "a".repeat(32), vault_id:args.vault, title:path, expires:days ? Math.floor(Date.now()/1000) + days*86400 : 0};
+                shared = [link];
+                return link;
+              }
+              if (args.operation.action === "list_note_links") return shared;
+              if (args.operation.action === "revoke_note_link") {
+                shared = shared.filter(link => link.id !== args.operation.id);
+                return null;
+              }
               if (args.operation.action === "completed_syncs") return 0;
               if (args.operation.action === "change_entries") return args.operation.items.map(i => ({...i, versions:{[i.destination]:"new"}}));
               if (args.operation.action === "reading_state")
@@ -162,6 +175,12 @@ try {
   assert.equal(await draftButton.getAttribute("aria-pressed"), "true");
   assert.equal(await draftRow.locator("input[type=checkbox]").count(), 0);
   assert.ok(await draftRow.locator(".file-icon").isVisible());
+  await draftRow.click({button:"right"});
+  await page.getByRole("menuitem", {name:"分享", exact:true}).click();
+  const share = page.getByRole("dialog", {name:"分享 草稿.txt"});
+  await share.getByRole("button", {name:"生成链接"}).click();
+  assert.match(await share.getByLabel("分享链接", {exact:true}).inputValue(), /^http:\/\/localhost:18473\/#share=link_a{32}\.[\w-]{43}$/);
+  await share.getByRole("button", {name:"关闭链接"}).click();
   await draftButton.press("Escape");
   await files.focus();
   await page.waitForFunction(() => window.fileUndoCount === 1);
@@ -180,6 +199,12 @@ try {
   await page.keyboard.insertText("保留这次编辑");
   await page.getByRole("button", {name:"打开个人设置"}).click();
   const dialog = page.getByRole("dialog", {name:"个人设置"});
+  await dialog.getByRole("button", {name:"我的分享"}).click();
+  await dialog.getByRole("heading", {name:"工作"}).waitFor();
+  await dialog.getByText("草稿.txt", {exact:true}).waitFor();
+  await dialog.getByRole("button", {name:"停止分享"}).click();
+  await page.locator(".action-dialog").getByRole("button", {name:"停止分享"}).click();
+  await dialog.getByText("暂无有效分享").waitFor();
   await dialog.getByRole("button", {name:"设备与同步"}).click();
   await dialog.getByRole("button", {name:"同步所有笔记库"}).waitFor();
   await dialog.getByText(String.raw`C:\Users\测试\Documents\alice`, {exact:true}).waitFor();
@@ -192,6 +217,9 @@ try {
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mac-library:alice")).auto), false);
   await dialog.getByRole("button", {name:"关闭个人设置"}).click();
   assert.match(await editor.innerText(), /保留这次编辑/);
+  await page.getByRole("button", {name:"分享", exact:true}).click();
+  await share.getByRole("button", {name:"分享已保存版本"}).waitFor();
+  await share.getByRole("button", {name:"取消"}).click();
   await chooseOption(select, "生活");
   const confirm = page.locator(".action-dialog");
   await confirm.getByRole("button", {name: "取消"}).click();

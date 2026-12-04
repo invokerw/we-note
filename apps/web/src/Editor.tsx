@@ -1,5 +1,3 @@
-import { askAction } from "./actionDialog";
-import Choice from "./Choice";
 import { DraftDialog, useNoteDraft } from "./NoteDraft";
 import { NoteHistory } from "./NoteHistory";
 import { StarButton, type NoteStars } from "./StarredNotes";
@@ -26,7 +24,6 @@ import {
   type UserPreferences,
 } from "./preferences";
 
-import { prepareNoteLink } from "./Sharing";
 
 type Props = {
   account: string;
@@ -44,7 +41,7 @@ type Props = {
   origin: string;
   changed: () => Promise<void>;
   pluginDraft:{current:import("./plugins/PluginEditor").PluginDraft | null};
-  protectedNote:boolean;
+  openShare: () => void;
   saveBeforeProtect: {current: (() => Promise<void>) | null};
   dirty: (flag: boolean) => void;
   batchSave: {current: (() => Promise<string>) | undefined};
@@ -107,7 +104,7 @@ export default function Editor({
   changed,
   batchSave,
   saveBeforeProtect,
-  protectedNote,
+  openShare,
   pluginDraft,
   dirty,
   notify,
@@ -115,23 +112,7 @@ export default function Editor({
   updatePluginSetting,
 }: Props) {
   const path = `/api/v1/vaults/${vault}/files/${note.file_id}`;
-  const [shareURL, setShareURL] = useState("");
-  const pendingShare = useRef<ReturnType<typeof prepareNoteLink> | null>(null);
-  const shareDialog = useRef<HTMLDialogElement>(null);
-  const [shareDays, setShareDays] = useState(7);
   const [pluginDirty, setPluginDirty] = useState(false);
-  function openShare() {
-    setShareDays(7);
-    setShareURL("");
-    pendingShare.current = null;
-    shareDialog.current?.showModal();
-  }
-  async function generateLink() {
-    if(protectedNote && !await askAction("持链接者将可以阅读这个版本的独立快照。", "发布分享")) return;
-    pendingShare.current ??= prepareNoteLink(token, vault, note.path, shareDays);
-    setShareURL(await pendingShare.current());
-    pendingShare.current = null;
-  }
   const [plugin] = useState(() => handler(note.path));
   const markdown = plugin.manifest.id === "com.wenote.md";
   const plain = plugin.manifest.id === defaultEditorId;
@@ -346,7 +327,7 @@ export default function Editor({
     };
     return () => { saveBeforeProtect.current = null; };
   });
-  const draftShare = pluginDirty || text !== saved.current;
+  const hasDraft = pluginDirty || text !== saved.current;
   const editing = mode === "crepe" || mode === "edit" || mode === "split";
   function navigate(href: string, label: string) {
     if (href.startsWith(origin + "/assets/")) {
@@ -373,7 +354,7 @@ export default function Editor({
     <>
     {draft.pending && <DraftDialog draft={draft.pending} current={saved.current} base={base}
       discard={() => void draft.decide()} restore={() => void draft.decide(value => { edit(value); setMode(markdown ? "split" : "edit"); })} />}
-    {historyOpen && <NoteHistory token={token} path={path} name={title} draft={draftShare}
+    {historyOpen && <NoteHistory token={token} path={path} name={title} draft={hasDraft}
       close={() => setHistoryOpen(false)} restore={restoreVersion} />}
     <article
       className="document"
@@ -407,34 +388,6 @@ export default function Editor({
         }
       }}
     >
-      <dialog ref={shareDialog} className="note-share-dialog" aria-labelledby="share-title"
-        onCancel={event => { if (busy) event.preventDefault(); }}>
-        <h2 id="share-title">分享 {note.path.split("/").at(-1)}</h2>
-        {shareURL ? <>
-          <p>{shareDays ? `有效期为 ${shareDays} 天` : "永久有效"}。持链接者可查看、保存或下载这个版本。</p>
-          <input aria-label="分享链接" readOnly value={shareURL} onFocus={e => e.target.select()} />
-          <form method="dialog">
-            <button type="button" onClick={() => run(async () => {
-              try { await navigator.clipboard.writeText(shareURL); }
-              catch { shareDialog.current?.querySelector("input")?.select(); throw Error("请选择并复制链接"); }
-              shareDialog.current?.close(); notify("分享链接已复制");
-            })}>复制链接</button>
-            <button aria-label="关闭链接">关闭</button>
-          </form>
-        </> : <>
-          <label className="share-duration">分享有效期
-            <Choice aria-label="分享有效期" value={shareDays} disabled={busy}
-              options={[1, 3, 7, 0].map(days => ({ value: days, label: days ? `${days} 天` : "永久" }))}
-              onChange={days => { pendingShare.current = null; setShareDays(days); }} />
-          </label>
-          <p>{draftShare ? "有尚未保存的修改。" : "持链接者可查看、保存或下载当前版本。"}</p>
-          <div className="share-actions">
-            <button disabled={busy} onClick={() => run(generateLink)}>{draftShare ? "分享已保存版本" : "生成链接"}</button>
-            {draftShare && !special && <button disabled={busy} onClick={() => run(async () => { await save(); await generateLink(); })}>先保存再分享</button>}
-            <button disabled={busy} onClick={() => shareDialog.current?.close()}>{draftShare && special ? "返回编辑器保存" : "取消"}</button>
-          </div>
-        </>}
-      </dialog>
       <NoteHeading
         handset={phoneBack && {
           back: phoneBack,
@@ -476,6 +429,7 @@ export default function Editor({
         }
         more={
           <>
+            {phoneBack && <button disabled={busy} onClick={openShare}>分享</button>}
             {!phoneBack && <button onClick={toggleFocus}>{focused ? "退出专注" : "专注模式"}</button>}
             <button disabled={busy || !base} onClick={() => setHistoryOpen(true)}>
               历史版本

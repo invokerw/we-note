@@ -74,6 +74,24 @@ try {
   await folder.getByLabel("请输入阅读密码").fill(secret);
   await folder.getByRole("button", { name: "解锁", exact: true }).click();
   const button = name => page.getByRole("button", { name, exact: true });
+  await menu("项目/计划.md", "分享");
+  const share = page.getByRole("dialog", {name:"分享 计划.md"});
+  const publish = page.getByRole("dialog", {name:"发布分享"});
+  await share.getByRole("button", {name:"生成链接"}).click();
+  await publish.getByRole("button", {name:"取消"}).click();
+  const links = `${origin}/api/v1/share-links`;
+  const headers = { Authorization: "Bearer " + token };
+  assert.equal((await (await fetch(links, {headers})).json()).filter(link => link.vault_id === vault).length, 0);
+  await share.getByRole("button", {name:"生成链接"}).click();
+  await publish.getByRole("button", {name:"发布分享"}).click();
+  const url = await share.getByLabel("分享链接", {exact:true}).inputValue();
+  const guest = await browser.newPage();
+  await guest.goto(url);
+  await guest.getByRole("heading", {name:"项目/计划.md 验收正文"}).waitFor();
+  await guest.close();
+  const id = new URL(url).hash.slice("#share=".length).split(".")[0];
+  assert.equal((await fetch(`${links}/${id}`, {method:"DELETE", headers})).status, 204);
+  await share.getByRole("button", {name:"关闭链接"}).click();
   const rootFolder = dialog().getByRole("button", { name: "我的文件夹", exact: true }).last();
   const exposure = page.getByText("目标位置的这份内容将可以直接阅读。", { exact: true });
   const moved = page.locator(".batch-toast").getByText(/已将 1 项移入/);
@@ -110,6 +128,9 @@ try {
   await menu("合同.md", "设置阅读密码…");
   await dialog().getByRole("button", { name: "确定", exact: true }).click();
   await dialog().waitFor({ state: "hidden" });
+  await page.locator('.entry-row[data-library-path="合同.md"]').click({button:"right"});
+  assert.ok(await page.getByRole("menuitem", {name:"分享", exact:true}).isDisabled());
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "合同.md", exact: true }).click();
   const file = page
     .locator("main")

@@ -467,6 +467,7 @@ export function LibraryPanes({
   onBrowse,
   listActions,
   entries,
+  share,
   reading,
   busy = false,
   libraryTitle,
@@ -490,6 +491,7 @@ export function LibraryPanes({
   onBrowse?: (path:string)=>Promise<boolean>;
   listActions?: ReactNode;
   entries?: EntryIO;
+  share?: (path: string) => void;
   reading?: Reading;
   busy?: boolean;
   libraryTitle: string;
@@ -753,6 +755,7 @@ export function LibraryPanes({
   return (
     <EntryMenus
       selection={selection}
+      share={share}
       paths={paths}
       phone={phone}
       stars={stars}

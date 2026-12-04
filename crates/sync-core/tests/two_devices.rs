@@ -50,6 +50,21 @@ fn two_devices_and_web_converge() -> Result<()> {
             state_root.join(vault).join("state.json"),
         )?)?)
     };
+    // A locally saved, not-yet-synced note must publish its own snapshot on the bound server.
+    let book = Notebook::open(&state_root, vault)?;
+    let path = "to-share.md";
+    let hash = book.save(path, None, "saved on this device")?;
+    let token_hash = "a".repeat(64);
+    let key = Uuid::new_v4().to_string();
+    let create = |hash: &str| book.create_note_link(&token, path, hash, 7, &token_hash, &key);
+    assert!(create("stale-hash").is_err());
+    assert_eq!(api.note_links()?, json!([]));
+    let link = create(&hash)?;
+    assert_eq!(create(&hash)?["id"], link["id"]);
+    assert_eq!(api.note_links()?, json!([link]));
+    assert_eq!(link["title"], path);
+    api.revoke_note_link(link["id"].as_str().unwrap())?;
+    assert_eq!(api.note_links()?, json!([]));
     let before = read_ids()?;
     let book = Notebook::open(&state_root, vault)?;
     let files = book.library()?;

@@ -1,4 +1,5 @@
 import { clearBatchHistory, notifyEntryChange } from "./libraryEntries";
+import { useNoteShare, webShareClient } from "./NoteShare";
 import { ReadingGate, useReadingPassword } from "./ReadingPassword";
 import { askAction } from "./actionDialog";
 import Choice from "./Choice";
@@ -564,10 +565,13 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
       if (target) select(target);
     },
   };
+  const shareClient = useMemo(() => webShareClient(token, vault), [token, vault]);
+  const sharing = useNoteShare(shareClient, entries, reading, msg);
   return (
     <WorkspaceShell className={phone ? "layout android-phone" : "layout"} data-pane={panes.pane} data-columns={panes.columns}>
       <LibraryPanes
         key={vault}
+        share={sharing.open}
         reading={reading}
         onBrowse={async target=>{initialLocation.current=new URLSearchParams();if(note && reading.rules.some(r=>containsEntry(r.path,note.path) && !containsEntry(r.path,target))){if(!await leave())return false;setNote(null);} return true;}}
         phone={phone}
@@ -606,6 +610,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         }
       />
       {reading.dialogs}
+      {sharing.dialog}
       {nameDialog && <LibraryNameDialog title={nameDialog === "vault" ? "新建笔记库" : "上传笔记"}
         label={nameDialog === "vault" ? "笔记库名称" : "保存路径"}
         initialValue={nameDialog === "vault" ? "" : nameDialog.name} action={nameDialog === "vault" ? "创建" : "上传"}
@@ -622,7 +627,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
       {settingsOpen && <PersonalSettings mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={() => {clearBatchHistory(location.origin, profile.email); logout();}} preferences={preferences} updatePluginSetting={updatePluginSetting}
         exportPanel={vault ? <LibraryResources authorize={reading.exportWith} vaultName={vaults.find(v => v.id === vault)?.name || vault} base={base} token={token} onImported={list} viewFolder={async folder => { if (!await leave()) return; setNote(null); setView("files"); panes.browse(folder ? folder + "/" : null); closeSettings(); }}/> : <p>请先选择笔记库。</p>}
         audit={<Audit token={token}/>} manage={profile.admin && <a href="/gm" onClick={async e => { if (!dirty.current) return; e.preventDefault(); if (await leave()) location.assign("/gm"); }}>服务端管理</a>}
-        shares={<Sharing token={token} vaults={vaults}/>}/>}
+        shares={<Sharing client={shareClient} vaults={vaults}/>}/>}
       <AppShell.Main className="workspace">
         {phone && (view !== "files" || !note) && (
           <header className="phone-head">
@@ -655,7 +660,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
                 note,
                 stars,
                 phoneBack: phone ? () => {reading.navigate(panes.folder || "");panes.setPane("list");} : undefined,
-                pluginDraft, saveBeforeProtect,protectedNote:reading.rules.some(r=>containsEntry(r.path,note.path)),
+                pluginDraft, saveBeforeProtect, openShare: () => sharing.open(note.path),
                 toggleFocus: panes.toggleFocus,
                 focused: panes.columns === 1,
                 actions: (

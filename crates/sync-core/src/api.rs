@@ -265,6 +265,18 @@ impl Api {
         }
         Ok(response.json()?)
     }
+    pub fn note_links(&self) -> Result<Value> {
+        self.json(Method::GET, "/api/v1/share-links", None, None)
+    }
+    pub fn revoke_note_link(&self, id: &str) -> Result<Value> {
+        super::identifier(id)?;
+        self.json(
+            Method::DELETE,
+            &format!("/api/v1/share-links/{id}"),
+            None,
+            None,
+        )
+    }
     pub fn vaults(&self) -> Result<Value> {
         self.json(Method::GET, "/api/v1/vaults", None, None)
     }

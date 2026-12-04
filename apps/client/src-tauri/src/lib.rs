@@ -170,6 +170,21 @@ enum LocalAction {
         local_hash: String,
         text: String,
     },
+    CreateNoteLink {
+        token: String,
+        path: String,
+        hash: String,
+        days: u32,
+        token_hash: String,
+        key: String,
+    },
+    ListNoteLinks {
+        token: String,
+    },
+    RevokeNoteLink {
+        token: String,
+        id: String,
+    },
     Profile {
         token: String,
         operation: String,
@@ -349,6 +364,13 @@ async fn notebook(
                 confirm_exposure.unwrap_or(false),
             ),
             ReadingSync { token } => book.sync_readable(&token).map(|_| serde_json::Value::Null),
+            CreateNoteLink {
+                token, path, hash, days, token_hash, key,
+            } => book.create_note_link(&token, &path, &hash, days, &token_hash, &key),
+            ListNoteLinks { token } => Api::new(book.origin(), &token).and_then(|api| api.note_links()),
+            RevokeNoteLink { token, id } => {
+                Api::new(book.origin(), &token).and_then(|api| api.revoke_note_link(&id))
+            }
             Profile {
                 token,
                 operation,

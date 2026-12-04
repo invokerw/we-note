@@ -4,7 +4,8 @@ import { download } from "./Resources";
 import { ShareSaveDialog } from "./ShareSaveDialog";
 import { MarkdownView } from "./markdown/Markdown";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { base64, request, type Vault } from "./api";
+import { request, type Vault } from "./api";
+import type { ShareClient, ShareLink } from "./NoteShare";
 
 type Asset = {
   canonical_url: string;
@@ -13,15 +14,6 @@ type Asset = {
   name: string;
   media_type: string;
   status: string;
-};
-type Link = {
-  vault_id: string;
-  id: string;
-  title: string;
-  expires: number;
-  password_required: boolean;
-  allow_download: boolean;
-  allow_import: boolean;
 };
 function useAction() {
   const [message, setMessage] = useState(""),
@@ -39,56 +31,17 @@ function useAction() {
   }
   return { message, setMessage, busy, run };
 }
-function prepareLink(token: string, options: Record<string, unknown>) {
-  const key = crypto.randomUUID();
-  const secret = base64(crypto.getRandomValues(new Uint8Array(32)))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
-  return async () => {
-    const digest = await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(secret),
-    );
-    const token_hash = Array.from(new Uint8Array(digest), (b) =>
-      b.toString(16).padStart(2, "0"),
-    ).join("");
-    const link = await (
-      await request(
-        token,
-        "/api/v1/share-links",
-        "POST",
-        { ...options, token_hash },
-        { "Idempotency-Key": key },
-      )
-    ).json();
-    return `${location.origin}/#share=${link.id}.${secret}`;
-  };
-}
-
-export function prepareNoteLink(token: string, vault: string, path: string, days: number) {
-  return prepareLink(token, {
-    vault_id: vault,
-    paths: [path],
-    allow_import: true,
-    allow_download: true,
-    duration_days: days,
-  });
-}
-
-export function Sharing({ token, vaults }: { token: string; vaults: Vault[] }) {
-  const [links, setLinks] = useState<Link[]>([]);
+export function Sharing({ client, vaults }: { client: ShareClient; vaults: Vault[] }) {
+  const [links, setLinks] = useState<ShareLink[]>([]);
   const { message, busy, run } = useAction();
-  const endpoint = "/api/v1/share-links";
   useEffect(() => {
     let open = true;
     void run(async () => {
-      const response = await request(token, endpoint);
-      const active: Link[] = await response.json();
+      const active = await client.list();
       if (open) setLinks(active);
     });
     return () => { open = false; };
-  }, [token]);
+  }, [client]);
 
   useEffect(() => {
     const next = links.reduce((first, link) => link.expires ? Math.min(first, link.expires) : first, Infinity);
@@ -102,12 +55,12 @@ export function Sharing({ token, vaults }: { token: string; vaults: Vault[] }) {
     return () => clearTimeout(timer);
   }, [links]);
 
-  async function stop(link: Link) {
+  async function stop(link: ShareLink) {
     if (!(await askAction(`停止分享「${link.title}」？已保存的副本可继续使用。`, "停止分享"))) return;
-    await request(token, `${endpoint}/${link.id}`, "DELETE");
+    await client.revoke(link.id);
     setLinks(current => current.filter(item => item.id !== link.id));
   }
-  const groups = new Map<string, Link[]>();
+  const groups = new Map<string, ShareLink[]>();
   for (const link of links) {
     const group = groups.get(link.vault_id);
     if (group) group.push(link);

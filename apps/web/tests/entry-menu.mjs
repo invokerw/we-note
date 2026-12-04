@@ -72,6 +72,52 @@ try {
     await dialog.getByRole("button", { name: n, exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
   };
+  async function loseNextShareResponse() {
+    await page.route("**/api/v1/share-links", async route => {
+      assert.equal((await route.fetch()).status(), 201);
+      await route.abort("failed");
+    }, {times: 1});
+  }
+  // A row can publish its own saved snapshot while another document has a draft.
+  await context("资料/说明.md");
+  await item("分享").click();
+  const share = page.getByRole("dialog", { name: "分享 说明.md", exact: true });
+  await loseNextShareResponse();
+  await share.getByRole("button", { name: "生成链接" }).click();
+  await share.getByRole("alert").waitFor();
+  await share.getByRole("button", { name: "生成链接" }).click();
+  await share.getByLabel("分享链接", {exact: true}).waitFor();
+  assert.equal((await api("share-links")).length, 1, "retry returns the link already created");
+  const link = await share.getByLabel("分享链接", {exact: true}).inputValue();
+  const guest = await browser.newPage();
+  await guest.goto(link);
+  await guest.getByRole("heading", {name: "导出目标"}).waitFor();
+  await share.getByRole("button", {name: "关闭链接"}).click();
+  assert.equal(await page.getByLabel("笔记源码").innerText(), "待保存草稿");
+  await context("当前.md");
+  await item("分享").click();
+  await dialog.getByRole("button", {name: "分享已保存版本"}).waitFor();
+  await dialog.getByRole("button", {name: "先保存再分享"}).waitFor();
+  await done("取消");
+  await button("打开个人设置").click();
+  await button("我的分享").click();
+  await page.locator(".share-list").getByText("资料/说明.md", {exact:true}).waitFor();
+  await button("停止分享").click();
+  await page.locator(".action-dialog").getByRole("button", {name:"停止分享", exact:true}).click();
+  await page.getByText("暂无有效分享").waitFor();
+  await button("关闭个人设置").click();
+  await guest.goto(link);
+  await guest.getByText("分享链接已失效").waitFor();
+  await guest.close();
+  await context("资料/", "nav");
+  assert.equal(await item("分享").count(), 0);
+  await page.keyboard.press("Escape");
+  await button("当前.md").press("Space");
+  await button("说明.md").press("Space");
+  await context("资料/说明.md");
+  assert.equal(await item("分享").count(), 0, "a multiple selection cannot publish a link");
+  await page.keyboard.press("Escape");
+  await button("说明.md").press("Escape");
   await context("资料/说明.md");
   await item("导出为PDF").click();
   await dialog.getByRole("heading", { name: "导出目标" }).waitFor();
@@ -174,7 +220,18 @@ try {
     ).text(),
     "导入正文",
   );
-  await button("保存").click();
+  await button("分享").click();
+  await loseNextShareResponse();
+  await dialog.getByRole("button", {name:"分享已保存版本"}).click();
+  await dialog.getByRole("alert").waitFor();
+  await dialog.getByRole("button", {name:"先保存再分享"}).click();
+  const savedLink = await dialog.getByLabel("分享链接", {exact:true}).inputValue();
+  const savedGuest = await browser.newPage();
+  savedGuest.setDefaultTimeout(6000);
+  await savedGuest.goto(savedLink);
+  await savedGuest.getByText("待保存草稿", {exact:true}).waitFor();
+  await savedGuest.close();
+  await done("关闭链接");
   await page.getByText("已保存新版本").waitFor();
   await button("旧白板.md").click();
   await button("编辑模式").click();
@@ -228,6 +285,7 @@ try {
     clientY: y + 5,
   });
   await item("新建").waitFor();
+  assert.equal(await item("分享").count(), 0);
   await row.dispatchEvent("pointerup", { pointerType: "touch", pointerId: 6 });
   await item("新建").click();
   const rect = await page
@@ -240,6 +298,10 @@ try {
   await page.keyboard.press("Escape");
   await row.locator(".entry").click();
   await page.emulateMedia({ colorScheme: "dark" });
+  await page.locator('.entry-row[data-library-path="参考/文稿.md"] .entry-more').click();
+  await item("分享").click();
+  await page.getByRole("dialog", {name:"分享 文稿.md"}).waitFor();
+  await done("取消");
   await button("新建").click();
   const picker = page.getByRole("dialog", { name: "新建笔记", exact: true });
   const bounds = await picker.boundingBox();

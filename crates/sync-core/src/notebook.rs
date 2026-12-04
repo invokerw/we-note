@@ -737,6 +737,26 @@ impl Notebook {
         let full = format!("/api/v1/vaults/{}{route}", self.vault);
         api.json(reqwest::Method::GET, &full, None, None)
     }
+    pub fn create_note_link(
+        &self,
+        token: &str,
+        path: &str,
+        hash: &str,
+        days: u32,
+        token_hash: &str,
+        key: &str,
+    ) -> Result<Value> {
+        self.check_reading(path)?;
+        let expected = BTreeMap::from([(path.to_owned(), hash.to_owned())]);
+        self.reading_versions(token, &expected, &BTreeMap::new())?;
+        Api::with_grants(&self.origin, token, &self.server_grants())?.json(
+            reqwest::Method::POST,
+            "/api/v1/share-links",
+            Some(json!({"vault_id": self.vault, "paths": [path], "duration_days": days,
+                "allow_import": true, "allow_download": true, "token_hash": token_hash})),
+            Some(key),
+        )
+    }
     pub fn create_export(&self, token: &str, scope: &str, mode: Option<&str>) -> Result<Value> {
         let mut options = json!({"scope":scope});
         if let Some(mode) = mode {

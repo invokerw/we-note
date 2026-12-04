@@ -1,5 +1,7 @@
 import { clearBatchHistory, notifyEntryChange } from "./libraryEntries";
 import type { BatchResult, Versions } from "./batchEntries";
+import { useNoteShare, type ShareClient } from "./NoteShare";
+import { Sharing } from "./Sharing";
 import { ReadingGate, useReadingPassword } from "./ReadingPassword";
 import { readingGrants, readingHeader } from "./readingSession";
 import { readNativePage } from "./assistant/nativePage";
@@ -817,6 +819,30 @@ function Workspace({
       changeMode(markdown ? "split" : "edit");
     }
   }
+  const shareClient = useMemo<ShareClient | undefined>(() => {
+    if (!binding.origin || !binding.syncSettings) return;
+    async function online<T>(action: string, args: Record<string, unknown> = {}) {
+      if (!navigator.onLine) throw Error("请联网后使用笔记分享");
+      return local<T>(vault, action, { ...args, token: await binding.access() });
+    }
+    return {
+      origin: binding.origin,
+      create: async input => {
+        const link = await online<{ id: string }>("create_note_link", input).catch(error => {
+          // A sync may have refreshed the local file before rejecting a stale revision.
+          void load().catch(e => notify(String(e)));
+          throw error;
+        });
+        window.dispatchEvent(new CustomEvent("notebook-synced", { detail: vault }));
+        return link;
+      },
+      list: () => online("list_note_links"),
+      revoke: id => online("revoke_note_link", { id }),
+    };
+  }, [binding, local, vault]);
+  const sharing = useNoteShare(shareClient, entries, reading, notify);
+  const shareLink = shareClient && { label: "分享", run: () => sharing.open(path, base ?? undefined) };
+  const systemShare = binding.android && !pluginBytes;
   const fileContent = pluginBytes ? (
     <PluginEditor
       key={path + localHandler}
@@ -937,6 +963,7 @@ function Workspace({
       }}
     >
       <LibraryPanes key={vault}
+        share={shareClient && sharing.open}
         phone={phone}
         stars={stars}
         reading={reading}
@@ -1012,7 +1039,8 @@ function Workspace({
           await load();
         }}
         browse={folder => { setView("笔记"); panes.browse(folder); }} />}
-      {settingsOpen && <PersonalSettings clientUpdate={desktopUpdate.info && <DesktopUpdatePanel/>} serverOrigin={binding.origin} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
+      {settingsOpen && <PersonalSettings shares={shareClient && <Sharing client={shareClient} vaults={books || [{id:vault, name:binding.name || vault}]}/>}
+        clientUpdate={desktopUpdate.info && <DesktopUpdatePanel/>} serverOrigin={binding.origin} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
         settings={binding.syncSettings} name={binding.name || vault} allBooks={!!binding.owner || !!binding.android}
         devices={async remove => window.__TAURI__.core.invoke("devices", { origin: binding.origin, token: await binding.access(), remove })}
       /> : <Button onClick={async () => { if (await leave()) close(); }}>登录以同步笔记库</Button>} exportPanel={<Resources vaultName={binding.name || vault} client={client} unavailable={binding.account === "local"} viewFolder={async folder => {
@@ -1021,6 +1049,7 @@ function Workspace({
         await load(); setSettingsOpen(false); setView("笔记"); choose(""); setSaved(text); setPluginDirty(false); setPluginBytes(null); panes.browse(folder ? folder + "/" : null);
       }}/>} preferences={preferences} updatePluginSetting={updatePluginSetting}/>}
       {reading.dialogs}
+      {sharing.dialog}
       <AppShell.Main className="workspace">
         {phone && view !== "笔记" && (
           <header className="phone-head">
@@ -1078,7 +1107,7 @@ function Workspace({
                   markdown={markdown}
                   busy={busy}
                   share={
-                    binding.android && !pluginBytes
+                    systemShare
                       ? {
                           label: "系统分享",
                           run: () =>
@@ -1097,7 +1126,7 @@ function Workspace({
                               );
                             }),
                         }
-                      : undefined
+                      : shareLink
                   }
                   fileActions={pluginBytes ? <div className="file-actions-slot" ref={setActionHost} /> : null}
                   save={
@@ -1113,6 +1142,7 @@ function Workspace({
                   }
                   more={
                     <>
+                      {shareLink && (phone || systemShare) && <button disabled={busy} onClick={shareLink.run}>分享</button>}
                       {!pluginBytes && <button disabled={busy} onClick={() => run(async () => {
                         await output(path.split("/").at(-1)!, await entries.read(path));
                       })}>下载原文件</button>}

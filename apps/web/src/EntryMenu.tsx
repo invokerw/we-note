@@ -73,6 +73,7 @@ function MenuPanel({
 export function EntryMenus({
   io,
   reading,
+  share,
   stars,
   phone = false,
   paths,
@@ -83,6 +84,7 @@ export function EntryMenus({
   selection:ReturnType<typeof useEntrySelection>;
   io?: EntryIO;
   reading?: Reading;
+  share?: (path: string) => void;
   stars: NoteStars;
   phone?: boolean;
   paths: string[];
@@ -260,8 +262,16 @@ export function EntryMenus({
       </button>
     );
   }
+  const shareLocked = !!menu && !!reading?.blocker(menu.path);
+  const shareItem = menu && share && !menu.background && !isFolder(menu.path) &&
+    (!grouped || (selection.count === 1 && !selection.inherited(menu.path))) && (
+      <button role="menuitem" disabled={shareLocked}
+        title={shareLocked ? "请先解锁笔记" : undefined}
+        onPointerEnter={() => setSub(null)} onClick={() => { close(true); share(menu.path); }}>分享</button>
+    );
   const groupItems = grouped && (
     <>
+      {shareItem}
       {batchAction("移动到…", () => selection.act("move"))}
       {batchAction("复制到…", () => selection.act("copy"))}
       {!selection.mac && batchAction("剪切", () => selection.clipboard("move"))}
@@ -412,6 +422,7 @@ export function EntryMenus({
                     {!isFolder(menu.path) && (
                       <>
                         {starItem}
+                        {shareItem}
                         {item("下载")}
                         {item("导出为PDF")}
                       </>
@@ -444,6 +455,7 @@ export function EntryMenus({
                     <>
                       <hr />
                       {starItem}
+                      {shareItem}
                       {item("下载")}
                       {item("导出为PDF")}
                     </>

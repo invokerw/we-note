@@ -434,7 +434,7 @@ try {
   // Previous APKs stored a native session only for background sync and omitted the background flag.
   await page.evaluate(() => sessionStorage.setItem("native-session", JSON.stringify({
     origin:"http://localhost:8080/", vault:"one", name:"工作笔记", token:"access",
-    refresh:"refresh", expires:Date.now()+3600000, generation:"legacy",
+    refresh:"refresh", expires:Date.now()+3600000,
   })));
   await page.evaluate(() => sessionStorage.setItem("test-offline", "1"));
   await page.reload();
@@ -442,6 +442,11 @@ try {
   assert.deepEqual(await page.evaluate(() => window.syncs), [], "restore opens the local notebook offline");
   await settings();
   assert.equal(await page.evaluate(() => window.syncs.length), 0);
+  await button("返回设置分类").click();
+  await button("我的分享").click();
+  await detail.getByText(/请联网后使用笔记分享/).waitFor();
+  await button("返回设置分类").click();
+  await button("设备与同步").click();
   await page.evaluate(() => sessionStorage.removeItem("test-offline"));
   assert.equal(await page.getByRole("switch", {name:"Android 后台同步"}).isChecked(), true);
   await page.getByRole("switch", {name:"Android 后台同步"}).click();
@@ -471,6 +476,16 @@ try {
   await folderGate.getByLabel("请输入阅读密码").fill("123");
   await folderGate.getByRole("button", {name: "解锁", exact:true}).click();
   await button("行程.md").waitFor();
+  await button("行程.md 的操作").click();
+  await page.getByRole("menuitem", {name:"分享", exact:true}).click();
+  const share = page.getByRole("dialog", {name:"分享 行程.md"});
+  await share.getByRole("button", {name:"生成链接"}).click();
+  const publish = page.getByRole("dialog", {name:"发布分享"});
+  await publish.getByRole("button", {name:"取消"}).click();
+  await publish.waitFor({state:"detached"});
+  await share.locator("button:enabled").filter({hasText:"生成链接"}).waitFor();
+  await page.evaluate(() => window.androidBack());
+  await share.waitFor({state:"hidden"});
   await page.evaluate(() => window.androidBack());
   await protectedFolder.click();
   await folderGate.waitFor();
@@ -488,6 +503,16 @@ try {
   await fileGate.getByLabel("请输入阅读密码").fill("123");
   await fileGate.getByRole("button", {name: "解锁", exact:true}).click();
   await page.getByRole("heading", {name: "Cached offline", exact:true}).waitFor();
+  await button("系统分享").waitFor();
+  await button("更多操作").click();
+  await page.getByRole("dialog", {name:"更多操作"}).getByRole("button", {name:"分享", exact:true}).click();
+  const offlineShare = page.getByRole("dialog", {name:"分享 缓存.md"});
+  await page.evaluate(() => sessionStorage.setItem("test-offline", "1"));
+  await offlineShare.getByRole("button", {name:"生成链接"}).click();
+  await publish.getByRole("button", {name:"发布分享"}).click();
+  await offlineShare.getByText("请联网后使用笔记分享").waitFor();
+  await page.evaluate(() => window.androidBack());
+  await offlineShare.waitFor({state:"hidden"});
   console.log("Android bundled entry passed phone layout, theme, retry, batch move/undo, vault switching, reading protection and restored session.");
 } finally {
   await browser.close();
