@@ -1,4 +1,5 @@
 import { choose as chooseOption } from "./choices.mjs";
+import { checkOrderedListAlignment } from "./crepe-appearance.mjs";
 import assert from "node:assert/strict";
 import { readFile, writeFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -344,11 +345,12 @@ try {
   await keys.insertText("第二项");
   assert.deepEqual(await writing.locator("li p").allTextContents(), ["第一项", "第二项"]);
   await checkSource(/^[*-] \[x\] 第一项\n\n?[*-] \[ \] 第二项$/);
-  await openDraft("1. 一");
-  await placeCaret(writing, "一", 1);
+  await openDraft("1. 1 个主题");
+  await placeCaret(writing, "1 个主题", "1 个主题".length);
   await keys.press("Enter");
-  await keys.insertText("二");
-  await checkSource(/^1\. 一\n(?:\n)?2\. 二$/);
+  await keys.insertText("2 个快捷键");
+  await checkOrderedListAlignment(writing);
+  await checkSource(/^1\. 1 个主题\n(?:\n)?2\. 2 个快捷键$/);
   await button("工作").first().click();
   await button("目标.md").click();
   await page.locator(".action-dialog").getByRole("button", {name:"放弃编辑", exact:true}).click();
