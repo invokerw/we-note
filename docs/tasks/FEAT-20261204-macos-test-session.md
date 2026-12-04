@@ -3,7 +3,8 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 影响端 | `FEAT-20261204-macos-test-session` · feature · desktop |
-| 状态 | `IN_PROGRESS` · 任务分支验收 |
+| 状态 | `DELIVERED` · 任务分支验收 |
+| 受测实现提交 | `60fa064f6148cece1259480fd378658ed2a9cacd` |
 | 基线 | `main` / `b0dd3a6d` · 上一个正式版 `v1.4.0` |
 | 分支 | `codex/feature-macos-test-session-20261204` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/FEAT-20261204-macos-test-session` |
@@ -12,10 +13,10 @@
 
 用户原话：「那还是做成本地测试包可以完全避开 `WeNote WebCrypto Master Key` 吧」。12 月 4 日补充：「然后也不要和我当前的安装的正式版的笔记环境重叠。我希望测试的时候有独立的环境」。
 
-- [ ] 从此 worktree 构建的 macOS 测试应用有独立名称、bundle ID、WebKit 存储与本机同步目录，能与已安装的 WeNote 并存。
-- [ ] 测试端首次登录、刷新令牌、重启及旧缓存均不读写 WebCrypto 设备密钥，登录令牌仅存在进程内存。同一测试账号的已同步笔记可在重启后离线读取，恢复联网同步需要重新登录。
-- [ ] 测试服务绑定本机回环地址，数据库和附件使用任务 worktree。启动与恢复时通过本机测试服务检查版本及同步笔记。笔记使用自动分配的测试账号专属目录，无法误选正式笔记目录。阅读密码的离线验证记录同样隔离。
-- [ ] 正式发布入口沿用 v1.4.0 的应用身份、登录凭据和笔记库。Windows、iOS、Android 继续使用其现有配置。
+- [x] 从此 worktree 构建的 macOS 测试应用有独立名称、bundle ID、WebKit 存储与本机同步目录，能与已安装的 WeNote 并存。
+- [x] 测试端首次登录、刷新令牌、重启及旧缓存均不读写 WebCrypto 设备密钥，登录令牌仅存在进程内存。同一测试账号的已同步笔记可在重启后离线读取，恢复联网同步需要重新登录。
+- [x] 测试服务绑定本机回环地址，数据库和附件使用任务 worktree。启动与恢复时通过本机测试服务检查版本及同步笔记。笔记使用自动分配的测试账号专属目录，无法误选正式笔记目录。阅读密码的离线验证记录同样隔离。
+- [x] 正式发布入口沿用 v1.4.0 的应用身份、登录凭据和笔记库。Windows、iOS、Android 继续使用其现有配置。
 
 ## 兼容性与交付计划
 
@@ -49,4 +50,6 @@ macOS 自动合并本地配置。普通 debug、优化构建均选择测试应�
 | 原生 WKWebView | `dist/local-profile-check/native_check.py` 用同一前端和原生代码、独立探针标识启动两个进程。完成真实登录、同步、重开后从磁盘读取笔记正文、重新登录和同步。核对真实笔记路径位于探针专属目录。按探针名称和标识查询 WebCrypto 钥匙串条目均返回 44（未找到） |
 | 签名与服务 | `codesign --verify --deep --strict` 通过，测试包标识为 `com.wenote.desktop.localtest`。`curl -fsS http://127.0.0.1:18947/healthz` 返回 `ok` |
 
-原 worktree 保留用于验收。用户可打开测试包、登录「本地测试库」、读取或编辑测试笔记，退出重开后继续使用。涉及正式版的运行回归使用模拟配置与既有测试，发布对照只检查构建产物。
+2026-12-04 `IN_PROGRESS` → `DELIVERED`。原 worktree 保留用于验收。用户可打开测试包、登录「本地测试库」、读取或编辑测试笔记，退出重开后继续使用。涉及正式版的运行回归使用模拟配置与既有测试，发布对照只检查构建产物。
+
+最后一轮在桌面前端构建完成后单独运行全套端到端验收，退出 0。交付的 `.app` 已正常启动，其 WebKit 数据实际落在 `~/Library/WebKit/com.wenote.desktop.localtest/WebsiteData`。只查询测试包同名钥匙串条目的元数据，结果为未找到。`git diff --check` 和 `git diff --cached --check` 均通过。测试服务已以固定公开地址重新启动，健康检查、普通账号登录与取库成功。验收用探针的数据归档在任务目录的 `dist/local-profile-check/`，交付包目录中只有 `WeNote Local.app`。
