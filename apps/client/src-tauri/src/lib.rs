@@ -1,5 +1,7 @@
 #[cfg(target_os = "macos")]
 mod file_undo;
+#[cfg(target_os = "macos")]
+mod macos_quit;
 mod bars;
 mod mcp;
 mod model;
@@ -535,20 +537,27 @@ fn is_mobile() -> bool {
 pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
-    let builder = builder.menu(file_undo::menu).on_menu_event(|app, event| {
-        if event.id().as_ref() == file_undo::MENU_ID {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.eval("window.dispatchEvent(new Event('wenote-file-undo'))");
+    let builder = builder
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                macos_quit::finish(true);
             }
-        }
-    });
+        })
+        .menu(file_undo::menu)
+        .on_menu_event(|app, event| {
+            if event.id().as_ref() == file_undo::MENU_ID {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.eval("window.dispatchEvent(new Event('wenote-file-undo'))");
+                }
+            }
+        });
     #[cfg(any(target_os = "macos", windows))]
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::DesktopUpdater::default());
     #[cfg(target_os = "android")]
     let builder = builder.plugin(mobile::plugin());
-    builder
+    let app = builder
         .manage(mcp::Transport::default())
         .manage(model::Requests::default())
         .invoke_handler(tauri::generate_handler![
@@ -582,6 +591,8 @@ pub fn run() {
             print_note,
             #[cfg(target_os = "macos")]
             file_undo::set_file_undo,
+            #[cfg(target_os = "macos")]
+            macos_quit::cancel_app_quit,
             mcp::mcp_open,
             mcp::mcp_close,
             mcp::mcp_reply,
@@ -590,8 +601,11 @@ pub fn run() {
             mobile::sync_android_account,
             mobile::mobile_control
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("start WeNote");
+    #[cfg(target_os = "macos")]
+    let _quit_delegate = macos_quit::install(app.handle());
+    app.run(|_, _| {});
 }
 
 #[cfg(not(target_os = "android"))]

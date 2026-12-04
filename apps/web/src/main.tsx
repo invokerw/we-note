@@ -2,6 +2,7 @@ import { clearBatchHistory, notifyEntryChange } from "./libraryEntries";
 import { useNoteShare, webShareClient } from "./NoteShare";
 import { ReadingGate, useReadingPassword } from "./ReadingPassword";
 import { askAction } from "./actionDialog";
+import { confirmDiscardEdits, useBeforeUnload } from "./unsavedChanges";
 import Choice from "./Choice";
 import {
   assistantSettingsPath,
@@ -267,13 +268,14 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   const folderGate = panes.folder && reading.blocker(panes.folder);
   const fileGate = note && reading.blocker(note.path);
   useEffect(()=>{if(fileGate?.path.endsWith('/') && !folderGate)panes.browse(fileGate.path);},[fileGate?.path,folderGate && folderGate.path]);
-  const [mcpDirty, setMcpDirty] = useState(false);
+  const [hasUnsavedEdits, setHasUnsavedEdits] = useState(false);
+  useBeforeUnload(hasUnsavedEdits);
   const credentialOwner = profile.email ? JSON.stringify([location.origin, profile.email]) : "";
   const connection = useMcp({
     scope: profile.email && vault ? JSON.stringify([location.origin, profile.email, vault]) : '',
     // Vault IDs identify the same server files even while the profile is loading.
     webVault: vault, vault, desktop: false, backend: webBackend(token, vault),
-    dirty: p => !!dirty.current && note?.path === p, dirtyPath: mcpDirty ? note?.path ?? '' : '',
+    dirty: p => !!dirty.current && note?.path === p, dirtyPath: hasUnsavedEdits ? note?.path ?? '' : '',
     changed: (path, previous) => { void run(list); if (!dirty.current && (note?.path === path || note?.path === previous)) setEditorRevision(n => n + 1); },
   });
   async function run(f: () => Promise<void>) {
@@ -283,10 +285,10 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
       msg(String(e));
     }
   }
-  useEffect(() => { dirty.current = false; setMcpDirty(false); }, [vault, note?.file_id, note?.path, editorRevision]);
+  useEffect(() => { dirty.current = false; setHasUnsavedEdits(false); }, [vault, note?.file_id, note?.path, editorRevision]);
   async function leave() {
     if (!dirty.current) return true;
-    if (!(await askAction("放弃尚未保存的编辑？", "放弃编辑"))) return false;
+    if (!(await confirmDiscardEdits())) return false;
     pluginDraft.current=null;discardOnLeave.current = note?.file_id ?? null;
     return true;
   }
@@ -365,13 +367,6 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     setView("files");
     if (vault) void run(list);
   }, [vault]);
-  useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => {
-      if (dirty.current) e.preventDefault();
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, []);
   useEffect(() => {
     if (view !== "trash" || !vault) return;
     let live = true;
@@ -684,7 +679,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
                 changed: list,
                 batchSave,
                 dirty: (b) => {
-                  dirty.current = b; setMcpDirty(b);
+                  dirty.current = b; setHasUnsavedEdits(b);
                 },
                 notify: msg,
               }}
