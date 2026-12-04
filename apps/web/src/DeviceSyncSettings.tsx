@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useState } from "react";
-import { Button, Input, Switch } from "antd";
+import { Button, Input } from "antd";
 import { CloudSyncOutlined, LaptopOutlined, ReloadOutlined } from "@ant-design/icons";
+import { SettingsSwitchRow } from "./SettingsSwitchRow";
 import { askAction } from "./actionDialog";
 
 export type SyncSettings = {
@@ -63,8 +64,8 @@ export default function DeviceSyncSettings({ settings, name, allBooks, devices }
   }
   const syncLabel = state.retry ? "重试未完成的笔记库" : allBooks ? "同步所有笔记库" : "立即同步";
   return <div className="device-sync-settings">
-    <section className="sync-overview" aria-label="同步状态">
-      <div className="sync-scope">
+    <section className="settings-overview" aria-label="同步状态">
+      <div className="settings-overview-heading">
         <CloudSyncOutlined aria-hidden="true" />
         <div><small>同步范围</small><strong>{allBooks ? "全部笔记库" : name}</strong></div>
       </div>
@@ -73,16 +74,10 @@ export default function DeviceSyncSettings({ settings, name, allBooks, devices }
       <output aria-live="polite">{online ? state.report : `当前离线 · ${state.report}`}</output>
     </section>
     <section aria-label="同步选项">
-      <div className="sync-option">
-        <label htmlFor="sync-auto">前台自动同步<small>使用应用时，每 15 秒同步一次</small></label>
-        <Switch id="sync-auto" aria-label="前台自动同步" checked={state.automatic}
-          onChange={value => { settings.setAutomatic(value); refresh(); }} />
-      </div>
-      {settings.setBackground && <div className="sync-option">
-        <label htmlFor="sync-background">Android 后台同步<small>切到后台后，由系统安排同步</small></label>
-        <Switch id="sync-background" aria-label="Android 后台同步" checked={state.background} disabled={busy}
-          onChange={value => void run(() => settings.setBackground!(value))} />
-      </div>}
+      <SettingsSwitchRow label="前台自动同步" description="使用应用时，每 15 秒同步一次" checked={state.automatic}
+        onChange={value => { settings.setAutomatic(value); refresh(); }} />
+      {settings.setBackground && <SettingsSwitchRow label="Android 后台同步" description="切到后台后，由系统安排同步"
+        checked={!!state.background} disabled={busy} onChange={value => void run(() => settings.setBackground!(value))} />}
       {settings.setRoot ? <label className="sync-root">本地笔记目录<Input value={state.root} disabled={busy}
         onChange={e => { settings.setRoot?.(e.target.value); refresh(); }} /></label>
         : state.root && <p className="sync-root"><small>存储位置</small><span>{state.root}</span></p>}

@@ -1,10 +1,9 @@
-import { Button, ConfigProvider, Modal, Typography, theme } from 'antd';
-import zhCN from 'antd/locale/zh_CN';
+import { Button, Modal, Typography } from 'antd';
 import { createRoot } from 'react-dom/client';
 import { DesktopUpdatePanel } from './DesktopUpdatePanel';
 import { checkDesktopUpdate, meetsVersion, setSiteUpgrade, useDesktopUpdate } from './desktopUpdate';
 import { useEffect, useState } from 'react';
-import { useColorScheme } from './appearance';
+import { WorkspaceTheme } from './WorkspaceShell';
 type UpgradeNotice = { required?: boolean; version?: string; current?: string; url?: string };
 
 type NativeCheck = {
@@ -18,7 +17,6 @@ function dismissalKey(origin: string, version?: string) {
 }
 
 function UpgradeDialog({ native }: { native: NativeCheck }) {
-  const scheme = useColorScheme();
   const desktop = useDesktopUpdate();
   const [details, setDetails] = useState(false);
   const [localSite, setLocalSite] = useState('');
@@ -103,9 +101,8 @@ function UpgradeDialog({ native }: { native: NativeCheck }) {
       dismissed !== offerKey &&
       !sessionStorage.getItem(offerKey);
     const manual = notice?.url && /^https?:\/\//i.test(notice.url) ? notice.url : undefined;
-    const themeConfig = { algorithm: scheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm };
     return (
-      <ConfigProvider locale={zhCN} theme={themeConfig}>
+      <WorkspaceTheme>
         {hint && (
           <aside className="desktop-update-notice" aria-label="可用更新">
             <span>
@@ -195,7 +192,7 @@ function UpgradeDialog({ native }: { native: NativeCheck }) {
           )}
           {required && !manual && !desktop.candidate?.ready && <p>也可联系服务器管理员获取安装包。</p>}
         </Modal>
-      </ConfigProvider>
+      </WorkspaceTheme>
     );
   }
   if (!notice) return null;
@@ -207,10 +204,7 @@ function UpgradeDialog({ native }: { native: NativeCheck }) {
     setNotice(undefined);
   }
   return (
-    <ConfigProvider
-      locale={zhCN}
-      theme={{ algorithm: scheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm }}
-    >
+    <WorkspaceTheme>
       <Modal
         open
         centered
@@ -255,7 +249,7 @@ function UpgradeDialog({ native }: { native: NativeCheck }) {
           <p>请联系服务器管理员获取新版安装包。</p>
         )}
       </Modal>
-    </ConfigProvider>
+    </WorkspaceTheme>
   );
 }
 
