@@ -53,3 +53,7 @@
 - 从任务 worktree 运行 `open dist/acceptance/WeNote.app`。交付包通过 `codesign --verify --deep --strict dist/acceptance/WeNote.app`。在登录页选「切换服务器」，添加 `http://127.0.0.1:18847` 后登录，首次使用时选择本地笔记目录。
 - `./scripts/local.py start --port 18847` 已启动本机验收服务，采用 `WENOTE_MIN_CLIENT_VERSION=1.1.0` 和 v1.4.0 发布页。在该实例验证普通账号 `ui-review@example.invalid` 可通过登录表单打开「界面验收」库和「验收笔记.md」。PID `21837`，数据 `services/api/data/`，日志 `dist/local/server.log`。运行 `./scripts/local.py status` 可查询，验收完成后的停止命令为 `./scripts/local.py stop`。
 - 在笔记库点击「同步冲突」查看空状态，点击「关闭」返回。点击头像 → 个人设置 → 客户端更新，操作自动下载开关及检查更新按钮。效果截图见 [桌面同步冲突](../../dist/acceptance/after/conflicts-desktop-light.png)、[手机深色弹窗](../../dist/acceptance/after/conflicts-phone-dark.png) 和 [客户端更新](../../dist/acceptance/after/update-light.png)。
+
+## 分支验收
+
+2026-12-04 `DELIVERED`。受测功能提交 `3821ba9`，`git diff --check` 和 `git diff --cached --check` 均退出 0。任务分支、worktree、客户端及 18847 服务保留供用户验收。
