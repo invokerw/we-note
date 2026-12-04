@@ -4,7 +4,7 @@
 | --- | --- |
 | 任务 ID / 类型 | `FEAT-20261204-unsaved-close` / `feature` |
 | 日期 / 影响端 | 2026-12-04 / web、desktop |
-| 状态 / 验收方式 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收方式 | `ACCEPTED` / 任务分支验收 |
 | 基线 | `main`，`79d72a755900a9b47849a2ccf5859cf2df4d7be4` |
 | 分支 | `codex/feature-unsaved-close-20261204` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/FEAT-20261204-unsaved-close` |
@@ -34,6 +34,7 @@ Web 提示由浏览器绘制。桌面继续使用当前文件切换所用的 `as
 - 2026-12-04 `PLANNED`：从本地 `main` 创建任务分支和 worktree，登记用户原话及验收条件。
 - 2026-12-04 `IN_PROGRESS`：按需求实现并在任务分支验收。
 - 2026-12-04 `DELIVERED`：受测实现 `b77f828`，`git diff --check` 与 `git diff --cached --check` 均退出 0。网页及本机桌面包已就绪，等待用户验收。
+- 2026-12-04 `ACCEPTED`。用户确认“验收完毕”，验收实现为 `b77f828`，交付记录为 `c0d4530`。
 
 ## TDD 证据
 
