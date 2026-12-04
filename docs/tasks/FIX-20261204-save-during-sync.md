@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FIX-20261204-save-during-sync` · `bugfix` · 2026-12-04 |
-| 状态 | `IN_PROGRESS` |
+| 状态 | `DELIVERED` · 受测提交 `41d2d07`，待 Windows 真机验收 |
 | 影响端 | Windows 桌面客户端。macOS、Android、iOS 共用本地笔记保存实现 |
 | 基线 | `main@360ce6012f7fd3da571ad89429edeb71c8081671`，正式版 `v1.4.0` |
 | 任务分支 | `codex/bugfix-save-during-sync-20261204` |
@@ -31,6 +31,7 @@
 
 - 2026-12-04 `PLANNED`。登记独立修复，在任务分支验收。
 - 2026-12-04 `IN_PROGRESS`。使用独立文件句柄制造与后台同步相同的排他锁竞争，从本地文本与字节保存入口复现。
+- 2026-12-04 `DELIVERED`。任务分支受测提交 `41d2d0795c816c587c2fde20626d095f1941695a`，已检查暂存差异及 Windows 包完整性。保留工作树、客户端、示例数据和本机服务，等待 Windows 用户验收。
 
 ## 测试记录
 
