@@ -10,9 +10,9 @@
 
 - [x] 发布静态版本元数据统一为 `1.5.0`，Web、客户端、API 默认版本、服务镜像和 Apple 工程版本一致。
 - [x] 从 `v1.4.0` 的旧数据、配置和客户端门槛开始完成 Go、Rust、Web 和发布配置回归。
-- [ ] 发布说明列出升级前备份、镜像替换、健康检查、最低客户端版本、回滚入口和新功能入口。
-- [ ] 创建附注标签 `v1.5.0`，推送 `main` 与标签到 `invokerw/we-note`，触发五平台客户端、双架构服务镜像和 GitHub Release 工作流。
-- [ ] 发布作业成功后核对 GitHub Release 状态、全部客户端附件、`latest.json`、更新签名、服务镜像架构和标签提交。
+- [x] 发布说明列出升级前备份、镜像替换、健康检查、最低客户端版本、回滚入口和新功能入口。
+- [x] 创建附注标签 `v1.5.0`，推送 `main` 与标签到 `invokerw/we-note`，触发五平台客户端、双架构服务镜像和 GitHub Release 工作流。
+- [x] 发布作业成功后核对 GitHub Release 状态、全部客户端附件、`latest.json`、更新签名、服务镜像架构和标签提交。
 
 本次发布包含以下已验收任务。
 
@@ -48,7 +48,7 @@
 | `npm ci --prefix apps/web`、`npm ci --prefix apps/client` | 0 | 两个客户端依赖按 lockfile 安装完成。npm 安装输出报告 8 个已有审计项。 |
 | `npm run build --prefix apps/web` | 0 | Web 生产构建通过。 |
 | `npm run build:desktop --prefix apps/web` | 0 | 桌面前端生产构建通过。 |
-| `node --test --test-concurrency=2 apps/web/tests/*.test.mjs`（`apps/web`） | 0 | 51 项 Web 单测通过。 |
+| `node --test --test-concurrency=2 tests/*.test.mjs`（`apps/web`） | 0 | 51 项 Web 单测通过。 |
 | `node --test tests/release/desktop-updater.mjs` | 0 | 桌面更新清单验证通过。 |
 | `python3 tests/release/check-web.py` | 0 | 发布镜像启动探针 8 项通过。 |
 | `CARGO_NET_OFFLINE=true npm run macos:test --prefix apps/client` | 0 | 从发布 worktree 构建 macOS Apple Silicon 调试包，`codesign --verify --deep --strict` 通过，Info.plist 版本为 `1.5.0`。 |
@@ -56,16 +56,18 @@
 
 首次在受限沙箱运行 `check-web.py`、Go 测试、Rust 并发回归和 Web 单测时分别遇到临时端口、系统缓存、临时目录和工作目录限制，按相同命令在授权本机环境重跑后均通过。完整 Web 单测按仓库要求从 `apps/web` 目录执行。
 
-## 发布执行
+## 验收与发布
 
-发布前完成自审后，在任务分支提交版本元数据、发布说明、任务记录和账本更新。用户已通过本次请求授权推送主线和正式标签，发布候选通过本地检查后将任务分支快进合入本地 `main`，再推送 `main` 和 `v1.5.0`。
+2026-12-04 用户确认「验收通过并发布」。本地 `main` 快进至验收提交 `55efcc432071b04d19e10d08e2444882691eb148`，主线和附注标签 `v1.5.0` 已推送。已从远端核对标签解析出的提交。
+
+北京时间 19:27，GitHub 公开正式版 `v1.5.0` 并将其列为 Latest。五个平台构建、双架构镜像和发布作业共七项，全部通过。[发布构建](https://github.com/invokerw/we-note/actions/runs/47321192203) · [安装包和升级说明](https://github.com/invokerw/we-note/releases/tag/v1.5.0)
 
 ## 发布后核对
 
-公开 Release 后核对以下项目并将真实结果补入本记录。
+- 从公开 Release 下载全部 9 个附件，逐个核对文件大小和 GitHub 提供的 SHA-256。核对 macOS 通用应用的两种架构和 DMG 完整性、Windows 安装包、Linux amd64 DEB、Android ARM64 APK、iPhone ARM64 IPA。Android 包的签名证书与 v1.4.0 相同，iPhone 包需自行签名。[本机正式包](../../dist/v1.5.0/)
+- 用正式公钥验证 macOS 和 Windows 更新包签名及受信版本。`latest.json` 的三个平台入口、签名、版本和说明与附件一致，匿名稳定入口返回相同字节，清单 SHA-256 为 `a51deb272f802ee4ec6db26c29fb28dab79f21276918f7cb32cb25224406d885`。Windows、Intel Mac 和 Apple 芯片 Mac 的更新安装验收通过。[更新安装验收](https://github.com/invokerw/we-note/actions/runs/47321192816)
+- 公开镜像 `ghcr.io/invokerw/we-note:v1.5.0` 索引摘要为 `sha256:ee4522e094fd2b6b5e4957f180866982b06eed0ec0281e41e357356f16663820`。`linux/amd64` 和 `linux/arm64` 的源码提交均为 `55efcc4`，服务版本均为 `1.5.0`。CI 分别启动两种架构，检查 Web、健康端点、最低客户端 `1.1.0` 和 HTTP 426 升级入口。
+- 从 `v1.4.0` 标签编译旧服务，用 `tests/release/client-upgrade.py` 对两个版本的二进制执行升级演练。旧账号和会话可读回原笔记，低于门槛的写入被拒绝，支持版本的修改在服务重启后仍可读回。
+- 同一发布提交在 `main` 上的 Windows、macOS 和 Ubuntu 桌面与 Web 验收全部通过。标签上的独立验收中，macOS 和 Ubuntu 通过，Windows 三次运行分别失败在批量移动提示、GM 测试服务启动、手机搜索过滤断言。第三次在搜索「路线」后检查「目标.md」时仍找到 1 项。本机用正式标签运行 `WENOTE_API=dist/release-check/wenote-api CARGO_NET_OFFLINE=true node tests/e2e/desktop.mjs --browser` 全程通过。标签 Windows 作业最终状态为失败。[标签验收](https://github.com/invokerw/we-note/actions/runs/47321191918) · [同一提交的主线验收](https://github.com/invokerw/we-note/actions/runs/47321192817)
 
-- GitHub Release 为公开状态并标记为 Latest，标签提交与发布候选一致。
-- macOS 通用 DMG、通用 `.app.tar.gz` 及签名、Windows x64 NSIS 安装包及签名、Linux x64 DEB、Android ARM64 APK 和 iPhone ARM64 IPA 均可下载。
-- `latest.json` 中的版本、下载地址、SHA-256 和更新签名与附件一致。
-- `ghcr.io/invokerw/we-note:v1.5.0` 包含 `linux/amd64` 和 `linux/arm64`，镜像启动、健康检查、登录和已有笔记读取通过。
-- 发布说明中的升级步骤、最低支持版本、回滚入口和新功能入口与实际发布内容一致。
+2026-12-04 19:52（北京时间）已核实 `55efcc4` 合入 `main`，临时测试服务退出，正式包保存在主工作区 `dist/v1.5.0/`。已删除本次验收 worktree 和本地任务分支，账本归档为 `MERGED`。
