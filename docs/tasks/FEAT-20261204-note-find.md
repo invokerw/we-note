@@ -4,11 +4,11 @@
 | --- | --- |
 | 任务 ID / 类型 | `FEAT-20261204-note-find` / `feature` |
 | 登记日期 / 影响端 | 2026-12-04 / Web、桌面、Android、iOS |
-| 状态 / 验收方式 | `ACCEPTED` / 用户已在任务分支完成功能验收 |
+| 状态 / 验收方式 | `MERGED` / 用户已在任务分支验收，已合入本地 `main` |
 | 基线 | 本地 `main`，`0302ff19fed084a8f7418d3151bf5422c05c1bed` |
-| 任务分支 | `codex/feature-note-find-20261204` |
-| worktree | `/Users/weifei/code/we-note/.worktrees/FEAT-20261204-note-find` |
-| 独立服务端 | `http://localhost:18865`，PID `92154`，数据 `services/api/data/`，日志 `dist/local/server.log`，验收后用 `./scripts/local.py stop` 停止。 |
+| 原任务分支 | `codex/feature-note-find-20261204`，已删除 |
+| 原 worktree | `/Users/weifei/code/we-note/.worktrees/FEAT-20261204-note-find`，已删除 |
+| 验收服务端 | 原实例 `http://localhost:18865`（PID `92154`）已停止，数据与日志见文末归档。 |
 | 本轮交付 | 受测功能提交 `1cb7c45`（主体实现 `20d0823`）；[已验收设计](../笔记内查找设计.md)与[用户参考图](../assets/note-find/find-bar-reference.png)。 |
 
 ## 用户原始需求
@@ -61,9 +61,9 @@
 - `npm run build --prefix apps/web` 和 `npm run build:desktop --prefix apps/web` 均退出 0。`apps/web/tests/` 下的 `library-search.mjs`、`phase4.mjs`、`native-editors.mjs`、`reading-password.mjs`、`desktop-close.mjs`、`android-entry.mjs`、`ios-entry.mjs` 最终构建各退出 0。浏览器回归使用任务实例或脚本自建的临时实例；阅读锁使用已验证邮箱的专用回归账号。覆盖只读与可编辑 WASM 插件的解码文本、草稿、锁页、跨笔记搜索和本地离线入口。
 - 自审补充了 Crepe 内部 CodeMirror 的失败用例（原实现只有计数），复用了源码编辑器的可视区域装饰。插件沿用原生 textarea 的选区、输入法和撤销，用同步文本层显示高亮。脑图仅在布局调用中投影折叠状态，备注片段由 Ant Design Typography 显示；已验证保持查找时导出，临时展开不进入文件。iPhone 查找输入使用 16px，触屏工具提示不拦截第一次点击。`git diff --check` 退出 0。
 
-## 分支验收入口
+## 分支交付时的验收入口
 
-2026-12-04，提交 `1cb7c45` 在原任务 worktree 交付功能验收。上方勾选项记录开发验证结果。任务分支与验收实例保留。
+2026-12-04，提交 `1cb7c45` 在原任务 worktree 交付功能验收。以下入口、命令及路径记录交付时的环境。
 
 | 入口 | 打开方式 |
 | --- | --- |
@@ -82,3 +82,15 @@
 ## 用户验收
 
 2026-12-04，用户确认「验收完毕」。受测功能提交为 `1cb7c45`，交付记录为 `17d1cba`，任务由 `DELIVERED` 转为 `ACCEPTED`。
+
+## 合并与清理
+
+2026-12-04 17:54（上海），任务由 `ACCEPTED` 转为 `MERGED`。在原工作树集成本地主线，手动合并了开发账本中的任务行。通过 `git patch-id --stable` 比对，查找功能和测试的源码补丁与受测提交一致，主线的桌面保存回调也完整保留。本地 `main` 从 `b6d4fef` 快进到 `b539004`。`git merge-base --is-ancestor` 确认受测提交 `1cb7c45`、验收记录 `169940c` 和集成提交均已合入。
+
+- `npm run build --prefix apps/web`、`npm run build:desktop --prefix apps/web` 和 `node --test apps/web/tests/note-find.test.mjs` 均退出 0。
+- 从集成后的工作树运行 `node apps/web/tests/<用例>.mjs`。`note-find`、`native-editors`、`desktop-close`、`reading-password`、`library-search`、`phase4`、`ios-entry`、`android-entry`、`desktop-storage` 九组浏览器回归均退出 0。使用账号数据的回归在验收库的临时副本上运行。
+- `cargo test --offline --locked -p wenote-sync --test save_during_sync` 的 3 项并发保存用例全部通过。`git diff --cached --check` 退出 0。
+
+[本地验收归档](../../dist/acceptance/FEAT-20261204-note-find-1cb7c45/) 保存了受测版本的 macOS 应用、Android APK、iOS 模拟器包和三张截图。已逐文件核对副本，通过 macOS 签名、APK v2 签名和 iOS 压缩包 CRC 检查。Android 验证覆盖浏览器中的安装版入口和 APK 验签，真机操作未验证。
+
+`./scripts/local.py stop` 与 `status` 均确认服务已停止。已核对端口 `18865` 释放、PID 记录移除。停服后将验收数据和日志存入归档 `server/`，442 个数据文件逐一校验一致，SQLite 完整性和外键检查通过。已保全任务 iPhone 模拟器的 13 个本地应用数据文件，并移除该模拟器。原任务工作树和本地任务分支均已删除。
