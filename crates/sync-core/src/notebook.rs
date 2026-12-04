@@ -11,7 +11,6 @@ use std::{
     collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
-    time::{Duration, Instant},
 };
 use unicode_normalization::UnicodeNormalization;
 
@@ -613,30 +612,11 @@ impl Notebook {
         if !disk::legacy_note(Path::new(path)) && !disk::text_bytes(bytes) {
             bail!("此格式仅支持 UTF-8 文本")
         }
-        let _lock = self.save_lock()?;
+        let _guards = super::locks::begin_save(&self.state_dir)?;
         self.path(path)?;
         disk::replace(&self.root, path, base, bytes)
             .context("文件已被修改或移动，请保留草稿并重新打开笔记")?;
         Ok(digest(bytes))
-    }
-    fn save_lock(&self) -> Result<fs::File> {
-        let lock = fs::OpenOptions::new()
-            .write(true)
-            .open(self.state_dir.join("lock"))
-            .context("无法打开笔记库锁文件")?;
-        let deadline = Instant::now() + Duration::from_secs(5);
-        loop {
-            match lock.try_lock_exclusive() {
-                Ok(()) => return Ok(lock),
-                Err(e) if e.raw_os_error() == fs2::lock_contended_error().raw_os_error() => (),
-                Err(e) => return Err(e).context("无法锁定笔记库以保存修改"),
-            }
-            let remaining = deadline.saturating_duration_since(Instant::now());
-            if remaining.is_zero() {
-                bail!("笔记库正在同步，修改尚未保存。请保留当前编辑，等同步结束后再保存。")
-            }
-            std::thread::sleep(remaining.min(Duration::from_millis(50)));
-        }
     }
     fn cache(&self) -> PathBuf {
         self.state_dir.join("asset-cache")

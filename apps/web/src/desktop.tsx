@@ -98,6 +98,7 @@ type Binding = {
   logout?: () => void;
   name?: string;
   synchronize?: () => Promise<boolean | undefined>;
+  onSaved?: (vault: string) => void;
   access: () => Promise<string>;
 };
 declare global {
@@ -117,19 +118,21 @@ declare global {
     };
   }
 }
-function notebookCommand(owner: string | undefined, origin: string | null) {
-  return function local<T>(
+function notebookCommand(owner: string | undefined, origin: string | null, onSaved?: Binding["onSaved"]) {
+  return async function local<T>(
     vault: string,
     action: string,
     args: Record<string, unknown> = {},
   ) {
-    return window.__TAURI__.core.invoke<T>("notebook", {
+    const result = await window.__TAURI__.core.invoke<T>("notebook", {
       vault,
       owner,
       sessionOrigin: args.token ? origin : null,
       readingGrants: args.background ? "" : (args.readingGrant ?? readingHeader()),
       operation: { action, ...args },
     });
+    if (action === "save" || action === "save_bytes") onSaved?.(vault);
+    return result;
   };
 }
 function isAsset(src: string) {
@@ -188,7 +191,10 @@ function Workspace({
   close: () => void;
 }) {
   const origin = binding.origin ?? localStorage.getItem("origin");
-  const local = useMemo(() => notebookCommand(binding.owner, origin), [binding.owner, origin]);
+  const local = useMemo(
+    () => notebookCommand(binding.owner, origin, binding.onSaved),
+    [binding.owner, origin, binding.onSaved],
+  );
   const [books, setBooks] = useState(binding.books);
   const [switchError, setSwitchError] = useState("");
   useEffect(() => {

@@ -62,8 +62,10 @@ fn legacy_offline_edits_survive_migration_and_move() {
     }
     let binding = serde_json::json!({"origin":"https://local.test","vault":"v1","root":old.canonicalize().unwrap(),"device":"my-device","revision":12,"files":{}});
     fs::write(data.join("v1/state.json"), binding.to_string()).unwrap();
-    fs::write(data.join("v1/lock"), "held by legacy sync").unwrap();
-    fs::write(old.join("lock"), "普通笔记文件").unwrap();
+    for lock in ["lock", "sync.lock", "content.lock"] {
+        fs::write(data.join("v1").join(lock), "runtime lock").unwrap();
+        fs::write(old.join(lock), "普通笔记文件").unwrap();
+    }
     fs::write(old.join("未上传.md"), "最新离线修改").unwrap();
     bind(&data, "alice", &root, false).unwrap();
     let (folder, state) = prepare_sync(&data, "alice", "https://local.test", "v1", "工作").unwrap();
@@ -74,11 +76,10 @@ fn legacy_offline_edits_survive_migration_and_move() {
     let saved: serde_json::Value =
         serde_json::from_slice(&fs::read(state.join("state.json")).unwrap()).unwrap();
     assert_eq!(saved["revision"], 12);
-    assert!(!state.join("lock").exists());
-    assert_eq!(
-        fs::read_to_string(folder.join("lock")).unwrap(),
-        "普通笔记文件"
-    );
+    for lock in ["lock", "sync.lock", "content.lock"] {
+        assert!(!state.join(lock).exists(), "copied runtime lock {lock}");
+        assert_eq!(fs::read_to_string(folder.join(lock)).unwrap(), "普通笔记文件");
+    }
     // Replay a journal interrupted between moving two top-level items.
     let pending = root.join(".tmp-test");
     fs::create_dir(&pending).unwrap();

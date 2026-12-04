@@ -74,7 +74,7 @@ export default function DeviceSyncSettings({ settings, name, allBooks, devices }
       <output aria-live="polite">{online ? state.report : `当前离线 · ${state.report}`}</output>
     </section>
     <section aria-label="同步选项">
-      <SettingsSwitchRow label="前台自动同步" description="使用应用时，每 15 秒同步一次" checked={state.automatic}
+      <SettingsSwitchRow label="前台自动同步" description="保存后自动同步，使用应用时每 15 秒检查更新" checked={state.automatic}
         onChange={value => { settings.setAutomatic(value); refresh(); }} />
       {settings.setBackground && <SettingsSwitchRow label="Android 后台同步" description="切到后台后，由系统安排同步"
         checked={!!state.background} disabled={busy} onChange={value => void run(() => settings.setBackground!(value))} />}
