@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 影响端 | `FEAT-20261204-macos-test-session` · feature · desktop |
-| 状态 | `DELIVERED` · 任务分支验收 |
+| 状态 | `ACCEPTED` · 用户已在任务分支验收通过 |
 | 受测实现提交 | `60fa064f6148cece1259480fd378658ed2a9cacd` |
 | 基线 | `main` / `b0dd3a6d` · 上一个正式版 `v1.4.0` |
 | 分支 | `codex/feature-macos-test-session-20261204` |
@@ -53,3 +53,5 @@ macOS 自动合并本地配置。普通 debug、优化构建均选择测试应�
 2026-12-04 `IN_PROGRESS` → `DELIVERED`。原 worktree 保留用于验收。用户可打开测试包、登录「本地测试库」、读取或编辑测试笔记，退出重开后继续使用。涉及正式版的运行回归使用模拟配置与既有测试，发布对照只检查构建产物。
 
 最后一轮在桌面前端构建完成后单独运行全套端到端验收，退出 0。交付的 `.app` 已正常启动，其 WebKit 数据实际落在 `~/Library/WebKit/com.wenote.desktop.localtest/WebsiteData`。只查询测试包同名钥匙串条目的元数据，结果为未找到。`git diff --check` 和 `git diff --cached --check` 均通过。测试服务已以固定公开地址重新启动，健康检查、普通账号登录与取库成功。验收用探针的数据归档在任务目录的 `dist/local-profile-check/`，交付包目录中只有 `WeNote Local.app`。
+
+2026-12-04 `DELIVERED` → `ACCEPTED`。用户确认「验收完毕」。通过验收的实现为 `60fa064f6148cece1259480fd378658ed2a9cacd`，交付记录为 `e98ec13`。
