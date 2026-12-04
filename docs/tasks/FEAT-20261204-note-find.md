@@ -4,12 +4,12 @@
 | --- | --- |
 | 任务 ID / 类型 | `FEAT-20261204-note-find` / `feature` |
 | 登记日期 / 影响端 | 2026-12-04 / Web、桌面、Android、iOS |
-| 状态 / 验收方式 | `IN_PROGRESS` / 在任务分支验收功能 |
+| 状态 / 验收方式 | `DELIVERED` / 在任务分支验收功能 |
 | 基线 | 本地 `main`，`0302ff19fed084a8f7418d3151bf5422c05c1bed` |
 | 任务分支 | `codex/feature-note-find-20261204` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/FEAT-20261204-note-find` |
-| 独立服务端 | 设计稿可直接验收。功能拟在客户端实现，后续网页联调使用任务专用实例。 |
-| 本轮交付 | [笔记内查找设计](../笔记内查找设计.md)及[用户参考图](../assets/note-find/find-bar-reference.png) |
+| 独立服务端 | `http://localhost:18865`，PID `92154`，数据 `services/api/data/`，日志 `dist/local/server.log`，验收后用 `./scripts/local.py stop` 停止。 |
+| 本轮交付 | 受测功能提交 `1cb7c45`（主体实现 `20d0823`）；[已验收设计](../笔记内查找设计.md)与[用户参考图](../assets/note-find/find-bar-reference.png)。 |
 
 ## 用户原始需求
 
@@ -20,9 +20,9 @@
 已验收设计提交 `f4c3972`。本轮实现并在原任务分支交付。查找覆盖当前打开的整篇笔记，包括只读内容和未保存的编辑。虚线框按钮「查找全部」在笔记原位同时标出每一处命中。查找栏直接组合 Ant Design 组件。列表全文检索、历史/回收站/公开分享的独立快照、正文替换和图片 OCR 在此范围之外。
 
 - [x] **本轮设计验收**　核对参考图中「查找全部」的原位高亮、逐项定位、分屏计数、脑图折叠路径和无文字状态，以及 Ant Design 控件组合。
-- [ ] **实现验收 · 交互**　从标题菜单和快捷键查找。点「查找全部」后所有匹配同时高亮，滚动可见屏幕外的命中，上下项只切换当前项。再次点击回到逐项，换词、清空、关闭后清理旧标记。验证零命中、输入法、触屏返回和笔记列表搜索共存。
-- [ ] **实现验收 · 类型**　在 Markdown 三种模式、默认文本和只读/可编辑插件中核对每处高亮与总数。脑图同时揭示不同折叠分支和备注里的所有匹配，笔迹白板给出无文字提示。
-- [ ] **实现验收 · 编辑与权限**　查到未保存的词，在本机离线定位，查找前后比对草稿、撤销、保存字节与导图折叠状态。快速换文档和重新上锁后清除旧命中。
+- [x] **实现验收 · 交互**　从标题菜单和快捷键查找。点「查找全部」后所有匹配同时高亮，滚动可见屏幕外的命中，上下项只切换当前项。再次点击回到逐项，换词、清空、关闭后清理旧标记。验证零命中、输入法、触屏返回和笔记列表搜索共存。
+- [x] **实现验收 · 类型**　在 Markdown 三种模式、默认文本和只读/可编辑插件中核对每处高亮与总数。脑图同时揭示不同折叠分支和备注里的所有匹配，笔迹白板给出无文字提示。
+- [x] **实现验收 · 编辑与权限**　查到未保存的词，在本机离线定位，查找前后比对草稿、撤销、保存字节与导图折叠状态。快速换文档和重新上锁后清除旧命中。
 
 ## 需求变更记录
 
@@ -60,3 +60,21 @@
 - `WENOTE_TEST_ORIGIN=http://localhost:18865 node apps/web/tests/note-find.mjs` 退出 0。实际打开笔记，在 Markdown 三种模式、Crepe 内嵌代码块、普通文本和脑图中定位，核对屏幕外高亮、分支展开及还原、子树聚焦、保存状态、原样导出及撤销。还覆盖选区带入、中文组词事件、360 像素宽度、白板与缺少 CSS Highlight API 的阅读环境。
 - `npm run build --prefix apps/web` 和 `npm run build:desktop --prefix apps/web` 均退出 0。`apps/web/tests/` 下的 `library-search.mjs`、`phase4.mjs`、`native-editors.mjs`、`reading-password.mjs`、`desktop-close.mjs`、`android-entry.mjs`、`ios-entry.mjs` 最终构建各退出 0。浏览器回归使用任务实例或脚本自建的临时实例；阅读锁使用已验证邮箱的专用回归账号。覆盖只读与可编辑 WASM 插件的解码文本、草稿、锁页、跨笔记搜索和本地离线入口。
 - 自审补充了 Crepe 内部 CodeMirror 的失败用例（原实现只有计数），复用了源码编辑器的可视区域装饰。插件沿用原生 textarea 的选区、输入法和撤销，用同步文本层显示高亮。脑图仅在布局调用中投影折叠状态，备注片段由 Ant Design Typography 显示；已验证保持查找时导出，临时展开不进入文件。iPhone 查找输入使用 16px，触屏工具提示不拦截第一次点击。`git diff --check` 退出 0。
+
+## 分支验收入口
+
+2026-12-04，提交 `1cb7c45` 在原任务 worktree 交付功能验收。上方勾选项记录开发验证结果。任务分支与验收实例保留。
+
+| 入口 | 打开方式 |
+| --- | --- |
+| Web | 打开 `http://localhost:18865`，登录 `find-review@example.invalid`，进入「笔记内查找验收」。已从网页登录核验，密码随交付消息提供。`./scripts/local.py status` 返回 PID `92154`，`/healthz` 返回 `ok`。 |
+| macOS Apple 芯片 | 在任务 worktree 运行 `open 'target/debug/bundle/macos/WeNote Find.app'`。独立应用标识 `com.wenote.desktop.localtest.find`，直接连接本机 18865；`codesign --verify --deep --strict` 退出 0。 |
+| Android ARM64 | `dist/acceptance/WeNote-Find-android-arm64.apk`，`adb install -r dist/acceptance/WeNote-Find-android-arm64.apk`。任务构建与 `apksigner verify` 退出 0。已验证安装版前端的离线查找、48px 按钮和系统返回回调。本机 `adb devices` 为空。连接真机时可通过 USB 用 `adb reverse tcp:18865 tcp:18865` 访问本机实例。 |
+| iOS Apple 芯片模拟器 | `dist/acceptance/WeNote-Find-iOS-simulator.zip`，解压后用 `xcrun simctl install <设备ID> WeNote.app` 安装，选择 `http://localhost:18865`。Xcode 模拟器构建、临时签名验证、压缩包完整性检查均退出 0。已在任务 iPhone 17e 模拟器内从本地库打开文件并完成查找。 |
+
+1. 打开「预算说明.md」查「预算」。预览与可视化显示 3 处，分屏源码显示 2 处。用上下箭头或回车跳转，点虚线按钮同时查看所有位置。
+2. 打开「项目.mind.json」查同一个词并点「查找全部」。应能看到根主题、甲分支备注两处及乙子主题同时高亮，丙保持折叠。关闭后原来的折叠状态恢复，保存按钮仍为「已保存」。实际画布截图在任务 worktree 的 `dist/acceptance/脑图查找全部.png`。
+3. 「源码.txt」中查 `a.b`，检查 `a.b` 和 `A.B` 都命中，滚动到最后一行仍有高亮。「白板.md」画布显示无文字提示，分屏源码中可查围栏。
+
+- iOS 实测中，打开软键盘时最后一行曾被挡住。为 `note-find.mjs` 补入 420px 可视高度用例，修订前退出 1（第三处的正文坐标超出可视范围），修订后退出 0。`1cb7c45` 按 Visual Viewport 调整正文高度，并在键盘尺寸变化后保持当前命中可见。最终构建和上述九组测试全部重跑通过。
+- 在 iPhone 17e 模拟器的实际 WKWebView 中保持键盘打开，输入 `a.b` 得到 `1/3`，点虚线按钮后 `a.b` 与 `A.B` 同时高亮。单次点击下一处依次显示 `2/3`、`3/3`，末行 `a.b` 位于键盘上方。截图保存在 `dist/acceptance/iPhone查找全部.png` 与 `dist/acceptance/iPhone末行定位.png`。
