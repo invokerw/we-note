@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FIX-20261204-save-during-sync` · `bugfix` · 2026-12-04 |
-| 状态 | `IN_PROGRESS` · 第二轮从首轮交付 `bbb244c` 继续 |
+| 状态 | `DELIVERED` · 第二轮受测提交 `0a98d7b`，待 Windows 真机验收 |
 | 影响端 | Windows 桌面客户端。macOS、Android、iOS 共用本地笔记保存实现 |
 | 基线 | `main@360ce6012f7fd3da571ad89429edeb71c8081671`，正式版 `v1.4.0` |
 | 任务分支 | `codex/bugfix-save-during-sync-20261204` |
@@ -117,3 +117,5 @@ RUSTC_BOOTSTRAP=1 CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-g
 
 1. 在「设备与同步」开启前台自动同步，编辑并保存「同步中保存.txt」。在本机浏览器登录同一服务并打开笔记，检查最新正文。断网保存新内容，恢复联网后再检查一次。
 2. 运行 `Check-Save.cmd`。程序用临时目录检查 5 项本地保存保护，再暂停本机 HTTP 请求验证 3 项保存与同步竞态。运行期间可看到每个用例的结果。
+
+- 2026-12-04 `DELIVERED`。第二轮受测提交 `0a98d7b223ebce7c7fceae685c1b4d6b18bde34d`，工作树、Windows 客户端、示例账号和 18961 端口的独立验收服务保留供验收。
