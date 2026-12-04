@@ -3,11 +3,11 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 影响端 | `FEAT-20261204-macos-test-session` · feature · desktop |
-| 状态 | `ACCEPTED` · 用户已在任务分支验收通过 |
+| 状态 | `MERGED` · 已合入本地 `main` |
 | 受测实现提交 | `60fa064f6148cece1259480fd378658ed2a9cacd` |
 | 基线 | `main` / `b0dd3a6d` · 上一个正式版 `v1.4.0` |
-| 分支 | `codex/feature-macos-test-session-20261204` |
-| worktree | `/Users/weifei/code/we-note/.worktrees/FEAT-20261204-macos-test-session` |
+| 验收分支（已清理） | `codex/feature-macos-test-session-20261204` |
+| 验收工作树（已清理） | `/Users/weifei/code/we-note/.worktrees/FEAT-20261204-macos-test-session` |
 
 ## 需求与验收条件
 
@@ -55,3 +55,13 @@ macOS 自动合并本地配置。普通 debug、优化构建均选择测试应�
 最后一轮在桌面前端构建完成后单独运行全套端到端验收，退出 0。交付的 `.app` 已正常启动，其 WebKit 数据实际落在 `~/Library/WebKit/com.wenote.desktop.localtest/WebsiteData`。只查询测试包同名钥匙串条目的元数据，结果为未找到。`git diff --check` 和 `git diff --cached --check` 均通过。测试服务已以固定公开地址重新启动，健康检查、普通账号登录与取库成功。验收用探针的数据归档在任务目录的 `dist/local-profile-check/`，交付包目录中只有 `WeNote Local.app`。
 
 2026-12-04 `DELIVERED` → `ACCEPTED`。用户确认「验收完毕」。通过验收的实现为 `60fa064f6148cece1259480fd378658ed2a9cacd`，交付记录为 `e98ec13`。
+
+## 合并与归档
+
+2026-12-04 15:29（上海） `ACCEPTED` → `MERGED`。在任务分支集成本地 `main` 的列表排版修复 `da16fd6`，开发账本保留两条任务记录。Web 和桌面前端构建、macOS 登录隔离回归、Chrome 编辑器回归及原生目录隔离测试通过。账号存储的五项测试全部通过，其中多笔记库同步和离线重开使用独立临时服务实测。
+
+本地 `main` 快进至 `02abf87`。已用 `git merge-base --is-ancestor` 核实受测实现 `60fa064`、交付记录 `e98ec13` 和验收记录 `7c46129` 已合入。已停止任务服务，核实 `127.0.0.1:18947` 已释放，任务工作树与分支已清理。
+
+- 保留的 [WeNote Local.app](<../../dist/macos-local-test/WeNote Local.app>) 是用户验收的 Apple Silicon 产物。签名验证通过，可执行文件 SHA-256 为 `0bc48be2e2afee725879a8d9f58ed50f2eff5c60d581631b9833b27f72b4f5e2`。
+- 双击 [启动测试服务.command](../../dist/macos-local-test/启动测试服务.command) 后打开测试客户端，即可继续使用同一账号与笔记库。服务从 `dist/macos-local-test/server/data/` 读取数据库、设置密钥与附件，在 `127.0.0.1:18947` 提供 API 与 Web 页面。已从固定目录启动并验证健康检查和首页。
+- 停服后的 7 个数据文件逐一核对一致。SQLite 完整性及外键检查通过。在临时数据副本上用原测试账号登录，并通过 API 读取「本地测试库」中的 `测试环境.md`，正文哈希与笔记元数据一致。完成启动验证后再次比对，归档数据与停服原件一致。
