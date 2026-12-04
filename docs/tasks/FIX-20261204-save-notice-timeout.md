@@ -3,11 +3,11 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FIX-20261204-save-notice-timeout` · `bugfix` · 2026-12-04 |
-| 状态 | `ACCEPTED` · 用户已验收受测提交 `caaedf9` |
+| 状态 | `MERGED` · 受测提交 `caaedf9` 已在集成提交 `0302ff1` 合入本地 `main` |
 | 影响端 | Web 与桌面、Android、iOS 共用的本地工作区 |
 | 基线 | 本地 `main@02abf870019edeb15cdb9f61a1a7107469698541` |
-| 任务分支 | `codex/bugfix-save-notice-timeout-20261204` |
-| 工作树 | `/Users/weifei/code/we-note/.worktrees/FIX-20261204-save-notice-timeout` |
+| 原任务分支 | `codex/bugfix-save-notice-timeout-20261204`（已删除） |
+| 原工作树 | `/Users/weifei/code/we-note/.worktrees/FIX-20261204-save-notice-timeout`（已清理） |
 
 ## 用户反馈与复现
 
@@ -50,7 +50,7 @@
 
 重新打包后，验收包与原生测试进程加载的生产静态资源逐文件哈希一致。`codesign --verify --deep --strict` 和 `git diff --check` 均退出 0。
 
-## 验收环境
+## 交付时的验收环境
 
 - 从任务树运行 `WENOTE_PUBLIC_URL=http://127.0.0.1:18958 ./scripts/local.py start --port 18958` 启动独立验收实例。地址 `http://127.0.0.1:18958`，PID `71598`。日志 `dist/local/server.log`，数据 `services/api/data/`。停止命令为 `./scripts/local.py stop`。
 - 普通账号 `save-notice@example.invalid` 已通过网页登录并打开「保存提示验收 → 保存提示.txt」。网页入口 `http://127.0.0.1:18958/?vault=wrbp49pf&note=file_c5e2480aee112f9e58e908b1524398f7`，密码随本轮交付提供。
@@ -66,8 +66,16 @@
 
 ## 本轮交付
 
-2026-12-04 `IN_PROGRESS` → `DELIVERED`。已在任务分支提交受测代码 `caaedf9`。`git diff --cached --check` 通过，验收服务的 `/healthz` 返回 `ok`。工作树、应用和示例笔记已保留，等待用户验收。
+2026-12-04 `IN_PROGRESS` → `DELIVERED`。已在任务分支提交受测代码 `caaedf9`。`git diff --cached --check` 通过，验收服务的 `/healthz` 返回 `ok`。当时保留任务工作树、应用和示例笔记供用户验收。
 
 ## 用户验收
 
 2026-12-04 用户确认「验收完毕」，任务由 `DELIVERED` 转为 `ACCEPTED`。受测代码为 `caaedf9`，任务分支的交付记录为 `9e7c663`。
+
+## 合并与清理
+
+2026-12-04 16:08（上海），任务由 `ACCEPTED` 转为 `MERGED`。在原任务分支集成 `main@360ce60` 时，保留了开发账本中的两项验收记录。集成提交 `0302ff1` 的代码和测试与受测提交 `caaedf9` 一致。重新运行桌面下载回归 `desktop-storage.mjs`、网页保存回归 `phase1.mjs` 和 50 项前端单测，全部通过。本地 `main` 已快进至 `0302ff1`，并用 `git merge-base --is-ancestor` 核实受测提交和验收记录均已合入。
+
+归档文件已与任务工作树逐文件核对 SHA-256，macOS 应用通过 `codesign --verify --deep --strict`。客户端、服务端程序和验证记录保存在[本机验收归档](../../dist/acceptance/FIX-20261204-save-notice-timeout-caaedf9/)中。
+
+验收服务已停止，已核实 `127.0.0.1:18958` 的监听和 PID 记录均已清除。归档的 80 个数据文件与停服后的原件一致，SQLite 完整性与外键检查通过。已核实原任务工作树和本地任务分支均已删除。
