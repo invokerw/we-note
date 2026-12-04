@@ -3,11 +3,11 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FIX-20261204-crepe-list-baseline` · `bugfix` · 2026-12-04 |
-| 状态 | `ACCEPTED`，用户已验收 |
+| 状态 | `MERGED`，已合入本地 `main` |
 | 影响端 | Web 和安装版共用的 Markdown 可视化编辑器 |
 | 基线 | 本地 `main`，`b0dd3a6d7813745ab4b49dedf8d371a9f2c7bcc6` |
-| 验收分支 | `codex/bugfix-crepe-list-baseline-20261204` |
-| worktree | `/Users/weifei/code/we-note/.worktrees/FIX-20261204-crepe-list-baseline` |
+| 验收分支（已清理） | `codex/bugfix-crepe-list-baseline-20261204` |
+| 任务工作树（已清理） | `/Users/weifei/code/we-note/.worktrees/FIX-20261204-crepe-list-baseline` |
 
 ## 用户原始需求
 
@@ -39,6 +39,7 @@
 | 2026-12-04 | `IN_PROGRESS` | 用户要求修复。先从工作树运行 `./scripts/local.py start --port 18964` 构建真实页面，再加入失败的浏览器断言。 |
 | 2026-12-04 | `DELIVERED` | 受测修复提交 `0794298`。完整差异自审、`git diff --check` 和 `git diff --cached --check` 均通过，验收实例与 macOS 包保留在任务工作树。 |
 | 2026-12-04 15:08（上海） | `ACCEPTED` | 用户确认「验收完毕」。受测修复 `0794298` 与交付提交 `8087c9e` 的应用代码一致。 |
+| 2026-12-04 15:14（上海） | `MERGED` | 本地 `main` 快进至 `f231652`。合入后 Chrome 编辑器回归通过，已停止验收服务，清理任务工作树和任务分支。 |
 
 ### 失败测试
 
@@ -62,8 +63,14 @@ Crepe 用 flex 布局分开呈现编号标签和正文。编号在 32 像素高�
 
 自审检查了嵌套列表的选择器范围及多行条目的首行对齐。回归统一测量相同数字的文字矩形，避免把不同字体的字形大小误判为基线偏差。换行检查使用实测段高与单行高度，在最终修改后重跑了两个浏览器入口。
 
-## 验收环境
+## 交付时的验收环境
 
 - Web 入口 `http://127.0.0.1:18964/`，普通账号 `list-review@wenote.test` 已在实际登录表单验证。进入「列表验收 → 列表对齐.md → 可视化编辑」。第一组是截图里的「主题」「快捷键编辑」，其后是两位数、长条目、嵌套项和复选框。
 - 工作树内的 `./scripts/local.py start --port 18964` 已启动验收服务，PID `55654`，数据在 `services/api/data/`，日志在 `dist/local/server.log`，网页产物在 `apps/web/dist/`。`curl -fsS http://127.0.0.1:18964/healthz` 返回 `{"status":"ok"}`。停止命令为 `./scripts/local.py stop`。
 - macOS ARM64 客户端位于 `target/debug/bundle/macos/WeNote.app`。从本工作树的 `apps/client` 执行 `node_modules/.bin/tauri build --debug --bundles app --config '{"bundle":{"active":true,"macOS":{"signingIdentity":"-"}}}' --ci -- --locked --offline` 退出 0，已构建桌面前端并打包。`codesign --verify --deep --strict target/debug/bundle/macos/WeNote.app` 退出 0。打开该 App，在「切换服务器」中选择或添加 `http://127.0.0.1:18964` 后可使用同一普通账号登录。
+
+## 验收归档
+
+- `git merge-base --is-ancestor` 已确认受测修复 `0794298`、交付记录 `8087c9e` 和用户验收记录 `f231652` 都在本地 `main`。`git diff --exit-code 0794298 f231652 -- apps` 退出 0。快进合入后，从任务工作树重跑 `node apps/web/tests/native-editors.mjs`，列表基线、编辑、保存和重开回归通过。
+- 本机留存了 [macOS ARM64 客户端](../../dist/acceptance/FIX-20261204-crepe-list-baseline-0794298/WeNote.app)、[Web 构建](../../dist/acceptance/FIX-20261204-crepe-list-baseline-0794298/web/)、[修复前截图](../../dist/acceptance/FIX-20261204-crepe-list-baseline-0794298/evidence/before.png)和[修复后截图](../../dist/acceptance/FIX-20261204-crepe-list-baseline-0794298/evidence/after.png)。已对照原产物核对归档内容，macOS 包通过 `codesign --verify --deep --strict`。
+- `./scripts/local.py stop` 已停止本次验收实例。PID 记录已移除，`127.0.0.1:18964` 已停止监听。停服后归档的 37 份验收数据与源目录一致，数据库 `PRAGMA quick_check` 返回 `ok`。已核实原任务工作树路径和本地分支均已清理。
