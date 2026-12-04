@@ -35,7 +35,7 @@ func main() {
 	tlsKey := flag.String("tls-key", "", "TLS key file")
 	webDir := flag.String("web-dir", "", "built React web app directory")
 	settingsKeyFile := flag.String("settings-key-file", "./data/settings.key", "persistent key for encrypted server settings")
-	serverVersion := flag.String("server-version", envOrDefault("WENOTE_SERVER_VERSION", "1.4.0"), "server version reported to clients")
+	serverVersion := flag.String("server-version", envOrDefault("WENOTE_SERVER_VERSION", "1.5.0"), "server version reported to clients")
 	minimumClientVersion := flag.String("min-client-version", os.Getenv("WENOTE_MIN_CLIENT_VERSION"), "minimum client version for API requests (empty allows unversioned clients)")
 	upgradeURL := flag.String("upgrade-url", os.Getenv("WENOTE_UPGRADE_URL"), "client upgrade page or download URL")
 	flag.Parse()
