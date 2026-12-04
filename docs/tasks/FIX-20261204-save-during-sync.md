@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FIX-20261204-save-during-sync` · `bugfix` · 2026-12-04 |
-| 状态 | `ACCEPTED` · 用户已确认第二轮受测提交 `0a98d7b` 通过验收 |
+| 状态 | `MERGED` · 第二轮受测提交 `0a98d7b` 已通过验收并合入本地 `main` |
 | 影响端 | Windows 桌面客户端。macOS、Android、iOS 共用本地笔记保存实现 |
 | 基线 | `main@360ce6012f7fd3da571ad89429edeb71c8081671`，正式版 `v1.4.0` |
 | 任务分支 | `codex/bugfix-save-during-sync-20261204` |
@@ -123,3 +123,13 @@ RUSTC_BOOTSTRAP=1 CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-g
 ## 用户验收
 
 2026-12-04 用户确认「验收完毕」，任务由 `DELIVERED` 转为 `ACCEPTED`。本轮验收包含同步期间保存及本地保存后自动同步，受测提交为 `0a98d7b`，交付记录为 `40d8c04`。
+
+## 合并与清理
+
+2026-12-04 17:34（上海），任务由 `ACCEPTED` 转为 `MERGED`。本地 `main` 从 `52f62f7` 快进至验收记录 `106f698`。已用 `git merge-base --is-ancestor` 核实受测提交 `0a98d7b` 和验收记录均已合入。受测提交至合入时仅更新了任务记录和账本。
+
+收尾复测 `cargo test --offline --locked -p wenote-sync --test save_during_sync`，3 个并发用例通过。桌面回归 `node --test apps/web/tests/desktop-storage.mjs` 通过，两条命令均退出 0。
+
+两轮 Windows 包和验证记录均已归档。两个 ZIP 的 SHA-256 与交付记录一致，归档内所有条目通过 CRC 检查。[第二轮 Windows x64 验收包](../../dist/acceptance/FIX-20261204-save-during-sync-0a98d7b/WeNote-Save-Sync-R2-Windows-x64.zip)
+
+已停止任务服务，确认端口 `18961` 停止监听且 PID 记录已移除。停服后的 7 个验收数据文件与归档逐一校验一致，SQLite 完整性与外键检查通过。原任务工作树与本地任务分支均已删除。
