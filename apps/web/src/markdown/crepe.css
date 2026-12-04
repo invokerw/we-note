@@ -37,6 +37,9 @@
   overflow-wrap: anywhere;
 }
 .mode-crepe .milkdown .ProseMirror p { line-height: 1.8; padding: 0; }
+.mode-crepe .milkdown .list-item:has(> .label-wrapper > .ordered) {
+  align-items: baseline;
+}
 .mode-crepe .milkdown .ProseMirror > p + p { margin-block-start: .65em; }
 .mode-crepe .milkdown .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
   margin: 1.45em 0 .45em;
