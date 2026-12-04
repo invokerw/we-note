@@ -42,9 +42,9 @@
 
 ## 任务分支验收
 
-`DELIVERED`，2026-12-04。用户反馈「验收完毕」，待确认验收结论。受测代码提交 `e2034db`，交付记录 `560403a`，任务分支 `codex/bugfix-share-entrypoints-20261204`。任务服务和客户端继续保留。
+`ACCEPTED`，2026-12-04。用户完成验收，经询问后明确回复「合并吧」，同意将分享修复合入本地 `main`。受测代码提交 `e2034db`，交付记录 `560403a`，任务分支 `codex/bugfix-share-entrypoints-20261204`。
 
-同日，任务分支集成了本地 `main` 已有的窄窗口侧栏修复、同步冲突弹窗和更新设置。分享实现与 `e2034db` 一致。集成提交 `7496e4d` 上，Web 和安装版前端构建、`WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser`、`node apps/web/tests/desktop-updater.mjs` 均退出 0。覆盖了文件右键、草稿、访客打开和撤销、窄窗口侧栏及安装版设置。自动审批要求用户明确确认通过后才能更新本地 `main`，本次快进合并尚未执行。
+同日，任务分支集成了本地 `main` 已有的窄窗口侧栏修复、同步冲突弹窗和更新设置。分享实现与 `e2034db` 一致。集成提交 `7496e4d` 上，Web 和安装版前端构建、`WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser`、`node apps/web/tests/desktop-updater.mjs` 均退出 0。覆盖了文件右键、草稿、访客打开和撤销、窄窗口侧栏及安装版设置。该轮完成复测后继续保留验收环境，等待用户确认合并。
 
 1. 登录[网页验收库](http://localhost:19846/?vault=xzcspm13)，使用交付消息中的验收账号和密码。
 2. 在文件列表右键 `资料/会议记录.md`（手机使用行尾「…」），选择「分享」→「生成链接」。复制到一个独立访客窗口，应能读到「周五已确认的会议记录。」；当前编辑的另一篇笔记可保留未保存修改。
