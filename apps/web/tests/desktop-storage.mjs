@@ -33,7 +33,13 @@ try {
     };
     Object.defineProperty(navigator, "onLine", {get: () => !sessionStorage.getItem("offline")});
     const interval = window.setInterval.bind(window);
-    window.setInterval = (callback, delay, ...args) => delay === 15000 ? 0 : interval(callback, delay, ...args);
+    window.setInterval = (callback, delay, ...args) => {
+      if (delay === 15000) { window.tickSync = callback; return 0; }
+      return interval(callback, delay, ...args);
+    };
+    window.addEventListener("open-notebook", e => {
+      if (e.detail.owner === "alice") window.aliceSaved = e.detail.onSaved;
+    });
     window.log = [];
     let who;
     let shared = [];
@@ -89,6 +95,10 @@ try {
               }
               return { vaults: books[who] };
             case "sync":
+              if (window.holdUpload && args.vault === "one") {
+                window.holdUpload = false;
+                await new Promise(resolve => { window.releaseUpload = resolve; });
+              }
               if (args.vault === "two" && !sessionStorage.getItem("failed")) {
                 sessionStorage.setItem("failed", "yes");
                 throw Error("网络中断");
@@ -111,6 +121,10 @@ try {
               if (args.operation.action === "export_bytes") {
                 if (window.exportError) throw Error("磁盘空间不足");
                 return `C:\\Users\\测试\\Downloads\\${args.operation.name}`;
+              }
+              if (args.operation.action === "save") {
+                if (window.rejectSave) throw Error("未写入磁盘");
+                return "saved";
               }
               if (args.operation.action === "completed_syncs") return 0;
               if (args.operation.action === "change_entries") return args.operation.items.map(i => ({...i, versions:{[i.destination]:"new"}}));
@@ -272,6 +286,58 @@ try {
     ),
     ["one", "two", "two", "one", "two"],
   );
+  // Drive real saves with the periodic timer disabled so it cannot hide a lost upload.
+  await chooseOption(select, "工作");
+  await draftButton.click();
+  const syncCalls = () => page.evaluate(() => window.log.filter(([cmd]) => cmd === "sync").map(([, args]) => args.vault));
+  const baseline = (await syncCalls()).length;
+  async function saveText(text) {
+    await editor.fill(text);
+    await page.getByRole("button", {name: "保存", exact: true}).click();
+    await page.getByRole("button", {name: "已保存", exact: true}).waitFor();
+  }
+  async function toggleAuto() {
+    await page.getByRole("button", {name:"打开个人设置"}).click();
+    await dialog.getByRole("button", {name:"设备与同步"}).click();
+    await auto.click();
+    await dialog.getByRole("button", {name:"关闭个人设置"}).click();
+  }
+  await saveText("manual only");
+  await page.clock.fastForward(1500);
+  assert.equal((await syncCalls()).length, baseline);
+  await toggleAuto();
+  await page.evaluate(() => { window.rejectSave = true; });
+  await editor.fill("retry draft");
+  await page.getByRole("button", {name:"保存", exact:true}).click();
+  await page.getByText(/未写入磁盘/).waitFor();
+  await page.clock.fastForward(1500);
+  assert.equal((await syncCalls()).length, baseline);
+  await page.evaluate(() => { window.rejectSave = false; window.holdUpload = true; });
+  await saveText("first");
+  await saveText("second");
+  await page.clock.fastForward(1000);
+  assert.deepEqual((await syncCalls()).slice(baseline), ["one"], "two saves promptly sync only the edited vault once");
+  await saveText("during upload");
+  await page.clock.fastForward(1000);
+  assert.equal((await syncCalls()).length, baseline + 1);
+  await page.evaluate(() => window.releaseUpload());
+  await page.clock.fastForward(1000);
+  await page.waitForFunction(n => window.log.filter(([cmd]) => cmd === "sync").length === n, baseline + 2);
+  await page.evaluate(() => sessionStorage.setItem("offline", "1"));
+  await saveText("offline changes");
+  await page.clock.fastForward(1000);
+  assert.equal((await syncCalls()).length, baseline + 2);
+  await page.evaluate(() => { sessionStorage.removeItem("offline"); window.dispatchEvent(new Event("online")); });
+  await page.waitForFunction(n => window.log.filter(([cmd]) => cmd === "sync").length === n, baseline + 4);
+  await page.evaluate(() => { window.holdUpload = true; window.releaseUpload = undefined; });
+  await saveText("save before periodic pull");
+  await page.clock.fastForward(1000);
+  await page.waitForFunction(() => !!window.releaseUpload);
+  await page.evaluate(() => { window.tickSync(); window.tickSync(); window.releaseUpload(); });
+  await page.waitForFunction(n => window.log.filter(([cmd]) => cmd === "sync").length === n, baseline + 7);
+  assert.deepEqual((await syncCalls()).slice(-3), ["one", "one", "two"], "a queued periodic pass also pulls other vaults");
+  await toggleAuto();
+  await chooseOption(select, "生活");
   await page.evaluate(() => sessionStorage.setItem("offline", "1"));
   await page.reload();
   await select.waitFor();
@@ -338,6 +404,10 @@ try {
   assert.deepEqual(await choiceLabels(select), [
     "我的笔记",
   ]);
+  const beforeStaleSave = (await syncCalls()).length;
+  await page.evaluate(() => window.aliceSaved("three"));
+  await page.clock.fastForward(1000);
+  assert.equal((await syncCalls()).length, beforeStaleSave, "a late save from Alice must not sync Bob's vault");
   console.log(
     "PASS desktop setup, retry, automatic editor, vault switching, restore, relogin and empty second account",
   );

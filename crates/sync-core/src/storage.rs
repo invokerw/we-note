@@ -246,7 +246,9 @@ pub fn prepare(data: &Path, owner: &str, vault: &str, name: &str) -> Result<Path
 fn copy_contents(from: &Path, to: &Path, skip_held_lock: bool) -> Result<()> {
     for entry in fs::read_dir(from)? {
         let entry = entry?;
-        if skip_held_lock && entry.file_name() == "lock" {
+        if skip_held_lock
+            && matches!(entry.file_name().to_str(), Some("lock" | "sync.lock" | "content.lock"))
+        {
             continue;
         }
         let dest = to.join(entry.file_name());

@@ -1,3 +1,4 @@
+import { savedVaultQueue } from "./save-sync.js";
 import { invoke } from "./server-request.js";
 import { mountClientChoice } from "../../web/src/clientChoice";
 import { askAction } from "../../web/src/actionDialog";
@@ -39,12 +40,13 @@ function restoreAutomatic() {
 }
 function setAutomatic(enabled) {
   byId("auto").checked = enabled;
+  if (!enabled) savedVaults.clear();
   localStorage.setItem(autoKey(), String(enabled));
 }
 byId("auto").onchange = () => setAutomatic(byId("auto").checked);
-const reportKey = () =>
+const reportKey = (vault = vaultPicker.value) =>
   "sync-report:" +
-  JSON.stringify([sessionOrigin, vaultPicker.value]);
+  JSON.stringify([sessionOrigin, vault]);
 const lastReport = () => localStorage.getItem(reportKey()) || "尚无同步记录";
 function toggleSettings(on, preparing = false) {
   opening = preparing;
@@ -224,8 +226,29 @@ async function openSelected() {
   openEditor();
 }
 let pendingSync;
-function sync() {
-  if (!pendingSync) pendingSync = synchronize().finally(() => { pendingSync = undefined; });
+let saveSession = {};
+const savedVaults = savedVaultQueue({
+  automatic: () => !!token && byId("auto").checked,
+  busy: () => !!pendingSync,
+  synchronize: sync,
+});
+function sync(requested) {
+  if (!pendingSync) {
+    const vaults = savedVaults.take();
+    for (const id of requested || [vaultPicker.value]) vaults.add(id);
+    const job = async () => {
+      if (android) return synchronize();
+      let ok = true;
+      for (const id of vaults) {
+        if (!await synchronize(id)) ok = false;
+      }
+      return ok;
+    };
+    pendingSync = job().finally(() => {
+      pendingSync = undefined;
+      savedVaults.finished();
+    });
+  }
   return pendingSync;
 }
 async function syncAndroidAccount() {
@@ -263,18 +286,18 @@ async function syncAndroidAccount() {
   localStorage.setItem(reportKey(), report);
   return Object.keys(errors).length === 0 && !!selection.vault;
 }
-async function synchronize() {
+async function synchronize(vault = vaultPicker.value) {
   if (
     busy ||
     !token ||
-    (!android && !vaultPicker.value)
+    (!android && !vault)
   )
     return;
-  if (!android && !byId("root").value.trim()) { status("请输入本地笔记目录。"); return false; }
+  const selected = vault === vaultPicker.value;
+  const root = android ? "" : selected ? byId("root").value : localStorage.getItem("folder:" + vault);
+  if (!android && !root?.trim()) { status("请输入本地笔记目录。"); return false; }
   if (!navigator.onLine) { status("当前离线，请联网后重试同步。"); return false; }
   busy = true;
-  const vault = vaultPicker.value,
-    root = android ? "" : byId("root").value;
   vaultPicker.disabled = true;
   byId("sync-submit").disabled = true;
   status("正在同步…");
@@ -286,20 +309,24 @@ async function synchronize() {
       vault,
       root,
     });
-    localStorage.setItem("vault-name:" + vault, vaultPicker.label);
-    localStorage.setItem("folder:" + vault, root);
-    localStorage.setItem("last-notebook", vault);
-    byId("open-editor").hidden = opening;
+    if (selected) {
+      localStorage.setItem("vault-name:" + vault, vaultPicker.label);
+      localStorage.setItem("folder:" + vault, root);
+      localStorage.setItem("last-notebook", vault);
+      byId("open-editor").hidden = opening;
+    }
     const report =
       `上次同步 ${new Date().toLocaleTimeString()} · 上传 ${result.uploaded} · 下载 ${result.downloaded}` +
       (result.conflicts.length
         ? "\n已保留冲突副本\n" + result.conflicts.join("\n")
         : "") +
       ` · 版本 ${result.revision}`;
-    status(report);
-    localStorage.setItem(reportKey(), report);
-    localStorage.setItem(reportKey() + ":device", result.device_id);
-    byId("diagnostic").textContent = report;
+    localStorage.setItem(reportKey(vault), report);
+    localStorage.setItem(reportKey(vault) + ":device", result.device_id);
+    if (selected) {
+      status(report);
+      byId("diagnostic").textContent = report;
+    }
     window.dispatchEvent(new CustomEvent("notebook-synced", {detail: vault}));
     return true;
   } catch (error) {
@@ -319,6 +346,7 @@ byId("settings").onsubmit = (event) => {
   else void sync();
 };
 byId("logout").onclick = async () => {
+  savedVaults.clear();
   await pendingSync;
   if (busy || !token) return;
   if (android) {
@@ -337,6 +365,8 @@ byId("logout").onclick = async () => {
   void invoke("logout", { origin: sessionOrigin, token }).catch(
     () => {},
   );
+  saveSession = {};
+  savedVaults.clear();
   window.dispatchEvent(new CustomEvent("wenote-account-signout", {detail: [sessionOrigin, accountEmail || restoredBinding]}));
   token = "";
   sessionOrigin = "";
@@ -382,6 +412,7 @@ async function access() {
   return renewal;
 }
 function openEditor() {
+  const session = saveSession;
   if (android && (!token || !readyVault || readyVault !== vaultPicker.value)) return;
   const vault = token
     ? vaultPicker.value
@@ -391,6 +422,7 @@ function openEditor() {
       detail: {
         vault,
         name: (token && vaultPicker.label) || localStorage.getItem("vault-name:" + vault) || vault,
+        onSaved: (id) => { if (session === saveSession) savedVaults.saved(id); },
         synchronize: sync,
         syncSettings: token ? {
           read: () => ({

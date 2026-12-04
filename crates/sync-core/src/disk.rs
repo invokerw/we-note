@@ -145,15 +145,48 @@ pub fn scan_where(
     old: &ScanCache,
     allowed: impl Fn(&str) -> bool,
 ) -> Result<(BTreeMap<String, String>, ScanCache, u64)> {
+    scan_entries(root, old, allowed, walk(root))
+}
+
+fn walk(root: &Path) -> impl Iterator<Item = walkdir::Result<walkdir::DirEntry>> {
+    WalkDir::new(root)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| e.file_name() != ".wenote" && e.file_name() != ".git")
+}
+
+pub fn scan_for_sync(
+    root: &Path,
+    state_dir: &Path,
+    old: &ScanCache,
+    allowed: impl Fn(&str) -> bool,
+) -> Result<(BTreeMap<String, String>, ScanCache, u64)> {
+    // Take directory entries between atomic saves so their temporary files cannot become notes.
+    // Release the lock between batches and before reading or hashing any note bodies.
+    let mut walk = walk(root);
+    let mut entries = Vec::new();
+    loop {
+        let _guard = super::locks::content(state_dir)?;
+        let before = entries.len();
+        entries.extend(walk.by_ref().take(256));
+        if entries.len() - before < 256 {
+            break;
+        }
+    }
+    scan_entries(root, old, allowed, entries)
+}
+
+fn scan_entries(
+    root: &Path,
+    old: &ScanCache,
+    allowed: impl Fn(&str) -> bool,
+    entries: impl IntoIterator<Item = walkdir::Result<walkdir::DirEntry>>,
+) -> Result<(BTreeMap<String, String>, ScanCache, u64)> {
     let mut files = BTreeMap::new();
     let mut keys = BTreeMap::new();
     let mut cache = ScanCache::new();
     let mut bytes_read = 0;
-    for entry in WalkDir::new(root)
-        .follow_links(false)
-        .into_iter()
-        .filter_entry(|e| e.file_name() != ".wenote" && e.file_name() != ".git")
-    {
+    for entry in entries {
         let entry = entry?;
         if !entry.file_type().is_file() {
             continue;
@@ -226,10 +259,19 @@ pub fn atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     file.persist(path)?;
     Ok(())
 }
+#[derive(Debug)]
+pub struct LocalChange(pub String);
+impl std::fmt::Display for LocalChange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} 已变更，将在下次扫描重试", self.0)
+    }
+}
+impl std::error::Error for LocalChange {}
+
 pub fn replace(root: &Path, p: &str, expected: Option<&str>, bytes: &[u8]) -> Result<()> {
     let dest = local_path(root, p)?;
     if current(&dest)?.as_deref().map(super::digest).as_deref() != expected {
-        bail!("{p} 已变更，将在下次扫描重试")
+        return Err(LocalChange(p.to_owned()).into());
     };
     atomic(&dest, bytes)
 }

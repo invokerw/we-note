@@ -1,4 +1,5 @@
 import { bindUpdateSync, installingDesktopUpdate, siteBlocked } from "../../web/src/desktopUpdate";
+import { savedVaultQueue } from "./save-sync.js";
 import { invoke } from "./server-request.js";
 import { askAction } from "../../web/src/actionDialog";
 import { rememberServer } from "./server-picker.js";
@@ -17,10 +18,20 @@ let account,
   mobile = false,
   refreshRequest,
   syncing,
+  syncingSaved = false,
   choosing = false;
-let pendingPath,
-  failures = [],
-  editor = false;
+let pendingPath, editor = false;
+const failures = new Map();
+const savedVaults = savedVaultQueue({
+  automatic: () => editor && library?.auto !== false && !!account,
+  busy: () => !!syncing,
+  synchronize: (vaults) => syncAll({ open: false, refresh: false, saved: vaults }),
+});
+function setAutomatic(enabled) {
+  library.auto = enabled;
+  if (!enabled) savedVaults.clear();
+  persist();
+}
 const persist = () =>
   localStorage.setItem(settingsKey(account.owner), JSON.stringify(library));
 const status = (message) => {
@@ -68,7 +79,7 @@ function dashboard() {
   const actions = ["retry-sync", "mac-auto-label", "device-panel"];
   if (available().length) actions.push("ready-editor");
 
-  el("retry-sync").textContent = failures.length
+  el("retry-sync").textContent = failures.size
     ? "重试未完成的笔记库"
     : "同步所有笔记库";
   page(
@@ -78,7 +89,7 @@ function dashboard() {
   );
   el("mac-auto").checked = library.auto !== false;
   el("diagnostic").textContent = library.report || "尚无同步记录";
-  status(failures.join("\n"));
+  status([...failures.values()].join("\n"));
 }
 function openEditor(id) {
   const books = available();
@@ -112,7 +123,8 @@ function openEditor(id) {
     );
     return;
   }
-  const owner = account.owner;
+  const who = account;
+  const owner = who.owner;
   library.last = current.id;
   persist();
   editor = true;
@@ -130,6 +142,7 @@ function openEditor(id) {
         requiresLogin: !!testOrigin && !session,
         access: () => access(owner),
         logout,
+        onSaved: (vault) => { if (account === who) savedVaults.saved(vault); },
         synchronize: () =>
           syncAll({ open: false }).then((ok) => ok && account?.owner === owner),
         syncSettings: {
@@ -139,10 +152,10 @@ function openEditor(id) {
             currentDevices: Object.values(library.devices || {}),
             busy: !!syncing,
             report: syncing ? el("status").textContent : (testOrigin && !session ? signInMessage : library.report || "尚无同步记录"),
-            retry: !!failures.length,
+            retry: !!failures.size,
           }),
-          setAutomatic(enabled) { library.auto = enabled; persist(); },
-          sync: () => syncAll({open: false, onlyMissing: !!failures.length}),
+          setAutomatic,
+          sync: () => syncAll({open: false, onlyMissing: !!failures.size}),
         },
       },
     }),
@@ -188,17 +201,28 @@ async function syncAll({
   open = true,
   refresh = true,
   onlyMissing = false,
+  saved,
 } = {}) {
   if (testOrigin && !session) return false;
-  if (syncing) return syncing;
+  if (syncing) {
+    if (saved || !syncingSaved) return syncing;
+    // A timer, reconnect or manual request covers every vault, even during a targeted upload.
+    const who = account;
+    await syncing;
+    if (account !== who) return false;
+    return syncAll({ open, refresh, onlyMissing });
+  }
   if (installingDesktopUpdate() || siteBlocked(account?.origin)) return false;
   const who = account;
-  if (!onlyMissing) library.finished = [];
+  if (!onlyMissing && !saved) {
+    savedVaults.clear();
+    library.finished = [];
+  }
   if (!editor) library.complete = false;
   persist();
   const job = (async () => {
     if (!editor) page("正在同步笔记库", displayStoragePath(library.root));
-    failures = [];
+    if (!saved) failures.clear();
     try {
       if (refresh) {
         const result = await invoke("account_vaults", {
@@ -212,7 +236,7 @@ async function syncAll({
         );
       }
       const todo = library.vaults.filter(
-        (v) => !onlyMissing || !library.finished.includes(v.id),
+        (v) => saved ? saved.has(v.id) : !onlyMissing || !library.finished.includes(v.id),
       );
       for (const [index, vault] of todo.entries()) {
         if (account !== who) return false;
@@ -227,6 +251,7 @@ async function syncAll({
             root: "",
           });
           if (account !== who) return false;
+          failures.delete(vault.id);
           window.dispatchEvent(new CustomEvent("notebook-synced", {detail: vault.id}));
           library.devices ||= {};
           library.devices[vault.id] = report.device_id;
@@ -235,11 +260,14 @@ async function syncAll({
             library.finished.push(vault.id);
           persist();
         } catch (e) {
-          failures.push(`${vault.name}：${e}`);
+          if (account !== who) return false;
+          library.finished = library.finished.filter(id => id !== vault.id);
+          failures.set(vault.id, `${vault.name}：${e}`);
         }
       }
     } catch (e) {
-      failures.push(String(e));
+      if (account !== who) return false;
+      failures.set("", String(e));
     }
     if (account !== who) return false;
     if (editor)
@@ -248,23 +276,26 @@ async function syncAll({
           detail: { owner: who.owner, books: available() },
         }),
       );
-    if (!failures.length) library.complete = true;
-    library.report = failures.length
-      ? failures.join("\n")
-      : `上次同步 ${new Date().toLocaleString()} · ${library.vaults.length} 个笔记库`;
+    if (!failures.size && !saved) library.complete = true;
+    library.report = failures.size
+      ? [...failures.values()].join("\n")
+      : `上次同步 ${new Date().toLocaleString()} · ${saved ? saved.size : library.vaults.length} 个笔记库`;
     persist();
     if (!editor) {
       dashboard();
-      if (open && !failures.length) openEditor();
+      if (open && !failures.size) openEditor();
     }
-    return !failures.length;
+    return !failures.size;
   })();
   syncing = job;
+  syncingSaved = !!saved;
   window.dispatchEvent(new Event("sync-settings-updated"));
   try {
     return await job;
   } finally {
     syncing = null;
+    syncingSaved = false;
+    queueMicrotask(() => savedVaults.finished());
     window.dispatchEvent(new Event("sync-settings-updated"));
   }
 }
@@ -338,6 +369,7 @@ async function logout() {
     token = session?.token;
   if (who) window.dispatchEvent(new CustomEvent("wenote-account-signout", {detail: [who.origin, who.owner]}));
   account = null;
+  savedVaults.clear();
   localStorage.removeItem(activeKey());
   editor = false;
   page("登录 WeNote", "");
@@ -349,7 +381,7 @@ async function logout() {
   session = null;
   library = null;
   pendingPath = null;
-  failures = [];
+  failures.clear();
   el("login").inert = false;
 }
 export async function start(localTestOrigin) {
@@ -393,15 +425,12 @@ export async function start(localTestOrigin) {
   el("pick-storage").onclick = () => bind(null, false);
   el("create-separate").onclick = () => bind(pendingPath, true);
   el("retry-sync").onclick = () => {
-    if (!failures.length) library.finished = [];
-    return syncAll({ onlyMissing: !!failures.length });
+    if (!failures.size) library.finished = [];
+    return syncAll({ onlyMissing: !!failures.size });
   };
   el("ready-editor").onclick = () => openEditor();
   el("mac-logout").onclick = logout;
-  el("mac-auto").onchange = () => {
-    library.auto = el("mac-auto").checked;
-    persist();
-  };
+  el("mac-auto").onchange = () => setAutomatic(el("mac-auto").checked);
   el("devices").onclick = async () => {
     const who = account;
     try {
@@ -439,7 +468,7 @@ export async function start(localTestOrigin) {
   };
   window.addEventListener("online", () => {
     online();
-    if (editor) void syncAll({ open: false });
+    if (editor && library.auto !== false) void syncAll({ open: false });
   });
   window.addEventListener("offline", online);
   setInterval(() => {

@@ -1,4 +1,6 @@
 mod batch;
+#[cfg(test)]
+mod save_tests;
 pub use batch::{BatchItem, BatchResult};
 use super::{api::Api, digest, disk, identifier, State};
 use anyhow::{bail, Context, Result};
@@ -610,11 +612,8 @@ impl Notebook {
         if !disk::legacy_note(Path::new(path)) && !disk::text_bytes(bytes) {
             bail!("此格式仅支持 UTF-8 文本")
         }
+        let _guards = super::locks::begin_save(&self.state_dir)?;
         self.path(path)?;
-        let lock = fs::OpenOptions::new()
-            .write(true)
-            .open(self.state_dir.join("lock"))?;
-        lock.try_lock_exclusive().context("正在同步，请稍后保存")?;
         disk::replace(&self.root, path, base, bytes)
             .context("文件已被修改或移动，请保留草稿并重新打开笔记")?;
         Ok(digest(bytes))
