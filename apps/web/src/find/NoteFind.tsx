@@ -140,6 +140,35 @@ export function FindDocument({
   useLayoutEffect(() => {
     if (shown) input.current?.focus({ cursor: "all" });
   }, [shown]);
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport,
+      root = article.current;
+    if (!shown || !viewport || !root || !matchMedia("(pointer: coarse)").matches) return;
+    // iOS keeps the layout viewport behind the keyboard. Give the note its
+    // actual visible height so even the last line can scroll above the IME.
+    let frame = 0;
+    function fit() {
+      const height = viewport!.offsetTop + viewport!.height - root!.getBoundingClientRect().top;
+      root!.style.maxHeight = `${Math.max(0, height)}px`;
+    }
+    function resized() {
+      fit();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const active = last.current;
+        if (active) active.surface.paint(active.state, true);
+      });
+    }
+    fit();
+    viewport.addEventListener("resize", resized);
+    viewport.addEventListener("scroll", fit);
+    return () => {
+      viewport.removeEventListener("resize", resized);
+      viewport.removeEventListener("scroll", fit);
+      cancelAnimationFrame(frame);
+      root.style.removeProperty("max-height");
+    };
+  }, [shown]);
   function close() {
     if (current && surface) surface.finish(current);
     else

@@ -248,6 +248,33 @@ try {
     );
   await fallbackBar.getByText("1/3").waitFor();
   await fallback.close();
+  const handset = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  handset.setDefaultTimeout(5500);
+  await handset.addInitScript((t) => sessionStorage.setItem("wenote-session", t), token);
+  await handset.goto(origin);
+  const tap = (name) => handset.getByRole("button", { name, exact: true }).tap();
+  await tap("原文.txt");
+  await tap("更多操作");
+  await tap("在笔记内查找");
+  const phoneFind = handset.getByRole("search", { name: "笔记内查找" });
+  await phoneFind.getByRole("textbox").fill("a.b");
+  await phoneFind.getByText("1/3").waitFor();
+  await handset.evaluate(() => {
+    Object.defineProperty(visualViewport, "height", { configurable: true, value: 420 });
+    visualViewport.dispatchEvent(new Event("resize"));
+  });
+  await tap("查找全部");
+  await tap("上一处");
+  await phoneFind.getByText("3/3").waitFor();
+  await handset.waitForFunction(() => {
+    const hit = Array.from(CSS.highlights.get("note-find-current") || [])[0];
+    return hit && hit.getBoundingClientRect().bottom <= visualViewport.height + 1;
+  });
+  await handset.close();
   assert.deepEqual(errors, []);
   console.log("笔记内查找通过，覆盖模式切换、原位高亮、循环、折叠导图、源码、白板与文件切换。");
 } finally {
