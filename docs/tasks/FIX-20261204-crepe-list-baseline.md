@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FIX-20261204-crepe-list-baseline` · `bugfix` · 2026-12-04 |
-| 状态 | `IN_PROGRESS` |
+| 状态 | `DELIVERED`，任务分支待验收 |
 | 影响端 | Web 和安装版共用的 Markdown 可视化编辑器 |
 | 基线 | 本地 `main`，`b0dd3a6d7813745ab4b49dedf8d371a9f2c7bcc6` |
 | 验收分支 | `codex/bugfix-crepe-list-baseline-20261204` |
@@ -37,6 +37,7 @@
 | --- | --- | --- |
 | 2026-12-04 | `PLANNED` | 从本地 main 创建独立工作树，登记截图与验收条件。 |
 | 2026-12-04 | `IN_PROGRESS` | 用户要求修复。先从工作树运行 `./scripts/local.py start --port 18964` 构建真实页面，再加入失败的浏览器断言。 |
+| 2026-12-04 | `DELIVERED` | 受测修复提交 `0794298`。完整差异自审、`git diff --check` 和 `git diff --cached --check` 均通过，验收实例与 macOS 包保留在任务工作树。 |
 
 ### 失败测试
 
