@@ -47,15 +47,24 @@
 
 界面截图来自实际打包页面，在 Chrome 配合受控原生接口操作。手机返回走 Android 回调。本轮的原生构建为 Apple Silicon macOS，Windows、Android 和 iOS 的系统安装流程留给对应平台验收。
 
-## 客户端与登录环境
+## 交付时的客户端与登录环境
 
 - 在 `apps/client/` 执行 `CARGO_NET_OFFLINE=true ./node_modules/.bin/tauri build --debug --bundles app --config ../../dist/acceptance/macos-build.json`，退出 0。验收包使用独立应用标识 `com.wenote.acceptance.conflict-update` 和 v1.4.0 的正式更新公钥。用同一公钥运行 `buildManifest` 验证本地留存的 Mac、Windows 正式更新包及清单通过。
 - 从任务 worktree 运行 `open dist/acceptance/WeNote.app`。交付包通过 `codesign --verify --deep --strict dist/acceptance/WeNote.app`。在登录页选「切换服务器」，添加 `http://127.0.0.1:18847` 后登录，首次使用时选择本地笔记目录。
 - `./scripts/local.py start --port 18847` 已启动本机验收服务，采用 `WENOTE_MIN_CLIENT_VERSION=1.1.0` 和 v1.4.0 发布页。在该实例验证普通账号 `ui-review@example.invalid` 可通过登录表单打开「界面验收」库和「验收笔记.md」。PID `21837`，数据 `services/api/data/`，日志 `dist/local/server.log`。运行 `./scripts/local.py status` 可查询，验收完成后的停止命令为 `./scripts/local.py stop`。
-- 在笔记库点击「同步冲突」查看空状态，点击「关闭」返回。点击头像 → 个人设置 → 客户端更新，操作自动下载开关及检查更新按钮。效果截图见 [桌面同步冲突](../../dist/acceptance/after/conflicts-desktop-light.png)、[手机深色弹窗](../../dist/acceptance/after/conflicts-phone-dark.png) 和 [客户端更新](../../dist/acceptance/after/update-light.png)。
+- 在笔记库点击「同步冲突」查看空状态，点击「关闭」返回。点击头像 → 个人设置 → 客户端更新，操作自动下载开关及检查更新按钮。效果截图见 [桌面同步冲突](../../dist/acceptance/FIX-20261204-conflict-update-ui-3821ba9/after/conflicts-desktop-light.png)、[手机深色弹窗](../../dist/acceptance/FIX-20261204-conflict-update-ui-3821ba9/after/conflicts-phone-dark.png) 和 [客户端更新](../../dist/acceptance/FIX-20261204-conflict-update-ui-3821ba9/after/update-light.png)。
 
 ## 分支验收
 
 2026-12-04 `DELIVERED`。受测功能提交 `3821ba9`，`git diff --check` 和 `git diff --cached --check` 均退出 0。任务分支、worktree、客户端及 18847 服务保留供用户验收。
 
 2026-12-04 `ACCEPTED`。用户确认「验收完毕」。受测修复为 `3821ba9`，交付提交为 `e44bbce`。已通过 `git diff --exit-code 3821ba9 e44bbce -- apps` 核对两者的客户端代码一致。
+
+## 合并与归档
+
+2026-12-04 13:51（上海）`MERGED`。本地 `main` 从 `1b442d4` 快进至 `59c9871`。已用 `git merge-base --is-ancestor` 核实受测修复 `3821ba9`、交付提交 `e44bbce` 和集成提交均已合入。
+
+- 在原任务分支集成了同期的紧凑窗口侧栏修复。开发账本保留两条任务记录。用 `git patch-id --stable` 双向比对 `apps/` 的差异，集成前后两项改动的补丁分别一致。
+- 从集成后的任务 worktree 重新执行 `npm run build:desktop --prefix apps/web` 和 `npm run build --prefix apps/web`，均退出 0。`node apps/web/tests/desktop-updater.mjs`、`node apps/web/tests/ios-entry.mjs`、`node apps/web/tests/native-upgrade.mjs` 及 `WENOTE_API=dist/local/wenote-api CARGO_NET_OFFLINE=true node tests/e2e/desktop.mjs --browser` 均退出 0，覆盖更新开关和下载、同步冲突处理及紧凑窗口侧栏。[复测日志](../../dist/acceptance/FIX-20261204-conflict-update-ui-3821ba9/evidence/)
+- 已逐文件核对交付时的客户端、网页和 8 张前后截图。归档 macOS 包通过 `codesign --verify --deep --strict`。[macOS 验收包](../../dist/acceptance/FIX-20261204-conflict-update-ui-3821ba9/WeNote.app) · [网页产物](../../dist/acceptance/FIX-20261204-conflict-update-ui-3821ba9/web/) · [修复前截图](../../dist/acceptance/FIX-20261204-conflict-update-ui-3821ba9/before/) · [修复后截图](../../dist/acceptance/FIX-20261204-conflict-update-ui-3821ba9/after/)
+- 从原 worktree 执行 `./scripts/local.py stop` 后，`status` 显示服务已停止，PID 文件已移除，端口 `18847` 可重新绑定。逐文件核对 7 份停服后数据，归档数据库的 `PRAGMA quick_check` 返回 `ok`。已用 `git worktree list` 和 `git show-ref` 核实本次任务工作树和本地分支均已清理。
