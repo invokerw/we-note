@@ -194,8 +194,8 @@
 [data-color-scheme="dark"] :is(.phone-edit, .phone-tabs button[aria-current=page]) { color: var(--accent); }
 [data-color-scheme="dark"] .profile-logout { color: #ffabae; }
 
-/* Mind Elixir writes the file theme inline. Adjust its display without serializing the device preference into the map. */
-[data-color-scheme="dark"] .native-mind .map-container:not(.mind-fixed-theme) {
+/* Imported maps without a WeNote preset retain the workspace's dark fallback. */
+[data-color-scheme="dark"] .native-mind .map-container:not(.mind-preset-theme) {
   --bgcolor: var(--paper) !important;
   --color: var(--ink) !important;
   --main-bgcolor: var(--rail) !important;

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { changeMap } from "../src/mcp/content.ts";
 import { readMindMap } from "../src/plugins/mindFile.ts";
-import { appearance, copyNodeLooks, markerGroups, setBorder, toggleMarker } from "../src/plugins/mindAppearance.ts";
+import { appearance, choosePreset, copyNodeLooks, markerGroups, presets, presetTheme, setBorder, toggleMarker } from "../src/plugins/mindAppearance.ts";
 
 function fixture() {
   return {
@@ -30,6 +30,36 @@ function fixture() {
 }
 
 const edit = (doc, ...operations) => readMindMap(changeMap(JSON.stringify(doc), operations).text);
+
+test("each built-in has readable day and night colors and one persistent identity", () => {
+  const luminance = hex => {
+    const [r, g, b] = hex.slice(1).match(/../g).map(pair => {
+      const channel = parseInt(pair, 16) / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  for (const preset of presets) {
+    const doc = fixture();
+    choosePreset(doc, preset);
+    const file = JSON.stringify(doc);
+    const light = presetTheme(preset, "light"), dark = presetTheme(preset, "dark");
+    assert.equal(light.type, "light", preset.name);
+    assert.equal(dark.type, "dark", preset.name);
+    assert.equal(light.name, dark.name);
+    assert.ok(luminance(light.cssVar["--bgcolor"]) > 0.7, preset.name);
+    assert.ok(luminance(dark.cssVar["--bgcolor"]) < 0.1, preset.name);
+    assert.notDeepEqual(light.palette, dark.palette);
+    for (const {cssVar} of [light, dark]) {
+      for (const [text, surface] of [["--color", "--bgcolor"], ["--main-color", "--main-bgcolor"], ["--root-color", "--root-bgcolor"]]) {
+        const [low, high] = [luminance(cssVar[text]), luminance(cssVar[surface])].sort((a, b) => a - b);
+        assert.ok((high + 0.05) / (low + 0.05) >= 4.5, preset.name + " " + text);
+      }
+    }
+    assert.equal(JSON.stringify(doc), file);
+    assert.equal(doc.meta.wenoteAppearance.preset, preset.id);
+  }
+});
 
 test("deleting a subtree also removes its node appearance and preserves other extensions", () => {
   const before = fixture();

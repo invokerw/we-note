@@ -1,6 +1,7 @@
 import type MindElixir from "mind-elixir";
 import type { MindData } from "./mindFile";
-import { appearance, copyNodeLooks, editAppearance, markers, nodeLook, palettes, presetTheme, removeNodeLooks, visitNodes, type Appearance, type Line, type MapNode, type Preset } from "./mindAppearance";
+import { getColorScheme, subscribeAppearance } from "../appearance";
+import { appearance, copyNodeLooks, editAppearance, markers, nodeLook, palettes, presetTheme, removeNodeLooks, themePreset, visitNodes, type Appearance, type Line, type MapNode, type Preset } from "./mindAppearance";
 
 type Topic = MindElixir["currentNodes"][number];
 export type Preview = { preset: Preset; palette?: string };
@@ -31,20 +32,23 @@ function connector(kind: Line, p: Points, horizontalPadding: number) {
     " V " + (y2 - ry) + " Q " + mx + " " + y2 + " " + (mx + rx) + " " + y2 + end;
 }
 
+function inkOn(fill?: string) {
+  if (!fill || !/^#[0-9a-f]{6}$/i.test(fill)) return;
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const n = parseInt(fill.slice(i, i + 2), 16) / 255;
+    return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#141414" : "#ffffff";
+}
+
 function decorate(topic: Topic, map: ReturnType<typeof appearance>) {
   const node = topic.nodeObj, look = nodeLook(map, node.id);
   if (look.shape) topic.dataset.mindShape = look.shape;
   else delete topic.dataset.mindShape;
   if (look.radius !== undefined) topic.style.setProperty("--mind-radius", look.radius + "px");
   else topic.style.removeProperty("--mind-radius");
-  const fill = node.style?.background;
-  if (fill && /^#[0-9a-f]{6}$/i.test(fill) && !node.style?.color) {
-    const [r, g, b] = [1, 3, 5].map(i => {
-      const n = parseInt(fill.slice(i, i + 2), 16) / 255;
-      return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
-    });
-    topic.style.color = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#141414" : "#ffffff";
-  }
+  const ink = inkOn(node.style?.background);
+  if (ink && !node.style?.color) topic.style.color = ink;
   const selected = (Array.isArray(look.markers) ? look.markers : []).map(id => markers.get(id)).filter(m => !!m);
   let strip = topic.querySelector<HTMLElement>(":scope > .mind-markers");
   if (!selected.length) { strip?.remove(); return; }
@@ -110,6 +114,7 @@ export function trackNodeLooks(mind: MindElixir) {
 
 export function appearanceView(mind: MindElixir) {
   let preview: Preview | null = null;
+  let scheme = getColorScheme();
   let disposed = false;
   const originalMeta = structuredClone(mind.meta);
   const nativeString = mind.getDataString.bind(mind);
@@ -130,13 +135,15 @@ export function appearanceView(mind: MindElixir) {
   mind.bus.addListener("linkDiv", restorePalette);
   mind.linkDiv = wrapper => {
     const map = appearance(mind);
-    const theme = preview ? presetTheme(preview.preset) : mind.theme;
+    const preset = preview?.preset ?? themePreset(map.preset, mind.theme.name);
     const rainbow = preview?.palette ? true : map.rainbow;
-    const palette = rainbow ? (palettes.find(p => p.id === (preview?.palette ?? map.palette)) ?? palettes[0]).colors : theme.palette;
+    const palette = rainbow
+      ? (palettes.find(p => p.id === (preview?.palette ?? map.palette)) ?? palettes[0])[scheme]
+      : preset?.[scheme].palette ?? mind.theme.palette;
     const topics = mind.nodes.querySelectorAll<Topic>(".me-tpc[data-nodeid]");
     for (const topic of topics) decorate(topic, map);
     const branches = mind.nodes.querySelectorAll<Topic>(".me-main > .me-wrapper > .me-parent > .me-tpc");
-    if (preview || map.preset || rainbow !== undefined) {
+    if (preset || rainbow !== undefined) {
       const order = new Map(mind.nodeData.children?.map((n, i) => [n.id, i]));
       const colors = Array.from(branches, (node, i) => palette[(rainbow === false ? 0 : order.get(node.nodeObj.id) ?? i) % palette.length]);
       renderingTheme = mind.theme;
@@ -149,12 +156,19 @@ export function appearanceView(mind: MindElixir) {
   function skin() {
     const map = appearance(mind);
     const saved = mind.theme;
-    mind.changeTheme(preview ? presetTheme(preview.preset) : saved, false);
+    const preset = preview?.preset ?? themePreset(map.preset, saved.name);
+    if (preset) {
+      const theme = presetTheme(preset, scheme);
+      mind.changeTheme({ ...saved, ...theme, cssVar: { ...saved.cssVar, ...theme.cssVar } }, false);
+    } else mind.changeTheme(saved, false);
     mind.theme = saved;
     const container = mind.container;
-    const preset = preview?.preset.id ?? map.preset;
-    container.classList.toggle("mind-fixed-theme", !!preset && preset !== "classic");
-    if (map.background) container.style.setProperty("--bgcolor", map.background, "important");
+    container.classList.toggle("mind-preset-theme", !!preset || !!map.preset);
+    if (map.background) {
+      container.style.setProperty("--bgcolor", map.background, "important");
+      const ink = inkOn(map.background);
+      if (ink) container.style.setProperty("--color", ink, "important");
+    }
     for (const [axis, gap] of [["x", map.gapX], ["y", map.gapY]] as const)
       if (gap !== undefined) for (const level of ["main", "node"])
         container.style.setProperty("--" + level + "-gap-" + axis, gap + "px");
@@ -194,6 +208,13 @@ export function appearanceView(mind: MindElixir) {
     restore(direction === "undo" ? entry.before : entry.after, entry.meta.selection));
   skin();
   mind.linkDiv();
+  const unsubscribe = subscribeAppearance(() => {
+    const next = getColorScheme();
+    if (next === scheme) return;
+    scheme = next;
+    skin();
+    mind.linkDiv();
+  });
   return {
     mind,
     preview(value: Preview | null) {
@@ -224,6 +245,7 @@ export function appearanceView(mind: MindElixir) {
     },
     dispose() {
       disposed = true;
+      unsubscribe();
       detach?.();
       mind.linkDiv = nativeDraw;
       mind.getDataString = nativeString;

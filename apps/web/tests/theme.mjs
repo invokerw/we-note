@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
 const origin = process.env.WENOTE_TEST_ORIGIN;
@@ -48,6 +49,20 @@ try {
     defaultMode: "read",
   });
   await create("计划.mind.json", JSON.stringify({ nodeData: { id: "root", topic: "本周计划" } }));
+  const tealFile = JSON.stringify({
+    nodeData: { id: "root", topic: "导图配色", children: [
+      { id: "auto", topic: "随主题", direction: 1 },
+      { id: "custom", topic: "手选色", direction: 1, branchColor: "#6b4766", style: { background: "#f5dfa8", border: "2px solid #ad542a" } },
+    ] },
+    theme: { name: "青绿", type: "light", palette: ["#137b72", "#40958a"], cssVar: { "--bgcolor": "#f2faf8", "--node-gap-x": "47px" } },
+    meta: { wenoteAppearance: { version: 1, preset: "teal" } },
+  }, null, 2);
+  await create("配色.mind.json", tealFile);
+  await create("旧夜色.mind.json", JSON.stringify({
+    nodeData: { id: "root", topic: "旧夜色", children: [{ id: "a", topic: "一级", children: [{ id: "b", topic: "普通文字" }] }] },
+    theme: { name: "夜色", type: "dark", palette: ["#9aaeff"], cssVar: { "--bgcolor": "#232735" } },
+    meta: { wenoteAppearance: { version: 1, background: "#ffffff" } },
+  }));
 
   const page = await browser.newPage({ viewport: { width: 1900, height: 1046 }, timezoneId: "Asia/Shanghai", colorScheme: "light" });
   await page.addInitScript(() => localStorage.setItem("wenote-color-scheme-v1", "dark"));
@@ -133,6 +148,76 @@ try {
   await button("关闭个人设置").click();
   assert.notEqual(await style(".native-mind .map-container", "backgroundColor"), lightCanvas);
   assert.equal(await style(".native-mind .map-container", "backgroundColor"), "rgb(17, 23, 32)");
+  await button("配色.mind.json").click();
+  const tools = page.getByRole("toolbar", { name: "导图工具栏" });
+  const panel = page.getByRole("complementary", { name: "导图设置" });
+  const card = name => panel.getByRole("button", { name, exact: true });
+  await page.locator('[data-nodeid="meauto"]').click();
+  await tools.getByRole("button", { name: "主题", exact: true }).click();
+  await openAppearance();
+  await page.emulateMedia({ colorScheme: "light" });
+  await radio("跟随系统").check();
+  await button("关闭个人设置").click();
+  const canvas = () => style(".native-mind .map-container", "backgroundColor");
+  const thumbnail = name => card(name).locator("svg.mind-preview-tree").evaluate(el => getComputedStyle(el).backgroundColor);
+  const branchStroke = () => style('[data-nodeid="meauto"]', "borderTopColor");
+  const colors = async () => [await canvas(), await style('[data-nodeid="meroot"]', "backgroundColor"), await branchStroke()];
+  const day = await colors();
+  assert.equal(day[0], await thumbnail("青绿"));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await theme("dark");
+  const night = await colors();
+  for (let i = 0; i < day.length; i++) assert.notEqual(night[i], day[i], "canvas, root and branches must follow the active mode");
+  assert.equal(night[0], await thumbnail("青绿"));
+  assert.equal(await map.evaluate(el => getComputedStyle(el).getPropertyValue("--node-gap-x").trim()), "47px");
+  assert.equal(await style('[data-nodeid="mecustom"]', "backgroundColor"), "rgb(245, 223, 168)");
+  assert.equal(await style('[data-nodeid="mecustom"]', "borderTopColor"), "rgb(173, 84, 42)");
+  await card("靛蓝").click();
+  const trial = await canvas();
+  await page.emulateMedia({ colorScheme: "light" });
+  await theme("light");
+  assert.notEqual(await canvas(), trial);
+  assert.equal(await canvas(), await thumbnail("靛蓝"));
+  assert.equal(await card("靛蓝").getAttribute("aria-pressed"), "true");
+  await card("取消").click();
+  assert.deepEqual(await colors(), day);
+  assert.ok(await button("已保存").isDisabled());
+  assert.ok(await tools.getByRole("button", { name: "撤销", exact: true }).isDisabled());
+  assert.ok(await page.locator('[data-nodeid="meauto"]').evaluate(el => el.classList.contains("selected")));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await theme("dark");
+  await card("莓果").click();
+  await card("应用").click();
+  await page.emulateMedia({ colorScheme: "light" });
+  await theme("light");
+  assert.equal(await canvas(), await thumbnail("莓果"));
+  assert.ok(await button("保存").isEnabled());
+  await panel.getByRole("button", { name: "关闭设置" }).click();
+  await tools.getByRole("button", { name: "撤销", exact: true }).click();
+  assert.ok(await button("已保存").isDisabled());
+  assert.deepEqual(await colors(), day);
+  await map.click({ button: "right", position: { x: 8, y: 12 } });
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "导出当前文件" }).click()]);
+  assert.equal(await readFile(await download.path(), "utf8"), tealFile);
+  await button("配色.mind.json").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "导出为PDF", exact: true }).click();
+  const printPreview = page.getByRole("dialog").locator(".map-container");
+  await printPreview.waitFor();
+  assert.equal(await printPreview.evaluate(el => getComputedStyle(el).backgroundColor), day[0]);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await theme("dark");
+  assert.equal(await printPreview.evaluate(el => getComputedStyle(el).backgroundColor), night[0]);
+  assert.equal(await page.getByRole("dialog").getByRole("toolbar", { name: "导图工具栏" }).count(), 0);
+  await page.getByRole("dialog").getByRole("button", {name: "关闭", exact: true}).click();
+  await button("旧夜色.mind.json").click();
+  await tools.getByRole("button", { name: "主题", exact: true }).click();
+  assert.equal(await card("靛蓝").getAttribute("aria-pressed"), "true");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await theme("dark");
+  assert.equal(await canvas(), "rgb(255, 255, 255)");
+  assert.equal(await style('[data-nodeid="meb"]', "color"), "rgb(20, 20, 20)");
+  await card("关闭设置").click();
+  await button("计划.mind.json").click();
   await page.setViewportSize({ width: 800, height: 800 });
   await button("打开目录").waitFor();
   assert.deepEqual((await geometry()).slice(1), [[0, 240], [240, 560]]);

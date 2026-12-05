@@ -76,7 +76,7 @@ const media =
     ? window.matchMedia("(prefers-color-scheme: dark)")
     : undefined;
 const listeners = new Set<() => void>();
-function subscribe(fn: () => void) {
+export function subscribeAppearance(fn: () => void) {
   listeners.add(fn);
   return () => {
     listeners.delete(fn);
@@ -105,10 +105,11 @@ export function setAppearance(next: Appearance) {
   refresh();
 }
 export function useAppearance() {
-  return useSyncExternalStore(subscribe, () => preference);
+  return useSyncExternalStore(subscribeAppearance, () => preference);
 }
+export const getColorScheme = () => scheme;
 export function useColorScheme() {
-  return useSyncExternalStore(subscribe, () => scheme);
+  return useSyncExternalStore(subscribeAppearance, getColorScheme);
 }
 if (typeof window !== "undefined") {
   refresh();

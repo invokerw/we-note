@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { Button, Segmented, Switch } from "antd";
 import { ApartmentOutlined, BranchesOutlined, CheckOutlined, PartitionOutlined, SwapOutlined } from "@ant-design/icons";
 import Choice from "../Choice";
-import { appearance, choosePreset, editAppearance, palettes, presets, type Line, type Preset } from "./mindAppearance";
+import { useColorScheme } from "../appearance";
+import { appearance, choosePreset, editAppearance, palettes, presets, themePreset, type Line, type PresetColors } from "./mindAppearance";
 import type { AppearanceView, Preview } from "./mindAppearanceView";
 import { ColorField, Field, Pixels } from "./MindAppearanceFields";
 
-function PreviewTree({ preset: p }: { preset: Preset }) {
+function PreviewTree({ colors: p }: { colors: PresetColors }) {
   return <svg className="mind-preview-tree" aria-hidden="true" viewBox="0 0 120 53" style={{ background: p.paper }}>
     {[0, 1, 2, 3].map(i => {
       const right = i > 1, y = i % 2 ? 39 : 14, edge = right ? 88 : 32, start = right ? 70 : 50;
@@ -19,19 +20,19 @@ function PreviewTree({ preset: p }: { preset: Preset }) {
   </svg>;
 }
 export function MindThemeSettings({ view }: { view: AppearanceView }) {
+  const scheme = useColorScheme();
   const [section, setSection] = useState("主题");
   const [trial, setTrial] = useState<Preview | null>(null);
   const [match, setMatch] = useState(0);
   const map = appearance(view.mind);
-  const current = map.preset ?? (view.mind.theme.name === "Latte" ? "classic" : presets.find(p => p.name === view.mind.theme.name)?.id);
+  const current = themePreset(map.preset, view.mind.theme.name)?.id;
   function preview(next: Preview | null) { setTrial(next); view.preview(next); }
   useEffect(() => {
     const detach = view.mind.historyStack?.subscribe(() => { setTrial(null); view.preview(null); });
     return () => { detach?.(); view.preview(null); };
   }, [view]);
   function recommend() {
-    const dark = !!view.mind.container.closest('[data-color-scheme="dark"]');
-    const order = dark ? [1, 5, 2, 3, 4, 0] : [2, 4, 3, 5, 0, 1];
+    const order = scheme === "dark" ? [1, 5, 2, 3, 4, 0] : [2, 4, 3, 5, 0, 1];
     const preset = presets[order[match % order.length]];
     preview({ preset, palette: palettes[order[match % order.length] % palettes.length].id });
     setMatch(match + 1);
@@ -47,7 +48,7 @@ export function MindThemeSettings({ view }: { view: AppearanceView }) {
       <Button className="mind-match" block icon={<SwapOutlined />} onClick={recommend}>{trial?.palette ? "换一组" : "一键搭配"}</Button>
       <h4>内置主题</h4><div className="mind-theme-cards">{presets.map(p =>
         <button key={p.id} type="button" aria-label={p.name} aria-pressed={(trial?.preset.id ?? current) === p.id} onClick={() => preview({ preset: p })}>
-          <PreviewTree preset={p} /><span>{p.name}{current === p.id && <CheckOutlined aria-label="当前主题" />}</span>
+          <PreviewTree colors={p[scheme]} /><span>{p.name}{current === p.id && <CheckOutlined aria-label="当前主题" />}</span>
         </button>)}</div>
       {trial && <div className="mind-preview-actions"><span>预览{trial.preset.name}</span>
         <Button size="small" onClick={() => preview(null)}>取消</Button>
@@ -62,7 +63,7 @@ export function MindThemeSettings({ view }: { view: AppearanceView }) {
       {map.rainbow !== false && <div className="mind-palettes" aria-label="线条色带">{palettes.map(p =>
         <button key={p.id} type="button" aria-label={p.name + "色带"} aria-pressed={map.palette === p.id}
           onClick={() => { preview(null); view.apply(doc => { Object.assign(editAppearance(doc), { rainbow: true, palette: p.id }); }); }}>
-          <span>{p.name}</span><i aria-hidden="true">{p.colors.map(c => <b key={c} style={{ background: c }} />)}</i>
+          <span>{p.name}</span><i aria-hidden="true">{p[scheme].map(c => <b key={c} style={{ background: c }} />)}</i>
         </button>)}</div>}
     </>}
   </>;
