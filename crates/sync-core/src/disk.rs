@@ -9,6 +9,35 @@ use tempfile::NamedTempFile;
 use unicode_normalization::UnicodeNormalization;
 use walkdir::WalkDir;
 
+// Publish a complete file or directory without replacing a concurrently created destination.
+#[cfg(any(target_vendor = "apple", target_os = "linux", target_os = "android"))]
+pub fn rename_free(from: &Path, to: &Path) -> std::io::Result<()> {
+    use rustix::fs::{renameat_with, RenameFlags, CWD};
+    Ok(renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE)?)
+}
+#[cfg(windows)]
+pub fn rename_free(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    let wide = |p: &Path| {
+        p.as_os_str()
+            .encode_wide()
+            .chain(Some(0))
+            .collect::<Vec<_>>()
+    };
+    let (source, destination) = (wide(from), wide(to));
+    // MoveFileExW with zero flags fails if destination already exists. Both buffers include a terminator.
+    if unsafe {
+        windows_sys::Win32::Storage::FileSystem::MoveFileExW(
+            source.as_ptr(),
+            destination.as_ptr(),
+            0,
+        )
+    } == 0
+    {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
 pub fn relative(p: &str) -> Result<()> {
     if p.is_empty()
         || p.len() > 2048
@@ -108,22 +137,56 @@ fn file_stamp(_: &fs::Metadata) -> Option<[i128; 7]> {
     None
 }
 
-pub fn scan(root: &Path) -> Result<BTreeMap<String, String>> {
-    Ok(scan_cached(root, &ScanCache::new())?.0)
+pub(crate) fn scan(root: &Path) -> Result<BTreeMap<String, String>> {
+    Ok(scan_where(root, &ScanCache::new(), |_| true)?.0)
 }
-pub fn scan_cached(
+pub fn scan_where(
     root: &Path,
     old: &ScanCache,
+    allowed: impl Fn(&str) -> bool,
+) -> Result<(BTreeMap<String, String>, ScanCache, u64)> {
+    scan_entries(root, old, allowed, walk(root))
+}
+
+fn walk(root: &Path) -> impl Iterator<Item = walkdir::Result<walkdir::DirEntry>> {
+    WalkDir::new(root)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| e.file_name() != ".wenote" && e.file_name() != ".git")
+}
+
+pub fn scan_for_sync(
+    root: &Path,
+    state_dir: &Path,
+    old: &ScanCache,
+    allowed: impl Fn(&str) -> bool,
+) -> Result<(BTreeMap<String, String>, ScanCache, u64)> {
+    // Take directory entries between atomic saves so their temporary files cannot become notes.
+    // Release the lock between batches and before reading or hashing any note bodies.
+    let mut walk = walk(root);
+    let mut entries = Vec::new();
+    loop {
+        let _guard = super::locks::content(state_dir)?;
+        let before = entries.len();
+        entries.extend(walk.by_ref().take(256));
+        if entries.len() - before < 256 {
+            break;
+        }
+    }
+    scan_entries(root, old, allowed, entries)
+}
+
+fn scan_entries(
+    root: &Path,
+    old: &ScanCache,
+    allowed: impl Fn(&str) -> bool,
+    entries: impl IntoIterator<Item = walkdir::Result<walkdir::DirEntry>>,
 ) -> Result<(BTreeMap<String, String>, ScanCache, u64)> {
     let mut files = BTreeMap::new();
     let mut keys = BTreeMap::new();
     let mut cache = ScanCache::new();
     let mut bytes_read = 0;
-    for entry in WalkDir::new(root)
-        .follow_links(false)
-        .into_iter()
-        .filter_entry(|e| e.file_name() != ".wenote" && e.file_name() != ".git")
-    {
+    for entry in entries {
         let entry = entry?;
         if !entry.file_type().is_file() {
             continue;
@@ -139,6 +202,9 @@ pub fn scan_cached(
             .to_str()
             .context("non-unicode filename")?
             .replace(std::path::MAIN_SEPARATOR, "/");
+        if !allowed(&p) {
+            continue;
+        }
         let stamp = file_stamp(&metadata);
         let cached = old.get(&p).filter(|item| Some(item.stamp) == stamp);
         let hash = match cached {
@@ -180,16 +246,32 @@ pub fn current(path: &Path) -> Result<Option<Vec<u8>>> {
 pub fn atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     let parent = path.parent().context("missing parent directory")?;
     fs::create_dir_all(parent)?;
+    // tempfile passes both names directly to Win32 when it replaces the file.
+    #[cfg(windows)]
+    let (parent, path) = {
+        let parent = parent.canonicalize()?;
+        let path = parent.join(path.file_name().context("missing file name")?);
+        (parent, path)
+    };
     let mut file = NamedTempFile::new_in(parent)?;
     file.write_all(bytes)?;
     file.as_file().sync_all()?;
     file.persist(path)?;
     Ok(())
 }
+#[derive(Debug)]
+pub struct LocalChange(pub String);
+impl std::fmt::Display for LocalChange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} 已变更，将在下次扫描重试", self.0)
+    }
+}
+impl std::error::Error for LocalChange {}
+
 pub fn replace(root: &Path, p: &str, expected: Option<&str>, bytes: &[u8]) -> Result<()> {
     let dest = local_path(root, p)?;
     if current(&dest)?.as_deref().map(super::digest).as_deref() != expected {
-        bail!("{p} 已变更，将在下次扫描重试")
+        return Err(LocalChange(p.to_owned()).into());
     };
     atomic(&dest, bytes)
 }
@@ -229,6 +311,20 @@ pub fn conflict(root: &Path, p: &str, bytes: &[u8]) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn atomic_replaces_files_in_deep_asset_cache_paths() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let mut cache = temp.path().to_owned();
+        for _ in 0..4 {
+            cache.push("a".repeat(64));
+        }
+        let path = cache.join("bytes");
+        atomic(&path, b"old")?;
+        atomic(&path, b"updated")?;
+        assert_eq!(fs::read(path)?, b"updated");
+        Ok(())
+    }
 
     #[test]
     fn scan_other_text_and_handle_extensionless_conflicts() -> Result<()> {

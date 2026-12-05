@@ -1,3 +1,4 @@
+import { choose as chooseOption, labels as choiceLabels } from "./choices.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -64,7 +65,7 @@ try {
   const download = desktop.waitForEvent("download");
   await button(settings, "下载 ZIP").click();
   assert.equal((await download).suggestedFilename(), "wenote-all.zip");
-  await settings.getByLabel("图片链接").selectOption("portable");
+  await chooseOption(settings.getByLabel("图片链接"), "离线便携（使用包内图片）");
   await button(settings, "创建导出").click();
   const portableDownload = desktop.waitForEvent("download");
   await button(settings.locator(".row").filter({ hasText: "离线便携" }), "下载 ZIP").click();
@@ -115,9 +116,8 @@ try {
   await desktop.getByText("头像已保存").waitFor();
   await button(desktop, "编辑与插件").click();
   await button(desktop, "Markdown 设置").click();
-  await desktop.getByRole("dialog", {name:"Markdown 设置"})
-    .getByRole("combobox", { name: "正文字号", exact: true })
-    .selectOption("large");
+  await chooseOption(desktop.getByRole("dialog", {name:"Markdown 设置"})
+    .getByRole("combobox", { name: "正文字号", exact: true }), "大");
   await button(desktop, "关闭 Markdown 设置").click();
   await desktop.keyboard.press("Escape");
   assert.equal(
@@ -147,7 +147,7 @@ try {
   await button(mobile, "编辑与插件").click();
   await button(mobile, "Markdown 设置").click();
   const plugin = mobile.getByRole("dialog", {name:"Markdown 设置", exact:true});
-  assert.equal(await plugin.getByRole("combobox", {name:"正文字号", exact:true}).inputValue(), "large");
+  assert.equal((await choiceLabels(plugin.getByRole("combobox", {name:"正文字号", exact:true}), true))[0], "大");
   await plugin.getByLabel("整理连续空行").scrollIntoViewIfNeeded();
   const box = await plugin.boundingBox();
   assert.ok(box.x >= 0 && box.x + box.width <= 390 && box.y >= 0 && box.y + box.height <= 844);
@@ -184,8 +184,8 @@ try {
   await button(mobile, "返回设置分类").click();
   await button(mobile, "账户与安全").click();
   await mobile.locator(".profile-heading img").waitFor();
-  mobile.once("dialog", (d) => d.accept());
   await button(mobile, "恢复默认头像").click();
+  await mobile.locator(".action-dialog").getByRole("button", {name:"恢复默认头像", exact:true}).click();
   await mobile.locator(".profile-heading img").waitFor({ state: "detached" });
   await mobile.keyboard.press("Escape");
   await button(mobile, "编辑与插件").waitFor();
@@ -198,8 +198,8 @@ try {
   await desktop
     .getByLabel("确认新密码", { exact: true })
     .fill(password + "-changed");
-  desktop.once("dialog", (d) => d.dismiss());
   await button(desktop, "确认修改密码").click();
+  await desktop.locator(".action-dialog").getByRole("button", {name:"取消", exact:true}).click();
   await button(desktop, "关闭个人设置").click();
   assert.equal(
     await desktop.getByLabel("笔记源码").innerText(),
@@ -216,8 +216,8 @@ try {
   await desktop
     .getByLabel("确认新密码", { exact: true })
     .fill(password + "-changed");
-  desktop.once("dialog", (d) => d.accept());
   await button(desktop, "确认修改密码").click();
+  await desktop.locator(".action-dialog").getByRole("button", {name:"重新登录", exact:true}).click();
   await button(desktop, "登录").waitFor();
   assert.equal((await api("me", undefined, token)).status, 401);
   assert.equal((await api("auth/login", { email, password })).status, 401);

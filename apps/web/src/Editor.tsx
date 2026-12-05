@@ -1,5 +1,7 @@
+import { FindDocument, NoteFindBar } from "./find/NoteFind";
 import { DraftDialog, useNoteDraft } from "./NoteDraft";
 import { NoteHistory } from "./NoteHistory";
+import type { NotifyWorkspace } from "./useWorkspaceMessage";
 import { StarButton, type NoteStars } from "./StarredNotes";
 import { markdownWritingMode } from "./markdown/modes";
 import { NoteInfoToggle, NoteInfoPanel } from "./NoteInfo";
@@ -24,7 +26,6 @@ import {
   type UserPreferences,
 } from "./preferences";
 
-import { prepareNoteLink } from "./Sharing";
 
 type Props = {
   account: string;
@@ -41,8 +42,12 @@ type Props = {
   vault: string;
   origin: string;
   changed: () => Promise<void>;
+  pluginDraft:{current:import("./plugins/PluginEditor").PluginDraft | null};
+  openShare: () => void;
+  saveBeforeProtect: {current: (() => Promise<void>) | null};
   dirty: (flag: boolean) => void;
-  notify: (msg: string) => void;
+  batchSave: {current: (() => Promise<string>) | undefined};
+  notify: NotifyWorkspace;
   preferences: UserPreferences;
   updatePluginSetting: (pluginId: string, settings: unknown) => void;
 };
@@ -99,28 +104,17 @@ export default function Editor({
   vault,
   origin,
   changed,
+  batchSave,
+  saveBeforeProtect,
+  openShare,
+  pluginDraft,
   dirty,
   notify,
   preferences,
   updatePluginSetting,
 }: Props) {
   const path = `/api/v1/vaults/${vault}/files/${note.file_id}`;
-  const [shareURL, setShareURL] = useState("");
-  const pendingShare = useRef<ReturnType<typeof prepareNoteLink> | null>(null);
-  const shareDialog = useRef<HTMLDialogElement>(null);
-  const [shareDays, setShareDays] = useState(7);
   const [pluginDirty, setPluginDirty] = useState(false);
-  function openShare() {
-    setShareDays(7);
-    setShareURL("");
-    pendingShare.current = null;
-    shareDialog.current?.showModal();
-  }
-  async function generateLink() {
-    pendingShare.current ??= prepareNoteLink(token, vault, note.path, shareDays);
-    setShareURL(await pendingShare.current());
-    pendingShare.current = null;
-  }
   const [plugin] = useState(() => handler(note.path));
   const markdown = plugin.manifest.id === "com.wenote.md";
   const plain = plugin.manifest.id === defaultEditorId;
@@ -148,6 +142,7 @@ export default function Editor({
     `/api/v1/vaults/${vault}/links/backlinks?file_id=${encodeURIComponent(note.file_id)}`)).json(), [token, vault, note.file_id]);
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
   const special = (!markdown && !plain) || bytes !== null;
+  const pluginSaver = useRef<(() => Promise<void>) | null>(null);
   const rich = useRef<RichWriting | null>(null);
   const source = useRef(new TextFile("")),
     saved = useRef("");
@@ -266,6 +261,21 @@ export default function Editor({
     draft.write(source.current.text === saved.current ? null : source.current.text);
     dirty(source.current.text !== saved.current);
   }
+  const writtenVersion = useRef("");
+  useEffect(() => {
+    batchSave.current =
+      !pluginDirty && (markdown || plain)
+        ? async () => {
+            await save();
+            if (!alive.current || source.current.text !== saved.current)
+              throw Error("保存后草稿又有修改，请重试");
+            return writtenVersion.current;
+          }
+        : undefined;
+    return () => {
+      batchSave.current = undefined;
+    };
+  });
   async function saveBytes(data: Uint8Array) { await persistBytes(data); }
   async function persistBytes(data: Uint8Array): Promise<Record<string,string> | undefined> {
     const out = await (
@@ -275,9 +285,10 @@ export default function Editor({
       })
     ).json();
     if (!alive.current) return;
+    writtenVersion.current = out.version_id;
     setBase(out.version_id);
     await changed();
-    notify("已保存新版本");
+    notify("已保存新版本", "success");
     return out.image_urls;
   }
   const alive = useRef(true);
@@ -309,7 +320,16 @@ export default function Editor({
       setMode(markdown ? "split" : "edit");
     }
   }
-  const draftShare = pluginDirty || text !== saved.current;
+  useEffect(() => {
+    saveBeforeProtect.current = async () => {
+      if (pluginDirty) {
+        if (!pluginSaver.current) throw Error("请先保存当前文件");
+        await pluginSaver.current();
+      } else await save();
+    };
+    return () => { saveBeforeProtect.current = null; };
+  });
+  const hasDraft = pluginDirty || text !== saved.current;
   const editing = mode === "crepe" || mode === "edit" || mode === "split";
   function navigate(href: string, label: string) {
     if (href.startsWith(origin + "/assets/")) {
@@ -336,9 +356,9 @@ export default function Editor({
     <>
     {draft.pending && <DraftDialog draft={draft.pending} current={saved.current} base={base}
       discard={() => void draft.decide()} restore={() => void draft.decide(value => { edit(value); setMode(markdown ? "split" : "edit"); })} />}
-    {historyOpen && <NoteHistory token={token} path={path} name={title} draft={draftShare}
+    {historyOpen && <NoteHistory token={token} path={path} name={title} draft={hasDraft}
       close={() => setHistoryOpen(false)} restore={restoreVersion} />}
-    <article
+    <FindDocument enabled={!!base}
       className="document"
       onPasteCapture={(e) => {
         const dropped = Array.from(e.clipboardData.files);
@@ -370,37 +390,6 @@ export default function Editor({
         }
       }}
     >
-      <dialog ref={shareDialog} className="note-share-dialog" aria-labelledby="share-title"
-        onCancel={event => { if (busy) event.preventDefault(); }}>
-        <h2 id="share-title">分享 {note.path.split("/").at(-1)}</h2>
-        {shareURL ? <>
-          <p>{shareDays ? `有效期为 ${shareDays} 天` : "永久有效"}。持链接者可查看、保存或下载这个版本。</p>
-          <input aria-label="分享链接" readOnly value={shareURL} onFocus={e => e.target.select()} />
-          <form method="dialog">
-            <button type="button" onClick={() => run(async () => {
-              try { await navigator.clipboard.writeText(shareURL); }
-              catch { shareDialog.current?.querySelector("input")?.select(); throw Error("请选择并复制链接"); }
-              shareDialog.current?.close(); notify("分享链接已复制");
-            })}>复制链接</button>
-            <button aria-label="关闭链接">关闭</button>
-          </form>
-        </> : <>
-          <label className="share-duration">分享有效期
-            <select value={shareDays} disabled={busy} onChange={event => {
-              pendingShare.current = null;
-              setShareDays(Number(event.target.value));
-            }}>
-              {[1, 3, 7, 0].map(days => <option key={days} value={days}>{days ? `${days} 天` : "永久"}</option>)}
-            </select>
-          </label>
-          <p>{draftShare ? "有尚未保存的修改。" : "持链接者可查看、保存或下载当前版本。"}</p>
-          <div className="share-actions">
-            <button disabled={busy} onClick={() => run(generateLink)}>{draftShare ? "分享已保存版本" : "生成链接"}</button>
-            {draftShare && !special && <button disabled={busy} onClick={() => run(async () => { await save(); await generateLink(); })}>先保存再分享</button>}
-            <button disabled={busy} onClick={() => shareDialog.current?.close()}>{draftShare && special ? "返回编辑器保存" : "取消"}</button>
-          </div>
-        </>}
-      </dialog>
       <NoteHeading
         handset={phoneBack && {
           back: phoneBack,
@@ -442,6 +431,7 @@ export default function Editor({
         }
         more={
           <>
+            {phoneBack && <button disabled={busy} onClick={openShare}>分享</button>}
             {!phoneBack && <button onClick={toggleFocus}>{focused ? "退出专注" : "专注模式"}</button>}
             <button disabled={busy || !base} onClick={() => setHistoryOpen(true)}>
               历史版本
@@ -464,6 +454,7 @@ export default function Editor({
           </>
         }
       />
+      <NoteFindBar />
       <input
         type="file"
         hidden
@@ -481,6 +472,7 @@ export default function Editor({
             <PluginEditor key={restoredVersion}
               path={note.path}
               bytes={bytes}
+              draft={pluginDraft} draftKey={JSON.stringify([vault,note.file_id])} saver={pluginSaver}
               save={saveBytes}
               output={browserExport}
               dirty={value => { setPluginDirty(value); dirty(value); }}
@@ -529,7 +521,7 @@ export default function Editor({
         )}
         {panelOpen && <NoteInfoPanel id={panelId} metadata={setMetadataHost} load={loadBacklinks} open={hit => open(hit.file_id)} />}
       </div>
-    </article>
+    </FindDocument>
     </>
   );
 }

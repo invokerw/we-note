@@ -47,14 +47,13 @@
         <p id="network" role="status" hidden>
           当前离线，可以继续编辑本地笔记。
         </p>
-        <form id="login">
+        <form id="login" inert>
+          <div class="server-row">
+            <input id="origin" type="hidden" value="https://note.home.ergou.vip:2333" />
+            <div id="server-summary" aria-live="polite"></div>
+            <button id="switch-server" type="button" aria-haspopup="dialog">切换服务器</button>
+          </div>
           <label
-            >服务地址<input
-              id="origin"
-              type="url"
-              value="http://localhost:8080"
-              required /></label
-          ><label
             >邮箱<input
               id="email"
               type="email"
@@ -68,24 +67,38 @@
               required /></label
           ><button class="primary">登录</button>
         </form>
+        <dialog id="server-dialog" aria-labelledby="server-title">
+          <header><h2 id="server-title">切换服务器</h2><button type="button" id="close-servers">关闭</button></header>
+          <label>已保存的服务器<span id="server-choice"></span></label>
+          <div class="server-actions">
+            <button type="button" id="use-server">使用此服务器</button>
+            <button type="button" id="delete-server">删除</button>
+          </div>
+          <form id="add-server">
+            <h3>添加服务器</h3>
+            <label>服务地址<input id="server-url" type="url" placeholder="https://" autocapitalize="none" spellcheck="false" required /></label>
+            <label>名称（选填）<input id="server-name"/></label>
+            <button class="primary">添加并使用</button>
+          </form>
+        </dialog>
         <section id="storage-setup" hidden>
           <p id="storage-description"></p>
           <button type="button" class="primary" id="pick-storage" hidden>选择文件夹…</button>
           <button type="button" id="create-separate" hidden>在所选位置新建专用文件夹</button>
           <button type="button" id="retry-sync" hidden>重试未完成的笔记库</button>
           <button type="button" id="ready-editor" hidden>打开已就绪的笔记库</button>
-          <label id="mac-auto-label" hidden><input type="checkbox" id="mac-auto" /> 每 15 秒自动同步</label>
+          <label id="mac-auto-label" hidden><input type="checkbox" id="mac-auto" /> 前台自动同步</label>
           <button type="button" id="mac-logout">退出账号</button>
         </section>
         <form id="settings" hidden>
-          <label id="vault-label">笔记库<select id="vault"></select></label
+          <label id="vault-label">笔记库<span id="vault-choice"></span></label
           ><label id="folder-label"
             >本地笔记目录<input
               id="root"
               required
               placeholder="输入已有目录的完整路径" /></label
           ><label class="checkbox"
-            ><input type="checkbox" id="auto" /> 应用打开时每 15 秒同步</label
+            ><input type="checkbox" id="auto" /> 前台自动同步</label
           ><label id="background-label" hidden
             ><input type="checkbox" id="background" /> Android 后台同步</label
           ><button id="sync-submit">立即同步</button
@@ -98,9 +111,11 @@
           <output id="diagnostic"></output>
         </details>
         <button type="button" hidden id="open-editor">打开本地编辑器</button>
+        <button type="button" id="check-desktop-update" hidden>检查更新</button>
         <output id="status" aria-live="polite"></output>
       </div>
     </main>
+    <div id="client-upgrade"></div>
     <div id="desktop-editor"></div>
   </body>
 </html>

@@ -3,7 +3,11 @@ type Packet =
   | { type: "headers"; status: number; content: string }
   | { type: "data"; bytes: number[] }
   | { type: "end" };
-export function modelFetch(base: string, key: string): typeof fetch {
+export function modelFetch(
+  base: string,
+  key: string,
+  accept: "text/event-stream" | "application/json" = "text/event-stream",
+): typeof fetch {
   return async (input, init) => {
     const req = new Request(input, init),
       url = new URL(req.url),
@@ -28,10 +32,10 @@ export function modelFetch(base: string, key: string): typeof fetch {
       throw Error("模型请求地址与配置不符");
     const headers = new Headers({
       ...(listing ? {} : { "Content-Type": "application/json" }),
-      Accept: listing ? "application/json" : "text/event-stream",
+      Accept: listing ? "application/json" : accept,
     });
     if (key) headers.set("Authorization", `Bearer ${key}`);
-    const core = window.__TAURI__?.core;
+    const core = globalThis.window?.__TAURI__?.core;
     if (!core) {
       try {
         return await fetch(req, {
@@ -43,9 +47,9 @@ export function modelFetch(base: string, key: string): typeof fetch {
       } catch (error) {
         if (req.signal.aborted || !(error instanceof TypeError)) throw error;
         const hint =
-          root.origin === window.location.origin
+          !globalThis.location || root.origin === location.origin
             ? "请检查模型服务地址和网络连接。"
-            : `请检查网络，并确认网关允许来自 ${window.location.origin} 的跨域请求（CORS）。也可以在 WeNote 桌面客户端使用相同的模型配置直连。`;
+            : `请检查网络，并确认网关允许来自 ${location.origin} 的跨域请求（CORS）。也可以在 WeNote 桌面客户端使用相同的模型配置直连。`;
         throw new Error(`浏览器无法连接模型服务 ${root.origin}。${hint}`);
       }
     }
@@ -81,7 +85,7 @@ export function modelFetch(base: string, key: string): typeof fetch {
         else stream.enqueue(Uint8Array.from(p.bytes));
       };
       core
-        .invoke("model_stream", { id, url: req.url, key, body, channel })
+        .invoke("model_stream", { id, url: req.url, key, body, channel, jsonResponse: accept === "application/json" })
         .catch((err) => {
           stream.error(err);
           reject(Error(String(err)));

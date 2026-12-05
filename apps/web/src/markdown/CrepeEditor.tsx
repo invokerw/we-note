@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { sourceFindExtension } from "../find/sourceFind";
+import { richFindPlugin, richSurface } from "../find/richFind";
+import { FindBinding, useFindMessage } from "../find/binding";
+import { useContext, useEffect, useRef, useState, type RefObject } from "react";
 import { Crepe } from "@milkdown/crepe";
 import { editorViewCtx, editorViewOptionsCtx, parserCtx, remarkStringifyOptionsCtx, serializerCtx } from "@milkdown/kit/core";
 import { Plugin, type SelectionBookmark } from "@milkdown/kit/prose/state";
@@ -40,12 +43,14 @@ function markdownBlocks(doc: PMNode) {
 }
 
 export default function CrepeEditor(props: Props) {
+  const find = useContext(FindBinding);
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
   latest.current = props;
   const emitted = useRef(props.text);
   const [initial, reset] = useState(props.text);
   const [message, report] = useState("");
+  useFindMessage(message === unsupported || (message && host.current?.firstElementChild?.hasAttribute("hidden")) ? "正文不可用" : undefined);
   useEffect(() => {
     if (emitted.current !== props.text) {
       emitted.current = props.text;
@@ -79,6 +84,7 @@ export default function CrepeEditor(props: Props) {
     const originals = new WeakMap<PMNode, string>();
     const bookmarks = new Set<{ position: SelectionBookmark }>();
     const imageURLs = new Set<string>();
+    let detachFind: (() => void) | undefined;
     let initialized = false;
     let originalDoc: PMNode;
     const initialRanges = ranges;
@@ -86,6 +92,7 @@ export default function CrepeEditor(props: Props) {
       root: mount,
       defaultValue: hasHeader ? initial.slice(ranges[0][0]) : initial,
       featureConfigs: {
+        [Crepe.Feature.CodeMirror]: {extensions: find ? sourceFindExtension : []},
         [Crepe.Feature.BlockEdit]: { blockHandle: { getOffset: () => 4 } },
         [Crepe.Feature.ImageBlock]: {
           onUpload: (file) => {
@@ -131,6 +138,7 @@ export default function CrepeEditor(props: Props) {
         } };
       });
     });
+    if (find) editor.editor.use($prose(() => richFindPlugin));
     editor.editor.use(
       $prose(
         (ctx) =>
@@ -157,6 +165,7 @@ export default function CrepeEditor(props: Props) {
               update(view, prev) {
                 if (!active || !initialized || prev.doc.eq(view.state.doc))
                   return;
+                find?.changed();
                 if (view.state.doc.eq(originalDoc)) {
                   ranges = initialRanges;
                   source = emitted.current = initial;
@@ -245,6 +254,7 @@ export default function CrepeEditor(props: Props) {
               protectedBlocks.add(n);
           });
           initialized = true;
+          detachFind = find?.attach(richSurface(view));
           // A mode switch may finish loading after the user has focused another control.
           const focusFrom = latest.current.focusFrom;
           if (focusFrom.current && document.activeElement === focusFrom.current) view.focus();
@@ -299,6 +309,7 @@ export default function CrepeEditor(props: Props) {
         }
       });
     return () => {
+      detachFind?.();
       active = false;
       if (props.writing) props.writing.current = null;
       bookmarks.clear();

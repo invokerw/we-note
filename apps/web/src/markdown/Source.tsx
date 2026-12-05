@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { FindBinding } from "../find/binding";
+import { sourceFindExtension, sourceSurface } from "../find/sourceFind";
+import { useContext, useEffect, useMemo, useRef, type RefObject } from "react";
 import {
   drawSelection,
   EditorView,
@@ -111,6 +113,7 @@ export default function Source({
 }) {
   const host = useRef<HTMLDivElement>(null),
     view = useRef<EditorView | null>(null);
+  const find = useContext(FindBinding);
   const synced = useRef(text);
   const props = useRef({ onChange, io });
   props.current = { onChange, io };
@@ -154,19 +157,23 @@ export default function Source({
       doc: text,
       extensions: [
         compartment.of(setup),
+        find ? sourceFindExtension : [],
         EditorView.lineWrapping,
         EditorView.updateListener.of((u) => {
           if (u.docChanged) {
             synced.current = u.state.doc.toString();
             props.current.onChange(synced.current);
+            find?.changed();
           }
         }),
       ],
     });
     view.current = cm;
+    const detach = find?.attach(sourceSurface(cm));
     if (editor) editor.current = cm;
     return () => {
       if (editor?.current === cm) editor.current = null;
+      detach?.();
       cm.destroy();
       view.current = null;
     };

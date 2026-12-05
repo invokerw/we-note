@@ -71,6 +71,10 @@ func (a *API) asset(w http.ResponseWriter, r *http.Request) {
 		resourceError(w, err)
 		return
 	}
+	if err := a.repository.CheckReadingAsset(r.Context(), asset); err != nil {
+		resourceError(w, err)
+		return
+	}
 	switch r.Method {
 	case http.MethodDelete:
 		if err := a.repository.DeleteAsset(r.Context(), user.ID, vault, id); err != nil {
@@ -144,6 +148,10 @@ func (a *API) assetParts(w http.ResponseWriter, r *http.Request) {
 	}
 	asset, err := a.repository.AssetForUser(ctx, user.ID, vault, r.PathValue("asset_id"))
 	if err != nil {
+		resourceError(w, err)
+		return
+	}
+	if err := a.repository.CheckReadingAsset(ctx, asset); err != nil {
 		resourceError(w, err)
 		return
 	}

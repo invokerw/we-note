@@ -1,4 +1,4 @@
-.layout:has(> .assistant-toggle) {
+.layout[data-assistant] {
   --assistant-width: clamp(280px, calc(50vw - 230px), 410px);
   --assistant-head-height: var(--document-head-height);
   --assistant-button-size: 32px;
@@ -8,19 +8,19 @@
   box-sizing: border-box;
   position: relative;
 }
-.layout:has(> .assistant-toggle[aria-expanded="false"]) :is(.document-head, .phone-head, .new-path) {
+.layout[data-assistant="closed"] :is(.document-head, .phone-head, .new-path, .batch-phone-search) {
   padding-inline-end: var(--assistant-actions-end);
 }
-.layout:has(> .assistant-panel:not([hidden])) {
+.layout[data-assistant="open"] {
   padding-right: var(--assistant-width);
 }
 @media (min-width: 1024px) and (max-width: 1399px) {
-  .layout:has(> .assistant-panel:not([hidden])) {
+  .layout[data-assistant="open"] {
     --nav-width: 176px;
     --list-width: 244px;
   }
 }
-.layout:has(> .assistant-panel:not([hidden])) .document-head {
+.layout[data-assistant="open"] .document-head {
   container: assistant-note-heading / inline-size;
 }
 @container assistant-note-heading (max-width: 460px) {
@@ -187,25 +187,20 @@
   display: grid;
   gap: 3px;
 }
-.assistant-config .assistant-remember {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.layout.android-phone:has(> .assistant-toggle) {
+.layout.android-phone[data-assistant] {
   --assistant-head-height: var(--phone-head-height);
   --assistant-button-size: 48px;
   --assistant-inset: 6px;
   --assistant-width: 100%;
 }
-.layout.android-phone:has(> .assistant-panel:not([hidden])) {
+.layout.android-phone[data-assistant="open"] {
   padding-right: 0;
 }
 .android-phone .assistant-panel {
   z-index: 1;
 }
 
-.layout.android-phone:has(> .assistant-panel:not([hidden]))
+.layout.android-phone[data-assistant="open"]
   > :is(.workspace, .entry-events) {
   visibility: hidden;
 }

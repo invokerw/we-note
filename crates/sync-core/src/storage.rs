@@ -45,6 +45,9 @@ fn lock(path: &Path) -> Result<fs::File> {
 fn location(data: &Path, owner: &str) -> Result<Location> {
     let saved: Location =
         serde_json::from_slice(&fs::read(account(data, owner)?.join("location.json"))?)?;
+    validate_location(owner, saved)
+}
+fn validate_location(owner: &str, saved: Location) -> Result<Location> {
     ensure!(
         saved.root.canonicalize().ok().as_ref() == Some(&saved.root),
         "请重新定位笔记库存储位置：{}",
@@ -60,6 +63,44 @@ fn location(data: &Path, owner: &str) -> Result<Location> {
 }
 pub fn resolve(data: &Path, owner: &str) -> Result<PathBuf> {
     Ok(location(data, owner)?.root)
+}
+fn private_directory(dir: &Path) -> Result<()> {
+    match fs::create_dir(dir) {
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => {
+            ensure!(
+                fs::symlink_metadata(dir)?.is_dir(),
+                "测试目录不能是链接或文件"
+            )
+        }
+        result => result?,
+    }
+    Ok(())
+}
+
+/// Keep test notebooks next to the application's sync directory, under a fixed
+/// per-account root. Never rebind a missing or moved library on startup.
+pub fn private_location(data: &Path, owner: &str) -> Result<PathBuf> {
+    let settings = account(data, owner)?;
+    let base = data.parent().context("缺少测试目录")?;
+    fs::create_dir_all(base)?;
+    ensure!(
+        fs::symlink_metadata(base)?.is_dir(),
+        "测试数据目录不能是链接或文件"
+    );
+    for dir in [data, &data.join("accounts"), &settings] {
+        private_directory(dir)?;
+    }
+    let binding = settings.join("location.json");
+    let notebooks = base.canonicalize()?.join("notebooks");
+    let root = notebooks.join(owner);
+    if binding.try_exists()? {
+        let saved: Location = serde_json::from_slice(&fs::read(binding)?)?;
+        ensure!(saved.root == root, "已绑定的位置超出测试笔记目录");
+        return Ok(validate_location(owner, saved)?.root);
+    }
+    private_directory(&notebooks)?;
+    private_directory(&root)?;
+    bind(data, owner, &root, false)
 }
 pub fn states(data: &Path, owner: &str) -> Result<PathBuf> {
     Ok(account(data, owner)?.join(location(data, owner)?.id.to_string()))
@@ -205,7 +246,9 @@ pub fn prepare(data: &Path, owner: &str, vault: &str, name: &str) -> Result<Path
 fn copy_contents(from: &Path, to: &Path, skip_held_lock: bool) -> Result<()> {
     for entry in fs::read_dir(from)? {
         let entry = entry?;
-        if skip_held_lock && entry.file_name() == "lock" {
+        if skip_held_lock
+            && matches!(entry.file_name().to_str(), Some("lock" | "sync.lock" | "content.lock"))
+        {
             continue;
         }
         let dest = to.join(entry.file_name());

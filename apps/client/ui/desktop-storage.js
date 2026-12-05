@@ -1,9 +1,16 @@
+import { bindUpdateSync, installingDesktopUpdate, siteBlocked } from "../../web/src/desktopUpdate";
+import { savedVaultQueue } from "./save-sync.js";
+import { invoke } from "./server-request.js";
+import { askAction } from "../../web/src/actionDialog";
+import { rememberServer } from "./server-picker.js";
 import { encryptRefresh, decryptRefresh } from "./session.js";
 
 const el = (id) => document.getElementById(id);
-const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
-const activeKey = "mac-active-account";
-const settingsKey = (owner) => `mac-library:${owner}`;
+
+let testOrigin;
+const activeKey = () => testOrigin ? "mac-local-test-account" : "mac-active-account";
+const settingsKey = (owner) => `${testOrigin ? "mac-local-test-library" : "mac-library"}:${owner}`;
+const signInMessage = "测试包已保留本地笔记。请在个人设置中重新登录后同步。";
 const read = (key) => JSON.parse(localStorage.getItem(key) || "null");
 let account,
   library,
@@ -11,14 +18,25 @@ let account,
   mobile = false,
   refreshRequest,
   syncing,
+  syncingSaved = false,
   choosing = false;
-let pendingPath,
-  failures = [],
-  editor = false;
+let pendingPath, editor = false;
+const failures = new Map();
+const savedVaults = savedVaultQueue({
+  automatic: () => editor && library?.auto !== false && !!account,
+  busy: () => !!syncing,
+  synchronize: (vaults) => syncAll({ open: false, refresh: false, saved: vaults }),
+});
+function setAutomatic(enabled) {
+  library.auto = enabled;
+  if (!enabled) savedVaults.clear();
+  persist();
+}
 const persist = () =>
   localStorage.setItem(settingsKey(account.owner), JSON.stringify(library));
 const status = (message) => {
   el("status").textContent = message;
+  window.dispatchEvent(new Event("sync-settings-updated"));
 };
 const available = () =>
   library.vaults.filter((v) => library.ready.includes(v.id));
@@ -39,8 +57,16 @@ function page(heading, description, actions = []) {
     el(id).hidden = !actions.includes(id);
   status("");
 }
+function displayStoragePath(path) {
+  const prefix = "\\\\?\\";
+  if (!path.startsWith(prefix)) return path;
+  const suffix = path.slice(prefix.length);
+  if (/^[a-z]:\\/i.test(suffix)) return suffix;
+  if (/^UNC\\/i.test(suffix)) return "\\\\" + suffix.slice(4);
+  return path;
+}
 function setup(message = "") {
-  const previous = library.root ? `上次使用的位置：${library.root}\n` : "";
+  const previous = library.root ? `上次使用的位置：${displayStoragePath(library.root)}\n` : "";
   page(
     "选择笔记库存储位置",
     previous +
@@ -53,17 +79,17 @@ function dashboard() {
   const actions = ["retry-sync", "mac-auto-label", "device-panel"];
   if (available().length) actions.push("ready-editor");
 
-  el("retry-sync").textContent = failures.length
+  el("retry-sync").textContent = failures.size
     ? "重试未完成的笔记库"
     : "同步所有笔记库";
   page(
     library.vaults.length ? "笔记库同步" : "创建第一个笔记库",
-    library.root,
+    displayStoragePath(library.root),
     actions,
   );
-  el("mac-auto").checked = !!library.auto;
+  el("mac-auto").checked = library.auto !== false;
   el("diagnostic").textContent = library.report || "尚无同步记录";
-  status(failures.join("\n"));
+  status([...failures.values()].join("\n"));
 }
 function openEditor(id) {
   const books = available();
@@ -78,7 +104,7 @@ function openEditor(id) {
       new CustomEvent("empty-notebooks", {
         detail: {
           email: who.email,
-          root: library.root,
+          root: displayStoragePath(library.root),
           logout,
           create: async (name) => {
             const created = await invoke("account_vaults", {
@@ -97,7 +123,8 @@ function openEditor(id) {
     );
     return;
   }
-  const owner = account.owner;
+  const who = account;
+  const owner = who.owner;
   library.last = current.id;
   persist();
   editor = true;
@@ -107,31 +134,45 @@ function openEditor(id) {
         vault: current.id,
         name: current.name,
         account: account.email,
+        origin: account.origin,
         owner,
         mobile,
         books,
         switchBook: openEditor,
+        requiresLogin: !!testOrigin && !session,
         access: () => access(owner),
         logout,
+        onSaved: (vault) => { if (account === who) savedVaults.saved(vault); },
         synchronize: () =>
           syncAll({ open: false }).then((ok) => ok && account?.owner === owner),
-        settings: () => {
-          editor = false;
-          dashboard();
+        syncSettings: {
+          read: () => ({
+            root: displayStoragePath(library.root),
+            automatic: library.auto !== false,
+            currentDevices: Object.values(library.devices || {}),
+            busy: !!syncing,
+            report: syncing ? el("status").textContent : (testOrigin && !session ? signInMessage : library.report || "尚无同步记录"),
+            retry: !!failures.size,
+          }),
+          setAutomatic,
+          sync: () => syncAll({open: false, onlyMissing: !!failures.size}),
         },
       },
     }),
   );
 }
 async function saveRefresh(who, refresh) {
+  if (testOrigin) return;
   const saved = await encryptRefresh(who.owner, refresh);
   if (account !== who) return;
   who.credential = saved;
-  localStorage.setItem(activeKey, JSON.stringify(who));
+  localStorage.setItem(activeKey(), JSON.stringify(who));
 }
 async function access(owner) {
   const who = account;
   if (!who || owner !== who.owner) throw Error("请重新登录此账号");
+  if (siteBlocked(who.origin)) throw Error("当前服务器要求升级客户端");
+  if (testOrigin && !session?.refresh) throw Error(signInMessage);
   if (session?.expires > Date.now() + 60000) return session.token;
   if (!refreshRequest)
     refreshRequest = (async () => {
@@ -160,15 +201,28 @@ async function syncAll({
   open = true,
   refresh = true,
   onlyMissing = false,
+  saved,
 } = {}) {
-  if (syncing) return syncing;
+  if (testOrigin && !session) return false;
+  if (syncing) {
+    if (saved || !syncingSaved) return syncing;
+    // A timer, reconnect or manual request covers every vault, even during a targeted upload.
+    const who = account;
+    await syncing;
+    if (account !== who) return false;
+    return syncAll({ open, refresh, onlyMissing });
+  }
+  if (installingDesktopUpdate() || siteBlocked(account?.origin)) return false;
   const who = account;
-  if (!onlyMissing) library.finished = [];
+  if (!onlyMissing && !saved) {
+    savedVaults.clear();
+    library.finished = [];
+  }
   if (!editor) library.complete = false;
   persist();
   const job = (async () => {
-    if (!editor) page("正在同步笔记库", library.root);
-    failures = [];
+    if (!editor) page("正在同步笔记库", displayStoragePath(library.root));
+    if (!saved) failures.clear();
     try {
       if (refresh) {
         const result = await invoke("account_vaults", {
@@ -182,7 +236,7 @@ async function syncAll({
         );
       }
       const todo = library.vaults.filter(
-        (v) => !onlyMissing || !library.finished.includes(v.id),
+        (v) => saved ? saved.has(v.id) : !onlyMissing || !library.finished.includes(v.id),
       );
       for (const [index, vault] of todo.entries()) {
         if (account !== who) return false;
@@ -197,6 +251,8 @@ async function syncAll({
             root: "",
           });
           if (account !== who) return false;
+          failures.delete(vault.id);
+          window.dispatchEvent(new CustomEvent("notebook-synced", {detail: vault.id}));
           library.devices ||= {};
           library.devices[vault.id] = report.device_id;
           if (!library.ready.includes(vault.id)) library.ready.push(vault.id);
@@ -204,11 +260,14 @@ async function syncAll({
             library.finished.push(vault.id);
           persist();
         } catch (e) {
-          failures.push(`${vault.name}：${e}`);
+          if (account !== who) return false;
+          library.finished = library.finished.filter(id => id !== vault.id);
+          failures.set(vault.id, `${vault.name}：${e}`);
         }
       }
     } catch (e) {
-      failures.push(String(e));
+      if (account !== who) return false;
+      failures.set("", String(e));
     }
     if (account !== who) return false;
     if (editor)
@@ -217,22 +276,27 @@ async function syncAll({
           detail: { owner: who.owner, books: available() },
         }),
       );
-    if (!failures.length) library.complete = true;
-    library.report = failures.length
-      ? failures.join("\n")
-      : `上次同步 ${new Date().toLocaleString()} · ${library.vaults.length} 个笔记库`;
+    if (!failures.size && !saved) library.complete = true;
+    library.report = failures.size
+      ? [...failures.values()].join("\n")
+      : `上次同步 ${new Date().toLocaleString()} · ${saved ? saved.size : library.vaults.length} 个笔记库`;
     persist();
     if (!editor) {
       dashboard();
-      if (open && !failures.length) openEditor();
+      if (open && !failures.size) openEditor();
     }
-    return !failures.length;
+    return !failures.size;
   })();
   syncing = job;
+  syncingSaved = !!saved;
+  window.dispatchEvent(new Event("sync-settings-updated"));
   try {
     return await job;
   } finally {
     syncing = null;
+    syncingSaved = false;
+    queueMicrotask(() => savedVaults.finished());
+    window.dispatchEvent(new Event("sync-settings-updated"));
   }
 }
 async function bind(path, separate) {
@@ -265,9 +329,17 @@ async function bind(path, separate) {
 }
 async function enter(restoring) {
   const who = account;
+  if (restoring && testOrigin && !available().length) {
+    await logout();
+    return;
+  }
   try {
     library.root = await invoke("account_location", { owner: who.owner });
   } catch (e) {
+    if (testOrigin) {
+      if (account === who) page("无法打开测试笔记目录", String(e));
+      return;
+    }
     if (mobile && !library.root) {
       try {
         const path = await invoke("choose_storage");
@@ -285,9 +357,9 @@ async function enter(restoring) {
     return;
   }
   if (account !== who) return;
-  if (restoring && library.complete && available().length) {
+  if (restoring && (library.complete || testOrigin) && available().length) {
     openEditor();
-    if (navigator.onLine) void syncAll({ open: false });
+    if (!testOrigin && navigator.onLine) void syncAll({ open: false });
   } else {
     await syncAll({ refresh: restoring, onlyMissing: restoring });
   }
@@ -295,8 +367,10 @@ async function enter(restoring) {
 async function logout() {
   const who = account,
     token = session?.token;
+  if (who) window.dispatchEvent(new CustomEvent("wenote-account-signout", {detail: [who.origin, who.owner]}));
   account = null;
-  localStorage.removeItem(activeKey);
+  savedVaults.clear();
+  localStorage.removeItem(activeKey());
   editor = false;
   page("登录 WeNote", "");
   el("login").inert = true;
@@ -307,27 +381,28 @@ async function logout() {
   session = null;
   library = null;
   pendingPath = null;
-  failures = [];
+  failures.clear();
   el("login").inert = false;
 }
-export async function start() {
+export async function start(localTestOrigin) {
+  testOrigin = localTestOrigin;
+  bindUpdateSync(async () => { await syncing; });
   mobile = await invoke("is_mobile").catch(() => false);
-  el("origin").value = localStorage.getItem("origin") || el("origin").value;
   el("login").onsubmit = async (event) => {
     event.preventDefault();
     if (el("login").inert) return;
     el("login").inert = true;
     try {
-      const address = el("origin").value.trim();
-      const origin = new URL(address).origin;
+      const origin = testOrigin || el("origin").value;
+      if (siteBlocked(origin)) throw Error("当前服务器要求升级客户端");
       const email = el("email").value.trim().toLowerCase();
       const result = await invoke("login", {
-        origin: address,
+        origin,
         email,
         password: el("password").value,
       });
-      account = { owner: result.owner, email, origin };
-      localStorage.setItem("origin", origin);
+      account = { owner: result.owner, email, origin: new URL(origin).origin };
+      if (!testOrigin) rememberServer(account.origin);
       el("password").value = "";
       session = {
         token: result.token,
@@ -337,7 +412,7 @@ export async function start() {
       library = read(settingsKey(account.owner)) || { ready: [], finished: [] };
       library.vaults = result.vaults;
       persist();
-      localStorage.setItem(activeKey, JSON.stringify(account));
+      localStorage.setItem(activeKey(), JSON.stringify(account));
       // This session remains usable when the WebView cannot persist a device key.
       await saveRefresh(account, result.refresh).catch(() => {});
       await enter(false);
@@ -350,15 +425,12 @@ export async function start() {
   el("pick-storage").onclick = () => bind(null, false);
   el("create-separate").onclick = () => bind(pendingPath, true);
   el("retry-sync").onclick = () => {
-    if (!failures.length) library.finished = [];
-    return syncAll({ onlyMissing: !!failures.length });
+    if (!failures.size) library.finished = [];
+    return syncAll({ onlyMissing: !!failures.size });
   };
   el("ready-editor").onclick = () => openEditor();
   el("mac-logout").onclick = logout;
-  el("mac-auto").onchange = () => {
-    library.auto = el("mac-auto").checked;
-    persist();
-  };
+  el("mac-auto").onchange = () => setAutomatic(el("mac-auto").checked);
   el("devices").onclick = async () => {
     const who = account;
     try {
@@ -373,7 +445,7 @@ export async function start() {
             const button = document.createElement("button");
             button.textContent = "移除";
             button.onclick = async () => {
-              if (account === who && confirm(`移除设备 ${d.name}？`)) {
+              if (account === who && (await askAction(`移除设备 ${d.name}？`, "移除设备"))) {
                 try {
                   await invoke("devices", { ...args, remove: d.id });
                   li.remove();
@@ -396,19 +468,31 @@ export async function start() {
   };
   window.addEventListener("online", () => {
     online();
-    if (editor) void syncAll({ open: false });
+    if (editor && library.auto !== false) void syncAll({ open: false });
   });
   window.addEventListener("offline", online);
   setInterval(() => {
-    if (editor && library?.auto && navigator.onLine)
+    if (editor && library.auto !== false && navigator.onLine && !document.hidden)
       void syncAll({ open: false });
   }, 15000);
   online();
-  account = read(activeKey);
-  if (account && (library = read(settingsKey(account.owner))))
+  account = read(activeKey());
+  if (testOrigin && account) {
+    const {owner, email, origin} = account;
+    account = origin === testOrigin ? {owner, email, origin} : null;
+    if (account) {
+      el("email").value = email;
+      localStorage.setItem(activeKey(), JSON.stringify(account));
+    } else {
+      localStorage.removeItem(activeKey());
+    }
+  }
+  if (account && (library = read(settingsKey(account.owner)))) {
+    if (!testOrigin) rememberServer(account.origin);
     await enter(true);
-  else {
+  } else {
     account = null;
     page("登录 WeNote", "");
   }
+  el("login").inert = false;
 }

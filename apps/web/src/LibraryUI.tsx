@@ -1,3 +1,7 @@
+import { FindMenuItem } from "./find/NoteFind";
+import { useEntrySelection } from "./useEntrySelection";
+import "./batchEntries.css";
+import { ReadingGate, LockMark, type Reading } from "./ReadingPassword";
 import { Button } from "antd";
 import { AppstoreOutlined, PlusOutlined, StarOutlined } from "@ant-design/icons";
 import type { NoteStars } from "./StarredNotes";
@@ -277,6 +281,7 @@ export function NoteHeading({
                 <>
                   {change && <button onClick={() => setSheet("modes")}>编辑模式</button>}
                   <div onClick={() => setSheet(null)}>
+                    <FindMenuItem />
                     {more}
                   </div>
                 </>
@@ -316,6 +321,7 @@ export function NoteHeading({
         )}
         {fixedActions}
         <Popup label="更多操作" icon="•••">
+          <FindMenuItem />
           {more}
         </Popup>
       </div>
@@ -365,10 +371,12 @@ type Panes = ReturnType<typeof usePanes>;
 type Folder = { prefix: string; children: Map<string, Folder> };
 function FolderRows({
   node,
+  reading,
   active,
   select,
 }: {
   node: Folder;
+  reading?: Reading;
   active: string | null;
   select: (p: string) => void;
 }) {
@@ -399,7 +407,7 @@ function FolderRows({
           onClick={() => select(node.prefix)}
         >
           <i className="folder-icon" />
-          {label}
+          {label}{reading?.rules.some(r=>r.path===node.prefix) && <LockMark/>}
         </button>
       </div>
       {expanded && !!node.children.size && (
@@ -407,7 +415,7 @@ function FolderRows({
           {Array.from(node.children.values(), (child) => (
             <FolderRows
               key={child.prefix}
-              node={child}
+              reading={reading} node={child}
               active={active}
               select={select}
             />
@@ -417,10 +425,11 @@ function FolderRows({
     </li>
   );
 }
-export function FolderTree({ paths, active, select, includeRoot = true }: {
+export function FolderTree({ paths, active, select, reading, includeRoot = true }: {
   paths: string[];
   active: string | null;
   select: (path: string) => void;
+  reading?: Reading;
   includeRoot?: boolean;
 }) {
   const tree = useMemo(() => {
@@ -439,8 +448,8 @@ export function FolderTree({ paths, active, select, includeRoot = true }: {
     return root;
   }, [paths]);
   return <ul className="folders">{includeRoot
-    ? <FolderRows node={tree} active={active} select={select} />
-    : Array.from(tree.children.values(), child => <FolderRows key={child.prefix} node={child} active={active} select={select} />)}
+    ? <FolderRows reading={reading} node={tree} active={active} select={select} />
+    : Array.from(tree.children.values(), child => <FolderRows reading={reading} key={child.prefix} node={child} active={active} select={select} />)}
   </ul>;
 }
 export function LibraryPanes({
@@ -458,8 +467,11 @@ export function LibraryPanes({
   stars,
   historyKey,
   allNotes,
+  onBrowse,
   listActions,
   entries,
+  share,
+  reading,
   busy = false,
   libraryTitle,
   phone = false,
@@ -478,9 +490,12 @@ export function LibraryPanes({
   searchContent: (query: string) => Promise<string[]>;
   stars: NoteStars;
   historyKey: string;
-  allNotes?: () => boolean;
+  allNotes?: () => boolean | Promise<boolean>;
+  onBrowse?: (path:string)=>Promise<boolean>;
   listActions?: ReactNode;
   entries?: EntryIO;
+  share?: (path: string) => void;
+  reading?: Reading;
   busy?: boolean;
   libraryTitle: string;
 }) {
@@ -496,19 +511,21 @@ export function LibraryPanes({
   }, [tablet, pane]);
   const [reverse, sort] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  function pickFolder(path: string | null) {
-    if (trash.active && path !== null && allNotes && !allNotes()) return;
+  async function pickFolder(path: string | null) {
+    if (trash.active && path !== null && allNotes && !await allNotes()) return;
+    if(onBrowse && !await onBrowse(path || ""))return;
+    reading?.navigate(path || "");
     panes.browse(path);
   }
   useEffect(() => {
-    const key = (e: KeyboardEvent) => {
+    const key = async (e: KeyboardEvent) => {
       if (
         (e.ctrlKey || e.metaKey) &&
         e.shiftKey &&
         e.key.toLowerCase() === "f"
       ) {
         e.preventDefault();
-        if (trash.active && allNotes && !allNotes()) return;
+        if (trash.active && allNotes && !await allNotes()) return;
         setColumns(3);
         setPane("list");
         requestAnimationFrame(() => input.current?.focus());
@@ -568,6 +585,126 @@ export function LibraryPanes({
       notes: notes.sort(compare),
     };
   }, [paths, q, folder, reverse, currentOnly, result, starredOnly, stars]);
+  const shownRows = useMemo(
+    () => [...directories.map(([p]) => p), ...notes],
+    [directories, notes],
+  );
+  const searching = !!q && (result?.query !== q || !!result.error);
+  const destination = q || starredOnly ? null : folder;
+  const selection = useEntrySelection({
+    io: entries,
+    disabled: busy || trash.active,
+    paths,
+    rows: shownRows,
+    scope: JSON.stringify([
+      historyKey,
+      folder,
+      query,
+      starredOnly,
+      currentOnly,
+      trash.active,
+    ]),
+    folder: destination,
+    loading: searching,
+    phone,
+    browse: pickFolder,
+  });
+  const { commands } = selection;
+  const [options, showOptions] = useState(false);
+  function menuCommand(action: () => void) {
+    showOptions(false);
+    action();
+  }
+  const listMenuItems = <>
+    {phone && selection.ios && !selection.mode && <button onClick={() => menuCommand(selection.enter)}>选择</button>}
+    <button aria-label={commands.undoLabel} disabled={!commands.canUndo} onClick={() => menuCommand(commands.undo)}>
+      {commands.undoLabel}{!phone && <kbd>{selection.mac ? "⌘Z" : "Ctrl+Z"}</kbd>}
+    </button>
+    <button disabled={!commands.hasDetails} onClick={() => menuCommand(commands.showDetails)}>上次文件操作…</button>
+  </>;
+  const listMenu = entries && (phone ? <button aria-label="列表更多" aria-haspopup="dialog" onClick={() => showOptions(true)}><PhoneIcon name="more" /></button>
+    : <Popup label="列表更多" icon={<PhoneIcon name="more" />}>{listMenuItems}</Popup>);
+  const selectTrigger = entries && !(selection.ios && phone) && <button className="batch-select-trigger" onClick={selection.enter}>选择</button>;
+  const tools = (
+    <>
+      <button disabled={searching} onClick={selection.all}>
+        全选
+      </button>
+      <button
+        disabled={!selection.count || commands.busy}
+        onClick={() => selection.act("move")}
+      >
+        移动到…
+      </button>
+      {!selection.handheld && commands.recent.length > 0 && (
+        <Popup label="最近移动目标" icon="▾">
+          {commands.recent.map((p) => (
+            <button
+              key={p}
+              disabled={!selection.count}
+              onClick={() => selection.act("move", p)}
+            >
+              移到 {p || "我的文件夹"}
+            </button>
+          ))}
+        </Popup>
+      )}
+      <Popup label="批量更多操作" icon="•••">
+        <button disabled={!selection.count} onClick={() => selection.act("copy")}>
+          复制到…
+        </button>
+        {!selection.mac && (
+          <button
+            disabled={!selection.count}
+            onClick={() => selection.clipboard("move")}
+          >
+            剪切
+          </button>
+        )}
+        <button
+          disabled={!selection.count}
+          onClick={() => selection.clipboard("copy")}
+        >
+          复制项目
+        </button>
+        <button
+          disabled={!selection.count}
+          onClick={() => selection.act("group")}
+        >
+          新建文件夹并移入…
+        </button>
+        <button
+          disabled={!selection.count}
+          onClick={() => selection.act("delete")}
+        >
+          移入回收站
+        </button>
+      </Popup>
+    </>
+  );
+  const toolbar = selection.mode && (
+    <div className="batch-bar" role="toolbar" aria-label="批量操作">
+      <span aria-live="polite">已选 {selection.count} 项</span>
+      {!(phone && selection.ios) && tools}
+      <button onClick={selection.exit}>取消</button>
+    </div>
+  );
+  function rowProps(p: string) {
+    return {
+      "data-selected": selection.selected(p) || undefined,
+      "data-cut": selection.cut(p) || undefined,
+      draggable: !!entries && !selection.handheld && !commands.busy,
+    };
+  }
+  function selectionButtonProps(p: string) {
+    return {
+      "aria-pressed": selection.mode ? selection.selected(p) : undefined,
+      "aria-description": selection.inherited(p) ? "随上级文件夹" : undefined,
+    };
+  }
+  function inheritedLabel(p: string) {
+    return selection.inherited(p) && <span className="entry-status">随上级文件夹</span>;
+  }
   const listTitle = q ? "搜索结果" : starredOnly ? "加星" : folder === null ? "全部笔记" : entryName(folder);
   const emptyMessage = starredOnly
     ? "还没有加星的笔记。右键笔记或点击笔记右上角的星形按钮即可加星。"
@@ -585,15 +722,15 @@ export function LibraryPanes({
         disabled={busy || !entries} onClick={e => create(e.currentTarget)}>新建笔记</Button>}
       <div className="side-files">
         <button aria-label="全部笔记" className={"all-notes" + (!trash.active && !starredOnly && folder === null ? " current" : "")}
-          onClick={() => { if (!allNotes || allNotes()) pickFolder(null); }}>
+          onClick={async () => { if (!allNotes || await allNotes()) pickFolder(null); }}>
           <AppstoreOutlined />全部笔记
         </button>
         <button aria-label="加星" className={"all-notes" + (starredOnly && !trash.active ? " current" : "")}
           aria-current={starredOnly && !trash.active ? "page" : undefined}
-          onClick={() => { if (!trash.active || !allNotes || allNotes()) panes.browse(null, true); }}>
+          onClick={async () => { if (!trash.active || !allNotes || await allNotes()) {if(onBrowse && !await onBrowse(""))return;reading?.navigate("");panes.browse(null, true);} }}>
           <StarOutlined />加星
         </button>
-        <FolderTree paths={paths} active={trash.active ? null : folder} select={pickFolder} />
+        <FolderTree reading={reading} paths={paths} active={trash.active ? null : folder} select={pickFolder} />
         <button className={"sidebar-trash" + (trash.active ? " current" : "")} aria-current={trash.active ? "page" : undefined}
           disabled={trash.disabled} onClick={trash.open}><PhoneIcon name="trash" />回收站</button>
       </div>
@@ -620,10 +757,12 @@ export function LibraryPanes({
   );
   return (
     <EntryMenus
+      selection={selection}
+      share={share}
       paths={paths}
       phone={phone}
       stars={stars}
-      io={busy ? undefined : entries}
+      reading={reading} io={busy ? undefined : entries}
       onChange={(src, dst) => {
         if (!src) pickFolder(dst);
         else if (folder !== null && folder.startsWith(src))
@@ -654,11 +793,11 @@ export function LibraryPanes({
           ))}
         </nav>
       )}
-      {phone && pane === "list" && (
+      {phone && pane === "list" && !selection.mode && (
         <nav className="phone-tabs" aria-label="笔记库导航">
           <button
             aria-current={!trash.active && !starredOnly && folder === null ? "page" : undefined}
-            onClick={() => {if(!allNotes || allNotes()) pickFolder(null);}}
+            onClick={async () => {if(!allNotes || await allNotes()) pickFolder(null);}}
           >
             <PhoneIcon name="notes" />
             笔记
@@ -684,6 +823,11 @@ export function LibraryPanes({
           </button>
         </nav>
       )}
+      {phone && selection.ios && selection.mode && pane === 'list' && <nav className="phone-tabs batch-phone-actions" aria-label="所选项目操作">{tools}</nav>}
+      {options && <PhoneSheet title="列表更多" close={() => showOptions(false)}>{listMenuItems}</PhoneSheet>}
+      {commands.feedback}
+      {commands.modal}
+      {selection.box && <div aria-hidden="true" className="entry-marquee" style={selection.box}/>}
       {tablet ? (
         <dialog ref={drawer} className="directory-drawer" aria-label="笔记库目录" onCancel={() => setPane("list")}>
           <button type="button" onClick={() => setPane("list")}>关闭目录</button>
@@ -691,7 +835,7 @@ export function LibraryPanes({
         </dialog>
       ) : sidebar}
       <section className="note-list-pane" aria-label="笔记列表">
-        {phone && (
+        {phone && !selection.mode && (
           <header className="phone-head phone-library-head">
             {avatar}
             {!trash.active && folder && (
@@ -705,9 +849,11 @@ export function LibraryPanes({
             <h1>
               {trash.active ? "回收站" : listTitle}
             </h1>
+            {!trash.active && selectTrigger}
             <button aria-label="打开笔记库目录" onClick={() => setPane("nav")}>
               <PhoneIcon name="folder" />
             </button>
+            {!trash.active && listMenu}
           </header>
         )}
         {trash.active ? <>
@@ -716,7 +862,7 @@ export function LibraryPanes({
             <h1>回收站</h1>
           </div>}
           {trash.list}
-        </> : <><div className="list-search">
+        </> : <><div className={phone && selection.mode ? "list-search batch-phone-search" : "list-search"}>
           {tablet && <button aria-label="打开目录" onClick={() => setPane("nav")}><PhoneIcon name="folder" /></button>}
           <SearchField input={input} query={query} change={search} folder={folder} currentOnly={currentOnly} setCurrentOnly={setCurrentOnly} starredOnly={starredOnly} history={history}/>
           <button
@@ -727,8 +873,9 @@ export function LibraryPanes({
           >
             {phone ? <PhoneIcon name="sort" /> : "⇅"}
           </button>
+          {selection.mode && listMenu}
         </div>
-        {!phone && (
+        {!phone && !selection.mode && (
           <div className="list-title">
             {folder !== null && !q && (
               <button
@@ -740,42 +887,54 @@ export function LibraryPanes({
                 ‹
               </button>
             )}
-            <strong>{listTitle}</strong>
+            <strong>{listTitle}</strong><div className="batch-list-menu">{selectTrigger}{listMenu}</div>
           </div>
         )}
-        <div
+        {!q && folder && reading?.blocker(folder) ? <ReadingGate key={reading.blocker(folder)!.path} path={reading.blocker(folder)!.path} reading={reading}/> : <>
+        {toolbar}
+        {selection.dragLabel && <span className="batch-drag-label" role="status">{selection.dragLabel}</span>}
+        {q && result?.query!==q && <small role="status">正在搜索…</small>}
+        <div ref={selection.list} onPointerDown={selection.marquee} data-virtual={destination===null || undefined}
           className="list-scroll"
           data-library-path={folder || ""}
           data-library-background
-          tabIndex={-1}
+          tabIndex={0}
         >
           {directories.map(([dir, count]) => (
-            <div className="entry-row" key={dir} data-library-path={dir}>
-              <button className="entry" onClick={() => {history.remember(query);pickFolder(dir);}}>
+            <div className="entry-row" key={dir} data-library-path={dir} {...rowProps(dir)}>
+              {selection.checkbox(dir)}
+              <button className="entry" {...selectionButtonProps(dir)} onClick={e => selection.click(dir,e,()=>{history.remember(query);pickFolder(dir);})}>
                 <span>
                   <i className="folder-icon" />
                   <MatchText text={entryName(dir)} term={q}/>
+                  {reading?.rules.some(r => r.path === dir) && <LockMark/>}
+                  {inheritedLabel(dir)}
                 </span>
-                <small>{count} 篇笔记</small>
+                <small>{reading?.blocker(dir) ? "已锁定" : `${count} 篇笔记`}</small>
               </button>
               {entries && <EntryMore name={dir} />}
             </div>
           ))}
           {notes.map((path) => (
-            <div className="entry-row" key={path} data-library-path={path}>
+            <div className="entry-row" key={path} data-library-path={path} {...rowProps(path)}>
+              {selection.checkbox(path)}
               <button
                 className={"entry" + (active === path ? " current" : "")}
+                {...selectionButtonProps(path)}
                 aria-label={path.split("/").at(-1)}
                 title={path}
                 disabled={busy}
                 aria-current={active === path ? "page" : undefined}
-                onClick={() => {history.remember(query);open(path);}}
+                onClick={e => selection.click(path,e,()=>{history.remember(query);open(path);})}
               >
                 <span>
                   <i className="file-icon" aria-hidden="true">
                     {path.split(".").at(-1)?.slice(0, 1).toUpperCase()}
                   </i>
                   <MatchText text={entryName(path)} term={q}/>
+                  {reading?.rules.some(r => r.path === path) && <LockMark/>}
+                  {selection.mode && active === path && <span className="entry-status">阅读中</span>}
+                  {inheritedLabel(path)}
                 </span>
                 {phone ? (
                   (q || folder === null) &&
@@ -804,7 +963,7 @@ export function LibraryPanes({
         </div>
         <footer>
           总共 {directories.length + notes.length} 项{!phone && listActions}
-        </footer></>}
+        </footer></>}</>}
       </section>
     </EntryMenus>
   );

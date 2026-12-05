@@ -15,12 +15,30 @@ func (a *API) knowledge(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch {
 	case strings.HasSuffix(r.URL.Path, "/assets"):
-		data, err = a.repository.ListAssets(ctx, vault)
+		assets, e := a.repository.ListAssets(ctx, vault)
+		if e != nil {
+			resourceError(w, e)
+			return
+		}
+		visible := assets[:0]
+		for _, asset := range assets {
+			if e = a.repository.CheckReadingAsset(ctx, asset); e == nil {
+				visible = append(visible, asset)
+			} else if !isReadingLock(e) {
+				resourceError(w, e)
+				return
+			}
+		}
+		data = visible
 	case strings.HasSuffix(r.URL.Path, "/search"):
-		data, err = a.repository.Search(ctx, vault, query.Get("q"), query.Get("tag"))
+		data, err = a.repository.ReadingSearch(ctx, vault, query.Get("q"), query.Get("tag"))
 	case strings.HasSuffix(r.URL.Path, "/tags"):
 		data, err = a.repository.Tags(ctx, vault)
 	default:
+		if err := a.repository.CheckReadingFile(ctx, vault, query.Get("file_id")); err != nil {
+			resourceError(w, err)
+			return
+		}
 		meta, links, e := a.repository.Relations(ctx, vault, query.Get("file_id"))
 		err = e
 		if strings.HasSuffix(r.URL.Path, "/outline") {

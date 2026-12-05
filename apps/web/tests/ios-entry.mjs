@@ -17,6 +17,8 @@ const [entry, storage, desktopStorage, desktop, iosWorkflow, packageJson, iosCon
 
 assert.match(entry, /ios-client/, "the native iOS entry must expose its mobile class");
 assert.match(storage, /target_os\s*=\s*"ios"/, "iOS must use account storage");
+const iosPicker = storage.split('#[cfg(target_os = "ios")]')[1]?.split("#[cfg(")[0];
+assert.match(iosPicker, /\.document_dir\(\)/, "iOS must select Documents so storage::bind can keep notebooks separate from app data");
 assert.match(desktopStorage, /mobile/, "opened iOS notebooks must carry a mobile binding");
 assert.match(desktop, /binding\.mobile/, "the web workspace must honor the mobile binding");
 assert.match(iosWorkflow, /npm run ios/, "iOS CI must use the client iOS build script");
@@ -46,7 +48,7 @@ try {
     }),
   );
   await page.addInitScript(() => {
-    const vault = { id: "one", name: "工作笔记" };
+    const books = [{ id: "one", name: "工作笔记" }, { id: "two", name: "读书笔记" }];
     let bound = false;
     window.__opened = 0;
     window.__binding = null;
@@ -58,6 +60,7 @@ try {
       core: {
         invoke: async (command, args = {}) => {
           switch (command) {
+            case "set_mobile_bars": window.barStyle = args; return null;
             case "account_storage_available":
               return true;
             case "is_mobile":
@@ -70,7 +73,7 @@ try {
                 token: "access",
                 refresh: "refresh",
                 expires: new Date(Date.now() + 3600000).toISOString(),
-                vaults: [vault],
+                vaults: books,
               };
             case "refresh":
               return {
@@ -81,14 +84,17 @@ try {
             case "account_location":
               if (!args.path && !bound) throw Error("请选择位置");
               if (args.path) bound = true;
-              return "/var/mobile/Library/Application Support/WeNote";
+              return "/var/mobile/Documents";
             case "choose_storage":
-              return "/var/mobile/Library/Application Support/WeNote";
+              return "/var/mobile/Documents";
             case "account_vaults":
-              return { vaults: [vault] };
+              return { vaults: books };
             case "sync":
               return { device_id: "ios-device" };
             case "notebook":
+              if (args.operation.action === "reading_state")
+                return { owner: true, configured: false, verified: true, email: "", version: 0, rules: [] };
+
               return args.operation?.operation === "me"
                 ? { email: "ios-user@test.invalid" }
                 : {};
@@ -103,6 +109,14 @@ try {
   });
   await page.goto("https://ios.test/");
   await page.locator("html.ios-client").waitFor({ state: "attached" });
+  const expectBars = (dark, background, followSystem) => page.waitForFunction(
+    expected => Object.entries(expected).every(([key, value]) => window.barStyle?.[key] === value),
+    {dark, background, followSystem}, {timeout: 3500},
+  );
+  await page.getByRole("button", {name: "黑夜", exact: true}).click();
+  await expectBars(true, 0x121b2b, false);
+  await page.getByRole("button", {name: "白昼", exact: true}).click();
+  await expectBars(false, 0xfbfdff, false);
   assert.equal(
     await page.locator("#open-editor").isVisible(),
     false,
@@ -123,7 +137,31 @@ try {
   await page.waitForFunction(() => window.__opened > 0);
   assert.equal(await page.evaluate(() => window.__binding.mobile), true);
   assert.equal(await page.locator("#login").isVisible(), false);
-  console.log("iOS entry, mobile layout, login and automatic notebook opening passed.");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "打开笔记库目录" }).click();
+  const picker = page.locator(".ant-select").filter({ has: page.getByRole("combobox", { name: "切换笔记库" }) });
+  await picker.click();
+  await page.getByRole("option", { name: "读书笔记" }).click();
+  await page.waitForFunction(() => window.__binding.vault === "two");
+  await page.getByRole("button", { name: "打开个人设置" }).click();
+  const dialog = page.getByRole("dialog", { name: "个人设置" });
+  const category = dialog.getByRole("button", { name: "设备与同步", exact: true });
+  await category.waitFor();
+  const categoryFrame = await dialog.boundingBox();
+  await category.click();
+  const sync = dialog.getByRole("button", { name: "同步所有笔记库" });
+  await sync.waitFor();
+  assert.deepEqual(await dialog.boundingBox(), categoryFrame,
+    "iOS sync details must preserve the personal settings dialog bounds");
+  await sync.click();
+  await dialog.getByText("/var/mobile/Documents", { exact: true }).waitFor();
+  await dialog.getByRole("button", { name: "返回设置分类" }).click();
+  await category.waitFor();
+  await dialog.getByRole("button", { name: "关闭个人设置" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "打开笔记库目录" }).waitFor();
+  assert.equal(await page.evaluate(() => window.__binding.vault), "two");
+  console.log("iOS entry, mobile layout, switching notebooks and sync settings passed.");
 } finally {
   await browser.close();
 }

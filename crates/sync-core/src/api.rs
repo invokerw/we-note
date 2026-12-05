@@ -1,6 +1,9 @@
 use anyhow::{bail, Context, Result};
 use reqwest::blocking::{Client, Response};
-use reqwest::{Method, Url};
+use reqwest::{
+    header::{HeaderMap, HeaderValue},
+    Method, Url,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -21,6 +24,12 @@ pub struct Remote {
 }
 #[derive(Deserialize)]
 pub struct Manifest {
+    #[serde(default)]
+    pub reading_locked: Vec<String>,
+    #[serde(default)]
+    pub reading_deferred_ids: Vec<String>,
+    #[serde(default)]
+    pub reading_policy: Option<Value>,
     pub snapshot_revision: u64,
     pub files: Vec<Remote>,
 }
@@ -49,11 +58,37 @@ pub struct Receipt {
     pub content_hash: String,
     pub path: String,
 }
+pub const CLIENT_VERSION: &str = match option_env!("WENOTE_CLIENT_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
 #[derive(Debug)]
-pub struct HttpError(pub u16, String);
+pub struct HttpError {
+    pub status: u16,
+    pub code: Option<String>,
+    pub message: String,
+    pub min_client_version: Option<String>,
+    pub upgrade_url: Option<String>,
+}
 impl std::fmt::Display for HttpError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "HTTP {}: {}", self.0, self.1)
+        if self.code.as_deref() == Some("CLIENT_UPGRADE_REQUIRED") {
+            write!(f, "{}", self.message)?;
+            if let Some(minimum) = &self.min_client_version {
+                if !self.message.contains(minimum) {
+                    write!(f, " 最低支持版本 {minimum}。")?;
+                }
+            }
+            if let Some(url) = &self.upgrade_url {
+                if !self.message.contains(url) {
+                    write!(f, " 下载地址：{url}")?;
+                }
+            }
+        } else {
+            write!(f, "HTTP {}: {}", self.status, self.message)?;
+        }
+        Ok(())
     }
 }
 impl std::error::Error for HttpError {}
@@ -63,19 +98,27 @@ fn checked(response: Response) -> Result<Response> {
     }
     let status = response.status();
     let error: Value = response.json().unwrap_or_default();
-    Err(HttpError(
-        status.as_u16(),
-        error
-            .pointer("/error/message")
-            .or(error.get("message"))
+    let error_details = error.get("error").unwrap_or(&error);
+    let string_field = |name: &str| {
+        error_details
+            .get(name)
             .and_then(Value::as_str)
-            .unwrap_or("request failed")
-            .to_owned(),
-    )
+            .map(str::to_owned)
+    };
+    Err(HttpError {
+        status: status.as_u16(),
+        code: string_field("code"),
+        message: string_field("message").unwrap_or_else(|| "request failed".to_owned()),
+        min_client_version: string_field("min_client_version"),
+        upgrade_url: string_field("upgrade_url"),
+    }
     .into())
 }
 impl Api {
     pub fn new(origin: &str, token: &str) -> Result<Self> {
+        Self::with_grants(origin, token, "")
+    }
+    pub fn with_grants(origin: &str, token: &str, grants: &str) -> Result<Self> {
         let url = Url::parse(origin)?;
         if !(url.scheme() == "https"
             || (url.scheme() == "http"
@@ -90,12 +133,47 @@ impl Api {
         };
         Ok(Self {
             client: Client::builder()
+                .default_headers({
+                    let mut headers = HeaderMap::new();
+                    headers.insert(
+                        "X-WeNote-Client-Version",
+                        HeaderValue::from_static(CLIENT_VERSION),
+                    );
+                    headers.insert("X-WeNote-Reading-Sync", HeaderValue::from_static("1"));
+                    if !grants.is_empty() {
+                        headers.insert("X-WeNote-Reading", HeaderValue::from_str(grants)?);
+                    }
+                    headers
+                })
                 .timeout(Duration::from_secs(60))
                 .redirect(reqwest::redirect::Policy::none())
                 .build()?,
             origin: url.origin().ascii_serialization(),
             token: token.to_owned(),
         })
+    }
+    /// The public config endpoint also reports the minimum version on older servers (426).
+    pub fn client_upgrade(&self) -> Result<Value> {
+        let response = self
+            .client
+            .get(format!("{}/api/v1/config", self.origin))
+            .timeout(Duration::from_secs(8))
+            .send()?;
+        if response.status().as_u16() == 426 {
+            let body: Value = response.json()?;
+            let error = &body["error"];
+            if error["code"] == "CLIENT_UPGRADE_REQUIRED" {
+                return Ok(
+                    json!({"required": true, "version": error["min_client_version"],
+                    "url": error["upgrade_url"], "current": CLIENT_VERSION}),
+                );
+            }
+            bail!("Unexpected upgrade response");
+        }
+        let config: Value = checked(response)?.json()?;
+        Ok(
+            json!({"version": config["recommended_client_version"], "url": config["upgrade_url"], "current": CLIENT_VERSION}),
+        )
     }
     pub fn login(origin: &str, email: &str, password: &str) -> Result<String> {
         let response = Self::login_session(origin, email, password)?;
@@ -146,7 +224,11 @@ impl Api {
         if let Some(key) = key {
             req = req.header("Idempotency-Key", key)
         }
-        Ok(checked(req.send()?)?.json()?)
+        let response = checked(req.send()?)?;
+        if response.status().as_u16() == 204 {
+            return Ok(Value::Null);
+        }
+        Ok(response.json()?)
     }
     pub fn preview_import(&self, vault: &str, file: std::fs::File) -> Result<Value> {
         let response = self
@@ -165,6 +247,9 @@ impl Api {
             "avatar" => (Method::GET, "/api/v1/me/avatar"),
             "saveAvatar" => (Method::PUT, "/api/v1/me/avatar"),
             "password" => (Method::POST, "/api/v1/auth/password/change"),
+            "assistantSettings" => (Method::GET, "/api/v1/me/assistant-settings"),
+            "saveAssistantSettings" => (Method::PUT, "/api/v1/me/assistant-settings"),
+            "selectAssistantModel" => (Method::PATCH, "/api/v1/me/assistant-settings"),
             _ => anyhow::bail!("unknown profile action"),
         };
         let mut req = self
@@ -179,6 +264,18 @@ impl Api {
             return Ok(Value::Null);
         }
         Ok(response.json()?)
+    }
+    pub fn note_links(&self) -> Result<Value> {
+        self.json(Method::GET, "/api/v1/share-links", None, None)
+    }
+    pub fn revoke_note_link(&self, id: &str) -> Result<Value> {
+        super::identifier(id)?;
+        self.json(
+            Method::DELETE,
+            &format!("/api/v1/share-links/{id}"),
+            None,
+            None,
+        )
     }
     pub fn vaults(&self) -> Result<Value> {
         self.json(Method::GET, "/api/v1/vaults", None, None)
@@ -491,5 +588,117 @@ impl Api {
             )?;
         }
         self.json(Method::GET, "/api/v1/devices", None, None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::thread;
+
+    #[test]
+    fn client_version_header_and_upgrade_error_are_preserved() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind test server");
+        let address = listener.local_addr().expect("test server address");
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept request");
+            let request = read_request(&mut stream);
+            let body = r#"{"error":{"code":"CLIENT_UPGRADE_REQUIRED","message":"客户端版本过低，请升级","client_version":"0.1.0","min_client_version":"1.0.0","server_version":"1.2.0","upgrade_url":"https://download.example.com/wenote"}}"#;
+            let response = format!(
+                "HTTP/1.1 426 Upgrade Required\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(), body
+            );
+            stream
+                .write_all(response.as_bytes())
+                .expect("write response");
+            request
+        });
+
+        let api = Api::new(&format!("http://{address}"), "token").expect("create API");
+        let error = api
+            .json(Method::GET, "/api/v1/vaults", None, None)
+            .expect_err("upgrade response should fail")
+            .downcast::<HttpError>()
+            .expect("HTTP error type");
+        let request = server.join().expect("join test server");
+
+        assert!(request.contains(&format!("x-wenote-client-version: {CLIENT_VERSION}")));
+        assert_eq!(error.status, 426);
+        assert_eq!(error.code.as_deref(), Some("CLIENT_UPGRADE_REQUIRED"));
+        assert_eq!(error.min_client_version.as_deref(), Some("1.0.0"));
+        assert!(error.to_string().contains("1.0.0"));
+        assert_eq!(
+            error.upgrade_url.as_deref(),
+            Some("https://download.example.com/wenote")
+        );
+        assert!(error.to_string().contains("客户端版本过低"));
+    }
+
+    #[test]
+    fn anonymous_upgrade_probe_reads_recommendation_or_requirement() {
+        for (status, body, version, required) in [
+            (
+                "200 OK",
+                json!({"recommended_client_version": "2.1.0"}),
+                json!("2.1.0"),
+                false,
+            ),
+            (
+                "200 OK",
+                json!({"public_url": "https://old.example"}),
+                Value::Null,
+                false,
+            ),
+            (
+                "426 Upgrade Required",
+                json!({"error": {"code":"CLIENT_UPGRADE_REQUIRED", "min_client_version":"2.0.0"}}),
+                json!("2.0.0"),
+                true,
+            ),
+        ] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                let request = read_request(&mut stream);
+                let body = body.to_string();
+                write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .unwrap();
+                request
+            });
+            let notice = Api::new(&format!("http://{address}"), "private-token")
+                .unwrap()
+                .client_upgrade()
+                .unwrap();
+            assert_eq!(notice["version"], version);
+            assert_eq!(notice["required"].as_bool().unwrap_or(false), required);
+            assert_eq!(notice["current"], CLIENT_VERSION);
+            let request = server.join().unwrap();
+            assert!(request.contains("/api/v1/config"));
+            assert!(!request.contains("private-token"));
+            assert!(request.contains(&format!("x-wenote-client-version: {CLIENT_VERSION}")));
+        }
+    }
+
+    fn read_request(stream: &mut TcpStream) -> String {
+        let mut request = Vec::new();
+        let mut chunk = [0; 4096];
+        loop {
+            let read = stream.read(&mut chunk).expect("read request");
+            if read == 0 {
+                break;
+            }
+            request.extend_from_slice(&chunk[..read]);
+            if request.windows(4).any(|window| window == b"\r\n\r\n") {
+                break;
+            }
+        }
+        String::from_utf8(request).expect("request headers")
     }
 }

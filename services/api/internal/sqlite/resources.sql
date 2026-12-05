@@ -306,3 +306,29 @@ CREATE INDEX IF NOT EXISTS portable_import_owner ON portable_imports(vault,user,
 -- Older versions kept completed jobs and copied their timestamp into later previews.
 DELETE FROM portable_imports WHERE staged='';
 UPDATE portable_imports SET summary=json_remove(summary,'$.prior') WHERE json_type(summary,'$.prior') IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS user_assistant_settings (
+ user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ model_json TEXT NOT NULL,
+ key_cipher TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reading_passwords (
+ user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ hash TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1,
+ failures INTEGER NOT NULL DEFAULT 0, retry_after INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS reading_rules (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, vault TEXT NOT NULL REFERENCES vaults(id) ON DELETE CASCADE,
+ file_id TEXT REFERENCES files(id) ON DELETE CASCADE, folder TEXT,
+ CHECK ((file_id IS NULL) <> (folder IS NULL)), UNIQUE(vault,file_id), UNIQUE(vault,folder)
+);
+CREATE TABLE IF NOT EXISTS reading_grants (
+ hash TEXT PRIMARY KEY, session TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+ vault TEXT NOT NULL REFERENCES vaults(id) ON DELETE CASCADE, rule INTEGER NOT NULL,
+ version INTEGER NOT NULL, expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reading_reset_tokens (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL REFERENCES reading_passwords(user_id) ON DELETE CASCADE,
+ hash TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL, delivered INTEGER NOT NULL DEFAULT 0
+);

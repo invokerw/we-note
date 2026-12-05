@@ -34,14 +34,24 @@ export function useAndroidBack(enabled: boolean, back: () => void) {
     if (!register) return;
     const listener = register(() => {
       if (!active) return;
+      if (!window.dispatchEvent(new Event('wenote-choice-back', {cancelable: true}))) return;
       if (!window.dispatchEvent(new Event('wenote-assistant-back', {cancelable: true}))) return;
       const modal = Array.from(
         document.querySelectorAll<HTMLDialogElement>("dialog[open]"),
       ).at(-1);
+      const workspaceDialog = Array.from(
+        (modal || document).querySelectorAll<HTMLElement>(".reading-password-dialog, .sync-conflicts-dialog"),
+      ).filter(element => element.getClientRects().length).at(-1);
+      if (workspaceDialog) {
+        workspaceDialog.querySelector<HTMLButtonElement>(".ant-modal-close")?.click();
+        return;
+      }
       if (modal) {
         modal.dispatchEvent(new Event("cancel", { cancelable: true }));
         return;
       }
+      if (!window.dispatchEvent(new Event('wenote-find-back', {cancelable:true}))) return;
+      if (!window.dispatchEvent(new Event('wenote-selection-back', {cancelable:true}))) return;
       latest.current();
     });
     return () => {
@@ -82,11 +92,13 @@ export function PhoneSheet({
   children,
   close,
   back,
+  dismissLabel = "取消",
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
   back?: () => void;
+  dismissLabel?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     heading = useRef<HTMLHeadingElement>(null),
@@ -128,7 +140,7 @@ export function PhoneSheet({
       </header>
       {children}
       <button className="sheet-cancel" onClick={close}>
-        取消
+        {dismissLabel}
       </button>
     </dialog>,
     document.body,

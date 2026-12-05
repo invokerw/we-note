@@ -1,6 +1,6 @@
 [package]
 name = "wenote-desktop"
-version = "0.1.0"
+version = "1.5.0"
 edition = "2021"
 
 [lib]
@@ -9,6 +9,7 @@ crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
 reqwest = {version = "0.12", default-features = false, features = ["rustls-tls"] }
+ipnet = "2"
 base64 = "0.22"
 anyhow = "1"
 tauri = { version = "2", features = [] }
@@ -36,3 +37,18 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["NSOpen
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["UIViewController", "UIView", "UIWindow", "UIInterface", "UITraitCollection"] }
+
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+tauri-plugin-updater = "2.14.1"
+tempfile = "3"
+semver = "1"
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+security-framework = "3"
+
+[target.'cfg(windows)'.dependencies.windows-sys]
+version = "0.61"
+features = ["Win32_Security_Credentials", "Win32_Foundation"]

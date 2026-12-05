@@ -20,8 +20,15 @@
 .android-phone button,
 .android-phone .file-action,
 .phone-sheet button,
-body:has(.android-phone) .entry-dialog :is(button, input, select) {
+body:has(.android-phone) .entry-dialog :is(button, input, select),
+body:has(.android-phone) .sync-conflicts-dialog .ant-btn {
   min-height: 48px;
+}
+body:has(.android-phone) .sync-conflicts-dialog .ant-modal-close {
+  width: 48px;
+  height: 48px;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
 }
 .phone-head {
   display: flex;
@@ -137,6 +144,11 @@ body:has(.android-phone) .entry-dialog :is(button, input, select) {
   padding: 0;
   gap: 0;
   background: #f6f7fa;
+}
+.android-phone .sidebar > .mobile-book-select {
+  margin: 8px 16px;
+  min-height: 48px;
+  width: auto;
 }
 .android-phone .sections,
 .phone-library-actions,

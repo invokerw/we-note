@@ -1,3 +1,4 @@
+import { choose as chooseOption, labels as choiceLabels } from "./choices.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { chromium } from "playwright-core";
@@ -104,6 +105,7 @@ try {
     "选一段每天路过的街道，慢一点走。先记下看到的细节，再写自己的判断。",
     "> 同一条路，早晨和傍晚往往像两个地方。",
     "## 下次散步时",
+    "1. 1 个主题：街边的声音。\n2. 2 个问题：先看看人们在哪个街口停下来聊天，再记下他们选择从哪里过马路，回家后对照清单整理沿途的观察。",
     "- 在街口停五分钟，看看人们在哪里停留。\n- 用 `街区观察` 标记当天的笔记。",
   ].join("\n\n");
   const readingNote = await create("读书手记.md", readingSource);
@@ -165,7 +167,7 @@ try {
   await button("预览").click();
   await page.locator(".reading h2").waitFor();
   await button("路线.mind.json").click();
-  const infoButton = button("反向链接");
+  const infoButton = button("笔记信息");
   const infoPanel = page.getByRole("complementary", {name: "笔记信息"});
   async function verifyDock(content, stacked = false) {
     await infoButton.click();
@@ -255,7 +257,7 @@ try {
   await canvasAction("撤销");
   await canvasAction("重做");
   await nodeAction("关系箭头");
-  await page.getByRole("dialog").getByRole("combobox").selectOption("root");
+  await chooseOption(page.getByRole("dialog").getByRole("combobox"), "产品路线");
   await button("确定").click();
   await canvasAction("切换布局");
   await canvasAction("切换导图主题");
@@ -289,7 +291,7 @@ try {
   await button("打开个人设置").click();
   await button("编辑与插件").click();
   await button("Markdown 设置").click();
-  assert.deepEqual(await page.getByLabel("默认打开模式").locator("option").allTextContents(), modeNames);
+  assert.deepEqual(await choiceLabels(page.getByLabel("默认打开模式")), modeNames);
   if (process.argv.includes("--android")) {
     await (
       await import("./native-android.mjs")

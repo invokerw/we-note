@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 
-function literalPattern(term: string) {
-  return new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
-}
+import { literalPattern } from "./find/matches";
+
 export function MatchText({ text, term }: { text: string; term: string }) {
   if (!term) return <>{text}</>;
   const parts = [];
@@ -134,7 +133,8 @@ export function SearchField({
           !e.currentTarget.contains(e.relatedTarget) &&
           !(
             e.relatedTarget instanceof Element &&
-            e.relatedTarget.closest(".entry-row")
+            // These targets sit below the suggestions. Keep them in place until click.
+            e.relatedTarget.closest(".entry-row,.batch-select-trigger")
           )
         )
           show(false);

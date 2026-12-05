@@ -1,6 +1,50 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::Manager;
 use wenote_sync::{storage, Api};
+
+pub fn is_local_test(app: &tauri::AppHandle) -> bool {
+    cfg!(target_os = "macos")
+        && app
+            .config()
+            .plugins
+            .0
+            .get("wenote-local-test")
+            .is_some_and(|v| !v.is_null() && v.as_bool() != Some(false))
+}
+
+#[tauri::command]
+pub fn macos_local_test_origin(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    if !is_local_test(&app) {
+        return Ok(None);
+    }
+    if app.config().identifier == "com.wenote.desktop" {
+        return Err("本地测试包需要独立的应用标识".into());
+    }
+    let port = app.config().plugins.0["wenote-local-test"]["port"]
+        .as_u64()
+        .and_then(|port| u16::try_from(port).ok())
+        .filter(|port| *port != 0)
+        .ok_or("本地测试服务端口无效")?;
+    Ok(Some(format!("http://127.0.0.1:{port}")))
+}
+
+pub fn data_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let base = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    Ok(if is_local_test(app) {
+        base.join("sync")
+    } else {
+        base
+    })
+}
+
+fn local_test_location(
+    data: &Path,
+    owner: &str,
+    selected: Option<&Path>,
+) -> anyhow::Result<PathBuf> {
+    anyhow::ensure!(selected.is_none(), "测试包使用独立的笔记目录");
+    storage::private_location(data, owner)
+}
 
 #[tauri::command]
 pub fn account_storage_available() -> bool {
@@ -48,7 +92,7 @@ pub async fn choose_storage(window: tauri::Window) -> Result<Option<PathBuf>, St
     {
         window
             .path()
-            .app_data_dir()
+            .document_dir()
             .map(Some)
             .map_err(|e| e.to_string())
     }
@@ -96,8 +140,12 @@ pub async fn account_location(
     path: Option<PathBuf>,
     separate: Option<bool>,
 ) -> Result<PathBuf, String> {
-    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    #[cfg(any(target_os = "macos", windows))]
+    let _activity = crate::updater::activity()?;
+    let data = data_dir(&app)?;
+    let local_test = is_local_test(&app);
     tauri::async_runtime::spawn_blocking(move || match path {
+        _ if local_test => local_test_location(&data, &owner, path.as_deref()),
         Some(path) => storage::bind(&data, &owner, &path, separate.unwrap_or(false)),
         None => storage::resolve(&data, &owner),
     })
@@ -111,6 +159,8 @@ pub async fn account_vaults(
     token: String,
     create: Option<String>,
 ) -> Result<serde_json::Value, String> {
+    #[cfg(any(target_os = "macos", windows))]
+    let _activity = crate::updater::activity()?;
     tauri::async_runtime::spawn_blocking(move || {
         let api = Api::new(&origin, &token)?;
         if let Some(name) = create {
@@ -132,4 +182,55 @@ pub async fn account_vaults(
 #[test]
 fn account_storage_enters_setup() {
     assert!(account_storage_available());
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod local_test_tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn local_test_roots_are_private_even_for_the_same_account() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path().join("test-app");
+        let data = base.join("sync");
+        let release = tmp.path().join("release-notes");
+        let alice = "a".repeat(64);
+        let bob = "b".repeat(64);
+        fs::create_dir_all(&data).unwrap();
+        fs::create_dir(&release).unwrap();
+        storage::bind(&tmp.path().join("release-data"), &alice, &release, false).unwrap();
+        fs::write(release.join("正式.md"), "正式笔记").unwrap();
+        let marker = fs::read(release.join(".wenote-storage.json")).unwrap();
+        assert!(local_test_location(&data, &alice, Some(&release)).is_err());
+        assert!(local_test_location(&data, "../invalid", None).is_err());
+        let root = local_test_location(&data, &alice, None).unwrap();
+        assert_eq!(
+            root,
+            base.canonicalize().unwrap().join("notebooks").join(&alice)
+        );
+        fs::write(root.join("测试.md"), "独立草稿").unwrap();
+        assert_eq!(root, local_test_location(&data, &alice, None).unwrap());
+        assert_ne!(root, local_test_location(&data, &bob, None).unwrap());
+        assert_eq!(
+            fs::read(release.join(".wenote-storage.json")).unwrap(),
+            marker
+        );
+        assert_eq!(fs::read_dir(&release).unwrap().count(), 2);
+        fs::rename(&root, base.join("moved-test-notes")).unwrap();
+        assert!(local_test_location(&data, &alice, None).is_err());
+        assert!(
+            !root.exists(),
+            "a missing test library must not be silently rebound"
+        );
+        let alias = "c".repeat(64);
+        std::os::unix::fs::symlink(&release, base.join("notebooks").join(&alias)).unwrap();
+        assert!(local_test_location(&data, &alias, None).is_err());
+        let redirected = tmp.path().join("redirected-test-app");
+        fs::create_dir(&redirected).unwrap();
+        std::os::unix::fs::symlink(tmp.path().join("release-data"), redirected.join("sync"))
+            .unwrap();
+        assert!(local_test_location(&redirected.join("sync"), &bob, None).is_err());
+        assert!(!tmp.path().join("release-data/accounts").join(bob).exists());
+    }
 }

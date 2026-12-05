@@ -9,7 +9,6 @@ import (
 	"github.com/yuin/goldmark/text"
 	"io"
 	"mime"
-	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -21,19 +20,6 @@ var shortAssetKey = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 func canonicalAssetURL(publicBase, owner, vault string, createdAt time.Time, urlKey string) string {
 	return strings.TrimRight(publicBase, "/") + "/assets/" + owner + "/" + vault + "/" + createdAt.UTC().Format(assetDateLayout) + "/" + urlKey
-}
-
-func (r *Repository) SetPublicBase(raw string) error {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return err
-	}
-	localHTTP := u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1")
-	if (u.Scheme != "https" && !localHTTP) || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.Trim(u.Path, "/") != "" {
-		return errors.New("public URL requires HTTPS or a loopback HTTP origin")
-	}
-	r.publicBase = strings.TrimRight(raw, "/")
-	return nil
 }
 
 type Asset struct {
@@ -76,8 +62,9 @@ func (r *Repository) scanAsset(row scanner) (Asset, error) {
 	if storageKey.Valid {
 		a.StorageKey = storageKey.String
 	}
-	a.LegacyURL = r.publicBase + "/assets/" + a.ID
-	a.URL = canonicalAssetURL(r.publicBase, owner, a.Vault, a.CreatedAt, urlKey)
+	origin := r.PublicBase()
+	a.LegacyURL = origin + "/assets/" + a.ID
+	a.URL = canonicalAssetURL(origin, owner, a.Vault, a.CreatedAt, urlKey)
 	return a, nil
 }
 
@@ -135,6 +122,9 @@ func (r *Repository) createAsset(ctx context.Context, user, vault, note, name, m
 	defer tx.Rollback()
 	params := []any{user, name, mt, hash, size}
 	if note != "" {
+		if err := checkReadingTargets(ctx, tx, vault, note); err != nil {
+			return a, err
+		}
 		var exists bool
 		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM files WHERE id=? AND vault_id=? AND is_deleted=0)`, note, vault).Scan(&exists); err != nil {
 			return a, err
@@ -222,7 +212,7 @@ func (r *Repository) AssetForPublicPath(ctx context.Context, user, year, month, 
 	if _, err := time.Parse(assetDateLayout, date); err != nil || !syncHashPattern.MatchString("sha256:"+digest) {
 		return Asset{}, ErrNotFound
 	}
-	asset, err := r.assetForReference(ctx, r.db, user, "", r.publicBase+"/assets/"+date+"/"+digest)
+	asset, err := r.assetForReference(ctx, r.db, user, "", r.PublicBase()+"/assets/"+date+"/"+digest)
 	if !errors.Is(err, ErrNotFound) {
 		return asset, err
 	}
@@ -240,15 +230,15 @@ func (r *Repository) AssetForPublicPath(ctx context.Context, user, year, month, 
 }
 
 func (r *Repository) AssetForScopedPath(ctx context.Context, user, owner, vault, year, month, day, digest string) (Asset, error) {
-	reference := r.publicBase + "/assets/" + strings.Join([]string{owner, vault, year, month, day, digest}, "/")
+	reference := r.PublicBase() + "/assets/" + strings.Join([]string{owner, vault, year, month, day, digest}, "/")
 	return r.assetForReference(ctx, r.db, user, vault, reference)
 }
 
 func (r *Repository) assetForReference(ctx context.Context, queryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }, user, vault, reference string) (Asset, error) {
-	assetPath := strings.TrimPrefix(reference, r.publicBase+"/assets/")
-	if assetPath == reference {
+	assetPath, ok := r.assetPath(reference)
+	if !ok {
 		return Asset{}, ErrNotFound
 	}
 	where := `a.is_deleted=0 AND u.status='completed'`
@@ -310,12 +300,19 @@ func (r *Repository) assetReferences(content []byte) []string {
 	const scope = `[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+/`
 	const date = `[0-9]{4}/[0-9]{2}/[0-9]{2}/`
 	const paths = `(` + scope + date + `[0-9a-f]{16}\b|(?:` + scope + `)?` + date + `[0-9a-f]{64}\b|asset_[a-zA-Z0-9_-]+)`
-	pattern := regexp.MustCompile(regexp.QuoteMeta(r.publicBase+"/assets/") + paths)
+	var prefixes []string
+	for _, origin := range r.origins.Load().known {
+		prefix := origin + "/assets/"
+		if bytes.Contains(content, []byte(prefix)) {
+			prefixes = append(prefixes, regexp.QuoteMeta(prefix))
+		}
+	}
 	seen := map[string]bool{}
 	refs := []string{}
-	if !bytes.Contains(content, []byte(r.publicBase+"/assets/")) {
+	if len(prefixes) == 0 {
 		return refs
 	}
+	pattern := regexp.MustCompile("(?:" + strings.Join(prefixes, "|") + ")" + paths)
 	// Example URLs inside Markdown code can refer to a vault that no longer exists.
 	// Ignore those ranges when registering dependencies, leaving the stored bytes intact.
 	body := bytes.TrimPrefix(content, []byte("\uFEFF"))
@@ -343,8 +340,8 @@ func (r *Repository) assetReferences(content []byte) []string {
 			return ast.WalkContinue, nil
 		})
 	}
-	for _, match := range pattern.FindAllSubmatch(body, -1) {
-		ref := r.publicBase + "/assets/" + string(match[1])
+	for _, match := range pattern.FindAll(body, -1) {
+		ref := string(match)
 		if !seen[ref] {
 			refs = append(refs, ref)
 			seen[ref] = true
@@ -352,7 +349,6 @@ func (r *Repository) assetReferences(content []byte) []string {
 	}
 	return refs
 }
-func (r *Repository) PublicBase() string { return r.publicBase }
 
 func (r *Repository) ListAssets(ctx context.Context, vault string) ([]Asset, error) {
 	rows, err := r.db.QueryContext(ctx, assetSelect+` WHERE a.vault_id=? AND a.is_deleted=0 AND u.status='completed' ORDER BY a.name,a.id`, vault)
@@ -371,29 +367,29 @@ func (r *Repository) ListAssets(ctx context.Context, vault string) ([]Asset, err
 	return assets, rows.Err()
 }
 
-func (r *Repository) SetMailBase(raw string) error {
-	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.Trim(u.Path, "/") != "" {
-		return errors.New("invalid mail URL")
-	}
-	local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"
-	if u.Scheme != "https" && !(local && u.Scheme == "http") {
-		return errors.New("mail URL requires HTTPS or loopback HTTP")
-	}
-	r.mailBase = strings.TrimRight(raw, "/")
-	return nil
-}
-func (r *Repository) MailBase() string {
-	if r.mailBase != "" {
-		return r.mailBase
-	}
-	return r.publicBase
-}
-
 func (r *Repository) copyLinkedImages(ctx context.Context, tx *sql.Tx, user, target string, data []byte) (map[string]string, error) {
 	var links map[string]string
 	for _, url := range r.assetReferences(data) {
-		parts := strings.Split(strings.TrimPrefix(url, r.publicBase+"/assets/"), "/")
+		assetPath, _ := r.assetPath(url)
+		parts := strings.Split(assetPath, "/")
+		source := target
+		if len(parts) == 6 {
+			source = parts[1]
+		}
+		rules, e := loadReadingRules(ctx, tx, source)
+		if e != nil {
+			return nil, e
+		}
+		if len(rules) > 0 {
+			a, e := r.assetForReference(ctx, tx, user, source, url)
+			if e == nil {
+				if e = checkReadingAsset(ctx, tx, rules, a); e != nil {
+					return nil, e
+				}
+			} else if !errors.Is(e, ErrNotFound) && !errors.Is(e, sql.ErrNoRows) {
+				return nil, e
+			}
+		}
 		if len(parts) != 6 || parts[1] == target {
 			continue
 		}

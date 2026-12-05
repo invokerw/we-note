@@ -1,3 +1,4 @@
+import { choose as chooseOption } from "./choices.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID, createHash } from "node:crypto";
@@ -56,13 +57,13 @@ async function start(args = []) {
   await new Promise((r) => probe.close(r));
   const origin = `http://127.0.0.1:${port}`;
   const child = spawn(
-    join(root, "dist/local/wenote-api"),
+    resolve(process.env.WENOTE_API || join(root, "dist/local/wenote-api")),
     [
       "-addr",
       `127.0.0.1:${port}`,
       "-web-dir",
       join(root, "apps/web/dist"),
-      "-mail-url",
+      "-public-url",
       origin,
       ...args,
     ],
@@ -86,13 +87,16 @@ async function start(args = []) {
   throw Error("test server did not start");
 }
 const button = (page, name) => page.getByRole("button", { name, exact: true });
+const publicOrigin = "https://notes.example.test:8443";
 function mailLink(kind, origin) {
   const match = messages
     .at(-1)
-    ?.match(new RegExp(`https?://[^\\s]+/#${kind}=[0-9a-f]+`));
+    ?.match(new RegExp(`https?://[^\\s]+/#${kind}=[A-Za-z0-9_-]+`));
   assert.ok(match, `missing ${kind} email`);
-  assert.equal(new URL(match[0]).origin, origin);
-  return match[0];
+  const link = new URL(match[0]);
+  assert.equal(link.origin, publicOrigin);
+  // Open the verified link on the local instance serving this test site.
+  return origin + link.pathname + link.hash;
 }
 async function api(origin, path, token, method = "GET", body) {
   const headers = { "Idempotency-Key": randomUUID() };
@@ -143,10 +147,41 @@ try {
     await gm.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     "mobile settings overflow",
   );
-  await gm.setViewportSize({ width: 1280, height: 840 });
+  for (const width of [390, 1280]) {
+    await gm.setViewportSize({ width, height: 840 });
+    for (const name of ["端口", "个人回收站保留天数"]) {
+      const field = gm.getByRole("spinbutton", { name, exact: true });
+      await field.focus();
+      if (previewDir) {
+        await gm.locator(".ant-form-item").filter({ has: field }).screenshot({
+          path: join(previewDir, `gm-number-${name}-${width}.png`),
+          animations: "disabled",
+        });
+      }
+      const style = await field.evaluate(el => {
+        const inner = getComputedStyle(el);
+        const outer = getComputedStyle(el.closest(".ant-input-number"));
+        return {
+          inside: inner.borderTopWidth,
+          outside: outer.borderTopWidth,
+          background: inner.backgroundColor,
+        };
+      });
+      const fieldAtWidth = `${name} (${width}px)`;
+      assert.equal(style.inside, "0px", `${fieldAtWidth} 内层出现第二道边框`);
+      assert.equal(style.background, "rgba(0, 0, 0, 0)", `${fieldAtWidth} 内层应透明`);
+      assert.ok(parseFloat(style.outside) > 0, `${fieldAtWidth} 缺少外框`);
+      const value = Number(await field.inputValue());
+      await field.press("ArrowUp");
+      assert.equal(Number(await field.inputValue()), value + 1);
+      await field.press("ArrowDown");
+      assert.equal(Number(await field.inputValue()), value);
+    }
+  }
   await gm.getByRole("combobox", { name: "注册模式" }).click();
   await gm.getByText("仅邀请注册", { exact: true }).click();
   await gm.getByText("必须验证邮箱", { exact: true }).check();
+  await gm.getByLabel("站点公开地址", { exact: true }).fill(publicOrigin);
   await gm.getByLabel("主机", { exact: true }).fill("127.0.0.1");
   await gm.getByLabel("端口").fill(String(port));
   await gm.getByRole("combobox", { name: "安全方式" }).click();
@@ -154,6 +189,7 @@ try {
   await gm.getByLabel("发件人地址").fill(owner);
   await button(gm, "保存设置").click();
   await gm.getByText("系统设置已保存", { exact: true }).waitFor();
+  assert.equal((await json(origin, "config")).public_url, publicOrigin);
   await button(gm, "发送测试邮件").click();
   const testMail = gm.getByRole("dialog", { name: "发送测试邮件" });
   await testMail.getByLabel("收件人邮箱").fill(owner);
@@ -166,12 +202,16 @@ try {
     .getByRole("dialog", { name: "创建邀请" })
     .getByLabel("受邀邮箱")
     .fill(email);
+  const creation = gm.waitForResponse(r => r.url().endsWith("/admin/invitations") && r.request().method() === "POST");
   await button(gm.getByRole("dialog"), "发送邀请").click();
+  assert.equal((await (await creation).json()).invitation.token, undefined);
   await gm.getByRole("cell", { name: email, exact: true }).waitFor();
   const invited = gm.getByRole("row").filter({ hasText: email });
   const original = mailLink("invite", origin);
+  const resend = gm.waitForResponse(r => r.url().endsWith("/resend") && r.request().method() === "POST");
   await invited.getByRole("button", { name: "重发", exact: true }).click();
   await gm.getByText("邮件投递状态 sent", { exact: true }).waitFor();
+  assert.equal((await (await resend).json()).invitation.token, undefined);
   const renewed = mailLink("invite", origin);
   assert.notEqual(renewed, original);
   const useInvite = (url) =>
@@ -198,17 +238,17 @@ try {
   await withdrawn.getByRole("button", { name: "撤销", exact: true }).click();
   await withdrawn.getByText("已撤销", { exact: true }).waitFor();
   assert.equal((await useInvite(revoked)).status, 404);
+  const messagesBeforeAcceptance = messages.length;
   await user.goto(renewed);
   await user.getByLabel("新密码").fill(first);
   await button(user, "接受邀请").click();
-  await user.getByText(/请查收验证邮件/).waitFor();
+  await user.getByText("账户已创建，可以登录。", { exact: true }).waitFor();
+  assert.equal(messages.length, messagesBeforeAcceptance);
   const login = (password, host = origin) =>
     api(host, "auth/login", "", "POST", { email, password });
-  assert.equal((await login(first)).status, 403);
-  await user.goto(mailLink("verify", origin));
-  await button(user, "验证邮箱").click();
-  await user.getByText(/邮箱已验证/).waitFor();
-  const session = await (await login(first)).json();
+  const signedIn = await login(first);
+  assert.equal(signedIn.status, 200);
+  const session = await signedIn.json();
   assert.ok(session.access_token);
   const member = session.access_token;
   assert.equal((await api(origin, "admin/overview", member)).status, 403);
@@ -246,47 +286,39 @@ try {
     path: "test.md",
     content: Buffer.from(content).toString("base64"),
   });
-  const bytes = Buffer.from("attachment verification");
-  const asset = await json(origin, base + "/assets/uploads", valid, "POST", {
-    name: "sample.txt",
-    media_type: "text/plain",
-    content_size: bytes.length,
-    content_hash: "sha256:" + createHash("sha256").update(bytes).digest("hex"),
-  });
-  assert.ok(
-    (
-      await api(
-        origin,
-        base + "/assets/" + asset.asset_id + "/complete",
-        valid,
-        "POST",
-        bytes,
-      )
-    ).ok,
+  function beginImage(name, mediaType, data) {
+    return json(origin, base + "/assets/uploads", valid, "POST", {
+      file_id: note.file_id,
+      name,
+      media_type: mediaType,
+      content_size: data.length,
+      content_hash: "sha256:" + createHash("sha256").update(data).digest("hex"),
+    });
+  }
+  const bytes = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAOmSuJkAAAAASUVORK5CYII=",
+    "base64",
   );
-  // A second file makes the batch path distinct from the row action.
-  await json(origin, base + "/assets/uploads", valid, "POST", {
-    name: "pending.pdf",
-    media_type: "application/pdf",
-    content_size: bytes.length,
-    content_hash: asset.content_hash,
-  });
+  // Leave the uploads pending for the inventory. Completed note images follow the note's lifetime.
+  const asset = await beginImage("sample.png", "image/png", bytes);
+  assert.equal(new URL(asset.canonical_url).origin, publicOrigin);
+  await beginImage("pending.gif", "image/gif", Buffer.from("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==", "base64"));
   await button(gm, "附件与存储").click();
   const assetRow = (name) => gm.getByRole("row").filter({ hasText: name });
-  const sample = assetRow("sample.txt");
+  const sample = assetRow("sample.png");
   await sample.getByRole("checkbox").check();
   const search = gm.getByRole("textbox", { name: "搜索附件名称" });
   await search.fill("pending");
-  await assetRow("pending.pdf").waitFor();
+  await assetRow("pending.gif").waitFor();
   assert.equal(await sample.count(), 0);
   assert.equal(await button(gm, "批量移入回收站").isDisabled(), true);
   await search.fill("");
   await gm.getByRole("combobox", { name: "附件类型筛选" }).click();
-  await gm.getByTitle("text/plain", { exact: true }).click();
-  assert.equal(await assetRow("pending.pdf").count(), 0);
+  await gm.getByTitle("image/png", { exact: true }).click();
+  assert.equal(await assetRow("pending.gif").count(), 0);
   await button(gm, "重置筛选").click();
   await sample.getByRole("checkbox").check();
-  await assetRow("pending.pdf").getByRole("checkbox").check();
+  await assetRow("pending.gif").getByRole("checkbox").check();
   await button(gm, "批量移入回收站").click();
   await gm
     .getByRole("dialog")
@@ -300,9 +332,9 @@ try {
     valid,
   );
   await user.goto(origin + "/");
-  await user.getByLabel("笔记库", { exact: true }).selectOption(vault.id);
+  await chooseOption(user.getByLabel("笔记库", { exact: true }), "恢复验收");
   await button(user, "回收站").click();
-  for (const name of ["sample.txt", "pending.pdf"]) {
+  for (const name of ["sample.png", "pending.gif"]) {
     const item = user.locator(".note-list-pane .entry-row").filter({ hasText: name });
     await item.getByText(/起可自动清理/).waitFor();
     await item.click({button:"right"});
@@ -321,26 +353,22 @@ try {
   }
   await button(user, "回收站").click();
   const discard = button(user,"discard-a.md");
-  user.once("dialog", (d) => d.dismiss());
   await discard.click({button:"right"});
   await user.getByRole("menuitem",{name:"永久删除"}).click();
+  await user.locator(".action-dialog").getByRole("button", {name:"取消", exact:true}).click();
   await discard.waitFor();
-  user.once("dialog", (d) => d.accept());
   await discard.click({button:"right"});
   await user.getByRole("menuitem",{name:"永久删除"}).click();
+  await user.locator(".action-dialog").getByRole("button", {name:"永久删除", exact:true}).click();
   await discard.waitFor({ state: "hidden" });
-  user.once("dialog", (d) => d.accept());
   await button(user, "清空回收站").click();
+  await user.locator(".action-dialog").getByRole("button", {name:"清空回收站", exact:true}).click();
   await user.getByText("回收站为空。").waitFor();
   await button(gm, "刷新").click();
   await sample.waitFor();
   for (let index = 0; index < 10; index++) {
-    await json(origin, base + "/assets/uploads", valid, "POST", {
-      name: `page-${index}.bin`,
-      media_type: "application/octet-stream",
-      content_size: index === 0 ? 10 * 1024 * 1024 : 16,
-      content_hash: asset.content_hash,
-    });
+    const data = Buffer.alloc(index === 0 ? 10 * 1024 * 1024 : 16, index);
+    await beginImage(`page-${index}.png`, "image/png", data);
   }
   await button(gm, "刷新").click();
   await gm.getByText("共 12 个附件", { exact: true }).waitFor();
@@ -359,7 +387,7 @@ try {
     .click();
   await gm.getByRole("combobox", { name: "最小文件大小" }).click();
   await gm.getByTitle("至少 10 MiB", { exact: true }).click();
-  await assetRow("page-0.bin").waitFor();
+  await assetRow("page-0.png").waitFor();
   assert.equal(await tableRows.count(), 1);
   assert.equal(await button(gm, "批量移入回收站").isDisabled(), true);
   await button(gm, "操作记录").click();
@@ -405,6 +433,17 @@ try {
   await selectLocation("备份", "备份磁盘", "确认切换");
   await locationRow("备份磁盘").getByText("备份", { exact: true }).waitFor();
   await button(gm, "备份").click();
+  assert.ok(
+    (
+      await api(
+        origin,
+        base + "/assets/" + asset.asset_id + "/complete",
+        valid,
+        "POST",
+        bytes,
+      )
+    ).ok,
+  );
   await button(gm, "立即备份").click();
   await button(gm, "校验").click();
   await gm.getByText("备份校验通过").waitFor();

@@ -281,6 +281,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				"ARCHS[sdk=iphonesimulator*]" = "$(NATIVE_ARCH_ACTUAL)";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = "wenote-desktop_iOS/wenote-desktop_iOS.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -298,7 +299,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.wenote.ios;
 				PRODUCT_NAME = WeNote;
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = release;
 		};
@@ -306,6 +307,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				"ARCHS[sdk=iphonesimulator*]" = "$(NATIVE_ARCH_ACTUAL)";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = "wenote-desktop_iOS/wenote-desktop_iOS.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -323,7 +325,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.wenote.ios;
 				PRODUCT_NAME = WeNote;
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = debug;
 		};

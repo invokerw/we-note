@@ -1,3 +1,4 @@
+import Choice from "./Choice";
 import { PortableImport, type ImportJob } from "./PortableImport";
 import { useEffect, useState, useMemo } from "react";
 import { request, type Note } from "./api";
@@ -14,8 +15,9 @@ export async function download(
   path: string,
   name: string,
   method = "GET",
+  grant?: string,
 ) {
-  const blob = await (await request(token, path, method)).blob();
+  const blob = await (await request(token, path, method, undefined, grant ? {"X-WeNote-Reading":grant} : {})).blob();
   const a = document.createElement("a");
   a.download = name;
   a.href = URL.createObjectURL(blob);
@@ -38,15 +40,23 @@ export function LibraryResources({
   base,
   token,
   vaultName,
+  authorize,
   onImported,
   viewFolder,
 }: {
+  authorize: (job:(grant:string)=>Promise<void>)=>void;
   base: string;
   token: string;
   vaultName: string;
   onImported: () => Promise<void>;
   viewFolder: (folder: string) => void;
 }) {
+  async function withGrant(job:(grant?:string)=>Promise<void>) {
+    try { await job(); } catch(e) {
+      if ((e as {code:string}).code !== 'READING_EXPORT_REQUIRED') throw e;
+      authorize(job);
+    }
+  }
   const client = useMemo<ResourceClient>(
     () => ({
       json: async (route) => (await request(token, base + route)).json(),
@@ -61,22 +71,22 @@ export function LibraryResources({
       cancelImport: async (id) => {
         await request(token, `${base}/imports/${id}`, "DELETE");
       },
-      createExport: async (scope, portable) => {
+      createExport: (scope, portable) => withGrant(async grant => {
         await request(
           token,
           base + "/exports",
           "POST",
-          portable ? { scope, mode: "portable" } : { scope },
+          portable ? { scope, mode: "portable" } : { scope }, grant ? {"X-WeNote-Reading":grant} : {},
         );
-      },
-      save: (kind, id, name) =>
+      }),
+      save: (kind, id, name) => withGrant(grant =>
         download(
           token,
           kind === "asset"
             ? "/assets/" + id
             : base + "/exports/" + id + "/download",
-          name,
-        ),
+          name, "GET", grant,
+        )),
     }),
     [base, token],
   );
@@ -144,24 +154,16 @@ export function Resources({
         <h3>导出</h3>
         <label>
           导出范围
-          <select value={scope} onChange={(e) => setScope(e.target.value)}>
-            {Object.entries(scopes).map(([v, s]) => (
-              <option key={v} value={v}>
-                {s}
-              </option>
-            ))}
-          </select>
+          <Choice aria-label="导出范围" value={scope}
+            options={Object.entries(scopes).map(([value, label]) => ({ value, label }))}
+            onChange={setScope} />
         </label>
         {scope === "all" && (
           <label>
             图片链接
-            <select
-              value={portable ? "portable" : "online"}
-              onChange={(e) => setPortable(e.target.value === "portable")}
-            >
-              <option value="online">保留在线链接</option>
-              <option value="portable">离线便携（使用包内图片）</option>
-            </select>
+            <Choice aria-label="图片链接" value={portable ? "portable" : "online"}
+              options={[{ value: "online", label: "保留在线链接" }, { value: "portable", label: "离线便携（使用包内图片）" }]}
+              onChange={value => setPortable(value === "portable")} />
           </label>
         )}
         <button

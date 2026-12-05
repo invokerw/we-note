@@ -29,13 +29,21 @@ func main() {
 	s3Endpoint := flag.String("s3-endpoint", "", "S3 compatible endpoint")
 	s3Region := flag.String("s3-region", "us-east-1", "S3 region")
 	s3Prefix := flag.String("s3-prefix", "", "S3 object key prefix")
-	publicBase := flag.String("public-url", "https://localhost:8443", "public HTTPS origin for asset links")
-	mailBase := flag.String("mail-url", "", "origin for account emails (defaults to public-url)")
+	publicBase := flag.String("public-url", envOrDefault("WENOTE_PUBLIC_URL", "https://localhost:8443"), "deployment public origin for links")
+	flag.String("mail-url", "", "deprecated and ignored; account emails use the site public URL")
 	tlsCert := flag.String("tls-cert", "", "TLS certificate file")
 	tlsKey := flag.String("tls-key", "", "TLS key file")
 	webDir := flag.String("web-dir", "", "built React web app directory")
 	settingsKeyFile := flag.String("settings-key-file", "./data/settings.key", "persistent key for encrypted server settings")
+	serverVersion := flag.String("server-version", envOrDefault("WENOTE_SERVER_VERSION", "1.5.0"), "server version reported to clients")
+	minimumClientVersion := flag.String("min-client-version", os.Getenv("WENOTE_MIN_CLIENT_VERSION"), "minimum client version for API requests (empty allows unversioned clients)")
+	upgradeURL := flag.String("upgrade-url", os.Getenv("WENOTE_UPGRADE_URL"), "client upgrade page or download URL")
 	flag.Parse()
+
+	clientVersionPolicy, err := httpapi.NewClientVersionPolicy(*serverVersion, *minimumClientVersion, *upgradeURL)
+	if err != nil {
+		log.Fatalf("configure client version policy: %v", err)
+	}
 
 	if err := os.MkdirAll("./data", 0o750); err != nil {
 		log.Fatalf("create data directory: %v", err)
@@ -71,13 +79,8 @@ func main() {
 	if err := repository.LoadOnlineStorage(ctx); err != nil {
 		log.Fatalf("load online storage: %v", err)
 	}
-	if err := repository.SetPublicBase(*publicBase); err != nil {
+	if err := repository.SetPublicBase(ctx, *publicBase); err != nil {
 		log.Fatal(err)
-	}
-	if *mailBase != "" {
-		if err := repository.SetMailBase(*mailBase); err != nil {
-			log.Fatal(err)
-		}
 	}
 	initialized, err := repository.HasAdmin(ctx)
 	if err != nil {
@@ -125,7 +128,7 @@ func main() {
 		log.Printf("publish vault directories: %v", err)
 	}
 	repository.RunExports()
-	mux := httpapi.NewMux(repository)
+	mux := httpapi.NewMuxWithClientVersionPolicy(repository, clientVersionPolicy)
 	if *webDir != "" {
 		web := http.FileServer(http.Dir(*webDir))
 		mux.Handle("GET /{$}", web)
@@ -196,4 +199,11 @@ func writeNewSecret(path string, data []byte) error {
 		return err
 	}
 	return closeErr
+}
+
+func envOrDefault(name, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(name)); value != "" {
+		return value
+	}
+	return fallback
 }

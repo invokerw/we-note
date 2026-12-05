@@ -1,6 +1,6 @@
 [package]
 name = "wenote-sync"
-version = "0.1.0"
+version = "1.5.0"
 edition = "2021"
 [dependencies]
 anyhow = "1"
@@ -16,3 +16,11 @@ uuid = { version="1", features=["v4","serde"] }
 unicode-normalization = "0.1"
 diffy = "0.4"
 same-file = "1"
+ring = "0.17"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version="0.61", features=["Win32_Storage_FileSystem"] }
+winapi-util = "0.1"

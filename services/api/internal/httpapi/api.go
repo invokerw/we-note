@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,6 +24,10 @@ func NewAPI(repository *store.Repository) *API {
 }
 
 func NewMux(repository *store.Repository) *http.ServeMux {
+	return NewMuxWithClientVersionPolicy(repository, ClientVersionPolicy{})
+}
+
+func NewMuxWithClientVersionPolicy(repository *store.Repository, policy ClientVersionPolicy) *http.ServeMux {
 	api := NewAPI(repository)
 	mux := http.NewServeMux()
 	mux.Handle("GET /healthz", HealthHandler{})
@@ -31,6 +36,10 @@ func NewMux(repository *store.Repository) *http.ServeMux {
 	mux.HandleFunc("POST /api/v1/auth/refresh", api.refresh)
 	mux.HandleFunc("POST /api/v1/auth/logout", api.logout)
 	mux.HandleFunc("GET /api/v1/me", api.me)
+	mux.HandleFunc("POST /api/v1/me/webpage", api.webpage)
+	for _, method := range []string{"GET", "PUT", "PATCH"} {
+		mux.HandleFunc(method+" /api/v1/me/assistant-settings", api.assistantSettings)
+	}
 	mux.HandleFunc("GET /api/v1/me/plugin-settings", api.pluginSettings)
 	mux.HandleFunc("PUT /api/v1/me/plugin-settings/{plugin_id}", api.updatePluginSettings)
 	mux.HandleFunc("GET /api/v1/vaults", api.listVaults)
@@ -47,6 +56,7 @@ func NewMux(repository *store.Repository) *http.ServeMux {
 	mux.HandleFunc("/api/v1/vaults/{vault_id}/sync/upload-sessions/{upload_id}", api.getUploadSession)
 	mux.HandleFunc("/api/v1/vaults/{vault_id}/sync/upload-sessions/{upload_id}/complete", api.completeUploadSession)
 	mux.HandleFunc("POST /api/v1/vaults/{vault_id}/entry", api.changeEntry)
+	mux.HandleFunc("POST /api/v1/vaults/{vault_id}/entries", api.changeEntries)
 	mux.HandleFunc("POST /api/v1/vaults/{vault_id}/files", api.writeFile("create_file"))
 	mux.HandleFunc("PUT /api/v1/vaults/{vault_id}/files/{file_id}/content", api.writeFile("update_file_content"))
 	mux.HandleFunc("PATCH /api/v1/vaults/{vault_id}/files/{file_id}", api.writeFile("move_file"))
@@ -70,11 +80,21 @@ func NewMux(repository *store.Repository) *http.ServeMux {
 	mux.HandleFunc("POST /api/v1/devices", api.createDevice)
 	mux.HandleFunc("DELETE /api/v1/devices/{device_id}", api.deleteDevice)
 	mux.HandleFunc("GET /api/v1/config", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, map[string]string{"public_url": repository.PublicBase()})
+		config := map[string]string{"public_url": repository.PublicBase()}
+		client, err := releaseVersion(r.Header.Get(clientVersionHeader))
+		if err == nil && slices.Compare(client[:], policy.latest[:]) < 0 {
+			config["recommended_client_version"] = policy.server
+			if policy.upgradeURL != "" {
+				config["upgrade_url"] = policy.upgradeURL
+			}
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, 200, config)
 	})
 	for _, route := range []string{"assets", "search", "tags", "outline", "links/backlinks"} {
 		mux.HandleFunc("GET /api/v1/vaults/{vault_id}/"+route, api.knowledge)
 	}
+	api.readingRoutes(mux)
 	api.exportRoutes(mux)
 	api.importRoutes(mux)
 	mux.HandleFunc("GET /api/v1/me/avatar", api.avatar)
@@ -82,7 +102,14 @@ func NewMux(repository *store.Repository) *http.ServeMux {
 	api.linkRoutes(mux)
 	mux.HandleFunc("GET /api/v1/audit", api.audit)
 	api.adminRoutes(mux)
-	return api.maintenanceMux(mux)
+	routes := api.maintenanceMux(mux)
+	if policy.minimum == "" {
+		return routes
+	}
+	outer := http.NewServeMux()
+	outer.Handle("/api/v1/", policy.handler(routes))
+	outer.Handle("/", routes)
+	return outer
 }
 
 func (a *API) register(w http.ResponseWriter, r *http.Request) {
@@ -124,7 +151,7 @@ func (a *API) register(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "could not create email verification")
 			return
 		}
-		delivery := a.deliverEmail(r.Context(), "verification", user.Email, "验证你的 WeNote 邮箱", "请打开以下地址验证邮箱。\n\n"+a.repository.MailBase()+"/#verify="+verificationToken)
+		delivery := a.deliverEmail(r.Context(), "verification", user.Email, "验证你的 WeNote 邮箱", "请打开以下地址验证邮箱。\n\n", "/#verify="+verificationToken)
 		writeJSON(w, 201, map[string]any{"verification_required": true, "delivery_status": delivery})
 		return
 	}
@@ -332,6 +359,7 @@ func (a *API) authenticatedUser(w http.ResponseWriter, r *http.Request) (model.U
 		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "could not validate access token")
 		return model.User{}, false
 	}
+	*r = *r.WithContext(store.WithReadingSession(r.Context(), strings.TrimSpace(strings.TrimPrefix(header, prefix)), r.Header.Get("X-WeNote-Reading")))
 	return user, true
 }
 

@@ -2,6 +2,8 @@ services:
   wenote:
     image: "ghcr.io/invokerw/we-note:${WENOTE_VERSION:?Set WENOTE_VERSION to a published release tag}"
     restart: unless-stopped
+    environment:
+      WENOTE_MIN_CLIENT_VERSION: "${WENOTE_MIN_CLIENT_VERSION-1.1.0}"
     ports:
       - "127.0.0.1:8080:8080"
     command:

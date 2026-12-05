@@ -18,6 +18,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
       - name: Install Linux desktop build dependencies
         if: runner.os == 'Linux'
         run: |
@@ -26,9 +32,12 @@ jobs:
       - run: npm ci --prefix apps/web
       - run: npm run build --prefix apps/web
       - run: npm run build:desktop --prefix apps/web
+      - name: Check desktop update controls in Chrome
+        if: runner.os == 'Linux'
+        run: node apps/web/tests/desktop-updater.mjs
       - run: node --test apps/web/tests/mcp-tools.test.mjs apps/web/tests/assistant.test.mjs
       - run: cargo build --locked --workspace
-      - run: cargo test --locked -p wenote-desktop --lib
+      - run: cargo test --locked --workspace --lib
       - name: Check the shared client for the iOS simulator
         if: runner.os == 'macOS'
         run: |

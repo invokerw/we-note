@@ -5,6 +5,8 @@ import android.app.job.*
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.view.accessibility.AccessibilityManager
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
@@ -23,6 +25,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import org.json.JSONArray
 import org.json.JSONObject
 
 object NativeSync {
@@ -41,7 +44,7 @@ private object Binding {
 
     private fun file(ctx: Context) = AtomicFile(File(ctx.noBackupFilesDir, "sync-session"))
 
-    private fun key(): SecretKey {
+    fun key(alias: String = Binding.alias): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(alias, null) as? SecretKey)?.let {
             return it
@@ -117,6 +120,38 @@ private object Binding {
     }
 
     @Synchronized
+    fun recordBackground(ctx: Context, generation: String, result: JSONObject) {
+        val current = read(ctx) ?: return
+        if (!current.optBoolean("background", true) || current.getString("generation") != generation) return
+        val books = result.getJSONArray("vaults")
+        val reports = result.getJSONObject("reports")
+        val errors = result.getJSONObject("errors")
+        val previous = current.optJSONArray("ready") ?: JSONArray().put(current.optString("vault"))
+        val cached = (0 until previous.length()).map { previous.getString(it) }.toSet()
+        val ready = JSONArray()
+        val devices = current.optJSONObject("devices") ?: JSONObject()
+        val messages = mutableListOf<String>()
+        var uploaded = 0
+        var downloaded = 0
+        for (index in 0 until books.length()) {
+            val book = books.getJSONObject(index)
+            val id = book.getString("id")
+            val report = reports.optJSONObject(id)
+            if (id in cached || report != null) ready.put(id)
+            if (report != null) {
+                devices.put(id, report.getString("device_id"))
+                uploaded += report.getInt("uploaded")
+                downloaded += report.getInt("downloaded")
+                val conflicts = report.getJSONArray("conflicts")
+                for (i in 0 until conflicts.length()) messages.add("${book.getString("name")} · 冲突副本 ${conflicts.getString(i)}")
+            }
+            if (errors.has(id)) messages.add("${book.getString("name")} · ${errors.getString(id)}")
+        }
+        messages.add(0, "${java.util.Date()} · ${reports.length()}/${books.length()} 个笔记库 · 上传 $uploaded · 下载 $downloaded")
+        save(ctx, current.put("vaults", books).put("ready", ready).put("devices", devices).put("diagnostic", messages.joinToString("\n")))
+    }
+
+    @Synchronized
     fun report(ctx: Context, generation: String, message: String) {
         val current = read(ctx) ?: return
         if (current.optBoolean("background", true) && current.getString("generation") == generation)
@@ -132,6 +167,51 @@ class MobilePlugin(private val host: Activity) : Plugin(host) {
 
     override fun load(webView: android.webkit.WebView) {
         noteWebView = webView
+    }
+
+    @Command
+    fun feedbackTimeout(invoke: Invoke) {
+        val duration = invoke.getArgs().getInt("duration")
+        val manager = host.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+        val flags = AccessibilityManager.FLAG_CONTENT_TEXT or
+            (if (invoke.getArgs().getBoolean("actionable")) AccessibilityManager.FLAG_CONTENT_CONTROLS else 0)
+        val millis = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+            manager.getRecommendedTimeoutMillis(duration, flags) else duration
+        invoke.resolve(JSObject().put("milliseconds", millis))
+    }
+
+    @Command
+    fun readingVerifier(invoke: Invoke) = call(invoke) {
+        val args = invoke.getArgs()
+        val id = args.getString("key")
+        require(Regex("[0-9a-f]{64}").matches(id))
+        val target = AtomicFile(File(host.noBackupFilesDir, "reading-$id"))
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        val key = Binding.key("wenote-reading-verifier")
+        val result = JSONObject()
+        if (args.has("value")) {
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            val bytes = cipher.iv + cipher.doFinal(args.getString("value").toByteArray(Charsets.UTF_8))
+            val stream = target.startWrite()
+            try { stream.write(bytes); target.finishWrite(stream) }
+            catch (e: Exception) { target.failWrite(stream); throw e }
+        } else {
+            val bytes = target.readFully()
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
+            result.put("value", String(cipher.doFinal(bytes, 12, bytes.size - 12), Charsets.UTF_8))
+        }
+        result
+    }
+
+    @Command
+    fun setSystemBars(invoke: Invoke) {
+        val args = invoke.getArgs()
+        val background = android.graphics.Color.BLACK or args.getInt("background")
+        val dark = args.getBoolean("dark")
+        host.runOnUiThread {
+            (host as com.wenote.desktop.MainActivity).setSystemBars(dark, background)
+            invoke.resolve()
+        }
     }
 
     @Command
@@ -209,6 +289,8 @@ class MobilePlugin(private val host: Activity) : Plugin(host) {
             Binding.update(host) { session ->
                 require(session.getString("origin") == args.getString("origin"))
                 session.put("vaults", args.getJSONArray("vaults"))
+                if (args.has("ready")) session.put("ready", args.getJSONArray("ready"))
+                if (args.has("devices")) session.put("devices", args.getJSONObject("devices"))
                 if (args.has("vault")) {
                     for (key in listOf("vault", "name", "directory")) session.put(key, args.getString(key))
                 }
@@ -238,11 +320,8 @@ class MobilePlugin(private val host: Activity) : Plugin(host) {
         call(invoke) {
             val args = invoke.getArgs()
             Binding.update(host) {
-                require(
-                    it.getString("origin") == args.getString("origin") &&
-                        it.getString("vault") == args.getString("vault")
-                )
-                it.put("background", true)
+                require(it.getString("origin") == args.getString("origin"))
+                it.put("directory", args.getString("directory")).put("background", true)
             }
             try {
                 schedule()
@@ -329,11 +408,8 @@ class SyncJob : JobService() {
                     return@execute
                 val report =
                     JSONObject(NativeSync.execute("sync", binding.put("job", job).toString()))
-                Binding.report(
-                    this,
-                    generation,
-                    "${java.util.Date()} · 上传 ${report.getInt("uploaded")} · 下载 ${report.getInt("downloaded")} · 冲突 ${report.getJSONArray("conflicts")}",
-                )
+                Binding.recordBackground(this, generation, report)
+                retry = report.getJSONObject("errors").length() > 0
             } catch (e: Exception) {
                 retry = true
                 Binding.report(this, generation, "${java.util.Date()} · ${e.message}")

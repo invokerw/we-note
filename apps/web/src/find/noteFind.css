@@ -1,0 +1,112 @@
+.note-find-bar {
+  flex: none;
+  align-self: flex-end;
+  max-width: 100%;
+  padding: 5px 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.note-find-query {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.note-find-query .ant-input-affix-wrapper {
+  min-width: 7em;
+  flex: 1;
+}
+.note-find-query [role="status"] {
+  white-space: nowrap;
+}
+.note-find-bar .ant-btn[aria-pressed="true"] {
+  background: var(--ant-color-primary-bg, #e6f4ff);
+  color: var(--ant-color-primary, #1677ff);
+}
+:root {
+  --find-hit: #ffe08a;
+  --find-current: #ffb54c;
+  --find-ink: #222;
+  --find-outline: #9c5300;
+}
+[data-color-scheme="dark"] {
+  --find-hit: #715720;
+  --find-current: #8d4c0d;
+  --find-ink: #fff;
+  --find-outline: #ffd28a;
+}
+::highlight(note-find-all) {
+  background-color: var(--find-hit);
+  color: var(--find-ink);
+}
+::highlight(note-find-current) {
+  background-color: var(--find-current);
+  color: var(--find-ink);
+}
+.note-find-hit {
+  background-color: var(--find-hit);
+  color: var(--find-ink);
+}
+.note-find-current {
+  background-color: var(--find-current);
+  color: var(--find-ink);
+  outline: 1px solid var(--find-outline);
+}
+.note-find-rects {
+  position: fixed;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+.note-find-rects > i {
+  position: absolute;
+  box-sizing: border-box;
+  background: rgb(245 171 35 / 38%);
+}
+.note-find-rects > .current {
+  border: 1px solid var(--find-outline);
+}
+.note-find-rects.native > i {
+  background: transparent;
+}
+@media (max-width: 720px), (pointer: coarse) {
+  .note-find-bar {
+    width: 100%;
+    border-inline: 0;
+    border-radius: 0;
+    justify-content: flex-end;
+  }
+  .note-find-bar input.ant-input {
+    font-size: 16px;
+  }
+  .note-find-bar button.ant-btn {
+    min-width: 48px;
+    height: 48px;
+  }
+}
+.plugin-document > div:has(.note-find-mirror) {
+  position: relative;
+}
+.note-find-mirror {
+  position: absolute;
+  inset: 0 auto auto 0;
+  margin: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: transparent;
+  pointer-events: none;
+}
+.layout .plugin-document .note-find-mirror + textarea {
+  position: relative;
+  background: transparent;
+}
+.me-tpc .note-find-mind-note {
+  display: block;
+  max-width: 28em;
+  margin: 3px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.85em;
+  color: inherit;
+}

@@ -1,3 +1,7 @@
+mod batch;
+#[cfg(test)]
+mod save_tests;
+pub use batch::{BatchItem, BatchResult};
 use super::{api::Api, digest, disk, identifier, State};
 use anyhow::{bail, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -10,6 +14,10 @@ use std::{
 };
 use unicode_normalization::UnicodeNormalization;
 
+fn fold_path(path: &str) -> String {
+    path.nfc().collect::<String>().to_uppercase().to_lowercase()
+}
+
 pub(crate) const DRAFT_PREFIX: &str = "https://wenote-draft.invalid/assets/";
 
 #[derive(Debug, serde::Deserialize, serde::Serialize)]
@@ -21,10 +29,13 @@ pub struct TrashedFile {
 
 /// Local editor operations are restricted to a folder previously bound by the sync engine.
 pub struct Notebook {
-    state_dir: PathBuf,
-    root: PathBuf,
-    origin: String,
-    vault: String,
+    /// Completed syncs in the atomic state snapshot used to open this notebook.
+    pub completed_syncs_at_open: u64,
+    pub(crate) grants: String,
+    pub(crate) state_dir: PathBuf,
+    pub(crate) root: PathBuf,
+    pub(crate) origin: String,
+    pub(crate) vault: String,
 }
 impl Notebook {
     pub fn open(data: &Path, vault: &str) -> Result<Self> {
@@ -37,6 +48,8 @@ impl Notebook {
             bail!("笔记目录绑定已变更")
         };
         Ok(Self {
+            completed_syncs_at_open: binding.completed_syncs,
+            grants: String::new(),
             state_dir,
             root: binding.root,
             origin: binding.origin,
@@ -80,7 +93,9 @@ impl Notebook {
         disk::atomic(&path, key.as_bytes())?;
         Ok(json!(key))
     }
-    pub(crate) fn root_path(&self) -> &Path { &self.root }
+    pub(crate) fn root_path(&self) -> &Path {
+        &self.root
+    }
     pub fn origin(&self) -> &str {
         &self.origin
     }
@@ -88,21 +103,30 @@ impl Notebook {
         Ok(self.library()?.into_keys().collect())
     }
     pub fn library(&self) -> Result<BTreeMap<String, String>> {
-        disk::scan(&self.root)
+        let policy = self.local_policy()?;
+        let entries = disk::scan_where(&self.root, &Default::default(), |p| {
+            self.blocker(&policy, p).is_none()
+        })?
+        .0;
+        Ok(entries)
     }
 
     /// Join the current disk contents with the last confirmed sync manifest.
     pub fn mcp_catalog(&self) -> Result<Vec<Value>> {
         let state: State = serde_json::from_slice(&fs::read(self.state_dir.join("state.json"))?)?;
-        let tracked: BTreeMap<_, _> = state.files.iter().map(|(id, file)| (&file.path, (id, file))).collect();
+        let tracked = state.local_owners();
         let mut entries = Vec::new();
+        let policy = self.local_policy()?;
         for (path, hash) in self.library()? {
+            if super::reading::scopes(&policy, &path).next().is_some() {
+                continue;
+            }
             let known = tracked.get(&path);
-            let confirmed = known.filter(|(_, f)| f.hash == hash);
+            let confirmed = known.and_then(|id| state.files.get(id)).filter(|f| f.path==path && f.hash==hash);
             entries.push(json!({
-                "id": known.map(|(id, _)| id.as_str()).unwrap_or(&path),
+                "id": known.map(String::as_str).unwrap_or(&path),
                 "path": path, "version": hash, "hash": hash,
-                "confirmedVersion": confirmed.map(|(_, f)| &f.version),
+                "confirmedVersion": confirmed.map(|f| &f.version),
                 "conflict": state.conflicts.values().any(|c| c.path == path) || state.conflicts.contains_key(&path)
             }));
         }
@@ -177,6 +201,8 @@ impl Notebook {
             }
         }
         files.sort_by(|a, b| a.path.cmp(&b.path).then(a.batch.cmp(&b.batch)));
+        let policy = self.local_policy()?;
+        files.retain(|f| self.blocker(&policy, &f.path).is_none());
         Ok(files)
     }
     fn trashed_folder(batch: &Path) -> Result<Option<String>> {
@@ -192,6 +218,7 @@ impl Notebook {
         }
     }
     fn trashed_path(&self, item: &TrashedFile) -> Result<PathBuf> {
+        self.check_reading(&item.path)?;
         let root = self
             .trash_root(item.external)?
             .context("回收站项目不存在")?;
@@ -210,6 +237,7 @@ impl Notebook {
         Ok(source)
     }
     pub fn read_trash(&self, item: &TrashedFile) -> Result<Value> {
+        self.check_reading(&item.path)?;
         let path = self.trashed_path(item)?;
         if !path.is_file() || path.metadata()?.len() > 16 << 20 {
             bail!("无法预览此项目")
@@ -230,6 +258,7 @@ impl Notebook {
     }
     pub fn conflicts(&self) -> Result<BTreeMap<String, String>> {
         let state = self.sync_state()?;
+        let policy = self.local_policy()?;
         Ok(state
             .conflicts
             .into_iter()
@@ -240,6 +269,9 @@ impl Notebook {
                     .map(|e| e.path.clone())
                     .unwrap_or(conflict.path);
                 (copy, target)
+            })
+            .filter(|(copy, target)| {
+                self.blocker(&policy, copy).is_none() && self.blocker(&policy, target).is_none()
             })
             .collect())
     }
@@ -360,14 +392,38 @@ impl Notebook {
             .write(true)
             .open(self.state_dir.join("lock"))?;
         lock.try_lock_exclusive().context("正在同步，请稍后重试")?;
+        let files = self.library()?;
+        self.change_locked(operation, source, destination, expected, &files, &uuid::Uuid::new_v4().to_string())
+    }
+    fn change_locked(
+        &self, operation: &str, source: &str, destination: &str,
+        expected: &BTreeMap<String,String>, files: &BTreeMap<String,String>, trash_batch: &str,
+    ) -> Result<()> {
         let folder = source.ends_with('/');
+        self.check_reading(source)?;
+        self.check_reading(destination)?;
         let name = source.strip_suffix('/').unwrap_or(source);
+        let policy = self.local_policy()?;
+        if policy["scopes"].as_object().is_some_and(|s| !s.is_empty()) && folder {
+            for entry in
+                walkdir::WalkDir::new(disk::local_path(&self.root, name)?).follow_links(false)
+            {
+                let entry = entry?;
+                let relative = entry
+                    .path()
+                    .strip_prefix(&self.root)?
+                    .to_string_lossy()
+                    .replace(std::path::MAIN_SEPARATOR, "/");
+                if self.blocker(&policy, &relative).is_some() {
+                    bail!("请先解锁目录中的受保护项目")
+                }
+            }
+        }
         let from = if folder {
             disk::local_path(&self.root, name)?
         } else {
             self.path(name)?
         };
-        let files = self.library()?;
         let selected: BTreeMap<_, _> = files
             .iter()
             .filter(|(p, _)| *p == source || (folder && p.starts_with(source)))
@@ -400,16 +456,13 @@ impl Notebook {
                 }
             }
         }
-        let trash_batch = uuid::Uuid::new_v4().to_string();
         let to = match operation {
             "delete" => self.state_dir.join("trash").join(&trash_batch).join(name),
             "move" | "copy" => {
                 let dest = destination.strip_suffix('/').unwrap_or(destination);
                 if folder != destination.ends_with('/')
                     || (folder
-                        && destination
-                            .to_lowercase()
-                            .starts_with(&source.to_lowercase()))
+                        && fold_path(destination).starts_with(&fold_path(source)))
                 {
                     bail!("无效的目标路径")
                 }
@@ -417,10 +470,10 @@ impl Notebook {
                 if !folder && !disk::legacy_note(&path) && !disk::text_bytes(&fs::read(&from)?) {
                     bail!("此格式仅支持 UTF-8 文本")
                 }
-                let key = dest.to_lowercase();
+                let key = fold_path(dest);
                 if path.try_exists()?
                     || files.keys().any(|p| {
-                        let p = p.to_lowercase();
+                        let p = fold_path(p);
                         p == key
                             || p.starts_with(&(key.clone() + "/"))
                             || key.starts_with(&(p + "/"))
@@ -445,7 +498,7 @@ impl Notebook {
             )?;
         }
         if operation != "copy" {
-            match fs::rename(&from, &to) {
+            match disk::rename_free(&from, &to) {
                 Ok(()) => return Ok(()),
                 Err(err)
                     if operation == "delete"
@@ -468,7 +521,7 @@ impl Notebook {
                     if folder {
                         disk::atomic(&batch.join(".wenote"), name.as_bytes())?;
                     }
-                    fs::rename(from, location)?;
+                    disk::rename_free(&from, &location)?;
                     return Ok(());
                 }
                 Err(err) => return Err(err.into()),
@@ -489,10 +542,11 @@ impl Notebook {
             };
             disk::atomic(&dest, &bytes)?;
         }
-        fs::rename(&staged, &to)?;
+        disk::rename_free(&staged, &to)?;
         Ok(())
     }
     fn path(&self, path: &str) -> Result<PathBuf> {
+        self.check_reading(path)?;
         disk::local_path(&self.root, path)
     }
     pub fn search_notes(&self, query: &str, paths: &[String]) -> Result<Vec<String>> {
@@ -501,7 +555,11 @@ impl Notebook {
         if term.is_empty() {
             return Ok(matches);
         }
+        let policy = self.local_policy()?;
         for path in paths {
+            if self.blocker(&policy, path).is_some() {
+                continue;
+            }
             if path.to_lowercase().ends_with(".xmind") {
                 continue;
             }
@@ -554,11 +612,8 @@ impl Notebook {
         if !disk::legacy_note(Path::new(path)) && !disk::text_bytes(bytes) {
             bail!("此格式仅支持 UTF-8 文本")
         }
+        let _guards = super::locks::begin_save(&self.state_dir)?;
         self.path(path)?;
-        let lock = fs::OpenOptions::new()
-            .write(true)
-            .open(self.state_dir.join("lock"))?;
-        lock.try_lock_exclusive().context("正在同步，请稍后保存")?;
         disk::replace(&self.root, path, base, bytes)
             .context("文件已被修改或移动，请保留草稿并重新打开笔记")?;
         Ok(digest(bytes))
@@ -592,8 +647,35 @@ impl Notebook {
         Ok(url)
     }
     pub fn image(&self, url: &str, token: &str) -> Result<Value> {
+        self.image_for("", url, token)
+    }
+    pub fn remember_image_reader(&self, url: &str, note: &str) -> Result<()> {
+        if note.is_empty() {
+            return Ok(());
+        };
+        self.check_reading(note)?;
+        let path = self
+            .cache()
+            .join(&digest(url.as_bytes())[7..])
+            .join("readers")
+            .join(&digest(note.as_bytes())[7..]);
+        disk::atomic(&path, b"")
+    }
+    pub fn image_for(&self, note: &str, url: &str, token: &str) -> Result<Value> {
+        self.check_reading(note)?;
+        let guarded = self.local_policy()?["scopes"]
+            .as_object()
+            .is_some_and(|s| !s.is_empty());
         let cache = self.cache().join(&digest(url.as_bytes())[7..]);
-        if cache.join("type").is_file() {
+        if cache.join("type").is_file()
+            && (!guarded
+                || (!note.is_empty()
+                    && cache
+                        .join("readers")
+                        .join(&digest(note.as_bytes())[7..])
+                        .is_file()))
+        {
+            self.remember_image_reader(url, note)?;
             return Ok(
                 json!({"type":fs::read_to_string(cache.join("type"))?,"data":STANDARD.encode(fs::read(cache.join("bytes"))?)}),
             );
@@ -601,7 +683,7 @@ impl Notebook {
         if url.starts_with(DRAFT_PREFIX) {
             bail!("本机缺少草稿图片")
         }
-        let api = Api::new(&self.origin, token)?;
+        let api = Api::with_grants(&self.origin, token, &self.server_grants())?;
         let config = api.json(reqwest::Method::GET, "/api/v1/config", None, None)?;
         let prefix = format!(
             "{}/assets/",
@@ -612,6 +694,7 @@ impl Notebook {
         let route = url.strip_prefix(&prefix).context("external image")?;
         let (media, bytes) = api.asset_bytes(&self.vault, route)?;
         self.remember_asset(url, &media, &bytes)?;
+        self.remember_image_reader(url, note)?;
         Ok(json!({"type":media,"data":STANDARD.encode(bytes)}))
     }
     pub fn upload(
@@ -623,7 +706,7 @@ impl Notebook {
         encoded: &str,
     ) -> Result<String> {
         let bytes = STANDARD.decode(encoded)?;
-        let api = Api::new(&self.origin, token)?;
+        let api = Api::with_grants(&self.origin, token, &self.server_grants())?;
         let url = api.upload_asset(
             &self.vault,
             &self.file_id(path)?.context("笔记尚未同步")?,
@@ -649,16 +732,36 @@ impl Notebook {
         if let Some(scope) = scope {
             return self.create_export(token, &scope, None);
         }
-        let api = Api::new(&self.origin, token)?;
+        let api = Api::with_grants(&self.origin, token, &self.server_grants())?;
         let full = format!("/api/v1/vaults/{}{route}", self.vault);
         api.json(reqwest::Method::GET, &full, None, None)
+    }
+    pub fn create_note_link(
+        &self,
+        token: &str,
+        path: &str,
+        hash: &str,
+        days: u32,
+        token_hash: &str,
+        key: &str,
+    ) -> Result<Value> {
+        self.check_reading(path)?;
+        let expected = BTreeMap::from([(path.to_owned(), hash.to_owned())]);
+        self.reading_versions(token, &expected, &BTreeMap::new())?;
+        Api::with_grants(&self.origin, token, &self.server_grants())?.json(
+            reqwest::Method::POST,
+            "/api/v1/share-links",
+            Some(json!({"vault_id": self.vault, "paths": [path], "duration_days": days,
+                "allow_import": true, "allow_download": true, "token_hash": token_hash})),
+            Some(key),
+        )
     }
     pub fn create_export(&self, token: &str, scope: &str, mode: Option<&str>) -> Result<Value> {
         let mut options = json!({"scope":scope});
         if let Some(mode) = mode {
             options["mode"] = json!(mode);
         }
-        Api::new(&self.origin, token)?.json(
+        Api::with_grants(&self.origin, token, &self.server_grants())?.json(
             reqwest::Method::POST,
             &format!("/api/v1/vaults/{}/exports", self.vault),
             Some(options),
@@ -667,13 +770,13 @@ impl Notebook {
     }
     pub fn asset(&self, id: &str, token: &str) -> Result<Value> {
         identifier(id)?;
-        let api = Api::new(&self.origin, token)?;
+        let api = Api::with_grants(&self.origin, token, &self.server_grants())?;
         let (media, bytes) = api.asset_bytes(&self.vault, id)?;
         Ok(json!({"type":media,"data":STANDARD.encode(bytes)}))
     }
     pub fn download(&self, dir: &Path, token: &str, kind: &str, id: &str) -> Result<String> {
         identifier(id)?;
-        let api = Api::new(&self.origin, token)?;
+        let api = Api::with_grants(&self.origin, token, &self.server_grants())?;
         let base = format!("/api/v1/vaults/{}", self.vault);
         let (name, route, meta) = match kind {
             "asset" => {
@@ -762,11 +865,7 @@ impl Notebook {
     }
     pub fn file_id(&self, path: &str) -> Result<Option<String>> {
         let state: State = serde_json::from_slice(&fs::read(self.state_dir.join("state.json"))?)?;
-        Ok(state
-            .files
-            .into_iter()
-            .find(|(_, f)| f.path == path)
-            .map(|(id, _)| id))
+        Ok(state.local_owners().remove(path))
     }
 }
 
@@ -778,6 +877,8 @@ mod entry_tests {
     fn search_saved_text_without_a_server() -> Result<()> {
         let data = tempfile::tempdir()?;
         let book = Notebook {
+            completed_syncs_at_open: 0,
+            grants: String::new(),
             root: data.path().to_owned(),
             state_dir: data.path().join("state"),
             vault: "test".into(),
@@ -800,6 +901,8 @@ mod entry_tests {
     fn restore_note_uses_existing_parent_or_vault_root() -> Result<()> {
         let data = tempfile::tempdir()?;
         let book = Notebook {
+            completed_syncs_at_open: 0,
+            grants: String::new(),
             root: data.path().join("notes"),
             state_dir: data.path().join("state"),
             vault: "test".into(),
@@ -831,6 +934,8 @@ mod entry_tests {
     fn folder_changes_check_snapshot_and_keep_original_bytes() -> Result<()> {
         let data = tempfile::tempdir()?;
         let book = Notebook {
+            completed_syncs_at_open: 0,
+            grants: String::new(),
             root: data.path().join("notes"),
             state_dir: data.path().join("state"),
             vault: "vault".into(),
@@ -938,8 +1043,8 @@ impl Notebook {
         if !last {
             return Ok(Value::Null);
         }
-        let result =
-            Api::new(&self.origin, token)?.preview_import(&self.vault, fs::File::open(&file)?);
+        let result = Api::with_grants(&self.origin, token, &self.server_grants())?
+            .preview_import(&self.vault, fs::File::open(&file)?);
         let _ = fs::remove_file(file);
         result
     }
@@ -953,7 +1058,7 @@ impl Notebook {
     pub fn import_action(&self, token: &str, id: &str, folder: Option<String>) -> Result<Value> {
         identifier(id)?;
         let route = format!("/api/v1/vaults/{}/imports/{id}", self.vault);
-        let api = Api::new(&self.origin, token)?;
+        let api = Api::with_grants(&self.origin, token, &self.server_grants())?;
         if let Some(folder) = folder {
             api.json(
                 reqwest::Method::POST,

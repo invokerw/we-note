@@ -3,6 +3,7 @@ import FileMarkdownOutlined from "@ant-design/icons/FileMarkdownOutlined";
 import ApartmentOutlined from "@ant-design/icons/ApartmentOutlined";
 import FileAddOutlined from "@ant-design/icons/FileAddOutlined";
 import FolderOpenOutlined from "@ant-design/icons/FolderOpenOutlined";
+import FolderAddOutlined from "@ant-design/icons/FolderAddOutlined";
 import { EntryDialog } from "./EntryDialog";
 import { type EntryIO } from "./libraryEntries";
 
@@ -14,6 +15,7 @@ const groups = [
   { title: "更多方式", actions: [
     { label: "上传文件", icon: FileAddOutlined, color: "amber" },
     { label: "上传文件夹", icon: FolderOpenOutlined, color: "green" },
+    { label: "新建文件夹", icon: FolderAddOutlined, color: "green" },
   ] },
 ] as const;
 

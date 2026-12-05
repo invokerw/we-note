@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Modal, Form, Input, Checkbox, Select } from "antd";
+import { SearchModelSelect } from "./SearchModelSelect";
 import { checkedConfig, type Config } from "./policy";
-import { loadCredential, readConfig, saveModel } from "./credentials";
+import { readCredential, readConfig, saveModel } from "./credentials";
 export const missingKeyHint =
   "请打开笔记助手右上角的模型设置，填写 API Key 并保存，然后重新发送。";
 export function gatewayNeedsKey(error: unknown, key: string) {
@@ -14,40 +15,32 @@ export function gatewayNeedsKey(error: unknown, key: string) {
 export function ModelSettings({
   owner,
   close,
+  saveConfig,
 }: {
   owner: string;
   close: () => void;
+  saveConfig?: (config: Config, key: string) => Promise<void>;
 }) {
   const [initial] = useState(() => readConfig(owner));
-  const [url, setUrl] = useState(initial.baseUrl),
-    [api, setApi] = useState(initial.api),
+  const [api, setApi] = useState(initial.api),
     [webSearch, setWebSearch] = useState(initial.webSearch === true),
     [webSearchModel, setWebSearchModel] = useState(initial.webSearchModel ?? "");
-  const [key, setKey] = useState(""),
-    [remember, setRemember] = useState(false);
-  const [busy, setBusy] = useState(true),
+  const [{ url, key, revision }, setConnection] = useState(() => ({
+    url: initial.baseUrl,
+    key: readCredential(owner, initial.baseUrl),
+    revision: 0,
+  }));
+  const [checking, setChecking] = useState("");
+  const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  useEffect(() => {
-    let live = true;
-    loadCredential(owner, initial.baseUrl)
-      .then((saved) => {
-        if (live) {
-          setKey(saved.key);
-          setRemember(saved.remembered);
-        }
-      })
-      .catch((e) => {
-        if (live) setError(String(e));
-      })
-      .finally(() => {
-        if (live) setBusy(false);
-      });
-    return () => {
-      live = false;
-    };
-  }, [owner, initial]);
+  function changeConnection(url: string, key: string) {
+    setConnection(previous => ({ url, key, revision: previous.revision + 1 }));
+    setChecking("");
+    setWebSearchModel("");
+    setError("");
+  }
   async function submit() {
-    if (busy) return;
+    if (busy || checking) return;
     setBusy(true);
     try {
       const connection = checkedConfig(
@@ -63,7 +56,7 @@ export function ModelSettings({
       );
       if (connection.baseUrl === initial.baseUrl)
         connection.model = readConfig(owner).model;
-      await saveModel(owner, connection, key.trim(), remember);
+      await saveModel(owner, connection, key.trim(), saveConfig);
       window.dispatchEvent(new Event("wenote-model"));
       close();
     } catch (e) {
@@ -82,7 +75,7 @@ export function ModelSettings({
       }}
       onOk={submit}
       okText="保存模型设置"
-      okButtonProps={{ disabled: busy || !owner }}
+      okButtonProps={{ disabled: busy || !!checking || !owner }}
       cancelText="取消"
     >
       <Form
@@ -102,12 +95,7 @@ export function ModelSettings({
             autoFocus
             placeholder="http://localhost:11434/v1"
             value={url}
-            onChange={(e) => {
-              setUrl(e.target.value);
-              setKey("");
-              setRemember(false);
-              setError("");
-            }}
+            onChange={e => changeConnection(e.target.value, "")}
           />
         </Form.Item>
         <Form.Item label="API Key（可选）" htmlFor="assistant-key">
@@ -115,38 +103,29 @@ export function ModelSettings({
             id="assistant-key"
             autoComplete="off"
             value={key}
-            onChange={(e) => setKey(e.target.value)}
+            onChange={e => changeConnection(url, e.target.value)}
           />
         </Form.Item>
         <Checkbox
-          checked={remember}
-          onChange={(e) => setRemember(e.target.checked)}
-        >
-          在本机记住密钥
-        </Checkbox>
-        <Checkbox
           checked={webSearch}
-          onChange={(e) => setWebSearch(e.target.checked)}
+          onChange={e => {
+            setWebSearch(e.target.checked);
+            if (e.target.checked) setApi("openai-responses");
+            setChecking("");
+          }}
         >
           启用网络搜索（OpenAI Search）
         </Checkbox>
         {webSearch && (
-          <>
-            <Form.Item
-              label="搜索模型（可选）"
-              htmlFor="assistant-web-search-model"
-            >
-              <Input
-                id="assistant-web-search-model"
-                placeholder="默认使用当前模型，例如 gpt-6.2-sol"
-                value={webSearchModel}
-                onChange={(e) => setWebSearchModel(e.target.value)}
-              />
-            </Form.Item>
-            <small>
-              网络搜索使用当前模型服务地址和 API Key，通过 OpenAI Responses API 的 web_search 工具完成。
-            </small>
-          </>
+          <SearchModelSelect
+            key={revision}
+            url={url}
+            apiKey={key.trim()}
+            value={webSearchModel}
+            onChange={setWebSearchModel}
+            checking={checking}
+            onCheck={setChecking}
+          />
         )}
         <details>
           <summary>高级设置</summary>
@@ -159,6 +138,7 @@ export function ModelSettings({
                 {
                   value: "openai-completions",
                   label: "OpenAI Chat Completions",
+                  disabled: webSearch,
                 },
                 { value: "openai-responses", label: "OpenAI Responses" },
               ]}

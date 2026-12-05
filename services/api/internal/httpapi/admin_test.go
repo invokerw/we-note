@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -98,56 +100,31 @@ func TestInvitationVerificationPasswordAndDisableFlow(t *testing.T) {
 		t.Fatalf("bootstrap status = %d, body = %s", bootstrap.Code, bootstrap.Body.String())
 	}
 	adminToken := loginUser(t, mux, "owner@example.com", "owner password")
-	invite := requestJSON(t, mux, http.MethodPost, "/api/v1/admin/invitations", adminToken, map[string]any{
-		"email":         "user@example.com",
-		"expires_hours": 24,
-	})
-	if invite.Code != http.StatusCreated {
-		t.Fatalf("invite status = %d, body = %s", invite.Code, invite.Body.String())
+	var owner struct{ ID string }
+	decodeResponse(t, bootstrap, &owner)
+	invite, err := repo.CreateInvitation(context.Background(), "user@example.com", owner.ID, time.Hour)
+	if err != nil {
+		t.Fatal(err)
 	}
-	var inviteResponse struct {
-		Invitation struct {
-			Token string `json:"token"`
-		} `json:"invitation"`
-	}
-	decodeResponse(t, invite, &inviteResponse)
-	if inviteResponse.Invitation.Token == "" {
-		t.Fatal("invitation token is empty")
-	}
-	registered := requestJSON(t, mux, http.MethodPost, "/api/v1/auth/invitations/"+inviteResponse.Invitation.Token+"/register", "", map[string]string{
-		"password": "user password",
-	})
+	path := "/api/v1/auth/invitations/" + invite.Token + "/register"
+	registered := requestJSON(t, mux, http.MethodPost, path, "", map[string]string{"password": "user password"})
 	if registered.Code != http.StatusCreated {
-		t.Fatalf("invitation registration status = %d, body = %s", registered.Code, registered.Body.String())
-	}
-	var registration struct {
-		VerificationToken string `json:"verification_token"`
-	}
-	decodeResponse(t, registered, &registration)
-	if registration.VerificationToken != "" {
-		t.Fatal("verification proof was exposed outside email")
-	}
-	u, _, err := repo.UserByEmail(context.Background(), "user@example.com")
-	if err != nil {
-		t.Fatal(err)
-	}
-	registration.VerificationToken, err = repo.CreateEmailVerificationToken(context.Background(), u.ID, time.Hour)
-	if err != nil {
-		t.Fatal(err)
-	}
-	unverified := requestJSON(t, mux, http.MethodPost, "/api/v1/auth/login", "", map[string]string{
-		"email": "user@example.com", "password": "user password",
-	})
-	if unverified.Code != http.StatusForbidden {
-		t.Fatalf("unverified login status = %d, want %d", unverified.Code, http.StatusForbidden)
-	}
-	verified := requestJSON(t, mux, http.MethodPost, "/api/v1/auth/verify-email", "", map[string]string{
-		"token": registration.VerificationToken,
-	})
-	if verified.Code != http.StatusNoContent {
-		t.Fatalf("verify email status = %d, body = %s", verified.Code, verified.Body.String())
+		t.Fatal(registered.Code, registered.Body.String())
 	}
 	userToken := loginUser(t, mux, "user@example.com", "user password")
+	var registration struct {
+		VerificationRequired *bool `json:"verification_required"`
+		User                 struct {
+			EmailVerifiedAt *time.Time `json:"email_verified_at"`
+		} `json:"user"`
+	}
+	decodeResponse(t, registered, &registration)
+	if registration.VerificationRequired == nil || *registration.VerificationRequired || registration.User.EmailVerifiedAt == nil {
+		t.Fatal("invited account must be verified at registration", registered.Body.String())
+	}
+	if got := requestJSON(t, mux, http.MethodPost, path, "", map[string]string{"password": "another password"}); got.Code != http.StatusNotFound {
+		t.Fatalf("reused invitation status = %d", got.Code)
+	}
 	changed := requestJSON(t, mux, http.MethodPost, "/api/v1/auth/password/change", userToken, map[string]string{
 		"current_password": "user password",
 		"new_password":     "new user password",
@@ -191,6 +168,61 @@ func TestInvitationVerificationPasswordAndDisableFlow(t *testing.T) {
 	if response := requestJSON(t, mux, http.MethodGet, "/api/v1/me", newToken, nil); response.Code != http.StatusUnauthorized {
 		t.Fatalf("disabled token status = %d, want %d", response.Code, http.StatusUnauthorized)
 	}
+}
+
+// Older servers also returned the invitation secret to the creating admin.
+func TestLegacyInvitationStillRequiresMailboxVerification(t *testing.T) {
+	ctx := context.Background()
+	db, err := sqlite.Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	if err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	repo := store.NewRepository(db)
+	owner, err := repo.BootstrapAdmin(ctx, "owner@example.test", "unused hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`UPDATE system_settings SET value='true' WHERE key='require_email_verification'`); err != nil {
+		t.Fatal(err)
+	}
+	legacy := strings.Repeat("ab", 32)
+	now := time.Now().UTC()
+	_, err = db.Exec(`INSERT INTO invitations(id,email,token_hash,invited_by,expires_at,created_at) VALUES(?,?,?,?,?,?)`,
+		"legacy-invite", "legacy@example.test", fmt.Sprintf("%x", sha256.Sum256([]byte(legacy))), owner.ID,
+		now.Add(time.Hour).Format(time.RFC3339Nano), now.Format(time.RFC3339Nano))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := NewMux(repo)
+	registered := requestJSON(t, mux, "POST", "/api/v1/auth/invitations/"+legacy+"/register", "", map[string]string{"password": "legacy password"})
+	var result struct {
+		VerificationRequired bool `json:"verification_required"`
+	}
+	decodeResponse(t, registered, &result)
+	if registered.Code != http.StatusCreated || !result.VerificationRequired {
+		t.Fatal(registered.Code, registered.Body.String())
+	}
+	got := requestJSON(t, mux, "POST", "/api/v1/auth/login", "", map[string]string{"email": "legacy@example.test", "password": "legacy password"})
+	if got.Code != http.StatusForbidden || !strings.Contains(got.Body.String(), "EMAIL_NOT_VERIFIED") {
+		t.Fatal(got.Code, got.Body.String())
+	}
+	user, _, err := repo.UserByEmail(ctx, "legacy@example.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	proof, err := repo.CreateEmailVerificationToken(ctx, user.ID, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	verified := requestJSON(t, mux, "POST", "/api/v1/auth/verify-email", "", map[string]string{"token": proof})
+	if verified.Code != http.StatusNoContent {
+		t.Fatal(verified.Code, verified.Body.String())
+	}
+	loginUser(t, mux, user.Email, "legacy password")
 }
 
 func TestAdminBackupCanCreateVerifyAndStageRestore(t *testing.T) {
@@ -512,5 +544,54 @@ func TestAdminAssetBatchAtomic(t *testing.T) {
 	var events int
 	if err = db.QueryRow(`SELECT COUNT(*) FROM admin_audit_events WHERE action IN ('asset.delete','asset.restore')`).Scan(&events); err != nil || events != 4 {
 		t.Fatalf("expected four committed audit rows, got %d", events)
+	}
+}
+
+func TestAdminPublicURL(t *testing.T) {
+	mux := testMux(t)
+	t.Setenv("WENOTE_SETUP_TOKEN", "test-setup-token")
+	owner := map[string]string{"email": "owner@example.test", "password": "owner password", "setup_token": "test-setup-token"}
+	if got := requestJSON(t, mux, "POST", "/api/v1/admin/bootstrap", "", owner); got.Code != 201 {
+		t.Fatal(got.Body.String())
+	}
+	token := loginUser(t, mux, owner["email"], owner["password"])
+	const path = "/api/v1/admin/settings"
+	const origin = "https://notes.example.test:8443"
+	for _, step := range []struct {
+		value  *string
+		status int
+		want   string
+	}{
+		{nil, 200, ""},
+		{new(origin + "/"), 200, origin},
+		{nil, 200, origin},
+		{new("http://notes.example.test"), 400, origin},
+		{new("https://notes.example.test/gm"), 400, origin},
+		{new("https://notes.example.test:65536"), 400, origin},
+		{new("https://user@notes.example.test"), 400, origin},
+		{new("https://notes.example.test?key=value"), 400, origin},
+		{new(""), 200, ""},
+	} {
+		input := map[string]any{"registration_mode": "open"}
+		if step.value != nil {
+			input["public_url"] = *step.value
+		}
+		if res := requestJSON(t, mux, "PUT", path, token, input); res.Code != step.status {
+			t.Fatalf("settings PUT: %d %s", res.Code, res.Body.String())
+		}
+		var settings map[string]any
+		decodeResponse(t, requestJSON(t, mux, "GET", path, token, nil), &settings)
+		var client map[string]string
+		decodeResponse(t, requestJSON(t, mux, "GET", "/api/v1/config", "", nil), &client)
+		want := step.want
+		if want == "" {
+			want = "https://localhost:8443"
+		}
+		if client["public_url"] != want {
+			t.Fatalf("site config = %v, want %s", client, want)
+		}
+		if settings["public_url"] != step.want || settings["default_public_url"] != "https://localhost:8443" {
+			t.Fatalf("unexpected origins: %v, %v", settings["public_url"], settings["default_public_url"])
+		}
 	}
 }

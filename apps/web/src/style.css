@@ -44,7 +44,7 @@ button,
   line-height: 1.45;
   cursor: pointer;
 }
-button:where(:not(.ant-btn)):hover:enabled,
+button:where(:not(.ant-btn, .ant-switch)):hover:enabled,
 .file-action:hover {
   background: #eceef1;
 }
@@ -72,7 +72,7 @@ button.primary {
 button.primary:hover:enabled {
   background: var(--navy);
 }
-input:where(:not(.ant-input, .ant-select input, .assistant-level-rail input)):not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+input:where(:not(.ant-input, .ant-input-number-input, .ant-select input, .assistant-level-rail input)):not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 select,
 textarea {
   min-width: 0;
@@ -465,7 +465,7 @@ body:has(.auth.auth-style-night) {
   font-size: 0.88rem;
   font-weight: 650;
 }
-.entry-form input {
+.entry-form input:not(.ant-select-input) {
   width: 100%;
   border-color: var(--auth-line);
   border-radius: 12px;
@@ -473,7 +473,7 @@ body:has(.auth.auth-style-night) {
   color: var(--auth-ink);
   padding: 0.72rem 0.85rem;
 }
-.entry-form input:focus {
+.entry-form input:not(.ant-select-input):focus {
   border-color: var(--auth-button);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--auth-button) 17%, transparent);
   outline: none;
@@ -734,11 +734,11 @@ body:has(.auth.auth-style-night) {
   color: var(--ink);
   font-size: 14px;
 }
-.layout button:where(:not(.ant-btn)) {
+.layout button:where(:not(.ant-btn, .ant-switch)) {
   font-size: inherit;
   border-radius: 4px;
 }
-.layout button:where(:not(.ant-btn)):hover:enabled {
+.layout button:where(:not(.ant-btn, .ant-switch)):hover:enabled {
   background: #f0f3f7;
 }
 .layout .primary {
@@ -789,7 +789,7 @@ body:has(.auth.auth-style-night) {
   color: var(--muted);
 }
 .sidebar .create-button {
-  margin: 0 8px 14px;
+  margin-bottom: 14px;
   min-height: 36px;
   font-weight: 600;
 }
@@ -2271,12 +2271,12 @@ body:has(.auth.auth-style-night) {
   background: var(--paper);
   color: var(--ink);
 }
-[data-color-scheme="dark"] :is(input:where(:not(.ant-input, .ant-select input, .assistant-level-rail input)):not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+[data-color-scheme="dark"] :is(input:where(:not(.ant-input, .ant-input-number-input, .ant-select input, .assistant-level-rail input)):not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
   color: var(--ink);
   background: #18212d;
   border-color: #405065;
 }
-[data-color-scheme="dark"] button:where(:not(.ant-btn)):hover:enabled,
+[data-color-scheme="dark"] button:where(:not(.ant-btn, .ant-switch)):hover:enabled,
 [data-color-scheme="dark"] .file-action:hover {
   background: #202c3d;
 }
@@ -2310,7 +2310,7 @@ body:has(.auth.auth-style-night) {
   background: #0f141c;
   color: var(--ink);
 }
-[data-color-scheme="dark"] .layout button:where(:not(.ant-btn)):hover:enabled {
+[data-color-scheme="dark"] .layout button:where(:not(.ant-btn, .ant-switch)):hover:enabled {
   background: #202c3d;
 }
 [data-color-scheme="dark"] .layout .current {
@@ -2511,7 +2511,7 @@ body:has(.auth.auth-style-night) {
   background: var(--paper, Canvas);
 }
 .note-share-dialog::backdrop { background: rgb(0 0 0 / 30%); }
-.note-share-dialog input { width: 100%; margin-bottom: 1rem; }
+.note-share-dialog input:not(.ant-select-input) { width: 100%; margin-bottom: 1rem; }
 .note-share-dialog form, .share-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 .share-duration { display: flex; align-items: center; gap: .75rem; }

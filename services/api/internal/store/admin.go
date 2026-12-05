@@ -45,7 +45,7 @@ type AdminUser struct {
 type Invitation struct {
 	ID        string     `json:"id"`
 	Email     string     `json:"email"`
-	Token     string     `json:"token,omitempty"`
+	Token     string     `json:"-"`
 	ExpiresAt time.Time  `json:"expires_at"`
 	UsedAt    *time.Time `json:"used_at,omitempty"`
 	RevokedAt *time.Time `json:"revoked_at,omitempty"`
@@ -86,6 +86,9 @@ type PublicSMTPConfig struct {
 }
 
 type AdminSettings struct {
+	PublicURL                string           `json:"public_url"`
+	DefaultPublicURL         string           `json:"default_public_url"`
+	BackupEncrypted          bool             `json:"backup_encrypted"`
 	TrashDays                int              `json:"trash_retention_days"`
 	RegistrationMode         string           `json:"registration_mode"`
 	RequireEmailVerification bool             `json:"require_email_verification"`
@@ -188,6 +191,7 @@ func (r *Repository) RegistrationPolicy(ctx context.Context) (RegistrationPolicy
 	err := r.db.QueryRowContext(ctx, `SELECT (SELECT value FROM system_settings WHERE key='registration_mode'),(SELECT value='true' FROM system_settings WHERE key='require_email_verification')`).Scan(&p.RegistrationMode, &p.RequireEmailVerification)
 	return p, err
 }
+
 func (r *Repository) AdminSettings(ctx context.Context) (AdminSettings, error) {
 	policy, err := r.RegistrationPolicy(ctx)
 	if err != nil {
@@ -211,7 +215,13 @@ func (r *Repository) AdminSettings(ctx context.Context) (AdminSettings, error) {
 	if err = r.db.QueryRowContext(ctx, `SELECT `+retentionDays).Scan(&days); err != nil {
 		return AdminSettings{}, err
 	}
-	return AdminSettings{TrashDays: days,
+	cipher, err := r.Setting(ctx, recoveryPassphrase)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return AdminSettings{}, err
+	}
+	origins := r.origins.Load()
+	return AdminSettings{PublicURL: origins.override, DefaultPublicURL: origins.deployment,
+		BackupEncrypted: cipher != "", TrashDays: days,
 		RegistrationMode:         policy.RegistrationMode,
 		RequireEmailVerification: policy.RequireEmailVerification,
 		BackupRoot:               backupRoot, BackupSchedule: schedule,
@@ -252,6 +262,18 @@ func (r *Repository) SaveAdminSettings(ctx context.Context, actor string, values
 		return err
 	}
 	values["smtp"] = string(data)
+	var nextOrigins *publicOrigins
+	if value, ok := values["public_url"]; ok {
+		// Keep commit and publication ordered across concurrent settings saves.
+		r.publicURLMu.Lock()
+		defer r.publicURLMu.Unlock()
+		previous := r.PublicBase()
+		nextOrigins = r.origins.Load().withOverride(value)
+		values["public_origin:"+previous] = previous
+		if value != "" {
+			values["public_origin:"+value] = value
+		}
+	}
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -269,7 +291,13 @@ func (r *Repository) SaveAdminSettings(ctx context.Context, actor string, values
 	if _, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_events(actor_user_id,action,object_type,object_id,created_at) VALUES(?,'settings.update','system','settings',?)`, actor, now); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if nextOrigins != nil {
+		r.origins.Store(nextOrigins)
+	}
+	return nil
 }
 
 func (r *Repository) encryptSetting(value string) (string, error) {
@@ -493,12 +521,16 @@ func (r *Repository) SetPassword(ctx context.Context, userID, oldHash, newHash s
 	return tx.Commit()
 }
 
-func randomToken() (string, string, error) {
+// Legacy invitation secrets were also returned by the admin API. Only the new
+// mail-only format proves access to the invited mailbox. The hash covers the prefix.
+const emailInvitationPrefix = "invite_"
+
+func randomToken(prefix string) (string, string, error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return "", "", err
 	}
-	token := hex.EncodeToString(raw)
+	token := prefix + hex.EncodeToString(raw)
 	hash := sha256.Sum256([]byte(token))
 	return token, hex.EncodeToString(hash[:]), nil
 }
@@ -511,7 +543,7 @@ func (r *Repository) CreateInvitation(ctx context.Context, email, actor string, 
 	if lifetime <= 0 {
 		lifetime = 72 * time.Hour
 	}
-	token, tokenHash, err := randomToken()
+	token, tokenHash, err := randomToken(emailInvitationPrefix)
 	if err != nil {
 		return Invitation{}, err
 	}
@@ -564,7 +596,7 @@ func (r *Repository) ListInvitations(ctx context.Context) ([]Invitation, error) 
 }
 
 func (r *Repository) RenewInvitation(ctx context.Context, id string) (Invitation, error) {
-	token, hash, err := randomToken()
+	token, hash, err := randomToken(emailInvitationPrefix)
 	if err != nil {
 		return Invitation{}, err
 	}
@@ -622,7 +654,11 @@ func (r *Repository) RegisterInvitation(ctx context.Context, token, passwordHash
 		return model.User{}, err
 	}
 	now := time.Now().UTC()
-	id, err := insertWithShortID(ctx, tx, `INSERT INTO users(id,email,password_hash,created_at,role,status,password_changed_at) VALUES(?,?,?,?,'user','active',?)`, email, passwordHash, formatTime(now), formatTime(now))
+	var verifiedAt *time.Time
+	if strings.HasPrefix(token, emailInvitationPrefix) {
+		verifiedAt = &now
+	}
+	id, err := insertWithShortID(ctx, tx, `INSERT INTO users(id,email,password_hash,created_at,role,status,password_changed_at,email_verified_at) VALUES(?,?,?,?,'user','active',?,?)`, email, passwordHash, formatTime(now), formatTime(now), nullableTime(verifiedAt))
 	if err != nil {
 		return model.User{}, err
 	}
@@ -632,7 +668,7 @@ func (r *Repository) RegisterInvitation(ctx context.Context, token, passwordHash
 	if err := tx.Commit(); err != nil {
 		return model.User{}, err
 	}
-	return model.User{ID: id, Email: email, Role: "user", Status: "active", CreatedAt: now}, nil
+	return model.User{ID: id, Email: email, Role: "user", Status: "active", CreatedAt: now, EmailVerifiedAt: verifiedAt}, nil
 }
 
 func hashToken(token string) (string, string, error) {
@@ -644,7 +680,7 @@ func hashToken(token string) (string, string, error) {
 }
 
 func (r *Repository) CreateEmailVerificationToken(ctx context.Context, userID string, lifetime time.Duration) (string, error) {
-	token, tokenHash, err := randomToken()
+	token, tokenHash, err := randomToken("")
 	if err != nil {
 		return "", err
 	}
@@ -689,7 +725,7 @@ func (r *Repository) VerifyEmail(ctx context.Context, token string) error {
 }
 
 func (r *Repository) CreatePasswordResetToken(ctx context.Context, userID string, lifetime time.Duration) (string, error) {
-	token, tokenHash, err := randomToken()
+	token, tokenHash, err := randomToken("")
 	if err != nil {
 		return "", err
 	}

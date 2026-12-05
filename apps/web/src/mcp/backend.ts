@@ -36,10 +36,11 @@ export function decode(bytes: Uint8Array) {
 }
 export function webBackend(token: string, vault: string): Backend {
   const files = `/api/v1/vaults/${encodeURIComponent(vault)}/files`;
+  const background = { "X-WeNote-Reading":"", "X-WeNote-Background":"1" };
   return {
     native: false,
     async list() {
-      const data = await (await request(token, files)).json();
+      const data = await (await request(token, files, "GET", undefined, background)).json();
       return data.files.map((f: Note) => ({
         id: f.file_id,
         path: f.path,
@@ -50,7 +51,7 @@ export function webBackend(token: string, vault: string): Backend {
     async read(e) {
       const r = await request(
         token,
-        `${files}/${encodeURIComponent(e.id)}/content`,
+        `${files}/${encodeURIComponent(e.id)}/content`, "GET", undefined, background,
       );
       if (r.headers.get("X-Version-Id") !== e.version)
         fail("FILE_VERSION_CONFLICT", "读取期间版本已改变");
@@ -77,7 +78,7 @@ export function webBackend(token: string, vault: string): Backend {
             : base64(new TextEncoder().encode(a.text)),
       };
       const r = await (
-        await request(token, url, method, args, { "Idempotency-Key": a.key })
+        await request(token, url, method, args, { ...background, "Idempotency-Key": a.key })
       ).json();
       return {
         id: r.file_id,

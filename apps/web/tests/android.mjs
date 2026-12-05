@@ -1,3 +1,4 @@
+import { choose as chooseOption } from "./choices.mjs";
 // Run against a disposable emulator with the debug APK installed.
 import { fileURLToPath } from "node:url";
 import { pack } from "../plugin-sdk/pack.mjs";
@@ -123,15 +124,36 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   adb("shell", "input", "keyevent", "KEYCODE_BACK");
   await page.waitForFunction(height => visualViewport.height >= height - 4, loginHeight);
+  await page.getByRole("button", { name: "切换服务器", exact: true }).click();
   await page.getByLabel("服务地址").fill(origin);
+  await page.getByRole("button", { name: "添加并使用", exact: true }).click();
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码").fill(password);
   await button("登录").click();
   await button("打开笔记库目录").waitFor();
+  execFileSync("python3", [fileURLToPath(new URL("./android-assistant-header.py", import.meta.url))], { stdio: "inherit" });
+  const second = await (await api("/api/v1/vaults", "POST", { name: "读书笔记" })).json();
+  await api(`/api/v1/vaults/${second.id}/files`, "POST", {
+    path: "读书摘录.md", content: Buffer.from("第二个笔记库").toString("base64"),
+  });
+  async function switchBook(name) {
+    await tap(button("打开笔记库目录"));
+    await tap(page.locator(".ant-select").filter({has: page.getByRole("combobox", {name: "切换笔记库"})}));
+    await tap(page.getByRole("option", { name, exact: true }));
+  }
+  await switchBook("读书笔记");
+  await button("读书摘录.md").waitFor();
+  assert.equal(await button("原稿.md").count(), 0);
+  adb("shell", "am", "force-stop", pkg);
+  page = await launch();
+  await button("读书摘录.md").waitFor();
+  await switchBook("Android 验收");
+  await button("原稿.md").waitFor();
+  assert.equal(await button("读书摘录.md").count(), 0);
+  console.log("Installed APK passed Ant Design notebook switching, file isolation and cold restart");
   await button("打开个人设置").click();
   await button("设备与同步").click();
-  await button("返回同步").click();
-  await page.getByLabel("Android 后台同步").click();
+  await page.getByRole("switch", {name:"Android 后台同步"}).click();
   await page.waitForFunction(
     () =>
       document.querySelector("#background").checked &&
@@ -191,6 +213,7 @@ try {
   await button("思维导图").waitFor();
   await button("上传文件").waitFor();
   await button("上传文件夹").waitFor();
+  await button("新建文件夹").waitFor();
   systemBack();
   await tap(button("资料 6 篇笔记"));
   await tap(button("上一级目录"));
@@ -198,6 +221,7 @@ try {
   await tap(button("原稿.md 的操作"));
   await tap(item("新建"));
   await item("Markdown").waitFor();
+  await item("新建文件夹").waitFor();
   systemBack();
   await item("复制").waitFor();
   systemBack();
@@ -419,13 +443,17 @@ try {
   }
   adb("shell", "input", "keyevent", "KEYCODE_BACK");
   await openSettings("设备与同步");
-  await button("返回同步").click();
   await api(base + "/files/" + note.file_id + "/content", "PUT", {
     base_version_id: note.version_id,
     content: Buffer.from("网页同时编辑").toString("base64"),
   });
   adb("reverse", port, port);
   adb("shell", "input", "keyevent", "KEYCODE_HOME");
+  const added = await (await api("/api/v1/vaults", "POST", {name:"后台新增库"})).json();
+  const backgroundFile = `后台-${randomUUID()}.md`;
+  await api(`/api/v1/vaults/${added.id}/files`, "POST", {
+    path:backgroundFile, content:Buffer.from("后台任务下载").toString("base64"),
+  });
   adb("shell", "cmd", "jobscheduler", "run", "-f", pkg, "103");
   // A conflict copy becomes an independent file on the next scan.
   for (let i = 0; i < 60; i++) {
@@ -438,13 +466,14 @@ try {
       "-name",
       "*conflict*",
     );
-    if (content.includes("conflict")) break;
+    const downloaded = adb("shell", "run-as", pkg, "find", ".", "-name", backgroundFile);
+    if (content.includes("conflict") && downloaded.includes(added.id)) break;
     if (i === 59)
       throw Error("Background sync did not preserve an offline conflict copy");
     await delay(500);
   }
   adb("shell", "am", "start", "-n", pkg + "/.MainActivity");
-  await button("立即同步").click();
+  await button("同步所有笔记库").click();
   let conflict;
   for (let i = 0; i < 40 && !conflict; i++) {
     const files = await (await api(base + "/files")).json();
@@ -460,7 +489,7 @@ try {
     await (await api(base + "/files/" + note.file_id + "/content")).text(),
     "网页同时编辑",
   );
-  await button("打开笔记").click();
+  await button("关闭个人设置").click();
   await button("原稿.md").click();
   await editMarkdownSource();
   const image = await page.getByLabel("笔记源码").evaluate(async (el) => {
@@ -496,14 +525,13 @@ try {
   await tap(button("完成"));
   await page.getByText("已保存到本地目录").waitFor();
   await openSettings("导出/导入");
-  await page.getByLabel("图片链接").selectOption("portable");
+  await chooseOption(page.getByLabel("图片链接"), "离线便携（使用包内图片）");
   await button("创建导出").click();
   const portableRow = page.locator(".row").filter({ hasText: "离线便携" });
   await portableRow.getByRole("button", { name: "下载 ZIP" }).click();
   await page.getByText(/已保存到 .*\.zip/).waitFor();
-  await openSettings("设备与同步");
-  await button("返回同步").click();
-  await button("退出账户").click();
+  await openSettings("账户与安全");
+  await button("退出登录").click();
   await button("登录").waitFor();
   assert.equal(await button("打开笔记").isVisible(), false);
   await page.evaluate(() => localStorage.clear());
@@ -514,7 +542,9 @@ try {
   assert.equal(await button("打开笔记").isVisible(), false);
   assert.equal(await button(conflict.path).isVisible(), false);
   adb("reverse", port, port);
+  await page.getByRole("button", { name: "切换服务器", exact: true }).click();
   await page.getByLabel("服务地址").fill(origin);
+  await page.getByRole("button", { name: "添加并使用", exact: true }).click();
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码").fill(password);
   await button("登录").click();

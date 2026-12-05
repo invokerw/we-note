@@ -1,4 +1,14 @@
-import { clearCredential } from "./assistant/credentials";
+import { clearBatchHistory, notifyEntryChange } from "./libraryEntries";
+import { useNoteShare, webShareClient } from "./NoteShare";
+import { ReadingGate, useReadingPassword } from "./ReadingPassword";
+import { askAction } from "./actionDialog";
+import { confirmDiscardEdits, useBeforeUnload } from "./unsavedChanges";
+import Choice from "./Choice";
+import {
+  assistantSettingsPath,
+  clearCredential,
+  type AssistantSettingsStore,
+} from "./assistant/credentials";
 import { AssistantPanel } from "./assistant/Panel";
 import { Button } from "antd";
 import { LibraryNameDialog } from "./LibraryNameDialog";
@@ -33,6 +43,7 @@ import { useMediaQuery } from "@mantine/hooks";
 import { PhoneIcon } from "./PhoneUI";
 import { AppShell } from "@mantine/core";
 import { WorkspaceShell } from "./WorkspaceShell";
+import { useWorkspaceMessage } from "./useWorkspaceMessage";
 import { LibraryResources } from "./Resources";
 import { rememberSession, base64, Note, request, Vault } from "./api";
 import { authStyleOptions, Cover, LibraryPanes, usePanes, type AuthStyle } from "./LibraryUI";
@@ -85,6 +96,7 @@ function Auth({ login, compact = false }: { login: (s: string) => void; compact?
   const [register, setRegister] = useState(false),
     [mode, setMode] = useState(""),
     [error, setError] = useState(""),
+    [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [authStyle, setAuthStyle] = useState<AuthStyle>(loadAuthStyle);
   useEffect(() => {
@@ -112,6 +124,8 @@ function Auth({ login, compact = false }: { login: (s: string) => void; compact?
                 password: data.get("password"),
               };
             setBusy(true);
+            setError("");
+            setNotice("");
             try {
               if (register) {
                 const registration = await (
@@ -119,11 +133,8 @@ function Auth({ login, compact = false }: { login: (s: string) => void; compact?
                 ).json();
                 if (registration.verification_required) {
                   setRegister(false);
-                  setError(
-                    registration.delivery_status === "sent"
-                      ? "请查收验证邮件后登录。"
-                      : "请联系管理员检查 SMTP，再重发验证邮件。",
-                  );
+                  if (registration.delivery_status === "sent") setNotice("请查收验证邮件后登录。");
+                  else setError("请联系管理员检查 SMTP，再重发验证邮件。");
                   return;
                 }
               }
@@ -165,6 +176,7 @@ function Auth({ login, compact = false }: { login: (s: string) => void; compact?
           <button
             onClick={() => {
               setRegister(!register);
+              setNotice("");
               setError("");
             }}
           >
@@ -174,6 +186,7 @@ function Auth({ login, compact = false }: { login: (s: string) => void; compact?
         <p>
           <a href="/#forgot">找回密码</a> · <a href="/#resend">重发验证邮件</a>
         </p>
+        {notice && <p role="status">{notice}</p>}
         {error && <p role="alert">{error}</p>}
       </div>
     </div>
@@ -203,7 +216,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     [trashBusy,setTrashBusy] = useState(false),
     [trashError,setTrashError] = useState(''),
     [settingsOpen, setSettingsOpen] = useState(false),
-    [message, msg] = useState(""),
+    [message, msg] = useWorkspaceMessage(),
     [origin, setOrigin] = useState(location.origin),
     [preferences, setPreferences] =
       useState<UserPreferences>(loadLocalPreferences);
@@ -220,6 +233,11 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   }
   const preferencesRef = useRef(preferences);
   preferencesRef.current = preferences;
+  const assistantSettings = useMemo<AssistantSettingsStore>(() => ({
+    load: async () => (await request(token, assistantSettingsPath)).json(),
+    save: async (model, key) => { await request(token, assistantSettingsPath, "PUT", { model, key }); },
+    select: async model => { await request(token, assistantSettingsPath, "PATCH", model); },
+  }), [token]);
   const [createAnchor, setCreateAnchor] = useState<HTMLElement | null>(null);
   const [nameDialog, setNameDialog] = useState<"vault" | File | null>(null);
   const [fileCommand, setFileCommand] = useState<EntryCommand | null>(null);
@@ -232,15 +250,33 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   }, [token]);
   const profile = useAccountProfile(profileRequest);
   const discardOnLeave = useRef<string|null>(null);
+  const batchSave = useRef<(() => Promise<string>) | undefined>(undefined);
   const dirty = useRef(false),
     picker = useRef<HTMLInputElement>(null);
   const base = `/api/v1/vaults/${vault}`;
-  const [mcpDirty, setMcpDirty] = useState(false);
+  const pluginDraft=useRef<import("./plugins/PluginEditor").PluginDraft|null>(null);
+  const saveBeforeProtect = useRef<(() => Promise<void>) | null>(null);
+  const reading = useReadingPassword(vault, {
+    state:async () => (await request(token,base+"/reading-password")).json(),
+    change:async body => (await request(token,base+"/reading-password","POST",body)).json(),
+    mail:async () => { await request(token,"/api/v1/me/reading-password/reset-mail","POST"); }, verifyURL:"/#resend",
+  }, list, async path => {
+    if (!dirty.current || !note || !containsEntry(path,note.path)) return true;
+    if (!await askAction("当前编辑有尚未保存的修改。", "保存并继续", false, "返回编辑")) return false;
+    if (!saveBeforeProtect.current) throw Error("请先保存当前修改");
+    await saveBeforeProtect.current(); return true;
+  });
+  const folderGate = panes.folder && reading.blocker(panes.folder);
+  const fileGate = note && reading.blocker(note.path);
+  useEffect(()=>{if(fileGate?.path.endsWith('/') && !folderGate)panes.browse(fileGate.path);},[fileGate?.path,folderGate && folderGate.path]);
+  const [hasUnsavedEdits, setHasUnsavedEdits] = useState(false);
+  useBeforeUnload(hasUnsavedEdits);
   const credentialOwner = profile.email ? JSON.stringify([location.origin, profile.email]) : "";
   const connection = useMcp({
     scope: profile.email && vault ? JSON.stringify([location.origin, profile.email, vault]) : '',
-    vault, desktop: false, backend: webBackend(token, vault),
-    dirty: p => !!dirty.current && note?.path === p, dirtyPath: mcpDirty ? note?.path ?? '' : '',
+    // Vault IDs identify the same server files even while the profile is loading.
+    webVault: vault, vault, desktop: false, backend: webBackend(token, vault),
+    dirty: p => !!dirty.current && note?.path === p, dirtyPath: hasUnsavedEdits ? note?.path ?? '' : '',
     changed: (path, previous) => { void run(list); if (!dirty.current && (note?.path === path || note?.path === previous)) setEditorRevision(n => n + 1); },
   });
   async function run(f: () => Promise<void>) {
@@ -250,11 +286,11 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
       msg(String(e));
     }
   }
-  useEffect(() => { dirty.current = false; setMcpDirty(false); }, [vault, note?.file_id, note?.path, editorRevision]);
-  function leave() {
+  useEffect(() => { dirty.current = false; setHasUnsavedEdits(false); }, [vault, note?.file_id, note?.path, editorRevision]);
+  async function leave() {
     if (!dirty.current) return true;
-    if (!confirm("放弃尚未保存的编辑？")) return false;
-    discardOnLeave.current = note?.file_id ?? null;
+    if (!(await confirmDiscardEdits())) return false;
+    pluginDraft.current=null;discardOnLeave.current = note?.file_id ?? null;
     return true;
   }
   async function listVaults() {
@@ -264,14 +300,29 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     if (!v.length) panes.setPane("nav");
     setVault((x) => x || v.find(item => item.id === initialLocation.current.get("vault"))?.id || v[0]?.id || "");
   }
+  const activeVault=useRef(vault);activeVault.current=vault;
+  const listRequest=useRef(0),initialSelection=useRef("");
   async function list() {
     if (!vault) return;
+    const revision=++listRequest.current;
     const next: Note[] = (await (await request(token, base + "/files")).json())
       .files;
+    if(activeVault.current!==vault || revision!==listRequest.current)return;
     setFiles(next);
-    setNote((n) =>
-      n ? next.find((f) => f.file_id === n.file_id) || null : null,
-    );
+    const wanted=initialLocation.current.get("note");
+    if(wanted && initialLocation.current.get("vault")===vault){
+      const entry=next.find(f=>f.file_id===wanted);
+      if(entry){initialLocation.current=new URLSearchParams();panes.browse(entry.path.includes('/')?entry.path.slice(0,entry.path.lastIndexOf('/')+1):null);setNote(entry);panes.setPane('doc');return;}
+      const located=await (await request(token,base+'/reading-password?note='+encodeURIComponent(wanted))).json();
+      if(activeVault.current!==vault || revision!==listRequest.current)return;
+      if(located.locked?.endsWith('/')){panes.browse(located.locked);setNote(null);return;}
+    }
+    const state=await (await request(token,base+"/reading-password")).json();
+    if(activeVault.current!==vault || revision!==listRequest.current)return;
+    const first=initialSelection.current!==vault;
+    initialSelection.current=vault;
+    setNote(n=>n ? next.find(f=>f.file_id===n.file_id) ?? (state.rules.some((r:{path:string;open:boolean})=>!r.open && containsEntry(r.path,n.path)) ? n : null) : first ? next.find(f=>entryPath(f.path,f.current_content_hash)===f.path) ?? null : null);
+
   }
   useEffect(() => {
     run(listVaults);
@@ -311,39 +362,12 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     ).catch((e) => msg(String(e)));
   }
   useEffect(() => {
-    let live = true;
     panes.browse(null);
     setFiles([]);
     setNote(null);
     setView("files");
-    if (vault)
-      run(async () => {
-        const result = await (await request(token, base + "/files")).json();
-        if (live) {
-          setFiles(result.files);
-          const wanted = vault === initialLocation.current.get("vault") &&
-            (result.files as Note[]).find(f => f.file_id === initialLocation.current.get("note"));
-          if (wanted) {
-            panes.setPane("doc");
-            initialLocation.current = new URLSearchParams();
-          }
-          setNote(wanted || (result.files as Note[]).find(
-              (f) => entryPath(f.path, f.current_content_hash) === f.path,
-            ) || null,
-          );
-        }
-      });
-    return () => {
-      live = false;
-    };
+    if (vault) void run(list);
   }, [vault]);
-  useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => {
-      if (dirty.current) e.preventDefault();
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, []);
   useEffect(() => {
     if (view !== "trash" || !vault) return;
     let live = true;
@@ -352,8 +376,9 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     }).catch(e => { if (live) setTrashError(String(e)); });
     return () => { live = false; };
   }, [token, base, view, trashRevision]);
-  function openTrash() {
-    if (!leave()) return;
+  async function openTrash() {
+    if (!await leave()) return;
+    reading.navigate("");
     setNote(null);
     setTrash(undefined);
     setTrashSelected("");
@@ -377,12 +402,13 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     return Array.from(rows.values()).sort((a,b) => Number(b.kind === 'folder') - Number(a.kind === 'folder'));
   }, [trash]);
   const selectedTrash = trashEntries?.find(item => item.key === trashSelected);
+  const trashGate=selectedTrash && reading.trashBlocker(selectedTrash.path,selectedTrash.kind==='file'?selectedTrash.key:undefined);
   const readTrash = useCallback(async (entry: TrashEntry) => new Uint8Array(await
     (await request(token,`${base}/trash/files/${entry.key}/content`)).arrayBuffer()),[token,base]);
   async function changeTrash(operation: 'restore' | 'purge' | 'empty', entry?: TrashEntry) {
     if (trashBusy || !trash) return;
-    if (operation === 'empty' && !confirm('彻底清空这个笔记库的回收站？仍被引用的项目将保留。')) return;
-    if (operation === 'purge' && entry && !confirm(`永久删除「${entryName(entry.path)}」及其内容？`)) return;
+    if (operation === 'empty' && !(await askAction('彻底清空这个笔记库的回收站？仍被引用的项目将保留。', "清空回收站"))) return;
+    if (operation === 'purge' && entry && !(await askAction(`永久删除「${entryName(entry.path)}」及其内容？`, "永久删除"))) return;
     setTrashBusy(true);
     try {
       const file = entry && trash.files.find(f => f.file_id === entry.key);
@@ -405,6 +431,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     }
   }
   const trashAction: TrashAction = (op,entry) => void run(() => changeTrash(op,entry));
+  const batchScope = JSON.stringify([location.origin, profile.email, vault]);
   async function create(path: string, bytes: Uint8Array) {
     const r = await (
       await request(token, base + "/files", "POST", {
@@ -413,17 +440,20 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
       })
     ).json();
     await list();
+    notifyEntryChange(batchScope);
     const f = await (await request(token, base + "/files/" + r.file_id)).json();
     setView("files");
     setNote(f);
     panes.setPane("doc");
   }
-  function select(n: Note) {
+  async function select(n: Note) {
     if (view === "files" && note?.file_id === n.file_id) {
       panes.setPane("doc");
       return;
     }
-    if (leave()) {
+    if (await leave()) {
+      if(panes.folder && !n.path.startsWith(panes.folder) && folderGate)panes.browse(null);
+      reading.navigate(n.path);
       setView("files");
       setNote(n);
       panes.setPane("doc");
@@ -436,7 +466,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   }
   const newVault = () => setNameDialog("vault");
   async function createVault(name: string) {
-    if (!leave()) return;
+    if (!await leave()) return;
     const response = await request(token, "/api/v1/vaults", "POST", { name });
     const vault = await response.json();
     await listVaults();
@@ -455,8 +485,29 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     const file = byPath.get(path);
     if (file) select(file);
   };
-  const paths = files.map((f) => entryPath(f.path, f.current_content_hash));
+  const paths = reading.ready ? reading.paths(files.map((f) => entryPath(f.path, f.current_content_hash))) : [];
   const entries: EntryIO = {
+    identities: Object.fromEntries(files.map((f) => [f.path, f.file_id])),
+    batchScope,
+    draft: () =>
+      dirty.current && note
+        ? {
+            path: note.path,
+            save: batchSave.current,
+            edit: () => panes.setPane("doc"),
+          }
+        : undefined,
+    prepareBatch: async (op, item, reverse) => (await reading.prepareBatch(op, item, reverse, async () => {
+      const fresh: Note[] = (await (await request(token, base + "/files")).json()).files;
+      return Object.fromEntries(fresh.map(f => [f.path, f.current_version_id]));
+    })) ?? item,
+    batch: async (operation, items) => {
+      const response = await request(token, base + "/entries", "POST", {
+        operation,
+        items,
+      });
+      return (await response.json()).results;
+    },
     revisions: Object.fromEntries(
       files.map((f) => [f.path, f.current_version_id]),
     ),
@@ -474,6 +525,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         path,
         content: base64(bytes),
       });
+      notifyEntryChange(batchScope);
     },
     change: async (operation, source, destination, expected) => {
       if (
@@ -483,14 +535,19 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         containsEntry(source, note.path)
       )
         throw Error("请先保存正在编辑的笔记");
-      await request(token, base + "/entry", "POST", {
+      const hidden=reading.rules.filter(r=>!r.open && (containsEntry(source,r.path) || containsEntry(r.path,source)));
+      const options=await reading.moveOptions(source,destination,operation);
+      let unseen:Record<string,string>={};
+      if(hidden.length){const fresh:Note[]=(await (await request(token,base+"/files")).json()).files;unseen=Object.fromEntries(fresh.filter(f=>containsEntry(source,f.path) && !(f.path in expected) && hidden.some(r=>containsEntry(r.path,f.path))).map(f=>[f.path,f.current_version_id]));}
+      await request(token, base + "/entry", "POST", { ...options,
         operation,
         source,
         destination,
-        expected,
+        expected:{...unseen,...expected},
       });
+      notifyEntryChange(batchScope);
     },
-    refresh: list,
+    refresh: async()=>{await reading.refresh(true);},
     output: browserExport,
     image: (src, alt) => (
       <AssetImage src={src} alt={alt} token={token} origin={origin} />
@@ -498,17 +555,21 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     print: () => window.print(),
     openCreated: async (path) => {
       if (dirty.current) return;
-      const fresh: Note[] = (
-        await (await request(token, base + "/files")).json()
-      ).files;
+      const fresh: Note[] = (await (await request(token, base + "/files")).json())
+        .files;
       const target = fresh.find((f) => f.path === path);
       if (target) select(target);
     },
   };
+  const shareClient = useMemo(() => webShareClient(token, vault), [token, vault]);
+  const sharing = useNoteShare(shareClient, entries, reading, msg);
   return (
     <WorkspaceShell className={phone ? "layout android-phone" : "layout"} data-pane={panes.pane} data-columns={panes.columns}>
       <LibraryPanes
         key={vault}
+        share={sharing.open}
+        reading={reading}
+        onBrowse={async target=>{initialLocation.current=new URLSearchParams();if(note && reading.rules.some(r=>containsEntry(r.path,note.path) && !containsEntry(r.path,target))){if(!await leave())return false;setNote(null);} return true;}}
         phone={phone}
         panes={panes}
         stars={stars}
@@ -521,22 +582,9 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         libraryTitle="笔记库"
         vault={
           <div className="vault">
-            <select
-              aria-label="笔记库"
-              value={vault}
-              onChange={(e) => {
-                if (leave()) {
-                  setVault(e.target.value);
-                  panes.setPane("doc");
-                }
-              }}
-            >
-              {vaults.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
+            <Choice aria-label="笔记库" value={vault}
+              options={vaults.map(v => ({ value: v.id, label: v.name }))}
+              onChange={async value => { if (await leave()) { setVault(value); panes.setPane("doc"); } }} />
             <button aria-label="新建笔记库" onClick={newVault}>
               ＋
             </button>
@@ -548,7 +596,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         historyKey={vault}
         trash={{active:view === 'trash',disabled:!vault,open:openTrash,list:<TrashList phone={phone}
           entries={trashEntries} error={trashError} selected={trashSelected} action={trashAction} busy={trashBusy} canPurge={!!trash?.can_manage}
-          select={entry => {setTrashSelected(entry.key);panes.setPane(entry.kind === 'file' ? 'doc' : 'list');}}
+          select={entry => {reading.navigate(entry.path);setTrashSelected(entry.key);panes.setPane(entry.kind === 'file' || reading.trashBlocker(entry.path) ? 'doc' : 'list');}}
           footer={!!trashEntries?.length && trash?.can_manage && <button disabled={trashBusy} onClick={() => run(() => changeTrash('empty'))}>清空回收站</button>}/>}}
         allNotes={() => { if (view === 'trash') setView('files'); return true; }}
         listActions={
@@ -557,23 +605,25 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
           </button>
         }
       />
+      {reading.dialogs}
+      {sharing.dialog}
       {nameDialog && <LibraryNameDialog title={nameDialog === "vault" ? "新建笔记库" : "上传笔记"}
         label={nameDialog === "vault" ? "笔记库名称" : "保存路径"}
         initialValue={nameDialog === "vault" ? "" : nameDialog.name} action={nameDialog === "vault" ? "创建" : "上传"}
         close={() => setNameDialog(null)} save={nameDialog === "vault" ? createVault : async path => {
           if (nameDialog.size > 16 << 20) throw Error("笔记超过 16 MiB");
-          if (leave()) await create(path, new Uint8Array(await nameDialog.arrayBuffer()));
+          if (await leave()) await create(path, new Uint8Array(await nameDialog.arrayBuffer()));
         }} />}
       {fileCommand && <EntryDialog command={fileCommand} paths={paths} io={entries}
         onChange={(_, destination) => panes.browse(destination)} close={() => setFileCommand(null)} />}
       {createAnchor && vault && <CreateNoteWindow anchor={createAnchor} phone={phone} folder={panes.folder || ""}
         paths={paths} io={entries} close={() => setCreateAnchor(null)}
-        createAtPath={async (path, bytes) => { if (leave()) await create(path, bytes); }}
+        createAtPath={async (path, bytes) => { if (await leave()) await create(path, bytes); }}
         browse={folder => { setView("files"); panes.browse(folder); }} />}
-      {settingsOpen && <PersonalSettings mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={logout} preferences={preferences} updatePluginSetting={updatePluginSetting}
-        exportPanel={vault ? <LibraryResources vaultName={vaults.find(v => v.id === vault)?.name || vault} base={base} token={token} onImported={list} viewFolder={folder => { if (!leave()) return; setNote(null); setView("files"); panes.browse(folder ? folder + "/" : null); closeSettings(); }}/> : <p>请先选择笔记库。</p>}
-        audit={<Audit token={token}/>} manage={profile.admin && <a href="/gm" onClick={e => {if(!leave()) e.preventDefault();}}>服务端管理</a>}
-        shares={<Sharing token={token} vaults={vaults}/>}/>}
+      {settingsOpen && <PersonalSettings mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={() => {clearBatchHistory(location.origin, profile.email); logout();}} preferences={preferences} updatePluginSetting={updatePluginSetting}
+        exportPanel={vault ? <LibraryResources authorize={reading.exportWith} vaultName={vaults.find(v => v.id === vault)?.name || vault} base={base} token={token} onImported={list} viewFolder={async folder => { if (!await leave()) return; setNote(null); setView("files"); panes.browse(folder ? folder + "/" : null); closeSettings(); }}/> : <p>请先选择笔记库。</p>}
+        audit={<Audit token={token}/>} manage={profile.admin && <a href="/gm" onClick={async e => { if (!dirty.current) return; e.preventDefault(); if (await leave()) location.assign("/gm"); }}>服务端管理</a>}
+        shares={<Sharing client={shareClient} vaults={vaults}/>}/>}
       <AppShell.Main className="workspace">
         {phone && (view !== "files" || !note) && (
           <header className="phone-head">
@@ -598,14 +648,15 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
             </button>
           </div>
         )}
-        {view === "files" && note ? (
+        {vault && !reading.ready ? <p role="status">{reading.error || "正在读取保护状态…"}</p> : view === "files" && folderGate ? null : view === "files" && fileGate ? <ReadingGate key={fileGate.path} reading={reading} path={fileGate.path} back={phone ? ()=>{reading.navigate(panes.folder || '');panes.setPane('list');} : undefined}/> : view === "files" && note ? (
           <>
             <Editor
               key={JSON.stringify([note.file_id, note.path, editorRevision])}
               {...{
                 note,
                 stars,
-                phoneBack: phone ? () => panes.setPane("list") : undefined,
+                phoneBack: phone ? () => {reading.navigate(panes.folder || "");panes.setPane("list");} : undefined,
+                pluginDraft, saveBeforeProtect, openShare: () => sharing.open(note.path),
                 toggleFocus: panes.toggleFocus,
                 focused: panes.columns === 1,
                 actions: (
@@ -627,8 +678,9 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
                 account: profile.email,
                 discardOnLeave,
                 changed: list,
+                batchSave,
                 dirty: (b) => {
-                  dirty.current = b; setMcpDirty(b);
+                  dirty.current = b; setHasUnsavedEdits(b);
                 },
                 notify: msg,
               }}
@@ -648,14 +700,14 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
               {vault ? "写一篇笔记" : "创建笔记库"}
             </Button>
           </article>
-        ) : selectedTrash?.kind === 'file' ? (
+        ) : trashGate ? <ReadingGate reading={reading} path={trashGate.path} ruleID={trashGate.id} back={phone?()=>panes.setPane("list"):undefined}/> : selectedTrash?.kind === 'file' ? (
           <TrashDocument key={selectedTrash.key} entry={selectedTrash} read={readTrash} io={{image:entries.image}}
             action={trashAction} busy={trashBusy} canPurge={!!trash?.can_manage}/>
         ) : (
           <article className="trash-blank" aria-label="回收站空白内容区" />
         )}
       </AppShell.Main>
-      <AssistantPanel credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='files' ? note?.path??'':''} paths={paths} openFile={openPath}/>
+      <AssistantPanel readPage={async (url, signal, accept) => (await request(token, "/api/v1/me/webpage", "POST", {url, accept}, {}, signal)).json()} credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='files' && !reading.rules.some(r=>containsEntry(r.path,note?.path || '')) ? note?.path??'':''} paths={paths.filter(p=>!reading.rules.some(r=>containsEntry(r.path,p)))} openFile={openPath} accountSettings={assistantSettings}/>
     </WorkspaceShell>
   );
 }
@@ -705,6 +757,7 @@ function App() {
           token={token}
           login={setToken}
           logout={() => {
+            clearBatchHistory(location.origin);
             clearCredential();
             void request(token, "/api/v1/auth/logout", "POST").catch(() => {});
             sessionStorage.removeItem("wenote-renewal");

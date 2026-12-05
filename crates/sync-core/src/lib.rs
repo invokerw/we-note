@@ -1,13 +1,15 @@
+pub mod android_account;
 pub mod storage;
 
 mod api;
 mod disk;
+mod locks;
 pub mod notebook;
+pub mod reading;
 use anyhow::{bail, Context, Result};
 pub use api::{Api, AssetTransfer};
 use api::{Manifest, Receipt, Remote};
 use base64::{engine::general_purpose::STANDARD, Engine};
-use fs2::FileExt;
 use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -45,6 +47,12 @@ struct Pending {
     key: String,
     body: serde_json::Value,
 }
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+struct Relocation {
+    id: String,
+    source: String,
+    destination: String,
+}
 #[derive(Serialize, Deserialize)]
 struct State {
     origin: String,
@@ -54,9 +62,29 @@ struct State {
     revision: u64,
     files: BTreeMap<String, Entry>,
     #[serde(default)]
+    completed_syncs: u64,
+    #[serde(default)]
     conflicts: BTreeMap<String, Conflict>,
     #[serde(default)]
     pending: Option<Pending>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    relocations: Vec<Relocation>,
+}
+impl State {
+    fn local_owners(&self) -> BTreeMap<String, String> {
+        let mut owners: BTreeMap<_, _> = self
+            .files
+            .iter()
+            .map(|(id, e)| (e.path.clone(), id.clone()))
+            .collect();
+        for step in &self.relocations {
+            owners.remove(&step.source);
+            if !step.destination.is_empty() {
+                owners.insert(step.destination.clone(), step.id.clone());
+            }
+        }
+        owners
+    }
 }
 #[derive(Serialize, Deserialize)]
 struct Conflict {
@@ -90,7 +118,7 @@ impl Sync<'_> {
             Ok(delta) => delta,
             Err(e)
                 if e.downcast_ref::<api::HttpError>()
-                    .is_some_and(|e| matches!(e.0, 404 | 405 | 409)) =>
+                    .is_some_and(|e| matches!(e.status, 404 | 405 | 409)) =>
             {
                 return full()
             }
@@ -146,6 +174,9 @@ impl Sync<'_> {
             );
         }
         Ok(Manifest {
+            reading_locked: Vec::new(),
+            reading_deferred_ids: Vec::new(),
+            reading_policy: None,
             snapshot_revision: delta.to_revision,
             files: files.into_values().collect(),
         })
@@ -159,6 +190,10 @@ impl Sync<'_> {
     fn remember(&mut self, id: String, entry: Entry) -> Result<()> {
         self.state.files.insert(id, entry);
         self.save()
+    }
+    fn replace(&self, path: &str, expected: Option<&str>, bytes: &[u8]) -> Result<()> {
+        let _guard = locks::content(self.state_dir)?;
+        disk::replace(self.root, path, expected, bytes)
     }
     fn send(
         &mut self,
@@ -228,12 +263,7 @@ impl Sync<'_> {
                 disk::atomic(&cache.join("type"), media.as_bytes())?;
                 resolved = resolved.replace(&url, &remote);
             }
-            disk::replace(
-                self.root,
-                path,
-                Some(&digest(original)),
-                resolved.as_bytes(),
-            )?;
+            self.replace(path, Some(&digest(original)), resolved.as_bytes())?;
             return self.send(method, suffix, path, base, Some(resolved.as_bytes()));
         }
         let mut body = json!({"device_id":self.state.device});
@@ -272,7 +302,7 @@ impl Sync<'_> {
             Err(err) => {
                 if err
                     .downcast_ref::<api::HttpError>()
-                    .is_some_and(|e| matches!(e.0, 400 | 403 | 404 | 409 | 413))
+                    .is_some_and(|e| matches!(e.status, 400 | 403 | 404 | 409 | 413))
                 {
                     self.state.pending = None;
                     self.save()?;
@@ -294,7 +324,15 @@ impl Sync<'_> {
                             &receipt.version_id,
                             &receipt.content_hash,
                         )?;
-                        disk::replace(self.root, &receipt.path, Some(&original), &updated)?;
+                        let _guard = locks::content(self.state_dir)?;
+                        if let Err(e) =
+                            disk::replace(self.root, &receipt.path, Some(&original), &updated)
+                        {
+                            if !e.is::<disk::LocalChange>() {
+                                return Err(e);
+                            }
+                            // The receipt still confirms the submitted version. Keep the later local edit.
+                        }
                     }
                 }
             }
@@ -339,11 +377,12 @@ impl Sync<'_> {
             return Ok(());
         }
         let bytes = self.content(id, remote)?;
+        let _guard = locks::content(self.state_dir)?;
         if let Some(hash) = local_hash {
             if prior_hashes.get(&remote.path).map(String::as_str) != Some(hash) {
                 let edited = fs::read(disk::local_path(self.root, &remote.path)?)?;
                 if digest(&edited) != hash {
-                    bail!("文件在扫描后已修改 {}", remote.path)
+                    return Err(disk::LocalChange(remote.path.clone()).into());
                 }
                 self.keep_conflict(id, &remote.path, &edited)?;
             }
@@ -352,14 +391,19 @@ impl Sync<'_> {
         self.report.downloaded += 1;
         Ok(())
     }
-    fn recycle(&self, path: &str, expected: &str) -> Result<()> {
+    fn recycle(&mut self, id: &str, base: &Entry, expected: &str) -> Result<()> {
+        let _guard = locks::content(self.state_dir)?;
+        let path = &base.path;
         let local = disk::local_path(self.root, path)?;
         let Some(data) = disk::current(&local)? else {
             return Ok(());
         };
         if digest(&data) != expected {
-            bail!("本地文件已变化 {path}")
+            return Err(disk::LocalChange(path.to_owned()).into());
         };
+        if expected != base.hash {
+            self.keep_conflict(id, path, &data)?;
+        }
         let dest = self
             .state_dir
             .join("trash")
@@ -367,7 +411,7 @@ impl Sync<'_> {
             .join(path);
         disk::atomic(&dest, &data)?;
         if disk::current(&local)?.as_deref() != Some(data.as_slice()) {
-            bail!("本地文件已变化 {path}")
+            return Err(disk::LocalChange(path.to_owned()).into());
         };
         fs::remove_file(local)?;
         Ok(())
@@ -388,11 +432,7 @@ impl Sync<'_> {
                     .get(&base.path)
                     .filter(|_| !remote_paths.contains(&base.path))
                 {
-                    if hash != &base.hash {
-                        let data = fs::read(disk::local_path(self.root, &base.path)?)?;
-                        self.keep_conflict(&r.file_id, &base.path, &data)?
-                    };
-                    self.recycle(&base.path, hash)?;
+                    self.recycle(&r.file_id, &base, hash)?;
                     local.remove(&base.path);
                 }
                 self.state.files.remove(&r.file_id);
@@ -421,6 +461,7 @@ impl Sync<'_> {
         };
         // A casing-only move may resolve both spellings to one file on Windows and macOS.
         if base.path != r.path && base.path.to_lowercase() == r.path.to_lowercase() {
+            let _guard = locks::content(self.state_dir)?;
             let old = disk::local_path(self.root, &base.path)?;
             let new = disk::local_path(self.root, &r.path)?;
             if old.try_exists()? && new.try_exists()? && same_file::is_same_file(&old, &new)? {
@@ -439,14 +480,7 @@ impl Sync<'_> {
             // entry consumes that scan result and preserves any offline edit at that path.
             if !remote_paths.contains(&base.path) {
                 if let Some(hash) = local.remove(&base.path) {
-                    if hash != base.hash {
-                        self.keep_conflict(
-                            &r.file_id,
-                            &base.path,
-                            &fs::read(disk::local_path(self.root, &base.path)?)?,
-                        )?;
-                    }
-                    self.recycle(&base.path, &hash)?;
+                    self.recycle(&r.file_id, &base, &hash)?;
                 }
             }
             return self.remember(r.file_id.clone(), remote);
@@ -455,7 +489,7 @@ impl Sync<'_> {
             let old_path = disk::local_path(self.root, &base.path)?;
             if remote.hash != base.hash || remote.version != base.version {
                 let bytes = self.content(&r.file_id, &remote)?;
-                disk::replace(self.root, &r.path, None, &bytes)?;
+                self.replace(&r.path, None, &bytes)?;
                 self.report.downloaded += 1;
                 return self.remember(r.file_id.clone(), remote);
             };
@@ -481,7 +515,7 @@ impl Sync<'_> {
                 return Ok(());
             };
             if old_path.exists() {
-                bail!("本地路径仍存在，暂缓远端删除 {}", base.path)
+                return Err(disk::LocalChange(base.path.clone()).into());
             }
             self.send(
                 Method::DELETE,
@@ -500,13 +534,13 @@ impl Sync<'_> {
         };
         if hash == base.hash {
             let data = self.content(&r.file_id, &remote)?;
-            disk::replace(self.root, &r.path, Some(&hash), &data)?;
+            self.replace(&r.path, Some(&hash), &data)?;
             self.report.downloaded += 1;
             return self.remember(r.file_id.clone(), remote);
         };
         let mut data = fs::read(disk::local_path(self.root, &r.path)?)?;
         if digest(&data) != hash {
-            bail!("文件在扫描后已修改")
+            return Err(disk::LocalChange(r.path.clone()).into());
         };
         if remote.hash != base.hash {
             let theirs = self.content(&r.file_id, &remote)?;
@@ -518,7 +552,7 @@ impl Sync<'_> {
                     Err(err)
                         if err
                             .downcast_ref::<api::HttpError>()
-                            .is_some_and(|e| e.0 == 404) =>
+                            .is_some_and(|e| e.status == 404) =>
                     {
                         None
                     }
@@ -526,9 +560,14 @@ impl Sync<'_> {
                 }
             };
             if let Some(merged) = merged {
-                disk::replace(self.root, &r.path, Some(&hash), &merged)?;
+                self.replace(&r.path, Some(&hash), &merged)?;
                 data = merged;
             } else {
+                let _guard = locks::content(self.state_dir)?;
+                if disk::current(&disk::local_path(self.root, &r.path)?)?.as_deref() != Some(&data)
+                {
+                    return Err(disk::LocalChange(r.path.clone()).into());
+                }
                 self.keep_conflict(&r.file_id, &r.path, &data)?;
                 disk::replace(self.root, &r.path, Some(&hash), &theirs)?;
                 return self.remember(r.file_id.clone(), remote);
@@ -554,6 +593,17 @@ pub fn synchronize(
     synchronize_while(origin, token, vault, root, state_dir, || true)
 }
 
+fn deferred_by_reading(err: &anyhow::Error) -> bool {
+    err.downcast_ref::<api::HttpError>()
+        .is_some_and(|response| {
+            response.status == 423
+                || matches!(
+                    response.code.as_deref(),
+                    Some("READING_CONFIRM_EXPOSURE" | "READING_SHARES")
+                )
+        })
+}
+
 /// Finish the current file operation before yielding a stopped background job.
 pub fn synchronize_while(
     origin: &str,
@@ -561,6 +611,17 @@ pub fn synchronize_while(
     vault: &str,
     root: &Path,
     state_dir: &Path,
+    active: impl Fn() -> bool,
+) -> Result<Report> {
+    synchronize_granted(origin, token, vault, root, state_dir, "", active)
+}
+pub(crate) fn synchronize_granted(
+    origin: &str,
+    token: &str,
+    vault: &str,
+    root: &Path,
+    state_dir: &Path,
+    grants: &str,
     active: impl Fn() -> bool,
 ) -> Result<Report> {
     let check = || {
@@ -581,14 +642,12 @@ pub fn synchronize_while(
     if state_dir.starts_with(&root) || root.starts_with(&state_dir) {
         bail!("同步状态目录与笔记目录必须相互独立")
     };
-    let lock = fs::OpenOptions::new()
-        .create(true)
-        .write(true)
-        .truncate(false)
-        .open(state_dir.join("lock"))?;
-    lock.try_lock_exclusive()
-        .context("另一个同步任务正在运行")?;
-    let api = Api::new(origin, token)?;
+    let _guards = locks::begin_sync(&state_dir)?;
+    let api = Api::with_grants(origin, token, grants)?;
+    {
+        let _guard = locks::content(&state_dir)?;
+        notebook::Notebook::recover_batch(&root, &state_dir)?;
+    }
     let state: State = match disk::current(&state_dir.join("state.json"))? {
         Some(bytes) => serde_json::from_slice(&bytes)?,
         None => State {
@@ -597,9 +656,11 @@ pub fn synchronize_while(
             root: root.clone(),
             device: api.device()?,
             revision: 0,
+            completed_syncs: 0,
             files: BTreeMap::new(),
             conflicts: BTreeMap::new(),
             pending: None,
+            relocations: Vec::new(),
         },
     };
     if state.origin != origin || state.vault != vault || state.root != root {
@@ -609,19 +670,143 @@ pub fn synchronize_while(
         api: &api,
         root: &root,
         state_dir: &state_dir,
+        report: Report {
+            device_id: state.device.clone(),
+            revision: state.revision,
+            ..Report::default()
+        },
         state,
-        report: Report::default(),
     };
+    match sync_pass(&mut sync, check) {
+        // A save won the local compare-and-replace. Keep the confirmed base and cursor for retry.
+        Err(error) if error.is::<disk::LocalChange>() => sync.save()?,
+        result => result?,
+    }
+    Ok(sync.report)
+}
+
+fn sync_pass(sync: &mut Sync<'_>, check: impl Fn() -> Result<()>) -> Result<()> {
+    let root = sync.root;
+    let state_dir = sync.state_dir;
     check()?;
-    sync.flush()?;
+    if let Err(e) = sync.flush() {
+        if !deferred_by_reading(&e) {
+            return Err(e);
+        }
+        // The local bytes and last confirmed base survive. Reconcile recreates the operation on unlock.
+        sync.state.pending = None;
+    }
+    let mut deferred_ids = BTreeSet::new();
+    let mut index = 0;
+    while let Some(step) = sync.state.relocations.get(index).cloned() {
+        check()?;
+        if deferred_ids.contains(&step.id) {
+            index += 1;
+            continue;
+        }
+        if let Some(base) = sync
+            .state
+            .files
+            .get(&step.id)
+            .filter(|f| f.path == step.source)
+            .cloned()
+        {
+            let method = if step.destination.is_empty() {
+                Method::DELETE
+            } else {
+                Method::PATCH
+            };
+            if let Err(err) = sync.send(
+                method,
+                &format!("/{}", step.id),
+                &step.destination,
+                Some(&base),
+                None,
+            ) {
+                if deferred_by_reading(&err) {
+                    sync.state.pending = None;
+                    deferred_ids.insert(step.id);
+                    index += 1;
+                    sync.save()?;
+                    continue;
+                }
+                if !err
+                    .downcast_ref::<api::HttpError>()
+                    .is_some_and(|e| matches!(e.status, 404 | 409))
+                {
+                    return Err(err);
+                }
+                // Preserve the confirmed identity at its remote path on a concurrent edit or an occupied target.
+                // Normal reconciliation will then adopt or preserve the offline destination separately.
+                let old_path = disk::local_path(root, &base.path)?;
+                if !old_path.try_exists()? {
+                    let original = sync.content(&step.id, &base)?;
+                    sync.replace(&base.path, None, &original)?;
+                }
+            }
+        }
+        sync.state.relocations.remove(index);
+        sync.save()?;
+    }
     sync.save()?;
     let cache_path = state_dir.join("scan-cache.json");
     let old_cache = disk::current(&cache_path)?
         .and_then(|data| serde_json::from_slice(&data).ok())
         .unwrap_or_default();
-    let (mut local, cache, bytes_read) = disk::scan_cached(&root, &old_cache)?;
-    sync.report.scan_bytes = bytes_read;
     let manifest = sync.remote_manifest()?;
+    let mut skipped: BTreeSet<_> = manifest
+        .reading_deferred_ids
+        .iter()
+        .filter_map(|id| sync.state.files.get(id).map(|e| e.path.clone()))
+        .collect();
+    // A queued rename may give a protected file an ordinary-looking local name.
+    for step in &sync.state.relocations {
+        skipped.insert(step.source.clone());
+        if !step.destination.is_empty() {
+            skipped.insert(step.destination.clone());
+        }
+    }
+    let mut aliases = serde_json::Map::new();
+    for p in &skipped {
+        if !manifest
+            .reading_locked
+            .iter()
+            .any(|r| reading::contains(r, p))
+        {
+            aliases.insert(reading::scope_key(p), true.into());
+        }
+    }
+    for (copy, conflict) in &sync.state.conflicts {
+        if manifest.reading_deferred_ids.contains(&conflict.file_id) {
+            skipped.insert(copy.clone());
+            aliases.insert(reading::scope_key(copy), true.into());
+        }
+    }
+    let deferred_path = state_dir.join("reading-deferred.json");
+    {
+        let _guard = locks::content(state_dir)?;
+        if let Some(policy) = &manifest.reading_policy {
+            reading::cache_policy(state_dir, policy)?;
+        }
+        if !aliases.is_empty() {
+            let mut pending: serde_json::Map<String, serde_json::Value> =
+                disk::current(&deferred_path)?
+                    .map(|v| serde_json::from_slice(&v))
+                    .transpose()?
+                    .unwrap_or_default();
+            pending.extend(aliases.clone());
+            disk::atomic(&deferred_path, &serde_json::to_vec(&pending)?)?;
+        }
+    }
+    let (mut local, cache, bytes_read) =
+        disk::scan_for_sync(root, state_dir, &old_cache, |path| {
+            !skipped.contains(path)
+                && !manifest
+                    .reading_locked
+                    .iter()
+                    .any(|rule| reading::contains(rule, path))
+        })?;
+    sync.report.scan_bytes = bytes_read;
     let paths: BTreeSet<_> = manifest
         .files
         .iter()
@@ -636,22 +821,35 @@ pub fn synchronize_while(
         .collect();
     for remote in &manifest.files {
         check()?;
-        sync.reconcile(remote, &mut local, &paths, &prior_hashes)?
+        if !deferred_ids.contains(&remote.file_id) {
+            sync.reconcile(remote, &mut local, &paths, &prior_hashes)?;
+        }
     }
     for (path, hash) in local {
         check()?;
-        let bytes = fs::read(disk::local_path(&root, &path)?)?;
+        let bytes = fs::read(disk::local_path(root, &path)?)?;
         if digest(&bytes) != hash {
-            bail!("文件在扫描后已修改 {path}")
+            return Err(disk::LocalChange(path).into());
         };
         sync.send(Method::POST, "", &path, None, Some(&bytes))?;
     }
-    sync.state.revision = manifest.snapshot_revision;
+    if deferred_path.exists() {
+        let _guard = locks::content(state_dir)?;
+        disk::atomic(&deferred_path, &serde_json::to_vec(&aliases)?)?;
+    }
+    sync.state.revision = if manifest.reading_locked.is_empty() && deferred_ids.is_empty() {
+        manifest.snapshot_revision
+    } else {
+        0
+    };
     sync.report.revision = manifest.snapshot_revision;
-    sync.report.device_id = sync.state.device.clone();
-    sync.save()?;
     if cache != old_cache {
         disk::atomic(&cache_path, &serde_json::to_vec(&cache)?)?;
     }
-    Ok(sync.report)
+    // Batch writes take the same vault lock. A later completed pass has seen those writes.
+    if sync.report.conflicts.is_empty() && sync.state.relocations.is_empty() {
+        sync.state.completed_syncs += 1;
+    }
+    sync.save()?;
+    Ok(())
 }

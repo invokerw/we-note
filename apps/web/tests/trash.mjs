@@ -92,16 +92,16 @@ try {
   await deleteFolder();
   await button(page, "回收站").click();
   await folder.click({ button: "right" });
-  page.once("dialog", (d) => d.accept());
   await menu("永久删除").click();
+  await page.locator(".action-dialog").getByRole("button", {name:"永久删除", exact:true}).click();
   await folder.waitFor({ state: "detached" });
   await note.click({ button: "right" });
   await menu("恢复").waitFor();
-  page.once("dialog", (d) => d.dismiss());
   await menu("永久删除").click();
+  await page.locator(".action-dialog").getByRole("button", {name:"取消", exact:true}).click();
   await note.click();
-  page.once("dialog", (d) => d.accept());
   await button(preview, "永久删除").click();
+  await page.locator(".action-dialog").getByRole("button", {name:"永久删除", exact:true}).click();
   await list.getByText("回收站为空。").waitFor();
   assert.equal((await api(base + "/trash")).items.length, 0);
   // Both restore controls choose the destination at the time of the click.

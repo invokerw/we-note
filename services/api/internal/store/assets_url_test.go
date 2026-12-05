@@ -92,3 +92,46 @@ func TestShortImageURLCollision(t *testing.T) {
 		t.Fatalf("wrong resolved bytes: %x, %v", got, err)
 	}
 }
+
+func TestPublicURLChangePreservesKnownAssetReferences(t *testing.T) {
+	ctx := context.Background()
+	db, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err = db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewRepository(db)
+	const deployment = "https://original.example.test"
+	const custom = "https://new.example.test"
+	if err = repo.SetPublicBase(ctx, deployment); err != nil {
+		t.Fatal(err)
+	}
+	user, err := repo.CreateUser(ctx, "owner@example.test", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = repo.SaveAdminSettings(ctx, user.ID, map[string]string{"public_url": custom}, SMTPConfig{}); err != nil {
+		t.Fatal(err)
+	}
+	restarted := NewRepository(db)
+	if err = restarted.SetPublicBase(ctx, "https://deployment.example.test"); err != nil {
+		t.Fatal(err)
+	}
+	if restarted.PublicBase() != custom {
+		t.Fatal(restarted.PublicBase())
+	}
+	const path = "/assets/asset_123"
+	content := []byte(deployment + path + " " + custom + path + " https://external.example.test" + path)
+	refs := restarted.assetReferences(content)
+	if len(refs) != 2 || refs[0] != deployment+path || refs[1] != custom+path {
+		t.Fatal(refs)
+	}
+	for _, ref := range refs {
+		if id, ok := restarted.assetPath(ref); !ok || id != "asset_123" {
+			t.Fatal(ref)
+		}
+	}
+}

@@ -1,5 +1,30 @@
 import assert from "node:assert/strict";
 
+export async function checkOrderedListAlignment(editor, expectWrap = false) {
+  const rows = await editor.locator(".label.ordered").evaluateAll((labels) => {
+    // Measure the same digit on both sides so CJK fallback fonts do not skew the comparison.
+    function digitTop(element) {
+      const range = new Range();
+      range.setStart(element.firstChild, 0);
+      range.setEnd(element.firstChild, 1);
+      return range.getBoundingClientRect().top;
+    }
+    return labels.map((label) => {
+      const paragraph = label.closest(".list-item").querySelector(".children p");
+      return {
+        marker: label.textContent,
+        offset: digitTop(label) - digitTop(paragraph),
+        wraps: paragraph.clientHeight > Math.ceil(parseFloat(getComputedStyle(paragraph).lineHeight)),
+      };
+    });
+  });
+  assert.deepEqual(rows.map((row) => row.marker), ["1.", "2."]);
+  for (const { marker, offset } of rows) {
+    assert.ok(Math.abs(offset) <= 1, `ordered marker ${marker} is ${offset}px from its first-line baseline`);
+  }
+  if (expectWrap) assert.ok(rows[1].wraps, "second list item must wrap in the narrow viewport");
+}
+
 export async function verifyAppearance(page) {
   const viewport = page.viewportSize();
   const document = page.locator(".mode-crepe");
@@ -40,6 +65,7 @@ export async function verifyAppearance(page) {
     }
   }
   await page.setViewportSize({ width: 1440, height: 940 });
+  await checkOrderedListAlignment(editor);
   await checkTextInset();
   await checkBlockControls();
   await page.setViewportSize({ width: 1920, height: 940 });
@@ -65,6 +91,10 @@ export async function verifyAppearance(page) {
     await document.screenshot({ path: process.env.WENOTE_CREPE_PREVIEW });
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  for (const preference of ["small", "large", "medium"]) {
+    await document.evaluate((el, size) => (el.dataset.markdownFontSize = size), preference);
+    await checkOrderedListAlignment(editor, true);
+  }
   await checkTextInset();
   await checkBlockControls();
   const narrowWidth = (await document.boundingBox()).width;

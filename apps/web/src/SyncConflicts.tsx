@@ -1,5 +1,6 @@
+import { Alert, Button, Empty, Flex, Input, Modal } from "antd";
+import { useEffect, useMemo, useState } from "react";
 import { changedRange } from "./markdown/textFile";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 type Preview = {
   target: string;
@@ -17,7 +18,7 @@ export function SyncConflicts({
   close: () => void;
   changed: () => Promise<void>;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [visible, setVisible] = useState(true);
   const [items, setItems] = useState<Record<string, string>>();
   const [copy, select] = useState("");
   const [preview, setPreview] = useState<Preview>();
@@ -25,11 +26,6 @@ export function SyncConflicts({
   const [text, edit] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  useLayoutEffect(() => {
-    const el = dialog.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
   useEffect(() => {
     let live = true;
     invoke<Record<string, string>>("conflicts")
@@ -107,23 +103,58 @@ export function SyncConflicts({
       </>
     );
   }
+  const canMerge = preview?.local != null && (!preview.remote_hash || preview.remote !== null);
+  function dismiss() {
+    if (!busy) setVisible(false);
+  }
   return (
-    <dialog
-      ref={dialog}
-      className="recovery-dialog"
-      aria-label="同步冲突"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) close();
-      }}
+    <Modal
+      open={visible}
+      centered
+      className="sync-conflicts-dialog"
+      title="同步冲突"
+      width={preview ? 760 : 440}
+      closable={{ disabled: busy, "aria-label": "关闭同步冲突" }}
+      mask={{ closable: false }}
+      onCancel={dismiss}
+      afterClose={close}
+      footer={
+        <Flex wrap gap="small" justify="end">
+          <Button type={preview ? "default" : "primary"} disabled={busy} onClick={dismiss}>
+            关闭
+          </Button>
+          {preview && (
+            <>
+              <Button disabled={busy} onClick={() => resolve("local")}>采用本地副本</Button>
+              <Button disabled={busy} onClick={() => resolve("remote")}>保留原笔记</Button>
+              {canMerge && (
+                <Button type="primary" disabled={busy} onClick={() => resolve("merged")}>
+                  保存合并结果
+                </Button>
+              )}
+            </>
+          )}
+        </Flex>
+      }
     >
-      <h2>同步冲突</h2>
       {preview ? (
-        <>
+        <div className="conflict-preview">
           <h3>{preview.target}</h3>
-          <div className="conflict-switch">
-            <button onClick={() => setSide("local")}>本地副本</button>
-            <button onClick={() => setSide("remote")}>原笔记</button>
+          <div className="conflict-switch" role="group" aria-label="对比版本">
+            <Button
+              type={side === "local" ? "primary" : "default"}
+              aria-pressed={side === "local"}
+              onClick={() => setSide("local")}
+            >
+              本地副本
+            </Button>
+            <Button
+              type={side === "remote" ? "primary" : "default"}
+              aria-pressed={side === "remote"}
+              onClick={() => setSide("remote")}
+            >
+              原笔记
+            </Button>
           </div>
           <div className="recovery-columns" data-side={side}>
             <section data-side="local">
@@ -135,53 +166,39 @@ export function SyncConflicts({
               <pre>{compare("remote")}</pre>
             </section>
           </div>
-          {preview.local !== null &&
-            (!preview.remote_hash || preview.remote !== null) && (
-              <label>
-                合并正文
-                <textarea value={text} onChange={(e) => edit(e.target.value)} />
-              </label>
-            )}
-          <footer>
-            <button disabled={busy} onClick={() => resolve("local")}>
-              采用本地副本
-            </button>
-            <button disabled={busy} onClick={() => resolve("remote")}>
-              保留原笔记
-            </button>
-            {preview.local !== null &&
-              (!preview.remote_hash || preview.remote !== null) && (
-                <button disabled={busy} onClick={() => resolve("merged")}>
-                  保存合并结果
-                </button>
-              )}
-          </footer>
-        </>
+          {canMerge && (
+            <label>
+              合并正文
+              <Input.TextArea rows={4} value={text} onChange={(e) => edit(e.target.value)} />
+            </label>
+          )}
+        </div>
       ) : items ? (
         Object.keys(items).length ? (
-          <ul>
+          <ul className="conflict-list">
             {Object.entries(items).map(([key, target]) => (
               <li key={key}>
-                <button disabled={busy} onClick={() => open(key)}>
+                <Button type="text" block disabled={busy} onClick={() => open(key)}>
                   {target} · {key}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
         ) : (
-          <p>没有待处理冲突。</p>
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有待处理冲突。" />
         )
       ) : (
-        !error && <p>正在读取冲突…</p>
+        !error && <p role="status">正在读取冲突…</p>
       )}
       {error && (
-        <p role="alert">
-          {error} {copy && <button onClick={() => open(copy)}>重新读取</button>}
-        </p>
+        <Alert
+          type="error"
+          showIcon
+          role="alert"
+          title={error}
+          action={copy && <Button size="small" disabled={busy} onClick={() => open(copy)}>重新读取</Button>}
+        />
       )}
-      <button disabled={busy} onClick={close}>
-        关闭
-      </button>
-    </dialog>
+    </Modal>
   );
 }

@@ -23,6 +23,8 @@ const maxNoteBytes = 16 << 20
 
 // Content contains the original bytes, including any BOM and CRLF sequences.
 type FileWrite struct {
+	Shares        string `json:"shares,omitempty"`
+	Expose        bool   `json:"confirm_exposure,omitempty"`
 	Path          string `json:"path,omitempty"`
 	BasePath      string `json:"base_path,omitempty"`
 	BaseVersion   string `json:"base_version_id,omitempty"`
@@ -164,6 +166,24 @@ func (r *Repository) WriteFile(ctx context.Context, user, vault, id, operation, 
 		return result, err
 	}
 	defer tx.Rollback()
+	if err := checkReadingTargets(ctx, tx, vault, id, input.Path); err != nil {
+		return result, err
+	}
+	if operation == "move_file" || operation == "rename_file" {
+		rules, e := loadReadingRules(ctx, tx, vault)
+		if e != nil {
+			return result, e
+		}
+		if len(rules) > 0 {
+			var src string
+			if e = tx.QueryRowContext(ctx, `SELECT path FROM files WHERE id=? AND vault_id=?`, id, vault).Scan(&src); e != nil {
+				return result, e
+			}
+			if e = checkReadingMove(ctx, tx, rules, vault, src, input.Path, "move", input.Shares, input.Expose); e != nil {
+				return result, e
+			}
+		}
+	}
 	if input.Device != "" {
 		var exists bool
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM devices WHERE id=? AND user_id=?)`, input.Device, user).Scan(&exists); err != nil {
@@ -247,6 +267,9 @@ func (r *Repository) WriteFile(ctx context.Context, user, vault, id, operation, 
 
 func (r *Repository) writeFileTx(ctx context.Context, tx *sql.Tx, vault, id, op, key string, input FileWrite, ref storedContent) (FileResult, error) {
 	var result FileResult
+	if err := checkReadingTargets(ctx, tx, vault, id, input.Path); err != nil {
+		return result, err
+	}
 	now := time.Now().UTC()
 	stamp := formatTime(now)
 	var parent, version, format, p string

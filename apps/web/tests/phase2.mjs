@@ -1,3 +1,5 @@
+import { choose as chooseOption } from "./choices.mjs";
+import { checkOrderedListAlignment } from "./crepe-appearance.mjs";
 import assert from "node:assert/strict";
 import { readFile, writeFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -115,7 +117,7 @@ try {
   await button("编辑模式").click();
   await button("分屏编辑").click();
   const split = page.locator(".split-editor");
-  const panelToggle = button("反向链接");
+  const panelToggle = button("笔记信息");
   const metadata = page.getByRole("complementary", { name: "笔记信息" });
   assert.equal(await panelToggle.getAttribute("aria-expanded"), "false");
   await panelToggle.click();
@@ -343,14 +345,15 @@ try {
   await keys.insertText("第二项");
   assert.deepEqual(await writing.locator("li p").allTextContents(), ["第一项", "第二项"]);
   await checkSource(/^[*-] \[x\] 第一项\n\n?[*-] \[ \] 第二项$/);
-  await openDraft("1. 一");
-  await placeCaret(writing, "一", 1);
+  await openDraft("1. 1 个主题");
+  await placeCaret(writing, "1 个主题", "1 个主题".length);
   await keys.press("Enter");
-  await keys.insertText("二");
-  await checkSource(/^1\. 一\n(?:\n)?2\. 二$/);
+  await keys.insertText("2 个快捷键");
+  await checkOrderedListAlignment(writing);
+  await checkSource(/^1\. 1 个主题\n(?:\n)?2\. 2 个快捷键$/);
   await button("工作").first().click();
-  page.once("dialog", (dialog) => dialog.accept());
   await button("目标.md").click();
+  await page.locator(".action-dialog").getByRole("button", {name:"放弃编辑", exact:true}).click();
   await button("路线.md").click();
   await button("编辑模式").click();
   await button("可视化编辑").click();
@@ -440,7 +443,7 @@ try {
   const wait = page.waitForEvent("download");
   await button("下载 ZIP").click();
   assert.equal((await wait).suggestedFilename(), "wenote-all.zip");
-  await page.getByLabel("图片链接").selectOption("portable");
+  await chooseOption(page.getByLabel("图片链接"), "离线便携（使用包内图片）");
   await button("创建导出").click();
   const portableDownload = page.waitForEvent("download");
   await page

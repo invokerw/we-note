@@ -10,9 +10,9 @@ export type Config = {
   webSearch?: boolean;
   webSearchModel?: string;
 };
-export function checkedConfig(c: Config, requireModel = true): Config {
-  if (!URL.canParse(c.baseUrl.trim())) throw Error("请输入完整的 HTTP 或 HTTPS 服务地址");
-  const url = new URL(c.baseUrl.trim());
+export function checkedBaseUrl(value: string) {
+  if (!URL.canParse(value.trim())) throw Error("请输入完整的 HTTP 或 HTTPS 服务地址");
+  const url = new URL(value.trim());
   if (
     !["http:", "https:"].includes(url.protocol) ||
     url.username ||
@@ -21,6 +21,10 @@ export function checkedConfig(c: Config, requireModel = true): Config {
     url.hash
   )
     throw Error("请输入 HTTP 或 HTTPS 服务地址，不含密钥、查询参数或片段");
+  return url.href.replace(/\/+$/, "");
+}
+export function checkedConfig(c: Config, requireModel = true): Config {
+  const baseUrl = checkedBaseUrl(c.baseUrl);
   if (
     !["openai-completions", "openai-responses"].includes(c.api) ||
     (requireModel && !c.model.trim())
@@ -30,7 +34,7 @@ export function checkedConfig(c: Config, requireModel = true): Config {
     throw Error("网络搜索需要使用 OpenAI Responses 协议");
   return {
     api: c.api,
-    baseUrl: url.href.replace(/\/+$/, ""),
+    baseUrl,
     model: c.model.trim(),
     ...(c.effort ? {effort: c.effort} : {}),
     ...(c.usesApiKey === true ? { usesApiKey: true } : {}),

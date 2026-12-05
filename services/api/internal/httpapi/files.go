@@ -20,7 +20,19 @@ func (a *API) listFiles(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "could not list files")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"files": files})
+	rules, err := a.repository.ReadingRules(r.Context(), vaultID)
+	if err != nil {
+		resourceError(w, err)
+		return
+	}
+	visible := files[:0]
+	for _, f := range files {
+		if rules.Visible(f.Path) && (r.Header.Get("X-WeNote-Background") != "1" || rules.Blocker(f.Path) == nil) {
+			visible = append(visible, f)
+		}
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, http.StatusOK, map[string]any{"files": visible})
 }
 
 func (a *API) getFile(w http.ResponseWriter, r *http.Request) {
@@ -88,6 +100,10 @@ func (a *API) listFileVersions(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "could not load file")
 		return
 	}
+	if err := a.repository.CheckReadingFile(r.Context(), vaultID, fileID); err != nil {
+		resourceError(w, err)
+		return
+	}
 	versions, err := a.repository.ListFileVersions(r.Context(), vaultID, fileID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "could not list file versions")
@@ -132,6 +148,13 @@ func (a *API) canReadFiles(w http.ResponseWriter, r *http.Request) bool {
 		writeError(w, http.StatusNotFound, "NOT_FOUND", "Vault not found")
 		return false
 	}
+	if id := r.PathValue("file_id"); id != "" {
+		if err := a.repository.CheckReadingFile(r.Context(), r.PathValue("vault_id"), id); err != nil {
+			resourceError(w, err)
+			return false
+		}
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
 	return true
 }
 

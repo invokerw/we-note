@@ -1,0 +1,260 @@
+.layout .list-title .batch-list-menu {
+  position: absolute;
+  inset-inline-end: 6px;
+  display: flex;
+  align-items: center;
+}
+.layout .batch-list-menu button {
+  position: static;
+  font-size: 13px;
+}
+.layout .batch-list-menu .batch-select-trigger {
+  color: var(--accent);
+}
+.batch-list-menu .popup > button {
+  display: grid;
+  place-items: center;
+}
+.list-title:has(.batch-list-menu) strong {
+  max-width: calc(100% - 150px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(.batch-list-menu, .list-search, .entry-menu) kbd {
+  float: right;
+  margin-inline-start: 16px;
+  color: var(--muted);
+  font: inherit;
+}
+.entry-row {
+  --entry-select-size: 48px;
+}
+.entry-select {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--entry-select-size);
+  min-height: var(--entry-select-size);
+  cursor: pointer;
+}
+.entry-select input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+.layout .entry-row > .entry-select + .entry {
+  padding-inline-start: calc(var(--entry-select-size) + 4px);
+}
+.layout .entry-row[data-selected] .entry {
+  background: var(--tint);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.entry-row[data-cut] {
+  opacity: 0.55;
+}
+[data-drop="ready"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+[data-drop="invalid"] {
+  outline: 2px dashed var(--muted, #8491a5);
+  outline-offset: -2px;
+}
+.batch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-block-end: 1px solid var(--line);
+  font-size: 13px;
+}
+.batch-bar > span {
+  font-weight: 600;
+  margin-inline-end: auto;
+}
+.batch-bar button {
+  font-size: 12px;
+  padding: 4px 6px;
+}
+.batch-bar .popup-list {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+.batch-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.batch-toast {
+  position: fixed;
+  z-index: 1200;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(
+    max(16px, env(safe-area-inset-bottom), var(--keyboard-gap, 0px)) +
+      var(--batch-bottom-bar, 0px)
+  );
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(32rem, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 11px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 4px 20px #17264029;
+  font:
+    500 14px/1.5 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+body:has(.android-phone[data-pane="list"] .phone-tabs) .batch-toast {
+  --batch-bottom-bar: 66px;
+}
+.batch-toast button,
+.batch-detail-actions button {
+  flex: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+.batch-history {
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 32px));
+  max-height: 80dvh;
+  padding: 20px;
+}
+.batch-history h2 {
+  font-size: 18px;
+  margin: 0 0 12px;
+}
+.batch-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.batch-details p,
+.batch-details small {
+  color: var(--muted);
+}
+.batch-details ul {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  max-height: 43dvh;
+  overflow: auto;
+}
+.batch-details li {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
+.batch-detail-actions {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+.entry-marquee {
+  position: fixed;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid var(--accent);
+  pointer-events: none;
+  z-index: 30;
+}
+.batch-drag-label {
+  padding: 4px 12px;
+  font-size: 12px;
+}
+.batch-dialog {
+  max-width: min(480px, 96vw);
+}
+.batch-folders,
+.batch-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+  max-height: 38vh;
+}
+.batch-folders strong {
+  font-size: 12px;
+  color: var(--muted, #71819b);
+  padding: 8px 6px 3px;
+}
+.batch-folders button {
+  text-align: start;
+}
+.batch-folder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.batch-folder small {
+  margin-inline-start: auto;
+}
+.batch-choices label {
+  display: flex;
+  gap: 6px;
+  flex-direction: row;
+  align-items: center;
+}
+.batch-choices label span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.batch-choices input {
+  width: auto;
+}
+.phone-tabs.batch-phone-actions {
+  display: flex;
+  justify-content: space-around;
+}
+.phone-tabs.batch-phone-actions .popup-list {
+  bottom: 100%;
+  top: auto;
+  right: 0;
+}
+@media (pointer: coarse) {
+  .batch-bar button,
+  .batch-toast button,
+  .batch-dialog button,
+  .batch-select-trigger,
+  .phone-library-head button,
+  .batch-phone-actions button {
+    min-width: 48px;
+    min-height: 48px;
+  }
+}
+@media (pointer: coarse) and (max-width: 720px) {
+  dialog.batch-dialog {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .batch-dialog form {
+    min-height: 100%;
+  }
+  .batch-dialog .batch-folders {
+    max-height: 55dvh;
+  }
+}
+
+.layout .entry .entry-status {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}

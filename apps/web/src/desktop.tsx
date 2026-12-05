@@ -1,8 +1,23 @@
-import { clearCredential } from "./assistant/credentials";
+import { FindDocument, NoteFindBar } from "./find/NoteFind";
+import { clearBatchHistory, notifyEntryChange } from "./libraryEntries";
+import type { BatchResult, Versions } from "./batchEntries";
+import { useNoteShare, type ShareClient } from "./NoteShare";
+import { Sharing } from "./Sharing";
+import { ReadingGate, useReadingPassword } from "./ReadingPassword";
+import { readingGrants, readingHeader } from "./readingSession";
+import { readNativePage } from "./assistant/nativePage";
+import { askAction } from "./actionDialog";
+import { confirmDiscardEdits, useBeforeUnload } from "./unsavedChanges";
+import { bindCloseEditor } from "./desktopClose";
+import Choice from "./Choice";
+import { clearCredential, type AssistantSettingsStore } from "./assistant/credentials";
 import { AssistantPanel } from "./assistant/Panel";
 import { Button } from "antd";
 import { useMcp, McpPanel } from './mcp/Connections';
 import { nativeBackend } from './mcp/backend';
+import { DesktopUpdatePanel } from "./DesktopUpdatePanel";
+import { bindUpdateEditor, installingDesktopUpdate, useDesktopUpdate, type PrepareEditor } from "./desktopUpdate";
+import DeviceSyncSettings, { type SyncSettings } from "./DeviceSyncSettings";
 import { SyncConflicts } from "./SyncConflicts";
 import { CreateNoteWindow } from "./CreateNoteWindow";
 import { StarButton, useNoteStars } from "./StarredNotes";
@@ -13,7 +28,7 @@ import { fromBase64, type ExportFile } from "./plugins/archive";
 import { handler, handlerKey, openTextDocument } from "./plugins/registry";
 import PersonalSettings, { SettingsButton, useAccountProfile, type ProfileRequest } from "./PersonalSettings";
 import { TextFile } from "./markdown/textFile";
-import { useEffect, useRef, useState, useMemo, useCallback, useId } from "react";
+import { useEffect, useRef, useState, useMemo, useCallback, useEffectEvent, useLayoutEffect, useId } from "react";
 import { catalogVersion } from "./assistant/clientVersion";
 import { createRoot } from "react-dom/client";
 import type { RichWriting } from "./markdown/crepeSource";
@@ -36,6 +51,7 @@ import { TrashDocument, TrashList, type TrashEntry, type TrashAction } from "./T
 import { LibraryPanes, NoteHeading, usePanes } from "./LibraryUI";
 import { AppShell } from "@mantine/core";
 import { WorkspaceShell } from "./WorkspaceShell";
+import { useWorkspaceMessage } from "./useWorkspaceMessage";
 import { PhoneIcon, useAndroidPhone, useAndroidBack } from "./PhoneUI";
 import {
   loadLocalPreferences,
@@ -50,26 +66,50 @@ import "./style.css";
 import "./phone.css";
 import "./workspace.css";
 
+window.addEventListener("wenote-account-signout", event => {
+  const [origin, account] = (event as CustomEvent<[string, string]>).detail;
+  clearBatchHistory(origin, account);
+});
+function setFileUndo(count: number | null) {
+  return window.__TAURI__.core.invoke<void>("set_file_undo", { count });
+}
+async function timeoutPreference(duration: number, actionable: boolean) {
+  const result = await window.__TAURI__.core.invoke<{milliseconds: number}>("mobile_control", {
+    action: "feedbackTimeout", payload: {duration, actionable},
+  });
+  return result.milliseconds;
+}
+
 type TrashedFile = { external: boolean; batch: string; path: string };
+type Book = {id: string; name: string};
 
 type Binding = {
   android?: boolean;
   mobile?: boolean;
   vault: string;
   account?: string;
+  origin?: string;
   restoredBinding?: string;
+  requiresLogin?: boolean;
   owner?: string;
-  books?: {id: string; name: string}[];
-  switchBook?: (id: string) => void;
-  settings?: () => void;
+  books?: Book[];
+  refreshBooks?: () => Promise<Book[]>;
+  switchBook?: (id: string, closeEditor: () => void, books: Book[]) => void;
+  syncSettings?: SyncSettings;
   logout?: () => void;
   name?: string;
   synchronize?: () => Promise<boolean | undefined>;
+  onSaved?: (vault: string) => void;
   access: () => Promise<string>;
 };
 declare global {
   interface Window {
     __TAURI__: {
+      window?: {
+        getCurrentWindow(): {
+          onCloseRequested(listener: (event: { preventDefault(): void }) => Promise<void>): Promise<() => void>;
+        };
+      };
       app?: {
         onBackButtonPress?: (
           listener: () => void,
@@ -79,33 +119,39 @@ declare global {
     };
   }
 }
-function notebookCommand(owner?: string) {
-  return function local<T>(
+function notebookCommand(owner: string | undefined, origin: string | null, onSaved?: Binding["onSaved"]) {
+  return async function local<T>(
     vault: string,
     action: string,
     args: Record<string, unknown> = {},
   ) {
-    return window.__TAURI__.core.invoke<T>("notebook", {
+    const result = await window.__TAURI__.core.invoke<T>("notebook", {
       vault,
       owner,
-      sessionOrigin: args.token ? localStorage.getItem("origin") : null,
+      sessionOrigin: args.token ? origin : null,
+      readingGrants: args.background ? "" : (args.readingGrant ?? readingHeader()),
       operation: { action, ...args },
     });
+    if (action === "save" || action === "save_bytes") onSaved?.(vault);
+    return result;
   };
 }
 function isAsset(src: string) {
   return src.startsWith("https://wenote-draft.invalid/assets/") || /^https?:\/\/[^/]+\/assets\/(?:asset_[\w-]+|(?:[\w-]+\/[\w-]+\/)?\d{4}\/\d{2}\/\d{2}\/[a-f0-9]{64}|[\w-]+\/[\w-]+\/\d{4}\/\d{2}\/\d{2}\/[a-f0-9]{16})$/.test(src);
 }
 function LocalImage({
+  path,
   binding,
   src,
   alt,
 }: {
+  path:string;
   binding: Binding;
   src: string;
   alt: string;
 }) {
-  const local = useMemo(() => notebookCommand(binding.owner), [binding.owner]);
+  const origin = binding.origin ?? localStorage.getItem("origin");
+  const local = useMemo(() => notebookCommand(binding.owner, origin), [binding.owner, origin]);
   const [url, set] = useState("");
   useEffect(() => {
     let live = true;
@@ -116,7 +162,7 @@ function LocalImage({
         .catch(() => "")
         .then((token) =>
           local<{ type: string; data: string }>(binding.vault, "image", {
-            url: src,
+            url: src, path,
             token,
           }),
         )
@@ -125,13 +171,13 @@ function LocalImage({
             set(`data:${a.type};base64,${a.data}`);
         })
         .catch(() => {
-          if (live) set(src);
+          if (live) set("");
         });
     } else if (src.startsWith("https://")) set(src);
     return () => {
       live = false;
     };
-  }, [binding, src]);
+  }, [binding, src,path]);
   return url ? (
     <img src={url} alt={alt} referrerPolicy="no-referrer" />
   ) : (
@@ -145,8 +191,13 @@ function Workspace({
   binding: Binding;
   close: () => void;
 }) {
-  const local = useMemo(() => notebookCommand(binding.owner), [binding.owner]);
+  const origin = binding.origin ?? localStorage.getItem("origin");
+  const local = useMemo(
+    () => notebookCommand(binding.owner, origin, binding.onSaved),
+    [binding.owner, origin, binding.onSaved],
+  );
   const [books, setBooks] = useState(binding.books);
+  const [switchError, setSwitchError] = useState("");
   useEffect(() => {
     function update(event: Event) {
       const detail = (event as CustomEvent<Pick<Binding, "owner" | "books">>).detail;
@@ -155,6 +206,12 @@ function Workspace({
     window.addEventListener("account-vaults-updated", update);
     return () => window.removeEventListener("account-vaults-updated", update);
   }, [binding]);
+  async function switchBook(id: string) {
+    if (!books || !await leave()) return;
+    setSwitchError("");
+    try { await binding.switchBook?.(id, close, books); }
+    catch (error) { setSwitchError(String(error)); }
+  }
   const recentKey = binding.owner ? `mac-note:${binding.owner}:${binding.vault}` : undefined;
   const [revisions, list] = useState<Record<string, string>>({}),
     [path, choose] = useState(""),
@@ -162,21 +219,32 @@ function Workspace({
     [saved, setSaved] = useState(""),
     [base, setBase] = useState<string | null>(null),
     [mode, setMode] = useState<Mode>("read"),
-    [message, notify] = useState(""),
+    [message, notify] = useWorkspaceMessage(),
     [busy, setBusy] = useState(false);
-  const files = useMemo(
+  const diskFiles = useMemo(
     () => Object.entries(revisions).map(([p, h]) => entryPath(p, h)),
     [revisions],
   );
   const [createAnchor, setCreateAnchor] = useState<HTMLElement | null>(null);
   const panes = usePanes();
+  useEffect(() => {
+    if (panes.pane !== "nav" || !binding.refreshBooks || !navigator.onLine) return;
+    let active = true;
+    binding.refreshBooks().then(available => {
+      if (!active) return;
+      const current = binding.books?.find(book => book.id === binding.vault);
+      setBooks(current && !available.some(book => book.id === current.id) ? [current, ...available] : available);
+    }).catch(() => { /* The cached list remains usable offline. */ });
+    return () => { active = false; };
+  }, [binding, panes.pane]);
   const phone = useAndroidPhone(!!binding.mobile || !!binding.android);
+  const desktopUpdate = useDesktopUpdate();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const profileRequest = useCallback<ProfileRequest>(async (action, body) => local(binding.vault, "profile", {token: await binding.access(), operation: action, body}), [binding]);
   const profile = useAccountProfile(profileRequest);
   const account = binding.account || profile.email;
   const stars = useNoteStars(
-    account ? JSON.stringify([localStorage.getItem("origin"), account, binding.vault]) : undefined,
+    account ? JSON.stringify([origin, account, binding.vault]) : undefined,
     path => path, notify,
   );
   const originalHandler = useRef("");
@@ -195,7 +263,7 @@ function Workspace({
   },[binding.vault,trashRows]);
   const trashAction: TrashAction = (op,entry) => run(async () => {
     const row = trashRows.find(row => row.key === entry.key);
-    if (!row || (op === 'purge' && !confirm(`永久删除「${row.path}」及其内容？`))) return;
+    if (!row || (op === 'purge' && !(await askAction(`永久删除「${row.path}」及其内容？`, "永久删除")))) return;
     await local(binding.vault,op === 'purge' ? 'purge_trash' : 'restore_file',{item:row.item});
     if (trashKey === row.key) {setTrashKey('');panes.setPane('list');}
     setTrash(await local<TrashedFile[]>(binding.vault,'trash'));
@@ -220,13 +288,46 @@ function Workspace({
   const vault = binding.vault,
     dirty = pluginDirty || text !== saved,
     editing = mode === "crepe" || mode === "edit" || mode === "split";
+  const pluginDraft=useRef<import("./plugins/PluginEditor").PluginDraft|null>(null);
+  const pluginSaver=useRef<(()=>Promise<void>) | null>(null);
+  const session=async()=>navigator.onLine ? binding.access().catch(()=>"") : "";
+  const reading=useReadingPassword(binding.account==='local' ? '' : vault, {
+    state:async()=>local(vault,'reading_state',{token:await session()}),
+    change:async body=>{const token=await session();if(token && (body.action==='inspect' || body.action==='protect'))await local(vault,'reading_sync',{token});return local(vault,'reading_change',{token,body});},
+    unlocked:async grant=>{if(grant.startsWith('read_'))await local(vault,'reading_sync',{token:await binding.access()});},
+    mail:async()=>{await local(vault,'reading_mail',{token:await binding.access()});},verifyURL:(binding.origin || '')+'/#resend',
+  }, load, async target=>{
+    if(!dirty || !containsEntry(target,path))return true;
+    if(!await askAction('当前编辑有尚未保存的修改。','保存并继续',false,'返回编辑'))return false;
+    if(pluginDirty){if(!pluginSaver.current)throw Error('请先保存当前文件');await pluginSaver.current();}else await save();return true;
+  });
+  const files=useMemo(()=>reading.ready ? reading.paths(diskFiles) : [],[diskFiles,reading.ready,reading.state]);
+  const gate=reading.blocker(path),folderGate=panes.folder && reading.blocker(panes.folder);
+  const policyRef=useRef(reading);policyRef.current=reading;
+  const openGeneration=useRef(0),needsOpen=useRef('');
+  useEffect(()=>{
+    if(!reading.ready || gate || folderGate){++openGeneration.current;return;}
+    if(path && needsOpen.current===path){needsOpen.current='';void run(()=>open(path,true));}
+  },[reading.ready,gate?.path,folderGate && folderGate.path,path]);
+  useEffect(()=>{if(gate?.path.endsWith('/') && !folderGate)panes.browse(gate.path);},[gate?.path,folderGate && folderGate.path]);
   const [desktopTransport, setDesktopTransport] = useState(false);
   useEffect(() => { void window.__TAURI__.core.invoke<boolean>('mcp_desktop_available', {}).then(value => setDesktopTransport(value === true)).catch(() => {}); }, []);
   const principal = account || (binding.restoredBinding && `binding:${binding.restoredBinding}`);
-  const credentialOwner = principal ? JSON.stringify([localStorage.getItem('origin'), principal]) : '';
+  const credentialOwner = principal ? JSON.stringify([origin, principal]) : '';
+  const assistantSettings = useMemo<AssistantSettingsStore | undefined>(() => {
+    if (!account || account === "local") return undefined;
+    async function profile<T>(operation: string, body?: unknown) {
+      return local<T>(vault, "profile", { token: await binding.access(), operation, body });
+    }
+    return {
+      load: () => profile("assistantSettings"),
+      save: (model, key) => profile("saveAssistantSettings", {model, key}),
+      select: model => profile("selectAssistantModel", model),
+    };
+  }, [account, binding, local, vault]);
   const connection = useMcp({
-    scope: principal && vault ? JSON.stringify([localStorage.getItem('origin'), principal, vault]) : '',
-    vault, desktop: desktopTransport, backend: nativeBackend((action, args) => local(vault, action, args)),
+    scope: principal && vault ? JSON.stringify([origin, principal, vault]) : '',
+    vault, desktop: desktopTransport, backend: nativeBackend((action, args) => local(vault, action, {...args,background:true})),
     dirty: p => dirty && p === path, dirtyPath: dirty ? path : '',
     changed: (target, previous, deleted) => { void run(async () => {
       await load();
@@ -254,10 +355,77 @@ function Workspace({
     )
       saveNoteMode(vault, path, next);
   }
-  const leave = () => !dirty || confirm("放弃尚未保存的编辑？");
-  function back() {
+  const updateGuard = useRef<PrepareEditor>(async () => false);
+  const editorIdle = useRef<((mounted: boolean) => void) | null>(null);
+  useEffect(() => {
+    if (!busy && editorIdle.current) {
+      editorIdle.current(true);
+      editorIdle.current = null;
+    }
+  }, [busy]);
+  const pluginModified = useRef(pluginDirty);
+  pluginModified.current = pluginDirty;
+  const returnToEditor = () => {
+    setSettingsOpen(false);
+    window.dispatchEvent(new Event("desktop-update-edit"));
+  };
+  updateGuard.current = async () => {
+    if (busy) {
+      const mounted = await new Promise<boolean>(resolve => { editorIdle.current = resolve; });
+      return mounted && updateGuard.current();
+    }
+    if (pluginDirty) {
+      returnToEditor();
+      notify("请先在插件编辑器保存修改，再更新客户端");
+      throw Error("请先保存插件中的修改");
+    }
+    await rich.current?.compositionEnd();
+    const isClean = (expected: string) => () => !pluginModified.current && source.current.text === expected;
+    if (source.current.text === saved) return isClean(saved);
+    returnToEditor();
+    if (!await askAction("当前笔记有未保存的修改。保存到本机后再安装新版？", "保存并更新", false, "返回编辑")) return false;
+    try {
+      setBusy(true);
+      const stored = await save();
+      if (source.current.text !== stored) throw Error("保存后笔记又有修改，请重新确认更新");
+      return isClean(stored);
+    } catch (e) { notify(String(e)); throw e; }
+    finally { setBusy(false); }
+  };
+  useEffect(() => {
+    const unbind = bindUpdateEditor(() => updateGuard.current());
+    return () => {
+      unbind();
+      editorIdle.current?.(false);
+    };
+  }, []);
+  async function leave() {
+    if (!dirty) return true;
+    if (!await confirmDiscardEdits()) return false;
+    pluginDraft.current = null;
+    return true;
+  }
+  useBeforeUnload(dirty);
+  const leaveOnClose = useEffectEvent(leave);
+  useLayoutEffect(() => bindCloseEditor({ leave: leaveOnClose, notify }), []);
+  async function prepareBrowse(target: string) {
+    const leavingProtection = path && reading.rules.some(rule =>
+      containsEntry(rule.path, path) && !containsEntry(rule.path, target));
+    if (!leavingProtection) return true;
+    if (!await leave()) return false;
+    choose("");
+    setText("");
+    setSaved("");
+    setPluginBytes(null);
+    setPluginDirty(false);
+    needsOpen.current = "";
+    return true;
+  }
+  async function back() {
     if (busy) return;
     if (panes.pane === "doc") {
+      if (!await prepareBrowse(panes.folder || "")) return;
+      reading.navigate(panes.folder || "");
       panes.setPane("list");
       return;
     }
@@ -270,10 +438,13 @@ function Workspace({
       return;
     }
     if (panes.folder !== null || panes.starredOnly) {
-      panes.browse(panes.folder ? parentFolder(panes.folder) : null);
+      const parent = panes.folder ? parentFolder(panes.folder) : null;
+      if (!await prepareBrowse(parent || "")) return;
+      reading.navigate(parent || "");
+      panes.browse(parent);
       return;
     }
-    if (leave()) close();
+    setSettingsOpen(true);
   }
   useAndroidBack(phone, back);
   const client = useMemo<ResourceClient>(
@@ -303,17 +474,24 @@ function Workspace({
       confirmImport: async (id, folder) => local(vault, "import_action", {token: await binding.access(), id, folder}),
       cancelImport: async id => local(vault, "import_action", {token: await binding.access(), id}),
       createExport: async (scope, portable) => {
-        await local(vault, "create_export", {
+        const job=async(grant?:string)=>{await local(vault, "create_export", {readingGrant:grant,
           token: await binding.access(),
           scope,
           mode: portable ? "portable" : null,
-        });
+        });};if(reading.rules.length)reading.exportWith(job);else await job();
       },
-      save: async (kind, id) => local<string>(vault, "download", {
-        kind, id, token: await binding.access(),
-      }),
+      save: async (kind, id) => {
+        const download = async (grant?: string) => local<string>(vault, "download", {
+          kind, id, token: await binding.access(), readingGrant: grant,
+        });
+        if (kind === "export" && reading.rules.length) {
+          reading.exportWith(async grant => { notify("已保存到 " + await download(grant), "success"); });
+          return;
+        }
+        return download();
+      },
     }),
-    [binding],
+    [binding,reading.state],
   );
   const [conflictsOpen, setConflictsOpen] = useState(false);
   const conflictAction = useCallback(<T,>(action:string, args?:Record<string, unknown>) => local<T>(vault, action, args),[vault]);
@@ -333,17 +511,17 @@ function Workspace({
       const recent = recentKey && localStorage.getItem(recentKey);
       if (recent && Object.hasOwn(entries, recent)) await open(recent, true);
     }).catch(e => {if (mounted) notify(String(e));});
-    return () => {mounted = false;};
-  }, [vault]);
-  useEffect(() => {
-    function warn(e: BeforeUnloadEvent) {
-      if (dirty) e.preventDefault();
+    function synced(event: Event) {
+      if ((event as CustomEvent<string>).detail !== vault) return;
+      local<Record<string, string>>(vault, "library").then(entries => {
+        if (mounted) list(entries);
+      }).catch(e => { if (mounted) notify(String(e)); });
     }
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
-  async function run(fn: () => Promise<void>) {
-    if (busy) return;
+    window.addEventListener("notebook-synced", synced);
+    return () => { mounted = false; window.removeEventListener("notebook-synced", synced); };
+  }, [vault]);
+  async function run(fn: () => Promise<unknown>) {
+    if (busy || installingDesktopUpdate()) return;
     const writing = editor.current?.hasFocus ? editor.current : rich.current?.focusedView();
     const trigger = document.activeElement;
     setBusy(true);
@@ -362,9 +540,23 @@ function Workspace({
       panes.setPane("doc");
       return;
     }
-    if (!discardConfirmed && !leave()) return;
+    if (!discardConfirmed && !await leave()) return;
+    const generation=++openGeneration.current;
+    policyRef.current.navigate(p);
+    if(!policyRef.current.ready || policyRef.current.blocker(p)){
+      needsOpen.current=p;choose(p);setPluginBytes(null);setBase(null);setText('');setSaved('');setPluginDirty(false);setView('笔记');panes.setPane('doc');return;
+    }
     const plugin = handler(p);
+    if (!Object.hasOwn(revisions, p) && navigator.onLine && readingGrants.size > 0 &&
+      [...readingGrants.values()].every(grant => grant.startsWith("read_"))) {
+      const token = await session();
+      if (token) {
+        await local(vault, "reading_sync", {token});
+        await load();
+      }
+    }
     const result = await local<{ data: string; hash: string }>(vault, "read_bytes", { path: p });
+    if(generation!==openGeneration.current || policyRef.current.blocker(p))return;
     const bytes = fromBase64(result.data);
     const doc = openTextDocument(plugin, bytes);
     setLocalHandler(handlerKey(p));
@@ -403,9 +595,79 @@ function Workspace({
       name,
       data: base64(bytes),
     });
-    notify("已保存到 " + dest);
+    notify("已保存到 " + dest, "success");
   };
+  const batchScope = JSON.stringify([binding.origin, binding.owner || account, vault]);
+  const writtenHash = useRef("");
+  const localSync = useMemo(() => ({
+    vault,
+    completedSyncs: () => local<number>(vault, "completed_syncs"),
+  }), [local, vault]);
   const entries: EntryIO = {
+    local: localSync,
+    timeoutPreference: binding.android ? timeoutPreference : undefined,
+    setFileUndo: !binding.mobile && !binding.android && /Mac/.test(navigator.platform) ? setFileUndo : undefined,
+    batchScope,
+    draft: () =>
+      dirty
+        ? {
+            path,
+            edit: () => panes.setPane("doc"),
+            save: pluginDirty
+              ? undefined
+              : async () => {
+                  const submitted = await save();
+                  if (source.current.text !== submitted)
+                    throw Error("保存后草稿又有修改，请重试");
+                  return writtenHash.current;
+                },
+          }
+        : undefined,
+    prepareBatch: async (op, item, reverse) => {
+      const prepared = await reading.prepareBatch(op, item, reverse, () => local<Versions>(vault, "library"));
+      if (!prepared) return item;
+      if (prepared.serverVersions) return prepared;
+      const expected = await local<Versions>(vault, "reading_versions", {
+        token: await binding.access(), expected: prepared.expected, identities: item.identities ?? {},
+      });
+      return { ...prepared, expected, serverVersions: true };
+    },
+    batch: async (operation, items) => {
+      const ordinary = items.filter(item => !item.serverVersions);
+      const guarded = items.filter(item => item.serverVersions);
+      const results = ordinary.length ? await local<BatchResult[]>(vault, "change_entries", { operation, items: ordinary }) : [];
+      if (guarded.length) {
+        const remote = await local<BatchResult[]>(vault, "reading_batch", {
+          token: await binding.access(), operation,
+          items: guarded.map(({ key, source, destination, expected, shares, confirm_exposure }) =>
+            ({ key, source, destination, expected, shares, confirm_exposure })),
+        });
+        results.push(...remote.map(item => ({ ...item, serverVersions: true })));
+        await reading.refresh(true);
+      }
+      if (operation === "move" || operation === "delete") {
+        for (const item of results.filter((r) => !r.error)) {
+          stars.changePaths(
+            item.source,
+            operation === "move" ? item.destination : undefined,
+          );
+          if (!path || !containsEntry(item.source, path)) continue;
+          const next =
+            operation === "move"
+              ? item.destination + path.slice(item.source.length)
+              : "";
+          choose(next);
+          if (recentKey) localStorage.setItem(recentKey, next);
+          if (!next) {
+            setPluginBytes(null);
+            setText("");
+            setSaved("");
+            setPluginDirty(false);
+          }
+        }
+      }
+      return results;
+    },
     revisions,
     read: async (p) =>
       fromBase64(
@@ -417,18 +679,23 @@ function Workspace({
         base: null,
         data: base64(bytes),
       });
+      notifyEntryChange(batchScope);
     },
     change: async (operation, source, destination, expected) => {
       const affected =
         path && operation !== "copy" && containsEntry(source, path);
       if (affected && dirty) throw Error("请先保存正在编辑的笔记");
-      await local(vault, "change_entry", {
+      const options=await reading.moveOptions(source,destination,operation);
+      const guarded=reading.rules.some(r=>containsEntry(source,r.path) || containsEntry(r.path,source) || (!!destination && containsEntry(r.path,destination)));
+      await local(vault, guarded ? "reading_entry" : "change_entry", { ...options, ...(guarded?{token:await binding.access()}:{}),
         operation,
         source,
         destination,
         expected,
       });
-      if (operation !== "copy") stars.changePaths(source, operation === "move" ? destination : undefined);
+      notifyEntryChange(batchScope);
+      if (operation !== "copy")
+        stars.changePaths(source, operation === "move" ? destination : undefined);
       if (affected) {
         if (operation === "delete") {
           choose("");
@@ -443,7 +710,7 @@ function Workspace({
     },
     refresh: load,
     output,
-    image: (src, alt) => <LocalImage binding={binding} src={src} alt={alt} />,
+    image: (src, alt) => <LocalImage path={path} binding={binding} src={src} alt={alt} />,
     openCreated: async (p) => {
       if (!dirty) await open(p, true, phone);
     },
@@ -469,7 +736,7 @@ function Workspace({
         }),
       );
       await load();
-      notify("已保存到本地目录");
+      notify("已保存到本地目录", "success");
     } finally {
       setBusy(false);
     }
@@ -493,10 +760,12 @@ function Workspace({
     const submitted = source.current.text;
     const raw = source.current.serialize();
     const hash = await local<string>(vault, "save", { path, base, text: raw });
+    writtenHash.current = hash;
     setBase(hash);
     setSaved(submitted);
     await load();
-    notify("已保存到本地目录");
+    notify("已保存到本地目录", "success");
+    return submitted;
   }
   function edit(next: string) {
     source.current.edit(next);
@@ -506,7 +775,7 @@ function Workspace({
     checkPicture(f);
     if (f.size > 256 << 20) throw Error("图片超过 256 MiB");
     async function stage() {
-      const url = await local<string>(vault,"stage_image",{name:f.name,media:f.type,data:base64(new Uint8Array(await f.arrayBuffer()))});
+      const url = await local<string>(vault,"stage_image",{path,name:f.name,media:f.type,data:base64(new Uint8Array(await f.arrayBuffer()))});
       notify("图片已存到本机，保存笔记并同步后将生成正式地址");
       return url;
     }
@@ -525,7 +794,7 @@ function Workspace({
         ? await multipart(
             f,
             [
-              localStorage.getItem("origin") || "",
+              origin || "",
               vault, path,
               (await transfer<{ id: string }>("user")).id,
             ],
@@ -578,12 +847,36 @@ function Workspace({
       changeMode(markdown ? "split" : "edit");
     }
   }
+  const shareClient = useMemo<ShareClient | undefined>(() => {
+    if (!binding.origin || !binding.syncSettings) return;
+    async function online<T>(action: string, args: Record<string, unknown> = {}) {
+      if (!navigator.onLine) throw Error("请联网后使用笔记分享");
+      return local<T>(vault, action, { ...args, token: await binding.access() });
+    }
+    return {
+      origin: binding.origin,
+      create: async input => {
+        const link = await online<{ id: string }>("create_note_link", input).catch(error => {
+          // A sync may have refreshed the local file before rejecting a stale revision.
+          void load().catch(e => notify(String(e)));
+          throw error;
+        });
+        window.dispatchEvent(new CustomEvent("notebook-synced", { detail: vault }));
+        return link;
+      },
+      list: () => online("list_note_links"),
+      revoke: id => online("revoke_note_link", { id }),
+    };
+  }, [binding, local, vault]);
+  const sharing = useNoteShare(shareClient, entries, reading, notify);
+  const shareLink = shareClient && { label: "分享", run: () => sharing.open(path, base ?? undefined) };
+  const systemShare = binding.android && !pluginBytes;
   const fileContent = pluginBytes ? (
     <PluginEditor
       key={path + localHandler}
       path={path}
       bytes={pluginBytes}
-      save={savePlugin}
+      draft={pluginDraft} draftKey={JSON.stringify([vault,path])} saver={pluginSaver} save={savePlugin}
       output={output}
       dirty={setPluginDirty}
       notify={notify}
@@ -611,7 +904,7 @@ function Workspace({
           upload={uploadFile}
           imageURL={async url => {
             if (!isAsset(url)) return url;
-            const asset = await local<{ type: string; data: string }>(vault, "image", { url, token: await binding.access().catch(() => "") });
+            const asset = await local<{ type: string; data: string }>(vault, "image", { path,url, token: await binding.access().catch(() => "") });
             return `data:${asset.type};base64,${asset.data}`;
           }}
           key={path}
@@ -637,7 +930,7 @@ function Workspace({
           }
           io={{
             image: (src, alt) => (
-              <LocalImage binding={binding} src={src} alt={alt} />
+              <LocalImage path={path} binding={binding} src={src} alt={alt} />
             ),
             link: (href) => {
               if (
@@ -651,7 +944,7 @@ function Workspace({
                     new URL(href).pathname.split("/").at(-1)!,
                     "附件",
                   );
-                  if (dest) notify("已保存到 " + dest);
+                  if (dest) notify("已保存到 " + dest, "success");
                 });
                 return true;
               }
@@ -698,8 +991,11 @@ function Workspace({
       }}
     >
       <LibraryPanes key={vault}
+        share={shareClient && sharing.open}
         phone={phone}
         stars={stars}
+        reading={reading}
+        onBrowse={prepareBrowse}
         paths={files}
         entries={entries}
         panes={panes}
@@ -707,16 +1003,20 @@ function Workspace({
         busy={busy}
         open={(p) => run(() => open(p))}
         libraryTitle="本地笔记库"
-        vault={books ? <select aria-label="切换笔记库" value={vault} disabled={busy} onChange={e => {
-          if (leave()) binding.switchBook?.(e.target.value);
-        }}>{books.map(book => <option key={book.id} value={book.id}>{book.name}</option>)}</select> : <strong className="local-vault">本地笔记库</strong>}
+        vault={books && (!phone || books.length > 1) ? <>
+          <Choice aria-label="切换笔记库" value={vault} disabled={busy} showSearch={false}
+            className={binding.android || binding.mobile ? "mobile-book-select" : undefined}
+            getPopupContainer={binding.android || binding.mobile ? trigger => trigger.parentElement! : undefined}
+            options={books.map(book => ({value: book.id, label: book.name}))} onChange={switchBook} />
+          {switchError && <p role="alert">{switchError}</p>}
+        </> : <strong className="local-vault">{binding.name || "本地笔记库"}</strong>}
         create={setCreateAnchor}
         avatar={<SettingsButton avatar={profile.avatar} open={() => {originalHandler.current = handlerKey(path);setSettingsOpen(true);}}/>}
-        allNotes={() => {if (!leave()) return false; setView("笔记");choose("");setPluginBytes(null);setPluginDirty(false);setSaved(text);return true;}}
+        allNotes={async () => {if (!await leave()) return false; setView("笔记");choose("");setPluginBytes(null);setPluginDirty(false);setSaved(text);return true;}}
         searchContent={searchContent}
         historyKey={binding.owner ? `${binding.owner}:${vault}` : vault}
         trash={{ active: view === "回收站", disabled: busy, open: () => run(async () => {
-          if (!leave()) return;
+          if (!await leave()) return;
           setTrash(await local<TrashedFile[]>(vault, "trash"));
           choose(""); setPluginBytes(null); setPluginDirty(false); setSaved(text);
           setView("回收站"); setTrashKey(''); panes.browse(null);
@@ -736,7 +1036,7 @@ function Workspace({
                   e.currentTarget.value = "";
                   if (!f) return;
                   run(async () => {
-                    if (!leave()) return;
+                    if (!await leave()) return;
                     if (f.size > 16 << 20) throw Error("笔记超过 16 MiB");
                     const raw = new Uint8Array(await f.arrayBuffer());
                     await local(vault, "save_bytes", {
@@ -761,17 +1061,23 @@ function Workspace({
       {createAnchor && <CreateNoteWindow anchor={createAnchor} phone={phone} folder={panes.folder || ""}
         paths={files} io={entries} close={() => setCreateAnchor(null)}
         createAtPath={async (target, bytes) => {
-          if (!leave()) return;
+          if (!await leave()) return;
           await entries.write(target, bytes);
           await open(target, true, true);
           await load();
         }}
         browse={folder => { setView("笔记"); panes.browse(folder); }} />}
-      {settingsOpen && <PersonalSettings mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={close} exportPanel={<Resources vaultName={binding.name || vault} client={client} unavailable={binding.account === "local"} viewFolder={async folder => {
-        if (!leave()) return;
+      {settingsOpen && <PersonalSettings shares={shareClient && <Sharing client={shareClient} vaults={books || [{id:vault, name:binding.name || vault}]}/>}
+        clientUpdate={desktopUpdate.info && <DesktopUpdatePanel/>} serverOrigin={binding.origin} requiresLogin={binding.requiresLogin} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
+        settings={binding.syncSettings} name={binding.name || vault} allBooks={!!binding.owner || !!binding.android}
+        devices={async remove => window.__TAURI__.core.invoke("devices", { origin: binding.origin, token: await binding.access(), remove })}
+      /> : <Button onClick={async () => { if (await leave()) close(); }}>登录以同步笔记库</Button>} exportPanel={<Resources vaultName={binding.name || vault} client={client} unavailable={binding.account === "local"} viewFolder={async folder => {
+        if (!await leave()) return;
         if (!await binding.synchronize?.()) throw Error("请完成同步后查看导入的笔记");
         await load(); setSettingsOpen(false); setView("笔记"); choose(""); setSaved(text); setPluginDirty(false); setPluginBytes(null); panes.browse(folder ? folder + "/" : null);
       }}/>} preferences={preferences} updatePluginSetting={updatePluginSetting}/>}
+      {reading.dialogs}
+      {sharing.dialog}
       <AppShell.Main className="workspace">
         {phone && view !== "笔记" && (
           <header className="phone-head">
@@ -785,11 +1091,11 @@ function Workspace({
             {message}
           </p>
         )}
-        {view !== "笔记" ? (
+        {!reading.ready ? <p role="status">{reading.error || "正在读取保护状态…"}</p> : view === "笔记" && folderGate ? null : view === "笔记" && gate ? <ReadingGate key={gate.path} reading={reading} path={gate.path} back={phone?back:undefined}/> : view !== "笔记" ? (
           selectedTrash?.kind === 'file' ? <TrashDocument key={selectedTrash.key} entry={selectedTrash} read={readTrash}
             io={{image:entries.image}} action={trashAction} canPurge busy={busy}/> : <article className="trash-blank"/>
         ) : (
-          <article className={path ? "document" : "blank-document"}>
+          <FindDocument key={JSON.stringify([vault,path,localHandler])} enabled={!!path} className={path ? "document" : "blank-document"}>
             {!path && (
               <>
                 <h1>本地笔记库</h1>
@@ -829,7 +1135,7 @@ function Workspace({
                   markdown={markdown}
                   busy={busy}
                   share={
-                    binding.android && !pluginBytes
+                    systemShare
                       ? {
                           label: "系统分享",
                           run: () =>
@@ -848,7 +1154,7 @@ function Workspace({
                               );
                             }),
                         }
-                      : undefined
+                      : shareLink
                   }
                   fileActions={pluginBytes ? <div className="file-actions-slot" ref={setActionHost} /> : null}
                   save={
@@ -864,6 +1170,7 @@ function Workspace({
                   }
                   more={
                     <>
+                      {shareLink && (phone || systemShare) && <button disabled={busy} onClick={shareLink.run}>分享</button>}
                       {!pluginBytes && <button disabled={busy} onClick={() => run(async () => {
                         await output(path.split("/").at(-1)!, await entries.read(path));
                       })}>下载原文件</button>}
@@ -879,16 +1186,17 @@ function Workspace({
                     </>
                   }
                 />
+                <NoteFindBar />
                 <div className="document-body note-workspace">
                   <div className={pluginBytes ? "note-aux-view" : "note-content"}>{fileContent}</div>
                   {panelOpen && <NoteInfoPanel id={panelId} metadata={setMetadataHost} load={loadBacklinks} open={hit => run(() => open(hit.path))} />}
                 </div>
               </>
             )}
-          </article>
+          </FindDocument>
         )}
       </AppShell.Main>
-      <AssistantPanel credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='笔记'?path:''} paths={files} openFile={p=>void run(()=>open(p))}/>
+      <AssistantPanel readPage={readNativePage} credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='笔记' && !reading.rules.some(r=>containsEntry(r.path,path))?path:''} paths={files.filter(p=>!reading.rules.some(r=>containsEntry(r.path,p)))} openFile={p=>void run(()=>open(p))} accountSettings={assistantSettings}/>
     </WorkspaceShell>
   );
 }
@@ -932,7 +1240,6 @@ window.addEventListener("open-notebook", (e) => {
       close={() => {
         root.render(null);
         settings.hidden = false;
-        binding.settings?.();
       }}
     />,
   );

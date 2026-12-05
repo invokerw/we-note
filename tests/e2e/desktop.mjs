@@ -68,6 +68,8 @@ try {
         "wenote-sync",
         "--test",
         "two_devices",
+        "--test",
+        "android_account",
         "--",
         "--ignored",
         "--nocapture",
@@ -77,17 +79,24 @@ try {
   commands.push(["cargo", ["test", "--locked", "-p", "wenote-sync", "--test", "account_storage", "--", "--include-ignored"]]);
   if (process.argv.includes("--browser"))
     commands.push(
+      [process.execPath, ["apps/web/tests/gm.mjs"]],
+      [process.execPath, ["apps/web/tests/library-ui.mjs"]],
+      [process.execPath, ["apps/web/tests/server-picker.mjs"]],
       [process.execPath, ["apps/web/tests/desktop-storage.mjs"]],
+      [process.execPath, ["apps/web/tests/macos-local-test.mjs"]],
       [process.execPath, ["apps/web/tests/android-entry.mjs"]],
       [process.execPath, ["apps/web/tests/phase1.mjs"]],
       [process.execPath, ["apps/web/tests/recovery.mjs"]],
+      [process.execPath, ["apps/web/tests/desktop-close.mjs"]],
       [process.execPath, ["apps/web/tests/client-mcp.mjs"]],
       [process.execPath, ["apps/web/tests/assistant-browser.mjs"]],
       [process.execPath, ["apps/web/tests/assistant-credentials.mjs"]],
       [process.execPath, ["apps/web/tests/sync-conflicts.mjs"]],
       [process.execPath, ["apps/web/tests/phase2.mjs"]],
       [process.execPath, ["apps/web/tests/entry-menu.mjs"]],
+      [process.execPath, ["apps/web/tests/batch-library.mjs"]],
       [process.execPath, ["apps/web/tests/phase4.mjs"]],
+      [process.execPath, ["apps/web/tests/note-find.mjs"]],
       [process.execPath, ["apps/web/tests/phase5.mjs"]],
     );
   if (process.argv.includes("--images")) {

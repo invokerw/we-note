@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { request } from "./api";
 import { Cover } from "./LibraryUI";
+import { newReadingPasswordError } from "./readingPasswordValidation";
 
 const titles = {
+  "reading-reset": "重置笔记阅读密码",
   invite: "接受邀请",
   verify: "验证邮箱",
   reset: "重置密码",
@@ -67,6 +69,19 @@ export function AccountAction({
                   });
                   setMessage("邮箱已验证，可以登录。");
                   break;
+                case "reading-reset": {
+                  const error = newReadingPasswordError(String(password ?? ""), String(form.get("repeat") ?? ""));
+                  if (error) {
+                    setMessage(error);
+                    return;
+                  }
+                  await request("", "/api/v1/auth/reading-password/reset", "POST", {
+                    token: secret,
+                    new_password: password,
+                  });
+                  setMessage("阅读密码已重置，请返回 WeNote，用新密码解锁");
+                  break;
+                }
                 case "reset":
                   await request("", "/api/v1/auth/password/reset", "POST", {
                     token: secret,
@@ -129,11 +144,11 @@ export function AccountAction({
           )}
           {name !== "forgot" && name !== "verify" && (
             <label>
-              {name === "resend" ? "当前密码" : "新密码"}
+              {name === "reading-reset" ? "设置新的密码" : name === "resend" ? "当前密码" : "新密码"}
               <input
                 type="password"
                 name="password"
-                minLength={8}
+                minLength={name === "reading-reset" ? undefined : 8}
                 required
                 autoComplete={
                   name === "resend" ? "current-password" : "new-password"
@@ -141,8 +156,9 @@ export function AccountAction({
               />
             </label>
           )}
+          {name === "reading-reset" && <label>重复新的密码<input name="repeat" type="password" autoComplete="new-password" required /></label>}
           <button className="primary" disabled={busy}>
-            {titles[name]}
+            {name === "reading-reset" ? "确定" : titles[name]}
           </button>
         </form>
         <p role="status">{message}</p>

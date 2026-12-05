@@ -1,3 +1,4 @@
+import { choose as chooseOption, labels as choiceLabels } from "./choices.mjs";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -53,6 +54,12 @@ try {
   assert(await upload.getByLabel("选择文件夹").evaluate(el => el.webkitdirectory));
   await button(upload, "取消").click();
   await button(a, "新建笔记").click();
+  await button(picker, "新建文件夹").click();
+  const folder = a.getByRole("dialog", {name: "新建文件夹"});
+  await folder.getByLabel("名称").fill("验收目录");
+  await button(folder, "创建").click();
+  await button(a, "验收目录").waitFor();
+  await button(a, "新建笔记").click();
   await button(picker, "Markdown").click();
   const markdown = a.getByRole("dialog", { name: "新建Markdown" });
   await markdown.getByLabel("新笔记路径").fill("daily/验收.md");
@@ -72,7 +79,9 @@ try {
     document.querySelector(".cm-content")?.textContent.includes("/assets/"),
   );
   await button(a, "保存").click();
-  await a.getByRole("status").filter({ hasText: "已保存新版本" }).waitFor();
+  const savedNotice = a.getByRole("status").filter({ hasText: "已保存新版本" });
+  await savedNotice.waitFor();
+  await savedNotice.waitFor({ state: "hidden", timeout: 6000 });
   await button(a, "编辑模式").click();
   await button(a, "预览").click();
   await a.getByRole("heading", { name: "浏览器快照" }).waitFor();
@@ -88,9 +97,9 @@ try {
   await button(a, "分享").click();
   await a.getByRole("dialog").waitFor();
   const duration = a.getByLabel("分享有效期");
-  assert.equal(await duration.inputValue(), "7");
-  assert.deepEqual(await duration.locator("option").allTextContents(), ["1 天", "3 天", "7 天", "永久"]);
-  await duration.selectOption("0");
+  assert.equal((await choiceLabels(duration, true))[0], "7 天");
+  assert.deepEqual(await choiceLabels(duration), ["1 天", "3 天", "7 天", "永久"]);
+  await chooseOption(duration, "永久");
   await button(a, "生成链接").click();
   const link = await a.getByLabel("分享链接", { exact: true }).inputValue();
   await button(a, "关闭链接").click();
@@ -181,11 +190,11 @@ try {
     .waitFor();
   await button(a, "打开个人设置").click();
   await button(a, "我的分享").click();
-  a.once("dialog", d => d.accept());
   await a.getByRole("heading", { name: "Alice", exact: true }).waitFor();
   await a.getByText("永久有效", { exact: true }).waitFor();
   assert.doesNotMatch(await a.locator(".share-list").innerText(), /已用\s*\d+\s*\//);
   await button(a, "停止分享").click();
+  await a.locator(".action-dialog").getByRole("button", {name:"停止分享", exact:true}).click();
   await a.getByText("暂无有效分享").waitFor();
   const expired = await chrome.newPage();
   await expired.goto(link);

@@ -10,9 +10,12 @@ import {
 } from "antd";
 import { MailOutlined } from "@ant-design/icons";
 export type Settings = {
+  public_url: string;
+  default_public_url: string;
   trash_retention_days: number;
   registration_mode: string;
   require_email_verification: boolean;
+  backup_encrypted: boolean;
   backup_root: string;
   backup_schedule: string;
   smtp: {
@@ -57,6 +60,15 @@ export function SettingsPanel({
         if (await save(value)) form.setFieldValue(["smtp", "password"], "");
       }}
     >
+      <Card title="站点设置">
+        <Form.Item
+          name="public_url"
+          label="站点公开地址"
+          extra={`账号邮件和附件链接使用此地址。留空使用部署配置 WENOTE_PUBLIC_URL（${settings.default_public_url}）。`}
+        >
+          <Input type="url" placeholder={settings.default_public_url} />
+        </Form.Item>
+      </Card>
       <Card title="注册与验证">
         <div className="gm-fields">
           <Form.Item name="registration_mode" label="注册模式">

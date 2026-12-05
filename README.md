@@ -34,16 +34,16 @@ WeNote 是一款可自托管的跨设备笔记应用。你可以在网页上写 
 
 ## 在电脑和 Android 手机上同步
 
-从项目的 [GitHub Releases](https://github.com/invokerw/we-note/releases) 选择对应平台的安装包。Windows x64 使用 `.exe`，macOS 使用通用 `.dmg`，Linux x64 使用 `.deb`，Android ARM64 使用 `.apk`。文件名以 `-unsigned.apk` 结尾的包需要先签名才能安装。
+从项目的 [GitHub Releases](https://github.com/invokerw/we-note/releases) 选择对应平台的安装包。Windows x64 使用 `.exe`，macOS 使用通用 `.dmg`，Linux x64 使用 `.deb`，Android ARM64 使用 `.apk`，iPhone ARM64 使用 `.ipa`（安装前需自行签名）。文件名以 `-unsigned.apk` 结尾的包需要先签名才能安装。
 
-在客户端填写服务地址，用网页端的账号登录。跨设备使用时，填写各设备都能访问的 HTTPS 地址。
+桌面端和移动端首次打开时预选 `https://note.home.ergou.vip:2333/`，可直接使用该服务器的账号登录。使用自建或测试服务器时，在登录页点击「切换服务器」，填写服务地址并选择「添加并使用」。客户端会记住上次成功登录的地址。
 
 **Windows 和 macOS** 首次登录后点击「选择文件夹…」，为该账号选择笔记库存储位置。客户端会同步所有笔记库并打开编辑器，可在侧栏切换库。再次登录会复用原位置；换账号时会载入该账号自己的位置。没有笔记库的账号可以直接创建第一个库。
 
 1. **Linux** 选择笔记库后，在「本地笔记目录」填入已有文件夹的完整路径。**Android** 使用应用私有目录，可在编辑器中通过「导入笔记」选择手机上的文件。
 2. 点击「立即同步」，完成后点击「打开本地编辑器」。此后即使断网重启，也可以从这里打开最近同步的笔记、编辑并保存。联网后再点「立即同步」，就能在网页端看到修改。
 
-勾选「应用打开时每 15 秒同步」可自动同步。手机还可以启用「Android 后台同步」，由系统在网络可用时安排运行。如果两台设备离线修改了同一篇笔记，客户端会尝试合并。遇到重叠修改时，原文件保留远端版本，本地修改保存在同一目录下文件名带 `conflict` 的副本中，可打开两份笔记核对。在本地编辑器打开「同步冲突」（手机从「笔记库目录」进入），可查看待处理副本、对照原文并保存合并结果，或选用其中一份。下次同步会发布保存的结果。
+开启「前台自动同步」后，本地保存成功会安排后台上传。连续保存会合并，离线修改会在联网后同步。编辑器可见时，客户端也会每 15 秒检查其他设备的更新。手机还可以启用「Android 后台同步」，由系统在网络可用时安排运行。如果两台设备离线修改了同一篇笔记，客户端会尝试合并。遇到重叠修改时，原文件保留远端版本，本地修改保存在同一目录下文件名带 `conflict` 的副本中，可打开两份笔记核对。在本地编辑器打开「同步冲突」（手机从「笔记库目录」进入），可查看待处理副本、对照原文并保存合并结果，或选用其中一份。下次同步会发布保存的结果。
 
 ## 分享、恢复和导出
 
@@ -77,6 +77,8 @@ WENOTE_VERSION=vX.Y.Z
 # WENOTE_PUBLIC_URL=https://notes.example.com
 ```
 
+v1.5.0 镜像默认要求客户端至少为 1.1.0。请先下载新版客户端，再升级服务端。沿用旧版 Compose 文件时，在 `.env` 显式设置 `WENOTE_MIN_CLIENT_VERSION=1.1.0`，再运行 `docker compose up -d`。网页用户刷新页面即可更新。低版本和缺少版本号的客户端在登录或同步前收到 HTTP 426、`CLIENT_UPGRADE_REQUIRED` 和下载地址。管理员可在 Compose 示例中通过同一变量调整最低版本，显式设置为空可临时恢复过渡模式。
+
 在部署目录执行以下命令。若镜像为私有，先用具有 `read:packages` 权限的账号登录 `ghcr.io`。
 
 ```sh
@@ -84,7 +86,7 @@ docker compose up -d
 curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:8080/healthz
 ```
 
-服务就绪后，本机可打开 `http://localhost:8080`，其他设备使用配置的 HTTPS 地址。`docker compose logs -f wenote` 可查看日志，`docker compose down` 可停止服务并保留 `wenote-data` 卷中的数据库、附件和设置密钥。管理员可从 `/gm` 管理注册方式、存储位置和备份。
+服务就绪后，本机可打开 `http://localhost:8080`，其他设备使用配置的 HTTPS 地址。`docker compose logs -f wenote` 可查看日志，`docker compose down` 可停止服务并保留 `wenote-data` 卷中的数据库、附件和设置密钥。管理员可从 `/gm` 管理注册方式、存储位置和备份。账号邮件和附件链接共用站点公开地址。默认读取部署时的 `WENOTE_PUBLIC_URL`。管理员也可在 GM → 系统设置 → 站点设置中修改「站点公开地址」，保存后立即生效并随数据卷保留。清空此项会恢复部署值。已发送的邮件需要重发，已写入笔记的绝对链接需要旧域名继续转发。
 
 </details>
 
@@ -99,7 +101,11 @@ curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:8080/healthz
 
 在「备份」选择「恢复备份」，核对时间后点击「备份当前数据并恢复」。服务器先生成并校验「恢复前自动备份」，再恢复所选的数据库和文件。恢复期间暂停访问。所有用户需使用备份时的密码重新登录。恢复后保留当前存储配置和备份清单，可从列表中选择恢复前的备份撤回本次操作。
 
-远程备份会在本地保留副本。若本地副本丢失或校验失败，GM 会从创建时的远程位置取回归档。跨主机灾难恢复需要独立保管服务器的 `settings.key`，用于解密 SMTP 与存储凭据。新实例没有原来的备份清单时，可取回 `backup_*.tar.gz`，在空目录中解出 `wenote.db` 和 `storage/`。要使用归档内的本地文件启动，在**解出的数据库副本**中执行 `DELETE FROM system_settings WHERE key IN ('storage_online','storage_catalog')`，再将 `-db`、`-blobs` 和 `-settings-key-file` 指向恢复文件与原设置密钥。
+**为整台机器损坏做准备。** 在 `/gm` 的「存储配置」把备份分配到另一台设备上的 WebDAV 或 S3，在「系统设置」开启自动备份。「备份」页显示最近一次远程上传并读回校验成功的时间，也可下载已完成的包另行保管。需要加密时先设置恢复口令，并把口令保存在服务器以外。变更口令只影响后续备份。
+
+**在新机恢复。** 用空数据卷部署具备恢复入口、数据库结构兼容的 WeNote，使用默认本地在线存储。打开 `/gm`，点击「从备份恢复」，输入**新服务器**数据目录内 `setup.token` 的内容，选择从异地取回的包。如已加密，输入创建这份包时的恢复口令。核对时间、账号、笔记库和附件数量，点击「确认恢复站点」。预检有效期一小时。反向代理需要允许上传包的大小和处理时间，数据卷需要容纳解压数据、重建的文件和 SQLite 工作空间。
+
+用备份时的账号密码登录，检查历史版本和附件，重新配置邮件、异机存储与备份计划。恢复不依赖旧服务器的设置密钥。若正文含旧域名的绝对图片链接，请把该域名和 HTTPS 配置切到新机。兼容的未加密 v1 归档也可使用此流程。
 
 </details>
 
@@ -114,6 +120,22 @@ npm run build:desktop --prefix apps/web
 cargo run --locked -p wenote-desktop --release
 ```
 
+**macOS 本地测试包**使用独立应用 `WeNote Local.app`（`com.wenote.desktop.localtest`）。可在测试 worktree 根目录运行以下命令。
+
+```sh
+npm ci --prefix apps/client
+WENOTE_PUBLIC_URL=http://127.0.0.1:18947 ./scripts/local.py start --port 18947
+npm run macos:test --prefix apps/client
+open 'target/debug/bundle/macos/WeNote Local.app'
+```
+
+测试包只连接 `http://127.0.0.1:18947`。服务数据在当前 worktree 的 `services/api/data/`。首次使用全新服务时，在本机网页的 `/gm` 初始化并创建测试账号。测试笔记自动保存到 `~/Library/Application Support/com.wenote.desktop.localtest/notebooks/` 下的账号子目录。同一测试账号可跨构建继续使用。登录令牌仅保存在内存中。退出重开后可继续编辑已同步的笔记，在「个人设置 → 重新登录」恢复同步。
+
+**在本地模拟器测试 CI 构建**。需要测试某个平台且本地有对应的模拟器时，在 GitHub Actions 选择「Android 测试包」或「iOS 模拟器测试包」，点击「Run workflow」并选择分支。构建完成后，在该次运行的 Artifacts 区下载对应工件。
+
+- **Android**：Apple Silicon 上的 MuMu 选 `WeNote-android-arm64-v8a-debug`，x86-64 Android 模拟器选 `WeNote-android-x86_64-debug`。解压后把 APK 拖入模拟器。已连接 ADB 的设备可运行 `adb shell getprop ro.product.cpu.abi` 查看架构。测试包使用 CI 调试签名。若覆盖安装时提示签名冲突，可在新的模拟器实例中安装以保留原有数据。
+- **iOS（Apple Silicon）**：解压 `WeNote-ios-simulator-arm64` 工件，再解压其中的 ZIP，把 `.app` 拖进已启动的 Xcode iPhone 模拟器。
+
 **Android** 准备 JDK、Android SDK Platform 36 和 37.0、Build Tools 37 和 NDK，设置 `JAVA_HOME`、`ANDROID_HOME` 与 `NDK_HOME`。在仓库根目录执行以下命令，构建可安装在 ARM64 手机上的调试版。
 
 ```sh
@@ -123,7 +145,7 @@ npm ci --prefix apps/client
 npm run android --prefix apps/client -- --debug
 ```
 
-APK 位于 `apps/client/src-tauri/gen/android/app/build/outputs/apk/`。调试本地服务时，可运行 `adb reverse tcp:8080 tcp:8080`，在模拟器中填写 `http://127.0.0.1:8080`。
+APK 位于 `apps/client/src-tauri/gen/android/app/build/outputs/apk/`。调试本地服务时，可运行 `adb reverse tcp:8080 tcp:8080`，在模拟器的「切换服务器」中添加 `http://127.0.0.1:8080`。
 
 **运行验收**
 
@@ -144,4 +166,4 @@ node tests/protocol/mutation-check.mjs
 
 </details>
 
-相关文档：[服务端 API](services/api/README.md) · [插件 SDK](apps/web/plugin-sdk/README.md) · [开发工作流](docs/开发工作流.md) · [开发账本](docs/开发账本.md)
+相关文档：[服务端 API](services/api/README.md) · [插件 SDK](apps/web/plugin-sdk/README.md) · [开发工作流](docs/开发工作流.md) · [发布与升级](docs/发布与升级.md) · [开发账本](docs/开发账本.md)

@@ -1,3 +1,4 @@
+import { choose as chooseOption, labels as choiceLabels } from "./choices.mjs";
 // Drive the production bundle with deterministic native dialog and sync replies.
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -9,6 +10,7 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);
+  await page.clock.install();
   await page.route("https://storage.test/**", (route) =>
     route.fulfill({
       path: fileURLToPath(
@@ -21,6 +23,7 @@ try {
     }),
   );
   await page.addInitScript(() => {
+    Object.defineProperty(navigator, "platform", {value: "MacIntel"});
     const books = {
       alice: [
         { id: "one", name: "工作" },
@@ -29,8 +32,17 @@ try {
       bob: [],
     };
     Object.defineProperty(navigator, "onLine", {get: () => !sessionStorage.getItem("offline")});
+    const interval = window.setInterval.bind(window);
+    window.setInterval = (callback, delay, ...args) => {
+      if (delay === 15000) { window.tickSync = callback; return 0; }
+      return interval(callback, delay, ...args);
+    };
+    window.addEventListener("open-notebook", e => {
+      if (e.detail.owner === "alice") window.aliceSaved = e.detail.onSaved;
+    });
     window.log = [];
     let who;
+    let shared = [];
     window.__TAURI__ = {
       core: {
         invoke: async (command, args = {}) => {
@@ -48,6 +60,10 @@ try {
                 vaults: books[who],
               };
             case "refresh":
+              if (sessionStorage.getItem("holdRefresh")) {
+                await new Promise(resolve => { window.releaseRefresh = resolve; });
+              }
+              if (sessionStorage.getItem("offline")) throw Error("连接被拒绝");
               who = JSON.parse(
                 localStorage.getItem("mac-active-account"),
               ).owner;
@@ -67,7 +83,7 @@ try {
               if (args.path && !args.separate)
                 throw Error("所选文件夹已有文件");
               if (args.separate)
-                localStorage.setItem(key, `${args.path}/${args.owner}`);
+                localStorage.setItem(key, `\\\\?\\${args.path}\\${args.owner}`);
               if (!localStorage.getItem(key)) throw Error("请选择位置");
               return localStorage.getItem(key);
             }
@@ -79,12 +95,44 @@ try {
               }
               return { vaults: books[who] };
             case "sync":
+              if (window.holdUpload && args.vault === "one") {
+                window.holdUpload = false;
+                await new Promise(resolve => { window.releaseUpload = resolve; });
+              }
               if (args.vault === "two" && !sessionStorage.getItem("failed")) {
                 sessionStorage.setItem("failed", "yes");
                 throw Error("网络中断");
               }
               return { device_id: "local" };
+            case "set_file_undo": window.fileUndoCount = args.count; return null;
             case "notebook":
+              if (args.operation.action === "create_note_link") {
+                const {path, days, token_hash, key} = args.operation;
+                if (args.sessionOrigin !== "http://localhost:18473" || args.owner !== "alice" || args.operation.token !== "session" || !key || !/^[0-9a-f]{64}$/.test(token_hash)) throw Error("incorrect share request");
+                const link = {id:"link_" + "a".repeat(32), vault_id:args.vault, title:path, expires:days ? Math.floor(Date.now()/1000) + days*86400 : 0};
+                shared = [link];
+                return link;
+              }
+              if (args.operation.action === "list_note_links") return shared;
+              if (args.operation.action === "revoke_note_link") {
+                shared = shared.filter(link => link.id !== args.operation.id);
+                return null;
+              }
+              if (args.operation.action === "export_bytes") {
+                if (window.exportError) throw Error("磁盘空间不足");
+                return `C:\\Users\\测试\\Downloads\\${args.operation.name}`;
+              }
+              if (args.operation.action === "save") {
+                if (window.rejectSave) throw Error("未写入磁盘");
+                return "saved";
+              }
+              if (args.operation.action === "completed_syncs") return 0;
+              if (args.operation.action === "change_entries") return args.operation.items.map(i => ({...i, versions:{[i.destination]:"new"}}));
+              if (args.operation.action === "reading_state")
+                return { owner: true, configured: false, verified: true, email: "", version: 0, rules: [] };
+
+              if (args.operation.action === "library" && args.vault === "one") return {"草稿.txt": "rev"};
+              if (args.operation.action === "read_bytes") return {data: btoa("draft"), hash: "rev"};
               return args.operation.operation === "me"
                 ? { email: `${who}@test.com` }
                 : {};
@@ -117,33 +165,214 @@ try {
       .click();
     await page.getByRole("button", { name: /退出(登录|账户|账号)/ }).click();
   }
+  const oldServer = "http://localhost:18473";
+  await page.getByRole("button", {name: "切换服务器"}).click();
+  await page.getByLabel("服务地址").fill(oldServer);
+  await page.getByRole("button", {name: "添加并使用"}).click();
   await login("alice");
   await choose(true);
   await page
     .locator("#status")
     .filter({ hasText: "生活：Error: 网络中断" })
     .waitFor();
+  assert.equal(await page.locator("#storage-description").innerText(), String.raw`C:\Users\测试\Documents\alice`);
+  // Restore a previous window receipt and route the native Edit action according to focus.
+  await page.evaluate(origin => {
+    const scope = JSON.stringify([origin, "alice", "one"]);
+    const move = {op:"move", dir:"", steps:[{key:"prior", source:"旧/草稿.txt", destination:"草稿.txt", status:"done", expected:{}, receipt:{versions:{"草稿.txt":"rev"}}}]};
+    sessionStorage.setItem("wenote-last-move:" + scope, JSON.stringify(move));
+  }, oldServer);
   await page.getByText("重试未完成的笔记库").click();
   const select = page.getByLabel("切换笔记库");
-  await select.selectOption("two");
+  const files = page.locator(".list-scroll");
+  const draftRow = files.locator('.entry-row[data-library-path="草稿.txt"]');
+  const draftButton = draftRow.getByRole("button", { name: "草稿.txt", exact: true });
+  await draftButton.waitFor();
+  const sidebar = page.getByRole("navigation", { name: "笔记库目录" });
+  for (const viewport of [{ width: 1040, height: 780 }, { width: 1024, height: 780 }, page.viewportSize()]) {
+    await page.setViewportSize(viewport);
+    const [content, visible] = await sidebar.evaluate(nav => [nav.scrollWidth, nav.clientWidth]);
+    assert.equal(content, visible, `${viewport.width}px 窗口中的侧栏应能完整显示`);
+  }
+  await draftButton.hover();
+  assert.equal(await draftRow.getByRole("checkbox").count(), 0);
+  assert.ok(await draftRow.locator(".file-icon").isVisible());
+  await draftButton.press("Space");
+  assert.equal(await draftButton.getAttribute("aria-pressed"), "true");
+  assert.equal(await draftRow.locator("input[type=checkbox]").count(), 0);
+  assert.ok(await draftRow.locator(".file-icon").isVisible());
+  await draftRow.click({button:"right"});
+  await page.getByRole("menuitem", {name:"分享", exact:true}).click();
+  const share = page.getByRole("dialog", {name:"分享 草稿.txt"});
+  await share.getByRole("button", {name:"生成链接"}).click();
+  assert.match(await share.getByLabel("分享链接", {exact:true}).inputValue(), /^http:\/\/localhost:18473\/#share=link_a{32}\.[\w-]{43}$/);
+  await share.getByRole("button", {name:"关闭链接"}).click();
+  await draftButton.press("Escape");
+  await files.focus();
+  await page.waitForFunction(() => window.fileUndoCount === 1);
+  await page.getByLabel("搜索笔记").focus();
+  await page.waitForFunction(() => window.fileUndoCount === null);
+  await page.evaluate(() => window.dispatchEvent(new Event("wenote-file-undo")));
+  assert.equal(await page.evaluate(() => window.log.filter(([,args]) => args.operation?.action === "change_entries").length),0);
+  await files.focus();
+  await page.waitForFunction(() => window.fileUndoCount === 1);
+  await page.evaluate(() => {window.dispatchEvent(new Event("wenote-file-undo")); window.dispatchEvent(new Event("wenote-file-undo"));});
+  await page.locator(".batch-toast").getByText("已在本机撤销移动 1 项，待同步").waitFor();
+  assert.equal(await page.evaluate(() => window.log.filter(([,args]) => args.operation?.action === "change_entries").length),1);
+  await page.getByRole("button", {name: "草稿.txt", exact: true}).click();
+  async function downloadOriginal() {
+    await page.getByRole("button", { name: "更多操作", exact: true }).click();
+    await page.getByRole("button", { name: "下载原文件", exact: true }).click();
+  }
+  const savedPath = page.getByRole("status").filter({
+    hasText: String.raw`已保存到 C:\Users\测试\Downloads\草稿.txt`,
+  });
+  await downloadOriginal();
+  await savedPath.waitFor();
+  await page.clock.fastForward(2000);
+  await downloadOriginal();
+  await page.clock.fastForward(1500);
+  assert.ok(await savedPath.isVisible(), "a second export to the same path gets its full display time");
+  await page.clock.fastForward(1600);
+  await savedPath.waitFor({ state: "hidden", timeout: 1500 });
+
+  await downloadOriginal();
+  await savedPath.waitFor();
+  await page.evaluate(() => { window.exportError = true; });
+  await downloadOriginal();
+  const exportError = page.getByRole("status").filter({ hasText: "磁盘空间不足" });
+  await exportError.waitFor();
+  await page.clock.fastForward(4000);
+  assert.ok(await exportError.isVisible(), "an earlier save timer must leave a later error visible");
+  const editor = page.locator(".document .cm-content");
+  await editor.focus();
+  await page.keyboard.insertText("保留这次编辑");
+  await page.getByRole("button", {name:"打开个人设置"}).click();
+  const dialog = page.getByRole("dialog", {name:"个人设置"});
+  await dialog.getByRole("button", {name:"我的分享"}).click();
+  await dialog.getByRole("heading", {name:"工作"}).waitFor();
+  await dialog.getByText("草稿.txt", {exact:true}).waitFor();
+  await dialog.getByRole("button", {name:"停止分享"}).click();
+  await page.locator(".action-dialog").getByRole("button", {name:"停止分享"}).click();
+  await dialog.getByText("暂无有效分享").waitFor();
+  await dialog.getByRole("button", {name:"设备与同步"}).click();
+  await dialog.getByRole("button", {name:"同步所有笔记库"}).waitFor();
+  await dialog.getByText(String.raw`C:\Users\测试\Documents\alice`, {exact:true}).waitFor();
+  const auto = dialog.getByRole("switch", {name:"前台自动同步"});
+  assert.equal(await auto.isChecked(), true);
+  assert.equal(await page.evaluate(() => window.log.filter(([cmd]) => cmd === "sync").length), 3,
+    "viewing settings preserves the two initial sync attempts and one retry");
+  await dialog.getByRole("button", {name:"同步所有笔记库"}).click();
+  await auto.click();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mac-library:alice")).auto), false);
+  await dialog.getByRole("button", {name:"关闭个人设置"}).click();
+  assert.match(await editor.innerText(), /保留这次编辑/);
+  await page.getByRole("button", {name:"分享", exact:true}).click();
+  await share.getByRole("button", {name:"分享已保存版本"}).waitFor();
+  await share.getByRole("button", {name:"取消"}).click();
+  await chooseOption(select, "生活");
+  const confirm = page.locator(".action-dialog");
+  await confirm.getByRole("button", {name: "取消"}).click();
+  assert.match(await editor.innerText(), /保留这次编辑/);
+  assert.deepEqual(await choiceLabels(select, true), ["工作"]);
+  await chooseOption(select, "生活");
+  await confirm.getByRole("button", {name: "放弃编辑"}).click();
+  await page.waitForFunction(() => !document.querySelector(".document .cm-content"));
   assert.deepEqual(
     await page.evaluate(() =>
       window.log
         .filter(([cmd]) => cmd === "sync")
         .map(([, args]) => args.vault),
     ),
-    ["one", "two", "two"],
+    ["one", "two", "two", "one", "two"],
   );
+  // Drive real saves with the periodic timer disabled so it cannot hide a lost upload.
+  await chooseOption(select, "工作");
+  await draftButton.click();
+  const syncCalls = () => page.evaluate(() => window.log.filter(([cmd]) => cmd === "sync").map(([, args]) => args.vault));
+  const baseline = (await syncCalls()).length;
+  async function saveText(text) {
+    await editor.fill(text);
+    await page.getByRole("button", {name: "保存", exact: true}).click();
+    await page.getByRole("button", {name: "已保存", exact: true}).waitFor();
+  }
+  async function toggleAuto() {
+    await page.getByRole("button", {name:"打开个人设置"}).click();
+    await dialog.getByRole("button", {name:"设备与同步"}).click();
+    await auto.click();
+    await dialog.getByRole("button", {name:"关闭个人设置"}).click();
+  }
+  await saveText("manual only");
+  await page.clock.fastForward(1500);
+  assert.equal((await syncCalls()).length, baseline);
+  await toggleAuto();
+  await page.evaluate(() => { window.rejectSave = true; });
+  await editor.fill("retry draft");
+  await page.getByRole("button", {name:"保存", exact:true}).click();
+  await page.getByText(/未写入磁盘/).waitFor();
+  await page.clock.fastForward(1500);
+  assert.equal((await syncCalls()).length, baseline);
+  await page.evaluate(() => { window.rejectSave = false; window.holdUpload = true; });
+  await saveText("first");
+  await saveText("second");
+  await page.clock.fastForward(1000);
+  assert.deepEqual((await syncCalls()).slice(baseline), ["one"], "two saves promptly sync only the edited vault once");
+  await saveText("during upload");
+  await page.clock.fastForward(1000);
+  assert.equal((await syncCalls()).length, baseline + 1);
+  await page.evaluate(() => window.releaseUpload());
+  await page.clock.fastForward(1000);
+  await page.waitForFunction(n => window.log.filter(([cmd]) => cmd === "sync").length === n, baseline + 2);
+  await page.evaluate(() => sessionStorage.setItem("offline", "1"));
+  await saveText("offline changes");
+  await page.clock.fastForward(1000);
+  assert.equal((await syncCalls()).length, baseline + 2);
+  await page.evaluate(() => { sessionStorage.removeItem("offline"); window.dispatchEvent(new Event("online")); });
+  await page.waitForFunction(n => window.log.filter(([cmd]) => cmd === "sync").length === n, baseline + 4);
+  await page.evaluate(() => { window.holdUpload = true; window.releaseUpload = undefined; });
+  await saveText("save before periodic pull");
+  await page.clock.fastForward(1000);
+  await page.waitForFunction(() => !!window.releaseUpload);
+  await page.evaluate(() => { window.tickSync(); window.tickSync(); window.releaseUpload(); });
+  await page.waitForFunction(n => window.log.filter(([cmd]) => cmd === "sync").length === n, baseline + 7);
+  assert.deepEqual((await syncCalls()).slice(-3), ["one", "one", "two"], "a queued periodic pass also pulls other vaults");
+  await toggleAuto();
+  await chooseOption(select, "生活");
   await page.evaluate(() => sessionStorage.setItem("offline", "1"));
   await page.reload();
   await select.waitFor();
-  assert.equal(await select.inputValue(), "two");
+  assert.equal((await choiceLabels(select, true))[0], "生活");
   assert.equal(await page.evaluate(() => window.log.some(([cmd]) => cmd === "sync")), false);
+  const button = name => page.getByRole("button", {name, exact: true});
+  await button("打开个人设置").click();
+  const settings = page.getByRole("dialog", {name: "个人设置"});
+  await settings.getByText(oldServer, {exact: true}).waitFor();
+  await settings.getByText(/连接被拒绝/).waitFor();
+  await button("退出登录").waitFor();
+  assert.equal(await button("修改密码").isVisible(), false);
+  await page.evaluate(() => {
+    sessionStorage.removeItem("offline");
+    sessionStorage.setItem("holdRefresh", "1");
+  });
+  await button("重新连接").click();
+  await settings.getByRole("status").filter({hasText: "正在连接"}).waitFor();
+  await page.waitForFunction(() => !!window.releaseRefresh);
+  await page.evaluate(() => { sessionStorage.removeItem("holdRefresh"); window.releaseRefresh(); });
+  await button("修改密码").waitFor();
+  assert.equal(await button("重新连接").isVisible(), false);
+  // A failed refresh must still allow a return to the login/server selector.
+  await page.evaluate(() => sessionStorage.setItem("offline", "1"));
+  await page.reload();
+  await button("打开个人设置").click();
+  await settings.getByText(/连接被拒绝/).waitFor();
+  await button("退出登录").click();
+  await button("切换服务器").click();
+  await chooseOption(page.getByLabel("已保存的服务器"), /WeNote 默认服务器/);
+  await button("使用此服务器").click();
   await page.evaluate(() => sessionStorage.removeItem("offline"));
-  await logout();
   await login("alice");
   await select.waitFor();
-  assert.equal(await select.inputValue(), "two");
+  assert.equal((await choiceLabels(select, true))[0], "生活");
   assert.equal(
     await page.evaluate(
       () => window.log.filter(([cmd]) => cmd === "choose_storage").length,
@@ -154,11 +383,31 @@ try {
   assert.equal(await page.locator("#open-editor").isVisible(), false);
   await login("bob");
   await choose();
+  const locationLabel = page.locator(".empty-library form p");
+  const persistedRoot = () => page.evaluate(() => JSON.parse(localStorage.getItem("mac-library:bob")).root);
+  assert.equal(await locationLabel.innerText(), "笔记库存储位置\n" + String.raw`C:\Users\测试\Documents\bob`);
+  assert.equal(await persistedRoot(), String.raw`\\?\C:\Users\测试\Documents\bob`);
+  for (const [root, display] of [
+    [String.raw`\\?\Volume{example}\笔记`, String.raw`\\?\Volume{example}\笔记`],
+    ["/Users/test/笔记", "/Users/test/笔记"],
+    [String.raw`D:\dir`, String.raw`D:\dir`],
+    [String.raw`\\?\UNC\server\share\笔记`, String.raw`\\server\share\笔记`],
+  ]) {
+    await button("退出账号").click();
+    await page.evaluate(path => localStorage.setItem("location:bob", path), root);
+    await login("bob");
+    assert.equal(await locationLabel.innerText(), "笔记库存储位置\n" + display);
+    assert.equal(await persistedRoot(), root);
+  }
   await page.getByRole("button", { name: "创建第一个笔记库" }).click();
   await select.waitFor();
-  assert.deepEqual(await select.locator("option").allTextContents(), [
+  assert.deepEqual(await choiceLabels(select), [
     "我的笔记",
   ]);
+  const beforeStaleSave = (await syncCalls()).length;
+  await page.evaluate(() => window.aliceSaved("three"));
+  await page.clock.fastForward(1000);
+  assert.equal((await syncCalls()).length, beforeStaleSave, "a late save from Alice must not sync Bob's vault");
   console.log(
     "PASS desktop setup, retry, automatic editor, vault switching, restore, relogin and empty second account",
   );

@@ -1,4 +1,6 @@
+import { readingHeader } from "./readingSession";
 import { multipart, multipartThreshold } from "./multipart";
+import { CLIENT_VERSION, CLIENT_VERSION_HEADER } from "./clientVersion";
 export type Vault = { id: string; name: string };
 export type Note = {
   file_id: string;
@@ -30,7 +32,7 @@ export function rememberSession(s: Session) {
   );
 }
 let pending: Promise<string> | undefined;
-async function accessToken(original: string) {
+export async function accessToken(original: string) {
   const info = JSON.parse(sessionStorage.getItem("wenote-renewal") || "null");
   if (!info || Date.parse(info.expires_at) > Date.now() + 60000)
     return sessionStorage.getItem("wenote-session") || original;
@@ -38,10 +40,16 @@ async function accessToken(original: string) {
     pending = (async () => {
       const response = await fetch("/api/v1/auth/refresh", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
+        },
         body: JSON.stringify({ refresh_token: info.refresh_token }),
       });
-      if (!response.ok) throw Error("会话已过期，请重新登录");
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw requestError(response.status, error, "会话已过期，请重新登录");
+      }
       const next = await response.json();
       rememberSession(next);
       return next.access_token as string;
@@ -50,31 +58,63 @@ async function accessToken(original: string) {
     });
   return pending;
 }
+type ErrorResponse = {
+  code?: string;
+  message?: string;
+  error?: {
+    code?: string;
+    message?: string;
+    client_version?: string;
+    min_client_version?: string;
+    server_version?: string;
+    upgrade_url?: string;
+  };
+};
+function requestError(status: number, details: ErrorResponse, fallback?: string) {
+  const code = details?.error?.code || details?.code;
+  let message = fallback || details?.error?.message || details?.message || `请求失败 (${status})`;
+  if (code === "FILE_VERSION_CONFLICT") {
+    message = "文件已有新版本。请保留当前草稿，查看新版本后再保存。";
+  } else if (code === "CLIENT_UPGRADE_REQUIRED") {
+    message = "页面版本已过期，请刷新页面后重试。";
+  }
+  return Object.assign(new Error(message), {
+    code,
+    status,
+    clientVersion: details?.error?.client_version,
+    minClientVersion: details?.error?.min_client_version,
+    serverVersion: details?.error?.server_version,
+    upgradeURL: details?.error?.upgrade_url,
+  });
+}
 export async function request(
   token: string,
   path: string,
   method = "GET",
   body?: unknown,
   extraHeaders: Record<string, string> = {},
+  signal?: AbortSignal,
 ) {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = {
+    [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
+  };
   if (token) headers.Authorization = "Bearer " + (await accessToken(token));
+  if (token && (path.startsWith("/api/v1/vaults/") || path === "/api/v1/share-links" || path.startsWith("/assets/"))) {
+    const grants = readingHeader();
+    if (grants) headers["X-WeNote-Reading"] = grants;
+  }
   const raw = body instanceof Blob;
   if (body !== undefined && !raw) headers["Content-Type"] = "application/json";
   if (method !== "GET") headers["Idempotency-Key"] = crypto.randomUUID();
   const response = await fetch(path, {
     method,
     headers: { ...headers, ...extraHeaders },
+    signal,
     body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
   });
   if (!response.ok) {
     const e = await response.json().catch(() => ({}));
-    const error = new Error(
-      e.error?.code === "FILE_VERSION_CONFLICT"
-        ? "文件已有新版本。请保留当前草稿，查看新版本后再保存。"
-        : e.error?.message || e.message || `请求失败 (${response.status})`,
-    );
-    throw Object.assign(error, { code: e.error?.code, status: response.status });
+    throw requestError(response.status, e);
   }
   return response;
 }

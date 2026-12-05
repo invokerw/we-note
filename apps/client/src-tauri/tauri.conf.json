@@ -1,6 +1,6 @@
 {
   "productName": "WeNote",
-  "version": "0.1.0",
+  "version": "1.5.0",
   "identifier": "com.wenote.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -17,6 +17,15 @@
     ],
     "security": {
       "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; font-src 'self' data:; connect-src https: http: ipc: http://ipc.localhost; media-src 'self' blob:; frame-src blob:"
+    }
+  },
+  "plugins": {
+    "wenote-local-test": false,
+    "updater": {
+      "endpoints": ["https://github.com/invokerw/we-note/releases/latest/download/latest.json"],
+      "pubkey": "",
+      "requireSignedVersion": true,
+      "windows": { "installMode": "passive" }
     }
   },
   "bundle": {

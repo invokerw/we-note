@@ -1,12 +1,30 @@
+#[cfg(target_os = "macos")]
+mod file_undo;
+#[cfg(target_os = "macos")]
+mod macos_quit;
+mod bars;
 mod mcp;
 mod model;
 mod storage;
+#[cfg(any(target_os = "macos", windows))]
+mod updater;
+mod webpage;
 use sha2::{Digest, Sha256};
 #[cfg(target_os = "android")]
 mod mobile;
 use std::path::PathBuf;
 use tauri::Manager;
 use wenote_sync::{synchronize, Api, Report};
+#[tauri::command]
+async fn client_upgrade(origin: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        Api::new(&origin, "")
+            .and_then(|api| api.client_upgrade())
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
 #[tauri::command]
 async fn login(
     origin: String,
@@ -36,6 +54,8 @@ async fn sync(
     owner: Option<String>,
     name: Option<String>,
 ) -> Result<Report, String> {
+    #[cfg(any(target_os = "macos", windows))]
+    let _activity = crate::updater::activity()?;
     if vault.is_empty()
         || !vault
             .bytes()
@@ -43,11 +63,10 @@ async fn sync(
     {
         return Err("invalid vault".into());
     };
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join(&vault);
+    if storage::is_local_test(&app) && owner.is_none() {
+        return Err("测试笔记库需要绑定测试账号".into());
+    }
+    let dir = storage::data_dir(&app)?.join(&vault);
     #[cfg(target_os = "android")]
     let root = {
         if !root.as_os_str().is_empty() {
@@ -105,9 +124,42 @@ async fn logout(origin: String, token: String) -> Result<(), String> {
     .await
     .map_err(|e| e.to_string())?
 }
+mod reading_store;
 #[derive(serde::Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 enum LocalAction {
+    ReadingState {
+        token: String,
+    },
+    ReadingChange {
+        token: String,
+        body: serde_json::Value,
+    },
+    ReadingMail {
+        token: String,
+    },
+    ReadingSync {
+        token: String,
+    },
+    ReadingVersions {
+        token: String,
+        expected: std::collections::BTreeMap<String, String>,
+        identities: std::collections::BTreeMap<String, String>,
+    },
+    ReadingBatch {
+        token: String,
+        operation: String,
+        items: Vec<serde_json::Value>,
+    },
+    ReadingEntry {
+        token: String,
+        operation: String,
+        source: String,
+        destination: String,
+        expected: std::collections::BTreeMap<String, String>,
+        shares: Option<String>,
+        confirm_exposure: Option<bool>,
+    },
     Conflicts,
     ConflictPreview {
         copy: String,
@@ -118,6 +170,21 @@ enum LocalAction {
         remote_hash: String,
         local_hash: String,
         text: String,
+    },
+    CreateNoteLink {
+        token: String,
+        path: String,
+        hash: String,
+        days: u32,
+        token_hash: String,
+        key: String,
+    },
+    ListNoteLinks {
+        token: String,
+    },
+    RevokeNoteLink {
+        token: String,
+        id: String,
     },
     Profile {
         token: String,
@@ -183,6 +250,7 @@ enum LocalAction {
     },
     List,
     Library,
+    CompletedSyncs,
     McpCatalog,
     Trash,
     ReadTrash {
@@ -197,6 +265,10 @@ enum LocalAction {
     SearchNotes {
         query: String,
         paths: Vec<String>,
+    },
+    ChangeEntries {
+        operation: String,
+        items: Vec<wenote_sync::notebook::BatchItem>,
     },
     ChangeEntry {
         operation: String,
@@ -213,11 +285,13 @@ enum LocalAction {
         text: String,
     },
     StageImage {
+        path: Option<String>,
         name: String,
         media: String,
         data: String,
     },
     Image {
+        path: Option<String>,
         url: String,
         token: String,
     },
@@ -234,17 +308,21 @@ async fn notebook(
     app: tauri::AppHandle,
     vault: String,
     session_origin: Option<String>,
+    reading_grants: Option<String>,
     owner: Option<String>,
     operation: LocalAction,
 ) -> Result<serde_json::Value, String> {
-    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    #[cfg(any(target_os = "macos", windows))]
+    let _activity = crate::updater::activity()?;
+    let data = storage::data_dir(&app)?;
     let downloads = app.path().download_dir();
     tauri::async_runtime::spawn_blocking(move || {
         let book = match owner {
             Some(owner) => wenote_sync::storage::open_book(&data, &owner, &vault),
             None => wenote_sync::notebook::Notebook::open(&data, &vault),
         }
-        .map_err(|e| format!("{e:#}"))?;
+        .map_err(|e| format!("{e:#}"))?
+        .using_grants(reading_grants);
         if let Some(origin) = session_origin {
             if origin != book.origin() {
                 return Err("请登录此笔记目录绑定的服务".into());
@@ -253,6 +331,47 @@ async fn notebook(
         use base64::{engine::general_purpose::STANDARD, Engine};
         use LocalAction::*;
         match operation {
+            ReadingState { token } => book.reading_state(&token),
+            ReadingChange { token, body } => {
+                book.reading_change(&token, body, &reading_store::SystemStore::new(&app))
+            }
+            ReadingMail { token } => Api::new(book.origin(), &token).and_then(|api| {
+                api.json(
+                    reqwest::Method::POST,
+                    "/api/v1/me/reading-password/reset-mail",
+                    None,
+                    None,
+                )
+            }),
+            ReadingVersions { token, expected, identities } => book
+                .reading_versions(&token, &expected, &identities)
+                .map(|versions| serde_json::json!(versions)),
+            ReadingBatch { token, operation, items } => book.reading_batch(&token, &operation, items),
+            ReadingEntry {
+                token,
+                operation,
+                source,
+                destination,
+                expected,
+                shares,
+                confirm_exposure,
+            } => book.reading_entry(
+                &token,
+                &operation,
+                &source,
+                &destination,
+                &expected,
+                shares.as_deref(),
+                confirm_exposure.unwrap_or(false),
+            ),
+            ReadingSync { token } => book.sync_readable(&token).map(|_| serde_json::Value::Null),
+            CreateNoteLink {
+                token, path, hash, days, token_hash, key,
+            } => book.create_note_link(&token, &path, &hash, days, &token_hash, &key),
+            ListNoteLinks { token } => Api::new(book.origin(), &token).and_then(|api| api.note_links()),
+            RevokeNoteLink { token, id } => {
+                Api::new(book.origin(), &token).and_then(|api| api.revoke_note_link(&id))
+            }
             Profile {
                 token,
                 operation,
@@ -260,7 +379,8 @@ async fn notebook(
             } => Api::new(book.origin(), &token).and_then(|api| api.profile(&operation, body)),
             UploadKey { slot, complete } => book.upload_key(&slot, complete.as_deref()),
             Transfer { token, request } => {
-                Api::new(book.origin(), &token).and_then(|api| api.transfer(&vault, request))
+                Api::with_grants(book.origin(), &token, &book.server_grants())
+                    .and_then(|api| api.transfer(&vault, request))
             }
             ImportChunk {
                 token,
@@ -324,6 +444,10 @@ async fn notebook(
                 .map(|hits| serde_json::json!(hits)),
             McpCatalog => book.mcp_catalog().map(|items| serde_json::json!(items)),
             Library => book.library().map(|v| serde_json::json!(v)),
+            CompletedSyncs => Ok(serde_json::json!(book.completed_syncs_at_open)),
+            ChangeEntries { operation, items } => book
+                .change_entries(&operation, &items)
+                .map(|results| serde_json::json!(results)),
             ChangeEntry {
                 operation,
                 source,
@@ -337,10 +461,18 @@ async fn notebook(
             Save { path, base, text } => book
                 .save(&path, base.as_deref(), &text)
                 .map(serde_json::Value::String),
-            StageImage { name, media, data } => book
-                .stage_image(&name, &media, &data)
-                .map(serde_json::Value::String),
-            Image { url, token } => book.image(&url, &token),
+            StageImage {
+                path,
+                name,
+                media,
+                data,
+            } => book.stage_image(&name, &media, &data).and_then(|url| {
+                book.remember_image_reader(&url, path.as_deref().unwrap_or(""))?;
+                Ok(url.into())
+            }),
+            Image { path, url, token } => {
+                book.image_for(path.as_deref().unwrap_or(""), &url, &token)
+            }
             Upload {
                 path,
                 name,
@@ -372,7 +504,7 @@ async fn devices(
 }
 #[tauri::command]
 async fn recent_notebook(app: tauri::AppHandle) -> Result<Option<serde_json::Value>, String> {
-    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let data = storage::data_dir(&app)?;
     wenote_sync::notebook::Notebook::recent(&data).map_err(|e| e.to_string())
 }
 #[tauri::command]
@@ -403,18 +535,48 @@ fn is_mobile() -> bool {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                macos_quit::finish(true);
+            }
+        })
+        .menu(file_undo::menu)
+        .on_menu_event(|app, event| {
+            if event.id().as_ref() == file_undo::MENU_ID {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.eval("window.dispatchEvent(new Event('wenote-file-undo'))");
+                }
+            }
+        });
+    #[cfg(any(target_os = "macos", windows))]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::DesktopUpdater::default());
     #[cfg(target_os = "android")]
     let builder = builder.plugin(mobile::plugin());
-    builder
+    let app = builder
         .manage(mcp::Transport::default())
         .manage(model::Requests::default())
         .invoke_handler(tauri::generate_handler![
+            webpage::read_webpage,
             model::model_stream,
             model::model_cancel,
             storage::account_storage_available,
+            storage::macos_local_test_origin,
             storage::choose_storage,
             storage::account_location,
             storage::account_vaults,
+            #[cfg(any(target_os = "macos", windows))]
+            updater::desktop_update_info,
+            #[cfg(any(target_os = "macos", windows))]
+            updater::desktop_update_check,
+            #[cfg(any(target_os = "macos", windows))]
+            updater::desktop_update_download,
+            #[cfg(any(target_os = "macos", windows))]
+            updater::desktop_update_install,
+            client_upgrade,
             login,
             refresh,
             logout,
@@ -423,16 +585,34 @@ pub fn run() {
             devices,
             is_android,
             is_mobile,
+            #[cfg(mobile)]
+            bars::set_mobile_bars,
             mcp_desktop_available,
             print_note,
+            #[cfg(target_os = "macos")]
+            file_undo::set_file_undo,
+            #[cfg(target_os = "macos")]
+            macos_quit::cancel_app_quit,
             mcp::mcp_open,
             mcp::mcp_close,
             mcp::mcp_reply,
             recent_notebook,
+            #[cfg(target_os = "android")]
+            mobile::sync_android_account,
             mobile::mobile_control
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("start WeNote");
+    #[cfg(target_os = "macos")]
+    let _quit_delegate = {
+        if storage::is_local_test(app.handle()) {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_title("WeNote Local");
+            }
+        }
+        macos_quit::install(app.handle())
+    };
+    app.run(|_, _| {});
 }
 
 #[cfg(not(target_os = "android"))]

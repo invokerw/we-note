@@ -1,0 +1,6 @@
+{
+  "productName": "WeNote Local",
+  "identifier": "com.wenote.desktop.localtest",
+  "plugins": { "wenote-local-test": { "port": 18947 } },
+  "bundle": { "active": true, "targets": ["app"], "macOS": { "signingIdentity": "-" } }
+}

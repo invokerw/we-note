@@ -1,0 +1,59 @@
+name: Desktop updater installation
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &desktop_paths
+      - '.github/workflows/desktop-updater.yml'
+      - '.github/workflows/release.yml'
+      - 'Cargo.lock'
+      - 'apps/client/src-tauri/**'
+      - 'crates/sync-core/**'
+      - 'scripts/desktop-release.mjs'
+      - 'tests/release/desktop-update*'
+  push:
+    branches: ['**']
+    paths: *desktop_paths
+permissions:
+  contents: read
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch the previous release for the manual upgrade rehearsal
+        run: git fetch --no-tags origin refs/tags/v1.2.1:refs/tags/v1.2.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: desktop-updater
+      - run: npm ci --prefix apps/client
+      - name: Upgrade the installed app and sync an offline edit after restart
+        run: python tests/release/desktop-update-install.py --output dist/updater-native
+      - name: Build Windows installers for hands-on acceptance
+        if: runner.os == 'Windows'
+        run: |
+          npm ci --prefix apps/web
+          python tests/release/desktop-update-install.py --output dist/updater-manual --manual 18638
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Windows'
+        with:
+          name: WeNote-Windows-x64-updater-test
+          path: |
+            dist/updater-manual/install-A.exe
+            dist/updater-manual/feed/
+          if-no-files-found: error
+          retention-days: 7

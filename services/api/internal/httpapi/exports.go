@@ -29,6 +29,12 @@ func (a *API) exports(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 403, "FORBIDDEN", "export permission required")
 		return
 	}
+	if r.Method == http.MethodPost || strings.HasSuffix(r.URL.Path, "/download") {
+		if err := a.repository.CheckReadingExport(ctx, vault); err != nil {
+			resourceError(w, err)
+			return
+		}
+	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	if r.Method == http.MethodPost {
 		var in store.ExportOptions

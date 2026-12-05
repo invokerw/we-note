@@ -20,6 +20,7 @@ pub async fn model_stream(
     url: String,
     key: String,
     body: String,
+    json_response: Option<bool>,
     channel: Channel<Event>,
     requests: State<'_, Requests>,
 ) -> Result<(), String> {
@@ -45,19 +46,32 @@ pub async fn model_stream(
     {
         return Err("模型地址无效".into());
     }
-    let (tx, rx) = oneshot::channel();
-    {
-        let mut active = requests.0.lock().map_err(|_| "请求锁不可用")?;
-        if active.contains_key(&id) {
-            return Err("重复请求".into());
+    requests
+        .run(id, async {
+            forward(url, key, body, json_response.unwrap_or(false), channel)
+                .await
+                .map_err(|e| e.to_string())
+        })
+        .await
+}
+impl Requests {
+    pub async fn run<T>(
+        &self,
+        id: String,
+        transfer: impl std::future::Future<Output = Result<T, String>>,
+    ) -> Result<T, String> {
+        let (tx, rx) = oneshot::channel();
+        {
+            let mut active = self.0.lock().map_err(|_| "请求锁不可用")?;
+            if active.contains_key(&id) {
+                return Err("重复请求".into());
+            }
+            active.insert(id.clone(), tx);
         }
-        active.insert(id.clone(), tx);
+        let result = tokio::select! { r=transfer=>r, _=rx=>Err("请求已停止".into()) };
+        self.0.lock().map_err(|_| "请求锁不可用")?.remove(&id);
+        result
     }
-    let transfer = forward(url, key, body, channel);
-    let result =
-        tokio::select! { r=transfer=>r.map_err(|e|e.to_string()), _=rx=>Err("请求已停止".into()) };
-    requests.0.lock().map_err(|_| "请求锁不可用")?.remove(&id);
-    result
 }
 #[tauri::command]
 pub fn model_cancel(id: String, requests: State<'_, Requests>) {
@@ -72,6 +86,7 @@ async fn forward(
     url: Url,
     key: String,
     body: String,
+    json_response: bool,
     channel: Channel<Event>,
 ) -> anyhow::Result<()> {
     let client = Client::builder()
@@ -85,7 +100,14 @@ async fn forward(
         client
             .post(url)
             .header("Content-Type", "application/json")
-            .header("Accept", "text/event-stream")
+            .header(
+                "Accept",
+                if json_response {
+                    "application/json"
+                } else {
+                    "text/event-stream"
+                },
+            )
             .body(body)
     };
     if !key.is_empty() {
@@ -145,9 +167,38 @@ mod tests {
             }
             Ok(())
         });
-        forward(url, "test".into(), String::new(), channel)
+        forward(url, "test".into(), String::new(), false, channel)
             .await
             .unwrap();
+        server.abort();
+    }
+    #[tokio::test]
+    async fn native_search_requests_json_from_the_model_endpoint() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = Url::parse(&format!(
+            "http://{}/v1/responses",
+            listener.local_addr().unwrap()
+        ))
+        .unwrap();
+        let app = Router::new().route(
+            "/v1/responses",
+            post(|headers: HeaderMap, body: String| async move {
+                assert_eq!(headers["authorization"], "Bearer search-key");
+                assert_eq!(headers["accept"], "application/json");
+                assert_eq!(body, "test search");
+                "{}"
+            }),
+        );
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        forward(
+            url,
+            "search-key".into(),
+            "test search".into(),
+            true,
+            Channel::new(|_| Ok(())),
+        )
+        .await
+        .unwrap();
         server.abort();
     }
     #[tokio::test]
@@ -162,6 +213,7 @@ mod tests {
             "/v1/responses",
             post(|headers: HeaderMap, body: String| async move {
                 assert_eq!(headers["authorization"], "Bearer test-only");
+                assert_eq!(headers["accept"], "text/event-stream");
                 assert_eq!(body, "{}");
                 ([("content-type", "text/event-stream")], "data: 周报\n\n")
             }),
@@ -179,7 +231,7 @@ mod tests {
                 .push(serde_json::from_str::<Value>(&json).unwrap());
             Ok(())
         });
-        forward(url, "test-only".into(), "{}".into(), channel)
+        forward(url, "test-only".into(), "{}".into(), false, channel)
             .await
             .unwrap();
         server.abort();

@@ -1,3 +1,4 @@
+import { askAction } from "./actionDialog";
 import {
   useEffect,
   useLayoutEffect,
@@ -5,6 +6,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Button } from "antd";
+import { CloseOutlined, LeftOutlined } from "@ant-design/icons";
 import { checkPicture, pictureTypes } from "./api";
 import FilePickerButton from "./FilePickerButton";
 import AppearanceSettings from "./AppearanceSettings";
@@ -20,9 +23,11 @@ export function useAccountProfile(request: ProfileRequest) {
   const [admin, setAdmin] = useState(false);
   const [avatar, setAvatar] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [revision, reload] = useState(0);
   useEffect(() => {
     let active = true;
+    setLoading(true);
     Promise.all([request("me"), request("avatar")])
       .then(([user, image]) => {
         if (active) {
@@ -33,8 +38,13 @@ export function useAccountProfile(request: ProfileRequest) {
         }
       })
       .catch((e) => {
-        if (active) setError(String(e));
-      });
+        if (active) {
+          setError(e instanceof Error ? e.message : String(e));
+          setEmail("");
+          setAdmin(false);
+        }
+      })
+      .finally(() => { if (active) setLoading(false); });
     return () => {
       active = false;
     };
@@ -44,6 +54,7 @@ export function useAccountProfile(request: ProfileRequest) {
     admin,
     avatar,
     error,
+    loading,
     retry: () => reload((r) => r + 1),
     saveAvatar: async (value: string) => {
       await request("saveAvatar", { avatar: value });
@@ -118,7 +129,7 @@ export default function PersonalSettings(props: {
   request: ProfileRequest;
   phone: boolean;
   close: () => void;
-  confirmLeave: () => boolean;
+  confirmLeave: () => Promise<boolean>;
   logout: () => void;
   preferences: UserPreferences;
   updatePluginSetting: (id: string, value: unknown) => void;
@@ -126,11 +137,15 @@ export default function PersonalSettings(props: {
   audit?: ReactNode;
   shares?: ReactNode;
   exportPanel: ReactNode;
-  sync?: () => void;
+  sync?: ReactNode;
+  clientUpdate?: ReactNode;
+  serverOrigin?: string;
+  requiresLogin?: boolean;
   manage?: ReactNode;
 }) {
   const { profile, phone } = props;
   const dialog = useRef<HTMLDialogElement>(null);
+  const lastCategory = useRef<HTMLButtonElement>(null);
   const [section, setSection] = useState(phone ? "" : "账户与安全");
   const [preview, setPreview] = useState("");
   const [busy, setBusy] = useState(false);
@@ -141,6 +156,9 @@ export default function PersonalSettings(props: {
     el.showModal();
     return () => el.close();
   }, []);
+  useLayoutEffect(() => {
+    if (phone && !section) lastCategory.current?.focus({ preventScroll: true });
+  }, [phone, section]);
   function back() {
     if (!busy) {
       if (phone && section) setSection("");
@@ -166,50 +184,61 @@ export default function PersonalSettings(props: {
     ...(props.mcp ? ["MCP 连接"] : []),
     ...(props.shares ? ["我的分享"] : []),
     ...(props.sync ? ["设备与同步"] : []),
+    ...(props.clientUpdate ? ["客户端更新"] : []),
   ];
   return (
     <dialog
       ref={dialog}
       className="personal-settings"
-      aria-labelledby="settings-title"
+      aria-label="个人设置"
       onCancel={(e) => {
         e.preventDefault();
         back();
       }}
     >
-      <header>
-        <h2 id="settings-title">个人设置</h2>
-        <button aria-label="关闭个人设置" disabled={busy} onClick={props.close}>
-          ×
-        </button>
+      <header className={phone ? "settings-phone-header" : undefined}>
+        {phone && section && (
+          <Button
+            type="text"
+            autoFocus
+            icon={<LeftOutlined />}
+            aria-label="返回设置分类"
+            title="返回设置分类"
+            disabled={busy}
+            onClick={back}
+          />
+        )}
+        <h2>{phone && section ? section : "个人设置"}</h2>
+        <Button
+          type="text"
+          icon={<CloseOutlined />}
+          aria-label="关闭个人设置"
+          title="关闭个人设置"
+          disabled={busy}
+          onClick={props.close}
+        />
       </header>
       <div className="settings-layout">
-        {(!phone || !section) && (
-          <nav aria-label="设置分类">
-            {categories.map((name) => (
-              <button
-                key={name}
-                disabled={busy}
-                aria-current={name === section ? "page" : undefined}
-                onClick={() => {
-                  setSection(name);
-                  setMessage("");
-                }}
-              >
-                {name}
-              </button>
-            ))}
-            {props.manage}
-          </nav>
-        )}
+        <nav aria-label="设置分类" hidden={Boolean(phone && section)}>
+          {categories.map((name) => (
+            <button
+              key={name}
+              disabled={busy}
+              aria-current={name === section ? "page" : undefined}
+              onClick={event => {
+                lastCategory.current = event.currentTarget;
+                setSection(name);
+                setMessage("");
+              }}
+            >
+              {name}
+            </button>
+          ))}
+          {props.manage}
+        </nav>
         {section && (
           <section className="settings-detail" key={section}>
-            {phone && (
-              <button disabled={busy} onClick={back}>
-                返回设置分类
-              </button>
-            )}
-            <h3>{section}</h3>
+            {!phone && <h3>{section}</h3>}
             {section === "账户与安全" && (
               <>
                 <div className="profile-heading">
@@ -220,13 +249,17 @@ export default function PersonalSettings(props: {
                     {profile.email || (props.sync ? "本地使用" : "当前账户")}
                   </strong>
                 </div>
-                {profile.error && (
-                  <p role="status">
-                    {props.sync
-                      ? "连接账号后可修改头像和密码。"
-                      : profile.error}{" "}
+                {props.serverOrigin && <p>当前服务器 <span>{props.serverOrigin}</span></p>}
+                {props.requiresLogin ? (
+                  <p role="status">测试包重启后可以继续编辑本地笔记，重新登录即可同步。</p>
+                ) : profile.loading ? (
+                  <p role="status">正在连接账号…</p>
+                ) : profile.error && (
+                  <div role="status">
+                    <p>账号连接失败。{profile.error}</p>
+                    {props.serverOrigin && <p>可以重试，或退出登录后切换服务器。</p>}
                     <button onClick={profile.retry}>重新连接</button>
-                  </p>
+                  </div>
                 )}
                 {profile.email && (
                   <>
@@ -257,8 +290,8 @@ export default function PersonalSettings(props: {
                       )}
                       {profile.avatar && (
                         <button
-                          onClick={() => {
-                            if (confirm("恢复默认头像？"))
+                          onClick={async () => {
+                            if ((await askAction("恢复默认头像？", "恢复默认头像")))
                               void run(async () => {
                                 await profile.saveAvatar("");
                                 setPreview("");
@@ -286,12 +319,12 @@ export default function PersonalSettings(props: {
                             const next = String(form.get("new"));
                             if (next !== form.get("confirm"))
                               throw Error("两次输入的新密码不一致");
-                            if (!props.confirmLeave()) return;
+                            if (!await props.confirmLeave()) return;
                             await props.request("password", {
                               current_password: String(form.get("current")),
                               new_password: next,
                             });
-                            alert("密码已修改，请重新登录。");
+                            await askAction("密码已修改，请重新登录。", "重新登录", true);
                             props.logout();
                           });
                         }}
@@ -336,15 +369,17 @@ export default function PersonalSettings(props: {
                         {props.audit}
                       </details>
                     )}
-                    <button className="profile-logout"
-                      disabled={busy}
-                      onClick={() => {
-                        if (props.confirmLeave()) props.logout();
-                      }}
-                    >
-                      退出登录
-                    </button>
                   </>
+                )}
+                {(profile.email || props.sync) && (
+                  <button className="profile-logout"
+                    disabled={busy}
+                    onClick={async () => {
+                      if (await props.confirmLeave()) props.logout();
+                    }}
+                  >
+                    {props.requiresLogin ? "重新登录" : "退出登录"}
+                  </button>
                 )}
               </>
             )}
@@ -358,15 +393,8 @@ export default function PersonalSettings(props: {
             {section === "MCP 连接" && props.mcp}
             {section === "导出/导入" && props.exportPanel}
             {section === "我的分享" && props.shares}
-            {section === "设备与同步" && (
-              <button
-                onClick={() => {
-                  if (props.confirmLeave()) props.sync?.();
-                }}
-              >
-                返回同步
-              </button>
-            )}
+            {section === "设备与同步" && props.sync}
+            {section === "客户端更新" && props.clientUpdate}
             {message && <p role="status">{message}</p>}
           </section>
         )}

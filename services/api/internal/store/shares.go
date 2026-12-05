@@ -291,6 +291,10 @@ func (r *Repository) AcceptShare(ctx context.Context, user, id, target, folder s
 
 func (r *Repository) selectSnapshot(ctx context.Context, tx *sql.Tx, vault string, paths, assetIDs []string) (Snapshot, error) {
 	snap := Snapshot{Files: []SnapshotFile{}, Assets: []Asset{}}
+	rules, e := loadReadingRules(ctx, tx, vault)
+	if e != nil {
+		return snap, e
+	}
 	if len(paths) == 0 || len(assetIDs) != 0 {
 		return snap, fileError(400, "INVALID_SHARE", "choose notes or folders to share")
 	}
@@ -320,6 +324,9 @@ func (r *Repository) selectSnapshot(ctx context.Context, tx *sql.Tx, vault strin
 			}
 		}
 		if selected && f.CurrentVersionID != nil {
+			if err := rules.Check(f.Path); err != nil {
+				return snap, err
+			}
 			snap.Files = append(snap.Files, SnapshotFile{Path: f.Path, Version: *f.CurrentVersionID, Hash: f.CurrentContentHash, Size: f.CurrentContentSize, StorageKey: f.CurrentStorageKey})
 		}
 	}
@@ -340,7 +347,7 @@ func (r *Repository) snapshotAssets(ctx context.Context, tx *sql.Tx, vault strin
 	assets := []Asset{}
 	refs := make([]string, 0, len(assetIDs))
 	for _, id := range assetIDs {
-		refs = append(refs, r.publicBase+"/assets/"+id)
+		refs = append(refs, r.PublicBase()+"/assets/"+id)
 	}
 	for _, f := range files {
 		if f.Version == "" || !strings.HasSuffix(strings.ToLower(f.Path), ".md") {
@@ -378,7 +385,7 @@ func (r *Repository) importSnapshot(ctx context.Context, tx *sql.Tx, source, tar
 			return nil, nil, err
 		}
 		links[a.URL] = dest
-		links[r.publicBase+"/assets/"+a.ID] = dest
+		links[r.PublicBase()+"/assets/"+a.ID] = dest
 		if a.LegacyURL != "" {
 			links[a.LegacyURL] = dest
 		}

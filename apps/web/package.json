@@ -35,6 +35,7 @@
     "mdast-util-to-string": "^4.0.0",
     "mermaid": "^11.17.2",
     "mind-elixir": "6.0.3",
+    "parse5": "8.1.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-markdown": "^10.1.0",

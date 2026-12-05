@@ -24,7 +24,15 @@ func (a *API) maintenanceMux(inner *http.ServeMux) *http.ServeMux {
 			return
 		}
 		_, pattern := inner.Handler(r)
-		if pattern == applyPattern || pattern == storagePattern || (r.Method != "GET" && strings.Contains(pattern, " /api/v1/admin/storage-catalog/")) {
+		if strings.HasPrefix(pattern, "POST "+recoveryPrefix) {
+			gate.RUnlock()
+			if !validSetupToken(r.Header.Get("X-Setup-Token")) {
+				writeError(w, 403, "SETUP_TOKEN_REQUIRED", "请输入新服务器的初始化令牌")
+				return
+			}
+			gate.Lock()
+			defer gate.Unlock()
+		} else if pattern == applyPattern || pattern == storagePattern || (r.Method != "GET" && strings.Contains(pattern, " /api/v1/admin/storage-catalog/")) {
 			_, ok := a.adminUser(w, r)
 			gate.RUnlock()
 			if !ok {

@@ -1,6 +1,7 @@
+import { choose as chooseOption, labels as choiceLabels } from "./choices.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { chromium, devices } from "playwright-core";
 import { checkLoginLayout } from "./android-login-layout.mjs";
 
 // Exercise the bundled Android entry, with native sync and restore replies under test control.
@@ -9,7 +10,10 @@ const browser = await chromium.launch({
   channel: process.env.CHROME_PATH ? undefined : "chrome",
 });
 try {
-  const page = await browser.newPage({ viewport: { width: 360, height: 640 } });
+  const page = await browser.newPage({
+    ...devices["Pixel 7"],
+    viewport: { width: 360, height: 640 },
+  });
   page.setDefaultTimeout(6000);
   await page.route("https://android.test/**", route => route.fulfill({
     path: fileURLToPath(new URL("../../client/dist/" +
@@ -19,13 +23,26 @@ try {
     const books = [{ id: "one", name: "工作笔记" }, { id: "two", name: "读书笔记" }];
     const expires = Date.now() + 3600000;
     window.syncs = [];
+    window.completedReads = 0;
+    const completed = JSON.parse(sessionStorage.getItem("completed-syncs") || "{}");
+    const files = {"待整理.md": "revision", "归档/保留.md": "keep"};
+    window.addEventListener("open-notebook", e => { window.readingVault = e.detail.vault; });
+    const interval = window.setInterval.bind(window);
+    window.setInterval = (fn, delay, ...args) => {
+      if (delay === 15000) { window.tickSync = fn; return 0; }
+      return interval(fn, delay, ...args);
+    };
+    Object.defineProperty(navigator, "onLine", {get: () => !sessionStorage.getItem("test-offline")});
     window.__TAURI__ = {
-      app: { onBackButtonPress: async () => ({ unregister: async () => {} }) },
+      app: { onBackButtonPress: async callback => { window.androidBack = callback; return { unregister: async () => {} }; } },
       core: { invoke: async (command, args = {}) => {
         switch (command) {
+          case "set_mobile_bars": window.barStyle = args; return null;
+          case "is_mobile": return true;
           case "is_android": return true;
           case "recent_notebook": return JSON.parse(localStorage.getItem("native-recent"));
           case "mobile_control": {
+            if (args.action === "feedbackTimeout") { window.timeoutRequest = args.payload; return {milliseconds: args.payload.duration + 2000}; }
             let session = JSON.parse(sessionStorage.getItem("native-session"));
             if (args.action === "startSession") session = {...args.payload, background: false};
             if (args.action === "updateVaults") Object.assign(session, args.payload);
@@ -41,13 +58,69 @@ try {
             token: "access", refresh: "refresh", expires: new Date(expires).toISOString(),
             vaults: args.email.startsWith("empty") ? [] : args.email.startsWith("multi") ? books : books.slice(0, 1),
           };
-          case "account_vaults": return { id: "new", name: args.create };
+          case "account_vaults": return args.create ? { id: "new", name: args.create } : { vaults: JSON.parse(sessionStorage.getItem("native-session")).vaults };
+          case "sync_android_account": {
+            const session = JSON.parse(sessionStorage.getItem("native-session"));
+            const vaults = window.remoteBooks || session.vaults || [{id:session.vault, name:session.name}];
+            const reports = {}, errors = {};
+            for (const book of vaults) {
+              window.syncs.push({...args, vault:book.id, root:""});
+              if (window.holdSync) await new Promise(resolve => { window.releaseSync = resolve; });
+              if (sessionStorage.getItem("fail") || window.failBook === book.id) errors[book.id] = "测试网络中断";
+              else {
+                completed[book.id] = (completed[book.id] || 0) + 1;
+                sessionStorage.setItem("completed-syncs", JSON.stringify(completed));
+                reports[book.id] = {uploaded:0, downloaded:1, conflicts:[], device_id:"android"};
+              }
+            }
+            return {vaults, reports, errors};
+          }
           case "sync":
             window.syncs.push(args);
+            if (window.holdSync) await new Promise(resolve => { window.releaseSync = resolve; });
             if (sessionStorage.getItem("fail")) throw Error("测试网络中断");
             localStorage.setItem("native-recent", JSON.stringify({ vault: args.vault, origin: args.origin }));
             return { uploaded: 0, downloaded: 1, revision: 1, conflicts: [], device_id: "android" };
-          case "notebook": return args.operation.operation === "me" ? { email: "one@test.invalid" } : {};
+          case "devices": return {devices: args.remove ? [{id:"android", name:"手机"}] : [{id:"android", name:"手机"}, {id:"other", name:"平板"}]};
+          case "notebook": {
+            const { action, body, operation } = args.operation;
+            if (window.protectedFolder) {
+              const offline = window.offlineReadingFile;
+              const grant = offline ? "offline_android_test" : "read_android_test";
+              const path = offline ? "缓存.md" : "资料/";
+              const open = args.readingGrants === grant;
+              if (action === "reading_state") return {
+                owner: true, configured: true, verified: true, email: "", version: 1,
+                rules: [{ id: 1, path, open }],
+              };
+              if (action === "reading_change" && body.action === "unlock" && body.password === "123")
+                return { grant };
+              if (action === "reading_sync" && offline) throw Error("服务不可达");
+              if (action === "library") {
+                if (!open) return {};
+                if (!offline) return {"资料/行程.md": "version"};
+                await new Promise(resolve => setTimeout(resolve, 100));
+                return {"缓存.md": "version"};
+              }
+              if (action === "read_bytes" && offline && open)
+                return {data: btoa("# Cached offline"), hash: "version"};
+            }
+            if (action === "reading_state")
+              return { owner: true, configured: false, verified: true, email: "", version: 0, rules: [] };
+            if (action === "library") return args.vault === "one" ? {...files} : {};
+            if (action === "completed_syncs") {
+              window.completedReads++;
+              return completed[args.vault] || 0;
+            }
+            if (action === "change_entries") return args.operation.items.map(({key, source, destination}) => {
+              const hash = files[source];
+              if (!hash) throw Error(`没有来源文件 ${source}`);
+              delete files[source];
+              files[destination] = hash;
+              return {key, source, destination, versions: {[destination]: hash}, completed_syncs: completed[args.vault] || 0};
+            });
+            return operation === "me" ? { email: "one@test.invalid" } : {};
+          }
           default: return null;
         }
       }},
@@ -56,10 +129,22 @@ try {
   const button = name => page.getByRole("button", { name, exact: true });
   const workspace = button("打开笔记库目录");
   const settings = async () => {
+    const dialog = page.getByRole("dialog", {name: "个人设置"});
     await button("打开个人设置").click();
-    await button("设备与同步").click();
-    await button("返回同步").click();
+    const category = dialog.getByRole("button", {name: "设备与同步", exact: true});
+    await category.waitFor();
+    const categoryFrame = await dialog.boundingBox();
+    await category.click();
+    await dialog.getByRole("button", {name: "同步所有笔记库"}).waitFor();
+    assert.deepEqual(await dialog.boundingBox(), categoryFrame,
+      "opening Device & Sync must preserve the personal settings dialog bounds");
+    assert.equal(await page.locator("main.sync-entry").isVisible(), false);
   };
+  async function logout() {
+    await page.evaluate(() => window.androidBack());
+    await button("账户与安全").click();
+    await button("退出登录").click();
+  }
   async function login(user) {
     await page.getByLabel("邮箱").fill(user + "@test.invalid");
     await page.getByLabel("密码").fill("test-password");
@@ -67,6 +152,14 @@ try {
   }
   await page.goto("https://android.test/");
   await page.locator("html.android-client").waitFor({state:"attached"});
+  const expectBars = (dark, background, followSystem) => page.waitForFunction(
+    expected => Object.entries(expected).every(([key, value]) => window.barStyle?.[key] === value),
+    {dark, background, followSystem}, {timeout: 3500},
+  );
+  await page.getByRole("button", {name: "黑夜", exact: true}).click();
+  await expectBars(true, 0x121b2b, false);
+  await page.getByRole("button", {name: "白昼", exact: true}).click();
+  await expectBars(false, 0xfbfdff, false);
   async function signedOut() {
     await button("登录").waitFor();
     assert.equal(await button("打开笔记").isVisible(), false, "signed-out Android must hide cached notebooks");
@@ -113,20 +206,117 @@ try {
   await page.evaluate(() => { localStorage.setItem("folder:one", "legacy"); sessionStorage.setItem("fail", "1"); });
   await login("one");
   await page.locator("#status").getByText(/测试网络中断/).waitFor();
-  assert.equal(await button("立即同步").isVisible(), false);
+  assert.equal(await button("同步所有笔记库").isVisible(), false);
   assert.equal(await workspace.isVisible(), false);
   await page.evaluate(() => sessionStorage.removeItem("fail"));
   await button("重试同步").click();
   await workspace.waitFor();
+  await expectBars(false, 0xffffff, true);
+  await page.emulateMedia({colorScheme: "dark"});
+  await expectBars(true, 0x111720, true);
+  await page.emulateMedia({colorScheme: "light"});
+  await button("打开个人设置").click();
+  await button("外观").click();
+  const mode = name => page.getByRole("radio", {name, exact: true});
+  await mode("深色").check();
+  await expectBars(true, 0x111720, false);
+  await mode("浅色").check();
+  await expectBars(false, 0xffffff, false);
+  await mode("按时间切换").check();
+  const scheduledDark = await page.evaluate(() => document.documentElement.dataset.colorScheme === "dark");
+  await expectBars(scheduledDark, scheduledDark ? 0x111720 : 0xffffff, false);
+  await mode("跟随系统").check();
+  await button("关闭个人设置").click();
   assert.deepEqual(await page.evaluate(() => window.syncs.map(s => [s.vault, s.root])), [["one",""],["one",""]]);
   await page.reload();
   await workspace.waitFor();
-  assert.deepEqual(await page.evaluate(() => window.syncs), [], "foreground session reopens its local vault");
+  await page.waitForFunction(() => window.syncs.length === 1);
+  await button("打开个人设置").click();
+  await button("编辑与插件").click();
+  await button("Markdown 设置").click();
+  await page.getByRole("combobox", {name:"正文字号"}).click();
+  await page.getByRole("listbox").waitFor();
+  await page.evaluate(() => window.androidBack());
+  await page.getByRole("listbox").waitFor({state:"hidden"});
+  await page.getByRole("combobox", {name:"正文字号"}).waitFor();
+  await button("关闭 Markdown 设置").click();
+  await button("关闭个人设置").click();
+  // BlueStacks can open the app in a narrow, resizable Android window.
+  for (const viewport of [{width: 259, height: 371}, {width: 800, height: 360}]) {
+    await page.setViewportSize(viewport);
+    await settings();
+    const dialog = page.getByRole("dialog", {name: "个人设置"});
+    const scope = await dialog.getByText("全部笔记库", {exact: true}).boundingBox();
+    const sync = await dialog.getByRole("button", {name: "同步所有笔记库"}).boundingBox();
+    assert.ok(scope.x + scope.width <= sync.x || scope.y + scope.height <= sync.y,
+      "the sync button must leave the scope label unobscured");
+    await page.evaluate(() => window.androidBack());
+    await button("设备与同步").waitFor();
+    await page.evaluate(() => window.androidBack());
+    await workspace.waitFor();
+  }
+  await page.setViewportSize({width: 360, height: 640});
   await settings();
-  await button("立即同步").click();
-  await page.locator("#status").getByText(/上次同步/).waitFor();
-  assert.equal(await button("立即同步").isVisible(), true);
-  await button("退出账户").click();
+  await page.emulateMedia({colorScheme: "dark"});
+  await expectBars(true, 0x111720, true);
+  const detail = page.getByRole("dialog", {name:"个人设置"});
+  assert.equal(await detail.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(17, 23, 32)");
+  await page.emulateMedia({colorScheme: "light"});
+  await expectBars(false, 0xffffff, true);
+  assert.equal(await detail.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(255, 255, 255)");
+  assert.equal(await detail.getByRole("combobox").count(), 0);
+  const automatic = detail.getByRole("switch", {name:"前台自动同步"});
+  assert.equal(await automatic.isChecked(), true);
+  const syncCount = () => page.evaluate(() => window.syncs.length);
+  assert.equal(await syncCount(), 1, "viewing sync status must not add to the startup sync");
+  await button("返回设置分类").click();
+  await button("设备与同步").click();
+  await detail.getByText(/上次同步/).waitFor();
+  assert.equal(await syncCount(), 1, "reopening the section displays the last report without syncing");
+  await page.evaluate(() => { window.holdSync = true; window.tickSync(); });
+  await page.waitForFunction(() => window.releaseSync);
+  await page.evaluate(() => window.tickSync());
+  assert.equal(await syncCount(), 2, "a slow request outlives a timer tick without overlapping");
+  await page.evaluate(() => { window.holdSync = false; window.releaseSync(); });
+  await automatic.click();
+  await page.evaluate(() => window.tickSync());
+  assert.equal(await syncCount(), 2);
+  await page.reload();
+  await workspace.waitFor();
+  await settings();
+  assert.equal(await automatic.isChecked(), false, "remember the user's foreground setting");
+  assert.equal(await syncCount(), 1, "the foreground switch only controls the interval");
+  await button("同步所有笔记库").click();
+  await detail.getByText(/上次同步/).waitFor();
+  assert.equal(await syncCount(), 2, "manual sync runs once");
+  await detail.getByRole("button", {name:"查看已注册设备"}).click();
+  const currentDevice = detail.getByRole("listitem").filter({hasText:"手机"});
+  await currentDevice.getByText("当前设备", {exact:true}).waitFor();
+  assert.equal(await currentDevice.getByText("android", {exact:true}).isVisible(), false);
+  const switchBounds = await automatic.boundingBox();
+  assert.ok(switchBounds.height <= 26 && switchBounds.width >= 40, "mobile button sizing preserves the switch track");
+  if (process.env.WENOTE_SYNC_SCREENSHOTS) {
+    await page.setViewportSize({width: 360, height: 780});
+    await automatic.click();
+    for (const scheme of ["dark", "light"]) {
+      await page.emulateMedia({colorScheme: scheme});
+      await page.waitForFunction(s => document.documentElement.dataset.colorScheme === s, scheme);
+      await detail.locator(".settings-detail").evaluate(el => el.scrollTop = 0);
+      await page.screenshot({path: `${process.env.WENOTE_SYNC_SCREENSHOTS}/sync-${scheme}.png`, animations: "disabled"});
+    }
+    await automatic.click();
+    await page.setViewportSize({width:360, height:640});
+  }
+  await currentDevice.getByText("手机", {exact:true}).click();
+  await currentDevice.getByText("android", {exact:true}).waitFor();
+  await detail.getByRole("button", {name:"移除"}).click();
+  const confirm = page.getByRole("dialog", {name:"移除设备"});
+  await confirm.getByRole("button", {name:"取消"}).click();
+  await detail.getByRole("button", {name:"移除"}).click();
+  await confirm.getByRole("button", {name:"移除设备"}).click();
+  await detail.getByText(/平板/).waitFor({state:"hidden"});
+  assert.equal(await button("同步所有笔记库").isVisible(), true);
+  await logout();
   await signedOut();
   await page.reload();
   await signedOut();
@@ -135,36 +325,203 @@ try {
   await button("创建第一个笔记库").click();
   await workspace.waitFor();
   await settings();
-  await button("退出账户").click();
+  assert.equal(await automatic.isChecked(), true, "each account starts with its own preference");
+  await logout();
   await login("multi");
-  await page.getByRole("combobox", {name: /笔记库/}).selectOption("two");
-  await button("打开笔记库").click();
   await workspace.waitFor();
-  assert.equal(await page.evaluate(() => window.syncs.at(-1).vault), "two");
+  assert.deepEqual(await page.evaluate(() => window.syncs.slice(-2).map(s => s.vault)), ["one", "two"]);
+  assert.equal(await page.evaluate(() => window.readingVault), "one");
+  await button("选择").click();
+  await page.getByRole("checkbox", {name: "选择 待整理.md", exact: true}).check();
+  const more = button("列表更多");
+  assert.ok(await more.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  }), "the top-right file menu must have its own touch target in selection mode");
+  await more.click();
+  await page.getByRole("dialog", {name:"列表更多"}).getByRole("button", {name:"取消"}).click();
+  await button("移动到…").click();
+  const moveTo = page.getByRole("dialog");
+  await moveTo.getByLabel("搜索目标文件夹").fill("归档");
+  await moveTo.getByRole("button", {name: "归档/", exact: true}).click();
+  await moveTo.getByRole("button", {name: "移动到这里"}).click();
+  const toast = page.locator(".batch-toast");
+  await toast.getByText("已在本机移动 1 项，待同步").waitFor();
+  assert.equal(await page.locator(".batch-bar").count(), 0);
+  await page.waitForFunction(() => window.timeoutRequest?.duration === 3000);
+  await page.waitForTimeout(3200);
+  assert.ok(await toast.isVisible(), "honor the Android accessibility timeout");
+  await toast.waitFor({state:"hidden", timeout:4000});
+  const details = page.getByRole("dialog", {name:"上次文件操作"});
+  const banner = details.locator("strong");
+  const pending = "待同步";
+  async function history() {
+    await button("列表更多").click();
+    await button("上次文件操作…").click();
+    await details.waitFor();
+  }
+  await history();
+  async function tick() {
+    await page.evaluate(() => new Promise(resolve => {
+      window.addEventListener("sync-settings-updated", () => resolve(), {once: true});
+      window.tickSync();
+    }));
+  }
+  const beforeOffline = await syncCount();
+  await page.evaluate(() => { sessionStorage.setItem("test-offline", "1"); window.tickSync(); });
+  assert.equal(await syncCount(), beforeOffline);
+  assert.ok((await banner.innerText()).endsWith(pending));
+  await page.evaluate(() => sessionStorage.removeItem("test-offline"));
+  // This notebook fails while the second one succeeds.
+  await page.evaluate(() => { window.failBook = "one"; });
+  await tick();
+  assert.ok((await banner.innerText()).endsWith(pending));
+  await page.evaluate(() => { window.failBook = null; });
+  await tick();
+  await banner.filter({hasText: "已将 1 项移入「归档」，已同步"}).waitFor();
+  assert.equal(await toast.count(), 0);
+  await button("关闭").click();
+  await button("列表更多").click();
+  await button("撤销移动 1 项").click();
+  await toast.getByText("已在本机撤销移动 1 项，待同步").waitFor();
+  // A delayed notification from the move cannot acknowledge a later undo.
+  const reads = await page.evaluate(() => {
+    const before = window.completedReads;
+    window.dispatchEvent(new CustomEvent("notebook-synced", {detail: "one"}));
+    return before;
+  });
+  await page.waitForFunction(before => window.completedReads > before, reads);
+  assert.ok((await toast.innerText()).endsWith(pending));
+  await tick();
+  await toast.getByText("已撤销移动 1 项，已同步").waitFor();
+  const undone = banner.filter({hasText: "已撤销移动 1 项，已同步"});
+  await page.evaluate(() => sessionStorage.setItem("test-offline", "1"));
+  await page.reload();
+  await history();
+  await undone.waitFor();
+  await button("关闭").click();
+  assert.equal(await toast.count(), 0);
+  assert.equal(await syncCount(), 0, "a restored receipt can be confirmed offline");
+  await page.evaluate(() => sessionStorage.removeItem("test-offline"));
+  await workspace.click();
+  await chooseOption(page.getByRole("combobox", {name:"切换笔记库"}), "读书笔记");
+  await workspace.waitFor();
+  assert.equal(await page.evaluate(() => window.readingVault), "two");
+  await page.evaluate(() => {
+    window.remoteBooks = [{id:"one",name:"工作笔记"},{id:"two",name:"读书笔记"},{id:"three",name:"新库"}];
+    window.failBook = "one";
+  });
   await settings();
-  await button("退出账户").click();
+  await button("同步所有笔记库").click();
+  await detail.getByText(/工作笔记.*测试网络中断/).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.syncs.slice(-3).map(s => s.vault)), ["one", "two", "three"]);
+  assert.equal(await page.evaluate(() => window.readingVault), "two");
+  await page.evaluate(() => { window.failBook = null; });
+  await button("同步所有笔记库").click();
+  await detail.getByText(/3 个笔记库/).waitFor();
+  await page.evaluate(() => sessionStorage.setItem("test-offline", "1"));
+  await page.reload();
+  await workspace.click();
+  await chooseOption(page.getByRole("combobox", {name:"切换笔记库"}), "新库");
+  await workspace.waitFor();
+  assert.equal(await page.evaluate(() => window.readingVault), "three");
+  assert.deepEqual(await page.evaluate(() => window.syncs), []);
+  await page.evaluate(() => sessionStorage.removeItem("test-offline"));
+  await settings();
+  await logout();
   await login("multi");
   await workspace.waitFor();
-  assert.equal(await page.evaluate(() => window.syncs.at(-1).vault), "two");
   // Previous APKs stored a native session only for background sync and omitted the background flag.
   await page.evaluate(() => sessionStorage.setItem("native-session", JSON.stringify({
-    origin:"http://localhost:8080", vault:"one", name:"工作笔记", token:"access",
-    refresh:"refresh", expires:Date.now()+3600000, generation:"legacy",
+    origin:"http://localhost:8080/", vault:"one", name:"工作笔记", token:"access",
+    refresh:"refresh", expires:Date.now()+3600000,
   })));
+  await page.evaluate(() => sessionStorage.setItem("test-offline", "1"));
   await page.reload();
   await workspace.waitFor();
   assert.deepEqual(await page.evaluate(() => window.syncs), [], "restore opens the local notebook offline");
   await settings();
-  assert.equal(await page.getByLabel("Android 后台同步").isChecked(), true);
-  await page.getByLabel("Android 后台同步").click();
-  await page.waitForFunction(() => !document.querySelector("#vault").disabled);
+  assert.equal(await page.evaluate(() => window.syncs.length), 0);
+  await button("返回设置分类").click();
+  await button("我的分享").click();
+  await detail.getByText(/请联网后使用笔记分享/).waitFor();
+  await button("返回设置分类").click();
+  await button("设备与同步").click();
+  await page.evaluate(() => sessionStorage.removeItem("test-offline"));
+  assert.equal(await page.getByRole("switch", {name:"Android 后台同步"}).isChecked(), true);
+  await page.getByRole("switch", {name:"Android 后台同步"}).click();
+  await page.waitForFunction(() => !JSON.parse(sessionStorage.getItem("native-session")).background);
   await page.reload();
   await workspace.waitFor();
   await settings();
-  assert.equal(await page.getByLabel("Android 后台同步").isChecked(), false);
-  await button("退出账户").click();
+  assert.equal(await page.getByRole("switch", {name:"Android 后台同步"}).isChecked(), false);
+  await logout();
   await signedOut();
-  console.log("Android bundled entry passed phone layout, theme, retry, empty and multiple vaults, settings and restored session.");
+  assert.equal(await page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith("wenote-batch:")).length), 0);
+  assert.equal(await page.evaluate(() => localStorage.getItem("origin")), "http://localhost:8080/",
+    "the existing notebook and assistant scopes keep their original server string");
+  await button("切换服务器").click();
+  assert.ok((await choiceLabels(page.getByLabel("已保存的服务器"), true))[0].endsWith("http://localhost:8080"),
+    "restoring an existing native session preserves its server after logout");
+  await button("使用此服务器").click();
+  await login("one");
+  await workspace.waitFor();
+  assert.equal(await page.evaluate(() => window.syncs.at(-1).origin), "http://localhost:8080/",
+    "logging in again must use the exact origin recorded in existing Android sync bindings");
+  await page.evaluate(() => { window.protectedFolder = true; window.dispatchEvent(new Event("focus")); });
+  await button("文件夹").click();
+  const protectedFolder = page.locator('.entry-row[data-library-path="资料/"] .entry');
+  await protectedFolder.click();
+  const folderGate = page.getByRole("form", {name: "输入阅读密码解锁文件夹"});
+  await folderGate.getByLabel("请输入阅读密码").fill("123");
+  await folderGate.getByRole("button", {name: "解锁", exact:true}).click();
+  await button("行程.md").waitFor();
+  await button("行程.md 的操作").click();
+  await page.getByRole("menuitem", {name:"分享", exact:true}).click();
+  const share = page.getByRole("dialog", {name:"分享 行程.md"});
+  await share.getByRole("button", {name:"生成链接"}).click();
+  const publish = page.getByRole("dialog", {name:"发布分享"});
+  await publish.getByRole("button", {name:"取消"}).click();
+  await publish.waitFor({state:"detached"});
+  await share.locator("button:enabled").filter({hasText:"生成链接"}).waitFor();
+  await page.evaluate(() => window.androidBack());
+  await share.waitFor({state:"hidden"});
+  await page.evaluate(() => window.androidBack());
+  await protectedFolder.click();
+  await folderGate.waitFor();
+  assert.equal(await button("行程.md").isVisible(), false, "system Back must relock the folder");
+  // The device still has Wi-Fi when its bound server is unreachable.
+  await page.evaluate(() => { window.offlineReadingFile = true; window.dispatchEvent(new Event("focus")); });
+  await button("笔记").click();
+  await button("缓存.md").click();
+  const fileGate = page.getByRole("form", {name: "输入阅读密码解锁笔记"});
+  await fileGate.getByRole("button", {name: "取消阅读密码", exact: true}).click();
+  const removeReading = page.getByRole("dialog", {name: "取消阅读密码", exact: true});
+  await removeReading.getByLabel("当前阅读密码").waitFor();
+  await page.evaluate(() => window.androidBack());
+  await removeReading.waitFor({state: "hidden"});
+  await fileGate.getByLabel("请输入阅读密码").fill("123");
+  await fileGate.getByRole("button", {name: "解锁", exact:true}).click();
+  await page.getByRole("heading", {name: "Cached offline", exact:true}).waitFor();
+  await button("更多操作").click();
+  await page.getByRole("dialog", {name:"更多操作"}).getByRole("button", {name:"在笔记内查找"}).click();
+  const find = page.getByRole("search", {name:"笔记内查找"});
+  await find.getByRole("textbox").fill("Cached"); await find.getByText("1/1").waitFor();
+  await button("查找全部").click();
+  assert.ok((await button("查找全部").boundingBox()).width >= 48);
+  await page.evaluate(() => window.androidBack()); await find.waitFor({state:"hidden"});
+  await page.getByRole("heading", {name:"Cached offline", exact:true}).waitFor();
+  await button("系统分享").waitFor();
+  await button("更多操作").click();
+  await page.getByRole("dialog", {name:"更多操作"}).getByRole("button", {name:"分享", exact:true}).click();
+  const offlineShare = page.getByRole("dialog", {name:"分享 缓存.md"});
+  await page.evaluate(() => sessionStorage.setItem("test-offline", "1"));
+  await offlineShare.getByRole("button", {name:"生成链接"}).click();
+  await publish.getByRole("button", {name:"发布分享"}).click();
+  await offlineShare.getByText("请联网后使用笔记分享").waitFor();
+  await page.evaluate(() => window.androidBack());
+  await offlineShare.waitFor({state:"hidden"});
+  console.log("Android bundled entry passed phone layout, theme, retry, batch move/undo, vault switching, reading protection and restored session.");
 } finally {
   await browser.close();
 }
