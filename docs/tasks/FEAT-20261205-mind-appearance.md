@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FEAT-20261205-mind-appearance` · feature · 2026-12-05 |
-| 状态 | `DELIVERED` · 首期日常编辑 |
+| 状态 | `ACCEPTED` · 首期日常编辑 |
 | 影响端 | Web、桌面、Android 和 iOS 共用的编辑画布 |
 | 开发基线 | 本地 `main` 的 `1c8cf9f`，包含远端 v1.5.0 发布归档 `281df9d` |
 | 设计来源 | `00dc1d4` 中用户确认的[主题设置设计](../思维导图主题设置设计.md)，悬浮工具栏补充记录在本工作区 |
@@ -104,3 +104,7 @@ MuMu 内置搜狗输入法收到真实触摸后，Android 报告输入法已显�
 - Windows 使用专用 WebView2 配置，测试库已绑定到任务目录。打开「安装端验收」中的「Windows 验收.mind.json」，点画布上方的「主题」。[Windows 启动入口](../../dist/native-acceptance/Windows/打开验收版.cmd) · [Windows 截图](../../dist/native-acceptance/Windows-final-theme.png)
 - MuMu 已安装 x86_64 调试包 `com.wenote.desktop.mindqa`，与原 WeNote 并存。打开「MuMu 验收.mind.json」即可试用。已恢复模拟器原始 1080 × 1920 分辨率和自动旋转，保留任务服务转发。[Android APK](../../dist/native-acceptance/Android/WeNote-mind-qa-x86_64-debug.apk) · [竖屏截图](../../dist/native-acceptance/MuMu-final-theme.png) · [修复后的间距框](../../dist/native-acceptance/MuMu-spacing.png)
 - 两端使用本机任务服务 `http://127.0.0.1:1639`、账号 `native-mind@example.invalid` 和笔记库「安装端验收」。密码随交付消息提供。服务进程、日志与停止命令见上节。Windows 可执行文件的 SHA-256 为 `2A4CA770397FFB509E3E273EFE6C24C92D36AE6AE6110C574A1A16B5E545B18B`。APK 与 MuMu 已安装副本的 SHA-256 均为 `12722719C4F325C56F653818E092146DB81A51E35CB95CC03E8B13504B79947F`。
+
+## 验收与合并
+
+2026-12-05，用户确认「验收完毕」。Windows 和 MuMu 通过本期验收，任务状态转为 `ACCEPTED`。受测代码为 `a4c4228`，完整安装端验收记录为 `886b015`。
