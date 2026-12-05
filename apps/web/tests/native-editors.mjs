@@ -90,8 +90,10 @@ try {
       nodeData: {
         id: "root",
         topic: "产品路线",
-        children: [{ id: "study", topic: "调研" }],
+        children: [{ id: "study", topic: "调研", icons: ["★"], style: { border: "2px solid #b53349" } }],
       },
+      meta: { otherEditor: { version: 2 } },
+      futureFormat: { retain: true },
     }),
   );
   const typed = await create("手写双链.md", "参考资料");
@@ -171,8 +173,10 @@ try {
   const infoPanel = page.getByRole("complementary", {name: "笔记信息"});
   async function verifyDock(content, stacked = false) {
     await infoButton.click();
-    const box = await content.boundingBox();
-    const info = await infoPanel.boundingBox();
+    await infoPanel.waitFor();
+    // Backlinks can arrive between frames and change the height of the phone panel.
+    const [box, info] = await content.evaluate((el) => [el, el.closest(".document").querySelector(".metadata-panel")]
+      .map(element => element.getBoundingClientRect().toJSON()));
     assert.ok(stacked ? Math.abs(box.y + box.height - info.y) <= 1 : Math.abs(box.x + box.width - info.x) <= 1,
       `panel overlaps content: ${JSON.stringify({box, info})}`);
     assert.equal(await infoPanel.getByRole("button", {name: /关闭/}).count(), 0);
@@ -259,12 +263,61 @@ try {
   await nodeAction("关系箭头");
   await chooseOption(page.getByRole("dialog").getByRole("combobox"), "产品路线");
   await button("确定").click();
-  await canvasAction("切换布局");
-  await canvasAction("切换导图主题");
+  const toolbar = page.getByRole("toolbar", { name: "导图工具栏" });
+  const settings = page.getByRole("complementary", { name: "导图设置" });
+  const closeSettings = () => settings.getByRole("button", { name: "关闭设置" }).click();
+  await canvasAction("选择布局…");
+  await chooseOption(settings.getByRole("combobox", {name:"连线样式"}), "直线");
+  const endpointGap = await branch.evaluate(el => {
+    const wrapper = el.closest(".me-wrapper");
+    const path = wrapper.querySelector(".subLines path");
+    const end = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
+    const child = wrapper.querySelector(".me-children .me-tpc").getBoundingClientRect();
+    return Math.min(Math.abs(end.x - child.left), Math.abs(end.x - child.right));
+  });
+  assert.ok(endpointGap <= 1, "sub-branch must meet its child, gap " + endpointGap);
+  await settings.getByRole("button", { name: "组织结构图" }).click();
+  const gap = settings.getByRole("spinbutton", { name: "水平间距", exact: true });
+  await gap.fill("42");
+  await gap.press("Enter");
+  await page.waitForFunction(() => document.querySelector(".map-container").style.getPropertyValue("--main-gap-x") === "42px");
+  await closeSettings();
+  await canvasAction("选择主题…");
+  await settings.getByRole("button", { name: "青绿", exact: true }).click();
+  await settings.getByRole("button", { name: "应用", exact: true }).click();
+  await closeSettings();
+  await nodeAction("节点样式…");
+  await chooseOption(settings.getByRole("combobox", {name:"形状"}), "胶囊");
+  await closeSettings();
+  assert.equal(await branch.getAttribute("data-mind-shape"), "pill");
+  assert.equal(await branch.evaluate(el => getComputedStyle(el).borderTopColor), "rgb(181, 51, 73)");
+  await nodeAction("添加图标…");
+  for (const label of ["优先级 1", "进度 50%", "优先级 2"])
+    await settings.getByRole("button", { name: label, exact: true }).click();
+  await closeSettings();
+  await toolbar.getByRole("button", { name: "撤销" }).click();
   const expanded = JSON.parse(await saveMap());
   assert.equal(expanded.arrows.length, 1);
-  assert.ok(expanded.theme.name);
+  assert.equal(expanded.theme.name, "青绿");
+  assert.equal(expanded.direction, 3);
+  assert.equal(expanded.meta.wenoteAppearance.gapX, 42);
+  assert.deepEqual(expanded.futureFormat, { retain: true });
+  assert.deepEqual(expanded.meta.otherEditor, {version: 2});
+  assert.deepEqual(expanded.nodeData.children[0].icons, ["★"]);
+  assert.deepEqual(expanded.meta.wenoteAppearance.byNode.study.markers, ["priority-1", "progress-50"]);
   assert.equal(expanded.nodeData.children[0].children.length, 1);
+  await branch.click();
+  const clipboard = await branch.evaluateHandle(el => {
+    const data = new DataTransfer();
+    el.dispatchEvent(new ClipboardEvent("copy", {bubbles: true, clipboardData: data}));
+    return data;
+  });
+  const rootTopic = page.locator('[data-nodeid="meroot"]');
+  await rootTopic.click();
+  await rootTopic.evaluate((el, data) => el.dispatchEvent(new ClipboardEvent("paste", {bubbles: true, clipboardData: data})), clipboard);
+  await page.waitForFunction(() => document.querySelectorAll('.me-tpc [aria-label="优先级 1"]').length === 2);
+  await toolbar.getByRole("button", {name:"撤销"}).click();
+  await page.waitForFunction(() => document.querySelectorAll('.me-tpc [aria-label="优先级 1"]').length === 1);
   const [download] = await Promise.all([page.waitForEvent("download"), canvasAction("导出当前文件")]);
   assert.equal(download.suggestedFilename(), "路线.mind.json");
   const desktopViewport = page.viewportSize();
@@ -273,6 +326,13 @@ try {
   await verifyDock(mapCanvas, true);
   await infoButton.click();
   await checkCanvasBounds();
+  for (const name of ["撤销", "子主题", "更多", "主题"]) {
+    const rect = await toolbar.getByRole("button", { name, exact: true }).boundingBox();
+    assert.ok(rect && rect.x >= 0 && rect.x + rect.width <= 390, name);
+  }
+  await toolbar.getByRole("button", { name: "主题", exact: true }).click();
+  await settings.getByRole("tab", { name: "主题", selected: true }).waitFor();
+  await closeSettings();
   await page.setViewportSize(desktopViewport);
   await page
     .locator('.entry-row[data-library-path="路线.mind.json"]')

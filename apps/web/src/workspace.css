@@ -195,7 +195,7 @@
 [data-color-scheme="dark"] .profile-logout { color: #ffabae; }
 
 /* Mind Elixir writes the file theme inline. Adjust its display without serializing the device preference into the map. */
-[data-color-scheme="dark"] .native-mind .map-container {
+[data-color-scheme="dark"] .native-mind .map-container:not(.mind-fixed-theme) {
   --bgcolor: var(--paper) !important;
   --color: var(--ink) !important;
   --main-bgcolor: var(--rail) !important;

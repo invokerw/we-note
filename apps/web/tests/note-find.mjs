@@ -136,6 +136,28 @@ try {
     return readFile(await file.path(), "utf8");
   }
   assert.equal(await exportMap(), rawMap);
+  const mindTools = page.getByRole("toolbar", { name: "导图工具栏" });
+  const settings = page.getByRole("complementary", { name: "导图设置" });
+  const themeButton = mindTools.getByRole("button", { name: "主题", exact: true });
+  await themeButton.click();
+  await settings.getByRole("button", { name: "青绿", exact: true }).click();
+  await count("1/4");
+  assert.equal(await button("已保存").isDisabled(), true);
+  await settings.getByRole("button", { name: "取消", exact: true }).click();
+  await settings.getByRole("button", { name: "关闭设置" }).click();
+  assert.equal(await exportMap(), rawMap);
+  await themeButton.click();
+  await settings.getByRole("button", { name: "莓果", exact: true }).click();
+  await settings.getByRole("button", { name: "应用", exact: true }).click();
+  await settings.getByRole("button", { name: "关闭设置" }).click();
+  await count("1/4");
+  await page.waitForFunction(() => CSS.highlights.get("note-find-all")?.size === 4);
+  const applied = JSON.parse(await exportMap());
+  assert.equal(applied.theme.name, "莓果");
+  assert.ok(applied.nodeData.children.every((n) => n.expanded === false));
+  await mindTools.getByRole("button", { name: "撤销" }).click();
+  await button("已保存").waitFor();
+  assert.equal(await exportMap(), rawMap);
   await query.press("Enter");
   await count("2/4");
   await markAll();

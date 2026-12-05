@@ -17,5 +17,5 @@ export default function Choice<T extends string | number>(props: SelectProps<T>)
         setOpen(false);
       }
     }}
-    getPopupContainer={props.getPopupContainer ?? ((trigger: HTMLElement) => trigger.closest<HTMLElement>('dialog[open], .ant-popover') || document.body)} />;
+    getPopupContainer={props.getPopupContainer ?? ((trigger: HTMLElement) => trigger.closest<HTMLElement>('dialog[open], .ant-popover, .mind-settings') || document.body)} />;
 }

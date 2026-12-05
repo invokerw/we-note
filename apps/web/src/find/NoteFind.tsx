@@ -197,6 +197,7 @@ export function FindDocument({
         !commands.current.enabled ||
         !root.getClientRects().length ||
         e.defaultPrevented ||
+          (e.key === "Escape" && e.target instanceof Element && !!e.target.closest(".mind-settings, .native-mind:has(.mind-settings) .mind-tools")) ||
         e.isComposing ||
         e.keyCode === 229
       )
