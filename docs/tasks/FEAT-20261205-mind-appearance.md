@@ -3,12 +3,12 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FEAT-20261205-mind-appearance` · feature · 2026-12-05 |
-| 状态 | `ACCEPTED` · Windows 和 MuMu 已通过日夜配色复验 |
+| 状态 | `MERGED` · Windows 和 MuMu 日夜配色复验通过，已合入本地 `main` |
 | 影响端 | Web、桌面、Android 和 iOS 共用的编辑画布 |
 | 开发基线 | 本地 `main` 的 `1c8cf9f`，包含远端 v1.5.0 发布归档 `281df9d` |
 | 设计来源 | `00dc1d4` 中用户确认的[主题设置设计](../思维导图主题设置设计.md)，悬浮工具栏补充记录在本工作区 |
-| 分支 | `codex/feature-mind-appearance-20261205` |
-| Worktree | `C:/Users/78485/Desktop/weifei/we-note/.worktrees/mind-appearance` |
+| 原任务分支 | `codex/feature-mind-appearance-20261205`（已合入本地 `main`） |
+| 原 Worktree | `C:/Users/78485/Desktop/weifei/we-note/.worktrees/mind-appearance`（验收后已移除） |
 | 验收方式 | 用户已选「2. 任务分支验收」。在原任务分支试用，通过后合入本地 `main`。 |
 | 验收环境 | 客户端改动。Web 从本任务工作区构建并启动独立验收实例，桌面和移动布局使用同一套前端。 |
 
@@ -60,14 +60,14 @@
 
 受测实现为 `51c24fb`。本轮在原任务分支交付，供用户选择方式 2 试用。项目基线为 v1.5.0，服务端沿用该版本。阶段二的精细排版和阶段三的进阶布局见设计稿。
 
-从[本机示例《发布计划》](http://127.0.0.1:1639/?vault=pwnf0h68&note=file_87eded170c8bd367e4b12d2e2354a397)登录，在画布上方点「主题」。试选「青绿」，切换「取消」和「应用」观察导图与保存按钮。选中「方案评审」，在「图标」页点优先级与进度，或在「样式」页点「选中同级」批改边框。再试工具栏撤销、保存和重新打开。
+初次验收使用本机示例《发布计划》，在画布上方点「主题」。试选「青绿」，切换「取消」和「应用」观察导图与保存按钮。选中「方案评审」，在「图标」页点优先级与进度，或在「样式」页点「选中同级」批改边框。再试工具栏撤销、保存和重新打开。
 
 | 验收环境 | 位置 |
 | --- | --- |
-| 本机服务及体验账号 | `http://127.0.0.1:1639`，PID `5744`。体验账号 `mind-preview@example.invalid`，密码随任务交付消息提供。已验证从未登录浏览器登录后直达示例。 |
+| 原验收服务 | `http://127.0.0.1:1639`，原 PID `5744`。验收期间已验证账号 `mind-preview@example.invalid` 能登录并直达示例。 |
 | Web 与安装端前端构建 | 工作区内 `apps/web/dist/`、`apps/client/dist/`。Windows 本地 Chrome 验证真实 Web 服务，安装端前端用浏览器和模拟的原生存储桥验证。 |
-| 运行目录与日志 | `dist/local/appearance-instance/`，服务日志为该目录的 `server.log`。服务使用独立 SQLite 和文件存储。停止命令为 `Stop-Process -Id 5744`，验收期间保留实例。 |
-| 截图 | [桌面主题页](../../dist/local/appearance-instance/desktop.png) · [390 px 手机抽屉](../../dist/local/appearance-instance/mobile.png)。 |
+| 原运行目录与日志 | `dist/local/appearance-instance/`。验收结束后已备份独立 SQLite、文件存储和[服务日志](../../dist/acceptance/FEAT-20261205-mind-appearance-3cd40bb/logs/server.log)。 |
+| 截图 | [桌面主题页](../../dist/acceptance/FEAT-20261205-mind-appearance-3cd40bb/screenshots/desktop.png) · [390 px 手机抽屉](../../dist/acceptance/FEAT-20261205-mind-appearance-3cd40bb/screenshots/mobile.png)。 |
 
 ### 测试与自审
 
@@ -99,11 +99,11 @@ MuMu 内置搜狗输入法收到真实触摸后，Android 报告输入法已显�
 
 修复把数字框宽度从 74 px 调为 100 px，在步进按钮和 px 单位旁给数值留出空间。浏览器回归先在 390 px、输入值 160、指针悬停且聚焦时复现裁切，随后验证聚焦和失焦都能显示完整数值。MuMu 重新安装修复版后，触摸聚焦时实测输入区为 35.46 px，三位数字需要 23.58 px。外观、原生编辑器、MCP 与查找的 12 项单测，以及 `native-editors.mjs` 和 `note-find.mjs` 两组端到端回归全部通过。自审核对了变更范围、滑杆、数值单位、原文件结构和跨端同步结果。
 
-### 继续试用
+### 安装端验收产物
 
-- Windows 使用专用 WebView2 配置，测试库已绑定到任务目录。打开「安装端验收」中的「Windows 验收.mind.json」，点画布上方的「主题」。[Windows 启动入口](../../dist/native-acceptance/Windows/打开验收版.cmd) · [Windows 截图](../../dist/native-acceptance/Windows-final-theme.png)
-- MuMu 已安装 x86_64 调试包 `com.wenote.desktop.mindqa`，与原 WeNote 并存。打开「MuMu 验收.mind.json」即可试用。已恢复模拟器原始 1080 × 1920 分辨率和自动旋转，保留任务服务转发。[Android APK](../../dist/native-acceptance/Android/WeNote-mind-qa-x86_64-debug.apk) · [竖屏截图](../../dist/native-acceptance/MuMu-final-theme.png) · [修复后的间距框](../../dist/native-acceptance/MuMu-spacing.png)
-- 两端使用本机任务服务 `http://127.0.0.1:1639`、账号 `native-mind@example.invalid` 和笔记库「安装端验收」。密码随交付消息提供。服务进程、日志与停止命令见上节。上一轮 `a4c4228` 的 Windows SHA-256 为 `2A4CA770397FFB509E3E273EFE6C24C92D36AE6AE6110C574A1A16B5E545B18B`，APK 为 `12722719C4F325C56F653818E092146DB81A51E35CB95CC03E8B13504B79947F`。上述入口现已更新为下节的复验版本。
+- Windows 使用专用 WebView2 配置，在「安装端验收」库中验证了「Windows 验收.mind.json」。[Windows 验收程序](../../dist/acceptance/FEAT-20261205-mind-appearance-3cd40bb/Windows/WeNote.exe) · [Windows 截图](../../dist/acceptance/FEAT-20261205-mind-appearance-3cd40bb/screenshots/Windows-final-theme.png)
+- MuMu 使用与原 WeNote 并存的 x86_64 调试包 `com.wenote.desktop.mindqa` 验证「MuMu 验收.mind.json」。验收结束前已恢复原始分辨率和自动旋转。[Android APK](../../dist/acceptance/FEAT-20261205-mind-appearance-3cd40bb/Android/WeNote-mind-qa-x86_64-debug.apk) · [竖屏截图](../../dist/acceptance/FEAT-20261205-mind-appearance-3cd40bb/screenshots/MuMu-final-theme.png) · [间距框截图](../../dist/acceptance/FEAT-20261205-mind-appearance-3cd40bb/screenshots/MuMu-spacing.png)
+- 两端使用本机任务服务 `http://127.0.0.1:1639`、账号 `native-mind@example.invalid` 和笔记库「安装端验收」。上一轮 `a4c4228` 的 Windows SHA-256 为 `2A4CA770397FFB509E3E273EFE6C24C92D36AE6AE6110C574A1A16B5E545B18B`，APK 为 `12722719C4F325C56F653818E092146DB81A51E35CB95CC03E8B13504B79947F`。归档的最终产物对应下节的日夜配色版本。
 
 ## 验收与合并
 
@@ -121,11 +121,13 @@ MuMu 内置搜狗输入法收到真实触摸后，Android 报告输入法已显�
 
 | 环境 | 实际结果 |
 | --- | --- |
-| Windows 11 / WebView2 158 | 「青绿」画布从 `#f2faf8` 切到 `#122522`，根节点、普通文字、分支线和卡片同步换色，文件始终显示「已保存」。[浅色](../../dist/native-acceptance/Windows-paired-light.png) · [深色](../../dist/native-acceptance/Windows-paired-dark.png) |
-| MuMu Android 12 / WebView 110 | 更新原独立验收包并保留账号及笔记。「莓果」画布从 `#fff3f5` 切到 `#2d1b24`。两端均逐项核对六张卡片、三个彩虹色带，并恢复验收前的应用外观偏好。[浅色](../../dist/native-acceptance/MuMu-paired-light.png) · [深色](../../dist/native-acceptance/MuMu-paired-dark.png) |
+| Windows 11 / WebView2 158 | 「青绿」画布从 `#f2faf8` 切到 `#122522`，根节点、普通文字、分支线和卡片同步换色，文件始终显示「已保存」。[浅色](../../dist/acceptance/FEAT-20261205-mind-appearance-3cd40bb/screenshots/Windows-paired-light.png) · [深色](../../dist/acceptance/FEAT-20261205-mind-appearance-3cd40bb/screenshots/Windows-paired-dark.png) |
+| MuMu Android 12 / WebView 110 | 更新原独立验收包并保留账号及笔记。「莓果」画布从 `#fff3f5` 切到 `#2d1b24`。两端均逐项核对六张卡片、三个彩虹色带，并恢复验收前的应用外观偏好。[浅色](../../dist/acceptance/FEAT-20261205-mind-appearance-3cd40bb/screenshots/MuMu-paired-light.png) · [深色](../../dist/acceptance/FEAT-20261205-mind-appearance-3cd40bb/screenshots/MuMu-paired-dark.png) |
 
 回归先复现「青绿」切深色仍为浅绿，以及旧文件 47 px 间距回落到 30 px。修复后 13 项单测全部通过，`theme.mjs`、`native-editors.mjs`、`note-find.mjs` 均退出 0。浏览器还验证了试选中切换外观、深色应用后回浅色一步撤销、原字节导出、只读 PDF 预览跟随、旧「夜色」识别，以及手选白底上的文本可读性。自审核对了显示配色与文件快照、旧文件间距、手选背景和订阅清理。`git diff --check` 通过。
 
-本轮产物的 SHA-256 为 Windows `C8C3A9F809999DA5C62268B8BBE02C8619DBB3131D0A3FA3AD7DFBB0D130AE2D`，Android `F945E54E19499D1DAD2B22DD8C3D43116000238F01808768003E2A1743A997AC`。继续采用方式 2，在原任务分支验收。
+本轮产物的 SHA-256 为 Windows `C8C3A9F809999DA5C62268B8BBE02C8619DBB3131D0A3FA3AD7DFBB0D130AE2D`，Android `F945E54E19499D1DAD2B22DD8C3D43116000238F01808768003E2A1743A997AC`。
 
 2026-12-05，用户在 Windows 与 MuMu 日夜配色修复交付后确认「验收完毕」。本轮受测代码为 `3cd40bb`，对应的复验记录为 `b27a55c`，状态转为 `ACCEPTED`。
+
+同日，本地 `main` 快进到验收提交 `01f2624`，包含受测代码和完整复验记录。主线复跑 13 项单测及 `theme.mjs` 浏览器回归，全部通过。Windows 程序、Android APK、截图、日志和验收笔记已归档，276 个文件完成校验，SQLite `quick_check` 返回 `ok`。任务服务已停止，1639 端口已释放，任务 worktree 和本地分支已清理。最终状态为 `MERGED`。[归档校验清单](../../dist/acceptance/FEAT-20261205-mind-appearance-3cd40bb/SHA256SUMS)
