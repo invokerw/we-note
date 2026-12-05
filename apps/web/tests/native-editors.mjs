@@ -332,6 +332,25 @@ try {
   }
   await toolbar.getByRole("button", { name: "主题", exact: true }).click();
   await settings.getByRole("tab", { name: "主题", selected: true }).waitFor();
+  await settings.getByRole("tab", { name: "布局" }).click();
+  await gap.fill("160");
+  await gap.hover();
+  for (const focused of [true, false]) {
+    if (!focused) await gap.blur();
+    const fits = await gap.evaluate(async (input) => {
+      const control = input.closest(".mind-pixels");
+      const animations = control.getAnimations({ subtree: true });
+      await Promise.allSettled(animations.map((animation) => animation.finished));
+      const style = getComputedStyle(input);
+      const context = document.createElement("canvas").getContext("2d");
+      context.font = style.font;
+      const width = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      return width >= context.measureText(input.value).width && input.value === "160";
+    });
+    assert.ok(fits, `the three-digit spacing must be visible in the narrow drawer (focused=${focused})`);
+  }
+  await gap.fill("42");
+  await gap.press("Enter");
   await closeSettings();
   await page.setViewportSize(desktopViewport);
   await page

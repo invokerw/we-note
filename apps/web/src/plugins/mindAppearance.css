@@ -42,7 +42,7 @@
 .mind-field .wenote-choice { min-width: 112px; }
 .mind-swatch { width: 16px; height: 16px; display: inline-block; border: 1px solid #9095a4; border-radius: 4px; }
 .mind-pixels { display: flex; gap: 8px; align-items: center; }
-.mind-pixels .ant-input-number { width: 74px; }
+.mind-pixels .ant-input-number { width: 100px; flex-shrink: 0; }
 .mind-pixels .ant-slider { width: 63px; }
 .mind-palettes { display: grid; gap: 6px; }
 .mind-palettes button { padding: 5px 8px; display: flex; align-items: center; gap: 12px; font-size: 12px; }
