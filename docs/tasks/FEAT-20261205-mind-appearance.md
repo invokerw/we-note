@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FEAT-20261205-mind-appearance` · feature · 2026-12-05 |
-| 状态 | `ACCEPTED` · 首期日常编辑 |
+| 状态 | `DELIVERED` · 日夜双配色修复已交付任务分支复验 |
 | 影响端 | Web、桌面、Android 和 iOS 共用的编辑画布 |
 | 开发基线 | 本地 `main` 的 `1c8cf9f`，包含远端 v1.5.0 发布归档 `281df9d` |
 | 设计来源 | `00dc1d4` 中用户确认的[主题设置设计](../思维导图主题设置设计.md)，悬浮工具栏补充记录在本工作区 |
@@ -103,8 +103,27 @@ MuMu 内置搜狗输入法收到真实触摸后，Android 报告输入法已显�
 
 - Windows 使用专用 WebView2 配置，测试库已绑定到任务目录。打开「安装端验收」中的「Windows 验收.mind.json」，点画布上方的「主题」。[Windows 启动入口](../../dist/native-acceptance/Windows/打开验收版.cmd) · [Windows 截图](../../dist/native-acceptance/Windows-final-theme.png)
 - MuMu 已安装 x86_64 调试包 `com.wenote.desktop.mindqa`，与原 WeNote 并存。打开「MuMu 验收.mind.json」即可试用。已恢复模拟器原始 1080 × 1920 分辨率和自动旋转，保留任务服务转发。[Android APK](../../dist/native-acceptance/Android/WeNote-mind-qa-x86_64-debug.apk) · [竖屏截图](../../dist/native-acceptance/MuMu-final-theme.png) · [修复后的间距框](../../dist/native-acceptance/MuMu-spacing.png)
-- 两端使用本机任务服务 `http://127.0.0.1:1639`、账号 `native-mind@example.invalid` 和笔记库「安装端验收」。密码随交付消息提供。服务进程、日志与停止命令见上节。Windows 可执行文件的 SHA-256 为 `2A4CA770397FFB509E3E273EFE6C24C92D36AE6AE6110C574A1A16B5E545B18B`。APK 与 MuMu 已安装副本的 SHA-256 均为 `12722719C4F325C56F653818E092146DB81A51E35CB95CC03E8B13504B79947F`。
+- 两端使用本机任务服务 `http://127.0.0.1:1639`、账号 `native-mind@example.invalid` 和笔记库「安装端验收」。密码随交付消息提供。服务进程、日志与停止命令见上节。上一轮 `a4c4228` 的 Windows SHA-256 为 `2A4CA770397FFB509E3E273EFE6C24C92D36AE6AE6110C574A1A16B5E545B18B`，APK 为 `12722719C4F325C56F653818E092146DB81A51E35CB95CC03E8B13504B79947F`。上述入口现已更新为下节的复验版本。
 
 ## 验收与合并
 
 2026-12-05，用户确认「验收完毕」。Windows 和 MuMu 通过本期验收，任务状态转为 `ACCEPTED`。受测代码为 `a4c4228`，完整安装端验收记录为 `886b015`。
+
+### 复验反馈：同一主题支持白天与黑夜
+
+用户继续验收时发现五款主题固定在浅色或深色。任务转为 `CHANGES_REQUESTED`，沿用本分支和验收库，补充以下条件。
+
+- 六款主题各保留一个选择项。画布、节点、文字、分支线和主题卡片随 WeNote 实际生效的浅色或深色同步更新，覆盖手动、跟随系统和定时切换。
+- 打开的导图、只读预览和正在试选的主题都能当场换色。切换应用外观保留选区、撤销历史和保存状态。手选背景、节点填色和边框继续按文件显示。
+- 旧文件的主题标识和旧「夜色」配色可以继续使用。跨端打开同一文件时各用本机外观，单纯切换模式后导出的内容与原件一致。
+
+2026-12-05，修复提交 `3cd40bb` 已交付复验。打开同一张图，在「个人设置 → 外观」选择「浅色」和「深色」即可对照。原「夜色」在界面中改名为「靛蓝」，沿用文件标识 `night`。六款主题都使用当前设备生效的外观。
+
+| 环境 | 实际结果 |
+| --- | --- |
+| Windows 11 / WebView2 158 | 「青绿」画布从 `#f2faf8` 切到 `#122522`，根节点、普通文字、分支线和卡片同步换色，文件始终显示「已保存」。[浅色](../../dist/native-acceptance/Windows-paired-light.png) · [深色](../../dist/native-acceptance/Windows-paired-dark.png) |
+| MuMu Android 12 / WebView 110 | 更新原独立验收包并保留账号及笔记。「莓果」画布从 `#fff3f5` 切到 `#2d1b24`。两端均逐项核对六张卡片、三个彩虹色带，并恢复验收前的应用外观偏好。[浅色](../../dist/native-acceptance/MuMu-paired-light.png) · [深色](../../dist/native-acceptance/MuMu-paired-dark.png) |
+
+回归先复现「青绿」切深色仍为浅绿，以及旧文件 47 px 间距回落到 30 px。修复后 13 项单测全部通过，`theme.mjs`、`native-editors.mjs`、`note-find.mjs` 均退出 0。浏览器还验证了试选中切换外观、深色应用后回浅色一步撤销、原字节导出、只读 PDF 预览跟随、旧「夜色」识别，以及手选白底上的文本可读性。自审核对了显示配色与文件快照、旧文件间距、手选背景和订阅清理。`git diff --check` 通过。
+
+本轮产物的 SHA-256 为 Windows `C8C3A9F809999DA5C62268B8BBE02C8619DBB3131D0A3FA3AD7DFBB0D130AE2D`，Android `F945E54E19499D1DAD2B22DD8C3D43116000238F01808768003E2A1743A997AC`。继续采用方式 2，在原任务分支验收。
