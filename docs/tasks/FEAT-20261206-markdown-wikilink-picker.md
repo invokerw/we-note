@@ -104,7 +104,7 @@
 
 | 轮次 / 对应反馈 | 自审发现及优化处理 | 复测命令和结果 | 验收分支及受测提交号 | 验收入口 |
 | --- | --- | --- | --- | --- |
-| 首次交付 | 复核 CodeMirror 与 Milkdown 两个编辑入口的候选过滤、插入范围、代码区域抑制和暗色菜单样式。发现可视化入口默认使用 Crepe，已补充 ProseMirror 菜单和浏览器回归。 | 上述完整 Web 测试 56 项通过，Web 与桌面构建通过，`git diff --check` 通过。 | 待提交 | 任务 worktree 的 Web 构建和 `node apps/web/tests/native-editors.mjs` |
+| 首次交付 | 复核 CodeMirror 与 Milkdown 两个编辑入口的候选过滤、插入范围、代码区域抑制和暗色菜单样式。发现可视化入口默认使用 Crepe，已补充 ProseMirror 菜单和浏览器回归。 | 上述完整 Web 测试 56 项通过，Web 与桌面构建通过，`git diff --check` 通过。 | `d72f599` | 任务 worktree 的 Web 构建和 `node apps/web/tests/native-editors.mjs` |
 
 ### 验收环境账号
 
