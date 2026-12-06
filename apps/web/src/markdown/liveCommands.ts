@@ -4,6 +4,7 @@ import {
   indentMore,
   insertNewlineAndIndent,
 } from "@codemirror/commands";
+import { completionStatus } from "@codemirror/autocomplete";
 import { insertNewlineContinueMarkupCommand } from "@codemirror/lang-markdown";
 import { syntaxTree } from "@codemirror/language";
 import { EditorSelection } from "@codemirror/state";
@@ -138,6 +139,7 @@ function paragraphGap(view: EditorView, lineNumber: number) {
 
 export const liveKeys = EditorView.domEventHandlers({
   keydown(event, view) {
+    if (completionStatus(view.state)) return false;
     if (
       event.isComposing ||
       event.keyCode === 229 ||

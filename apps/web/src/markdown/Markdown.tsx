@@ -73,7 +73,7 @@ export function Document({
   markdown = true,
   focusSource = false,
   writing, upload, imageURL,
-  metadataHost, resolveNote,
+  metadataHost, resolveNote, wikiLinks,
   attach,
   preferences = defaultMarkdownPreferences,
   onPreferencesChange,
@@ -91,6 +91,7 @@ export function Document({
   imageURL?: (url: string) => Promise<string>;
   metadataHost?: HTMLElement | null;
   resolveNote?: (raw: string) => string | undefined;
+  wikiLinks?: readonly string[];
   attach?: () => void;
   preferences?: MarkdownPreferences;
   onPreferencesChange?: (patch: Partial<MarkdownPreferences>) => void;
@@ -151,6 +152,7 @@ export function Document({
       label={markdown ? "笔记源码" : "纯文本正文"}
       text={text}
       onChange={edit}
+      wikiLinks={wikiLinks}
     />
   );
   const strokes = markdown ? boardStrokes(text) : null;
@@ -263,7 +265,7 @@ export function Document({
           )}
         </SplitEditor>
       ) : mode === "crepe" ? (
-        <Suspense fallback="正在载入可视化编辑器…"><CrepeEditor focusFrom={focusFrom} text={text} edit={edit} writing={writing} upload={upload} imageURL={imageURL} openSplit={() => setMode("split")} /></Suspense>
+        <Suspense fallback="正在载入可视化编辑器…"><CrepeEditor focusFrom={focusFrom} text={text} edit={edit} writing={writing} upload={upload} imageURL={imageURL} wikiLinks={wikiLinks} openSplit={() => setMode("split")} /></Suspense>
       ) : markdown ? (
         <MarkdownView text={text} io={io} />
       ) : (

@@ -494,6 +494,7 @@ export default function Editor({
               }}
               metadataHost={panelOpen ? metadataHost : null}
               resolveNote={raw => resolvePath(note.path, raw, files.map(f => f.path))}
+              wikiLinks={markdown ? files.map(f => f.path) : undefined}
               attach={markdown ? () => assetPicker.current?.click() : undefined}
               markdown={markdown}
               text={text}

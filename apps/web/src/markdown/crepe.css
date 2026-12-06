@@ -70,3 +70,56 @@
 @media (max-width: 720px) {
   .mode-crepe .milkdown .ProseMirror { padding-block: 1.25rem 3rem; padding-inline-end: 16px; }
 }
+
+.crepe-wiki-link-menu {
+  position: fixed;
+  z-index: 20;
+  display: grid;
+  min-width: 14rem;
+  max-width: min(30rem, calc(100vw - 2rem));
+  max-height: min(20rem, 45vh);
+  overflow: auto;
+  padding: .3rem;
+  border: 1px solid var(--md-line);
+  border-radius: .5rem;
+  background: var(--md-bg);
+  color: var(--md-ink);
+  box-shadow: 0 10px 28px #1f2d4426;
+}
+.crepe-wiki-link-menu button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .75rem;
+  width: 100%;
+  padding: .34rem .55rem;
+  border: 0;
+  border-radius: .3rem;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.crepe-wiki-link-menu button:hover,
+.crepe-wiki-link-menu button[aria-selected="true"] {
+  background: var(--crepe-color-selected);
+  color: var(--md-accent);
+}
+.crepe-wiki-link-menu button small {
+  color: var(--md-comment);
+  white-space: nowrap;
+}
+
+[data-color-scheme="dark"] .crepe-wiki-link-menu {
+  border-color: #3a475b;
+  background: #172231;
+  color: #d9e2f0;
+  box-shadow: 0 12px 30px #00000055;
+}
+[data-color-scheme="dark"] .crepe-wiki-link-menu button:hover,
+[data-color-scheme="dark"] .crepe-wiki-link-menu button[aria-selected="true"] {
+  background: #263a56;
+  color: #b9d2ff;
+}
+[data-color-scheme="dark"] .crepe-wiki-link-menu button small {
+  color: #aab9cf;
+}

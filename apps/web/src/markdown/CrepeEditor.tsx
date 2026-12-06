@@ -2,10 +2,12 @@ import { sourceFindExtension } from "../find/sourceFind";
 import { richFindPlugin, richSurface } from "../find/richFind";
 import { FindBinding, useFindMessage } from "../find/binding";
 import { useContext, useEffect, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { Crepe } from "@milkdown/crepe";
 import { editorViewCtx, editorViewOptionsCtx, parserCtx, remarkStringifyOptionsCtx, serializerCtx } from "@milkdown/kit/core";
 import { Plugin, type SelectionBookmark } from "@milkdown/kit/prose/state";
 import { Slice, type Node as PMNode } from "@milkdown/kit/prose/model";
+import type { EditorView } from "@milkdown/kit/prose/view";
 import { splitListItem } from "@milkdown/kit/prose/schema-list";
 import { $prose } from "@milkdown/kit/utils";
 import "@milkdown/crepe/theme/common/style.css";
@@ -13,6 +15,10 @@ import "@milkdown/crepe/theme/frame.css";
 import "./crepe.css";
 import { parseMarkdown } from "./document";
 import { patchBlocks, type RichWriting, type Span } from "./crepeSource";
+import {
+  wikiLinkCandidates,
+  wikiLinkContext,
+} from "./wikilinkCompletion";
 
 type Props = {
   focusFrom: RefObject<Element | null>;
@@ -22,7 +28,63 @@ type Props = {
   writing?: RefObject<RichWriting | null>;
   upload?: (file: File) => Promise<string>;
   imageURL?: (url: string) => Promise<string>;
+  wikiLinks?: readonly string[];
 };
+
+type WikiLinkMenu = {
+  candidates: string[];
+  query: string;
+  from: number;
+  to: number;
+  selected: number;
+  left: number;
+  top: number;
+};
+
+function sameWikiLinkMenu(a: WikiLinkMenu | null, b: WikiLinkMenu | null) {
+  if (!a || !b) return a === b;
+  return (
+    a.query === b.query &&
+    a.from === b.from &&
+    a.to === b.to &&
+    a.selected === b.selected &&
+    a.left === b.left &&
+    a.top === b.top &&
+    a.candidates.length === b.candidates.length &&
+    a.candidates.every((path, index) => path === b.candidates[index])
+  );
+}
+
+function fileName(path: string) {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+
+function wikiLinkMenu(view: EditorView, paths: readonly string[]) {
+  const { selection } = view.state;
+  if (!selection.empty) return null;
+  const { $from } = selection;
+  if (
+    !$from.parent.isTextblock ||
+    $from.parent.type.name === "code_block" ||
+    $from.marks().some((mark) => mark.type.name === "code")
+  )
+    return null;
+  const context = wikiLinkContext($from.parent.textContent, $from.parentOffset);
+  if (!context) return null;
+  const candidates = wikiLinkCandidates(paths, context.query);
+  if (!candidates.length) return null;
+  const coords = view.coordsAtPos(selection.from);
+  return {
+    candidates,
+    query: context.query,
+    from: $from.start() + context.from,
+    to: selection.from,
+    selected: 0,
+    left: coords.left,
+    top: coords.bottom + 4,
+  } satisfies WikiLinkMenu;
+}
+
 const unsupported = "这篇笔记含有需要保留原文的语法，请在分屏编辑的源码栏修改。";
 // Crepe adds a writable empty paragraph after a terminal list, quote or table.
 // It acquires a Markdown source range when the user starts typing into it.
@@ -50,6 +112,25 @@ export default function CrepeEditor(props: Props) {
   const emitted = useRef(props.text);
   const [initial, reset] = useState(props.text);
   const [message, report] = useState("");
+  const [wikiMenu, setWikiMenu] = useState<WikiLinkMenu | null>(null);
+  const wikiMenuRef = useRef<WikiLinkMenu | null>(null);
+  const wikiView = useRef<EditorView | null>(null);
+  const wikiDismissed = useRef<{
+    from: number;
+    to: number;
+    query: string;
+  } | null>(null);
+  const chooseWikiLink = (path: string) => {
+    const view = wikiView.current;
+    const menu = wikiMenuRef.current;
+    if (!view || !menu) return false;
+    view.dispatch(view.state.tr.insertText(`${path}]]`, menu.from, menu.to));
+    view.focus();
+    wikiDismissed.current = null;
+    wikiMenuRef.current = null;
+    setWikiMenu(null);
+    return true;
+  };
   useFindMessage(message === unsupported || (message && host.current?.firstElementChild?.hasAttribute("hidden")) ? "正文不可用" : undefined);
   useEffect(() => {
     if (emitted.current !== props.text) {
@@ -58,6 +139,8 @@ export default function CrepeEditor(props: Props) {
     }
   }, [props.text]);
   useEffect(() => {
+    wikiMenuRef.current = null;
+    setWikiMenu(null);
     const mount = document.createElement("div");
     host.current!.replaceChildren(mount);
     let active = true;
@@ -88,6 +171,44 @@ export default function CrepeEditor(props: Props) {
     let initialized = false;
     let originalDoc: PMNode;
     const initialRanges = ranges;
+    const updateWikiMenu = (view: EditorView) => {
+      if (!active) return;
+      const next = wikiLinkMenu(view, latest.current.wikiLinks ?? []);
+      if (next) {
+        const dismissed = wikiDismissed.current;
+        if (
+          dismissed &&
+          dismissed.from === next.from &&
+          dismissed.to === next.to &&
+          dismissed.query === next.query
+        ) {
+          if (wikiMenuRef.current) {
+            wikiMenuRef.current = null;
+            setWikiMenu(null);
+          }
+          return;
+        }
+        wikiDismissed.current = null;
+        const previous = wikiMenuRef.current;
+        const selectedPath = previous?.candidates[previous.selected];
+        const selected = selectedPath
+          ? next.candidates.indexOf(selectedPath)
+          : Math.min(previous?.selected ?? 0, next.candidates.length - 1);
+        next.selected = selected < 0 ? 0 : selected;
+      }
+      if (sameWikiLinkMenu(wikiMenuRef.current, next)) return;
+      wikiMenuRef.current = next;
+      setWikiMenu(next);
+    };
+    const moveWikiSelection = (offset: number) => {
+      const menu = wikiMenuRef.current;
+      if (!menu) return false;
+      const selected = (menu.selected + offset + menu.candidates.length) % menu.candidates.length;
+      const next = { ...menu, selected };
+      wikiMenuRef.current = next;
+      setWikiMenu(next);
+      return true;
+    };
     const editor = new Crepe({
       root: mount,
       defaultValue: hasHeader ? initial.slice(ranges[0][0]) : initial,
@@ -139,6 +260,53 @@ export default function CrepeEditor(props: Props) {
       });
     });
     if (find) editor.editor.use($prose(() => richFindPlugin));
+    editor.editor.use(
+      $prose(
+        () =>
+          new Plugin({
+            props: {
+              handleKeyDown(view, event) {
+                const menu = wikiMenuRef.current;
+                if (!menu || event.isComposing) return false;
+                if (event.key === "ArrowDown") {
+                  event.preventDefault();
+                  return moveWikiSelection(1);
+                }
+                if (event.key === "ArrowUp") {
+                  event.preventDefault();
+                  return moveWikiSelection(-1);
+                }
+                if (event.key === "Enter" || event.key === "Tab") {
+                  event.preventDefault();
+                  return chooseWikiLink(menu.candidates[menu.selected]);
+                }
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  wikiDismissed.current = {
+                    from: menu.from,
+                    to: menu.to,
+                    query: menu.query,
+                  };
+                  wikiMenuRef.current = null;
+                  setWikiMenu(null);
+                  return true;
+                }
+                return false;
+              },
+            },
+            view(view) {
+              wikiView.current = view;
+              updateWikiMenu(view);
+              return {
+                update: updateWikiMenu,
+                destroy() {
+                  if (wikiView.current === view) wikiView.current = null;
+                },
+              };
+            },
+          }),
+      ),
+    );
     editor.editor.use(
       $prose(
         (ctx) =>
@@ -311,12 +479,49 @@ export default function CrepeEditor(props: Props) {
     return () => {
       detachFind?.();
       active = false;
+      if (wikiView.current) wikiView.current = null;
+      wikiMenuRef.current = null;
+      wikiDismissed.current = null;
       if (props.writing) props.writing.current = null;
       bookmarks.clear();
       for (const url of imageURLs) URL.revokeObjectURL(url);
       void ready.then(() => editor.destroy());
     };
   }, [initial, props.writing]);
+  const wikiLinkPopup = wikiMenu && createPortal(
+    <div
+      className="crepe-wiki-link-menu"
+      role="listbox"
+      aria-label="选择笔记"
+      style={{ left: wikiMenu.left, top: wikiMenu.top }}
+    >
+      {wikiMenu.candidates.map((path, index) => {
+        const name = fileName(path);
+        const folder = path.slice(0, Math.max(0, path.length - name.length - 1));
+        return (
+          <button
+            key={path}
+            type="button"
+            role="option"
+            aria-selected={index === wikiMenu.selected}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              const menu = wikiMenuRef.current;
+              if (!menu) return;
+              const selected = { ...menu, selected: index };
+              wikiMenuRef.current = selected;
+              setWikiMenu(selected);
+              chooseWikiLink(path);
+            }}
+          >
+            <span>{name}</span>
+            <small>{folder || "笔记库根目录"}</small>
+          </button>
+        );
+      })}
+    </div>,
+    document.body,
+  );
   return (
     <section aria-label="可视化编辑器">
       {message && (
@@ -325,6 +530,7 @@ export default function CrepeEditor(props: Props) {
         </p>
       )}
       <div ref={host} />
+      {wikiLinkPopup}
     </section>
   );
 }

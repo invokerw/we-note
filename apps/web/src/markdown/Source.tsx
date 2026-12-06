@@ -1,4 +1,9 @@
 import { FindBinding } from "../find/binding";
+import {
+  acceptCompletion,
+  autocompletion,
+  completionKeymap,
+} from "@codemirror/autocomplete";
 import { sourceFindExtension, sourceSurface } from "../find/sourceFind";
 import { useContext, useEffect, useMemo, useRef, type RefObject } from "react";
 import {
@@ -18,13 +23,14 @@ import {
   indentWithTab,
   isolateHistory,
 } from "@codemirror/commands";
-import { Compartment, Prec } from "@codemirror/state";
+import { Compartment, EditorState, Prec } from "@codemirror/state";
 import { fenceLanguage, liveCodeHighlight } from "./codeHighlight";
 import { liveStyle } from "./liveStyle";
 import { liveKeys } from "./liveCommands";
 import { livePreview } from "./livePreview";
 import type { MarkdownIO } from "./MarkdownView";
 import { changedRange } from "./textFile";
+import { wikiLinkCompletion } from "./wikilinkCompletion";
 
 // Saving and uploading temporarily make the document inert. Restore its caret
 // after React unlocks it, unless the user has focused something else.
@@ -101,6 +107,7 @@ export default function Source({
   editor,
   live = false,
   io,
+  wikiLinks,
 }: {
   text: string;
   onChange: (v: string) => void;
@@ -110,20 +117,39 @@ export default function Source({
   editor?: RefObject<EditorView | null>;
   live?: boolean;
   io?: MarkdownIO;
+  wikiLinks?: readonly string[];
 }) {
   const host = useRef<HTMLDivElement>(null),
     view = useRef<EditorView | null>(null);
   const find = useContext(FindBinding);
   const synced = useRef(text);
-  const props = useRef({ onChange, io });
-  props.current = { onChange, io };
+  const props = useRef({ onChange, io, wikiLinks });
+  props.current = { onChange, io, wikiLinks };
   const compartment = useMemo(() => new Compartment(), []);
+  const wikiCompletion = useMemo(
+    () => wikiLinkCompletion(() => props.current.wikiLinks ?? []),
+    [],
+  );
+  const languageData = useMemo(
+    () =>
+      language === "markdown"
+        ? EditorState.languageData.of(() => [{ autocomplete: wikiCompletion }])
+        : [],
+    [language, wikiCompletion],
+  );
   const setup = useMemo(
     () => [
       live
         ? [
             history(),
-            keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+            autocompletion(),
+            keymap.of([
+              ...defaultKeymap,
+              ...historyKeymap,
+              ...completionKeymap,
+              { key: "Tab", run: acceptCompletion },
+              indentWithTab,
+            ]),
             drawSelection(),
             highlightSpecialChars(),
             liveStyle,
@@ -139,9 +165,16 @@ export default function Source({
             Prec.highest(liveKeys),
             placeholder("开始写作…"),
           ]
-        : [basicSetup, Prec.highest(keymap.of([indentWithTab]))],
+        : [
+            basicSetup,
+            Prec.highest(keymap.of([{ key: "Tab", run: acceptCompletion }])),
+            Prec.highest(keymap.of([indentWithTab])),
+          ],
       language === "markdown"
-        ? markdown({ base: markdownLanguage, codeLanguages: fenceLanguage })
+        ? [
+            markdown({ base: markdownLanguage, codeLanguages: fenceLanguage }),
+            languageData,
+          ]
         : language === "json" ? json() : [],
       EditorView.contentAttributes.of({
         "aria-label": label,
@@ -149,7 +182,7 @@ export default function Source({
         "aria-multiline": "true",
       }),
     ],
-    [live, label, language],
+    [live, label, language, languageData],
   );
   useEffect(() => {
     const cm = new EditorView({

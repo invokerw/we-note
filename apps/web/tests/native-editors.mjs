@@ -192,19 +192,38 @@ try {
   await verifyDock(mapCanvas);
   await infoButton.click();
   await button("手写双链.md").click();
-  const typedParagraph = page.locator(".milkdown .ProseMirror > p").first();
-  await typedParagraph.click();
+  await button("编辑模式").click();
+  await button("分屏编辑").click();
+  const sourceEditor = page.locator(".mode-split .source .cm-content");
+  await sourceEditor.click();
   await page.keyboard.press("End");
-  await page.keyboard.insertText(" [[笔记]]");
-  assert.match(await saveFile(typed), /\[\[笔记\]\]/);
+  await page.keyboard.insertText(" [[笔");
+  await page.getByRole("option", { name: /笔记\.md/ }).waitFor();
+  if (process.env.WENOTE_WIKILINK_PREVIEW)
+    await page.locator(".cm-tooltip-autocomplete").screenshot({ path: process.env.WENOTE_WIKILINK_PREVIEW });
+  await page.keyboard.press("Tab");
+  await page.keyboard.insertText(" [[手");
+  const secondSuggestion = page.getByRole("option", { name: /手写双链\.md/ });
+  await secondSuggestion.waitFor();
+  await secondSuggestion.click();
+  assert.match(await sourceEditor.innerText(), /\[\[笔记\.md\]\]/);
+  assert.match(await sourceEditor.innerText(), /\[\[手写双链\.md\]\]/);
+  assert.equal(await saveFile(typed), "参考资料 [[笔记.md]] [[手写双链.md]]");
+  await button("编辑模式").click();
+  await button("可视化编辑").click();
+  const typedParagraph = page.locator(".milkdown .ProseMirror > p").first();
   await button("笔记.md").click();
   await infoButton.click();
   await infoPanel.getByRole("button", { name: "手写双链.md" }).waitFor();
   await infoPanel.getByRole("button", { name: "手写双链.md" }).click();
   await typedParagraph.click();
   await page.keyboard.press("End");
+  await page.keyboard.insertText(" [[链");
+  await page.getByRole("option", { name: /链接索引\.md/ }).waitFor();
+  await page.keyboard.press("Tab");
+  assert.match(await typedParagraph.innerText(), /\[\[笔记\.md\]\] \[\[手写双链\.md\]\] \[\[链接索引\.md\]\]/);
   await page.keyboard.insertText("补充");
-  assert.match(await saveFile(typed), /\[\[笔记\]\]补充/);
+  assert.match(await saveFile(typed), /\[\[笔记\.md\]\] \[\[手写双链\.md\]\] \[\[链接索引\.md\]\]补充/);
   await button("路线.mind.json").click();
   const branch = page.locator(".me-tpc").filter({ hasText: "调研" });
   const surface = page.locator(".mind-host .map-container");
@@ -305,11 +324,11 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Three Markdown modes, Crepe edit/save, native diagram save/reopen and JSON dispatch passed",
+    "Markdown modes, Wiki Link completion, native diagram save/reopen and JSON dispatch passed",
   );
 } finally {
   await browser?.close();
   server.kill();
-  await once(server, "exit");
+  if (server.exitCode === null) await once(server, "exit");
   await rm(temp, { recursive: true, force: true });
 }
