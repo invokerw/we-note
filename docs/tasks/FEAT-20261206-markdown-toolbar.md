@@ -8,7 +8,7 @@
 | 类型 | `feature` |
 | 登记日期 | `2026-12-06` |
 | 影响端 | `web / desktop / android / iOS` |
-| 状态 | `ACCEPTED` |
+| 状态 | `MERGED` |
 | 验收方式 | 任务分支验收 |
 | 基线分支 | `main` |
 | 基线提交 | `dbc0d09733d22de2bcfc10fb6bca5c038caaf82b` |
@@ -131,19 +131,18 @@
 | 项目 | 内容 |
 | --- | --- |
 | 启动命令 | 从 `dist/local/markdown-qa/` 运行 `../wenote-api.exe -addr 127.0.0.1:17406 -public-url http://127.0.0.1:17406 -web-dir ../../../apps/web/dist`。服务从此任务树的 `services/api` 构建。 |
-| 地址和端口 | `http://127.0.0.1:17406`，`GET /healthz` 返回 200 |
-| PID | `9520` |
-| 日志 | `dist/local/markdown-qa/server.log`、`stdout.log` |
-| 数据目录 | `dist/local/markdown-qa/data/` |
-| 停止命令 | 在此实例验收结束时，确认进程路径为任务树的 `dist/local/wenote-api.exe` 后执行 `Stop-Process -Id 9520`。 |
+| 原地址和端口 | `http://127.0.0.1:17406`，验收期间健康检查返回 200，归档时已确认端口释放。 |
+| 原 PID | `9520`，已核对可执行文件路径并停止该实例。 |
+| 归档日志 | `dist/acceptance/FEAT-20261206-markdown-toolbar-f748ad1/markdown-qa/server.log`、`stdout.log` |
+| 归档数据 | `dist/acceptance/FEAT-20261206-markdown-toolbar-f748ad1/markdown-qa/data/`，SQLite 完整性快速检查返回 `ok`。 |
 
 ## 客户端交付
 
 | 项目 | 内容 |
 | --- | --- |
 | 构建命令 | `npm.cmd run build --prefix apps/web`，`npm.cmd run build:desktop --prefix apps/web` |
-| 打开方式 | 浏览器访问本机验收地址，使用上表账号打开《阅读索引.md》。 |
-| 产物路径 | Web `apps/web/dist/`，安装版共用前端 `apps/client/dist/`。界面截图见 [桌面浅色](../../dist/local/markdown-qa/desktop-light.png) 和 [手机深色](../../dist/local/markdown-qa/mobile-dark.png)。 |
+| 验收时的打开方式 | 使用上表账号登录本机实例并打开《阅读索引.md》。 |
+| 归档产物 | 在 `dist/acceptance/FEAT-20261206-markdown-toolbar-f748ad1/` 下，`web/` 保存 Web 构建，`client/` 保存安装版共用前端。[桌面浅色](../../dist/acceptance/FEAT-20261206-markdown-toolbar-f748ad1/markdown-qa/desktop-light.png) · [手机深色](../../dist/acceptance/FEAT-20261206-markdown-toolbar-f748ad1/markdown-qa/mobile-dark.png) |
 | 使用的服务端地址 | <http://127.0.0.1:17406/> |
 | 已验证功能 | 在桌面正文点「主题 → 纸张」，加粗选区并取消试色，切换浅深外观。手机从「更多」查看插入类命令。试用、应用和撤销可独立操作。手机验证环境为 Chrome 的 390 px 视口，Android、iOS 真机输入法与系统返回待设备试用。 |
 
@@ -155,6 +154,7 @@
 | 2026-12-06 | `IN_PROGRESS` | 完成目录及主题元数据的红绿测试 | 接入两个编辑器并在浏览器验证 |
 | 2026-12-06 | `DELIVERED` | 受测实现 `f748ad1` 已提交，独立实例和示例库可访问 | 用户在任务分支验收 |
 | 2026-12-06 | `ACCEPTED` | 用户确认 Markdown 主题和快捷工具栏验收通过 | 快进合入本地 `main` |
+| 2026-12-06 | `MERGED` | 本地 `main` 已快进至验收提交 `bd05c44`，合并后回归通过，验收环境已清理。 | 归档完成 |
 
 ## 用户验收
 
@@ -167,6 +167,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 用户确认通过的交付提交 | `f91373d`，包含受测实现 `f748ad1` |
-| 合并后验证 | 待填写 |
-| worktree 清理时间 | 待填写 |
-| 分支清理时间 | 待填写 |
+| 合并后验证 | 在 `main` 确认 `f748ad1` 为祖先提交。9 项聚焦单测、TypeScript 类型检查和 `apps/web/tests/markdown-toolbar.mjs` 浏览器回归均通过。 |
+| 产物保全 | 逐文件核对两端构建与本机验收实例的 SHA-256。原设计草稿和示意图保存在归档的 `draft/` 目录。 |
+| worktree 清理时间 | 2026-12-06 12:14（北京时间） |
+| 分支清理时间 | 2026-12-06 12:14（北京时间） |
