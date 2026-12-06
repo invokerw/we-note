@@ -30,3 +30,13 @@ Markdown 主题保存在用户的 Markdown 偏好中，思维导图外观随导�
 | `git diff --exit-code 55efcc4 -- services/api/internal crates/sync-core/src`、`git diff --check` | 存储和同步核心与上一正式版一致，发布变更通过空白检查。 |
 
 已自审版本元数据和公开说明。用户已确认两项功能验收并要求发布，候选版本交由标签工作流构建。
+
+## 正式发布与下载核验
+
+2026-12-06 13:36（北京时间），GitHub 将 `v1.6.0` 公开为最新正式版。附注标签解析为 `4186a4c8379ea534996213657259984d2dce5d2d`。五个平台的客户端、服务镜像和发布作业全部成功，独立桌面与 Web 验收在 Windows、macOS、Ubuntu 上均通过。[正式版](https://github.com/invokerw/we-note/releases/tag/v1.6.0) · [七项发布作业](https://github.com/invokerw/we-note/actions/runs/47613040029) · [三平台验收](https://github.com/invokerw/we-note/actions/runs/47613039903)
+
+- 从公开 Release 下载全部 9 个附件，逐项核对 GitHub 提供的大小和 SHA-256。Windows 安装包、macOS 双架构应用和 DMG、Linux amd64 DEB、Android ARM64 APK 与 iPhone IPA 均完成包结构检查。iPhone 安装需自行签名。文件保存在主工作区的 `dist/v1.6.0/`。
+- 公开稳定更新地址返回下载版 `latest.json` 的相同字节，SHA-256 为 `e0fd1ab0b0fa2d6329a89f55d0298499af7da8849d96ac40faf3bc4237ee6825`。发布说明、两种 Mac 架构和 Windows 更新地址均相符。用仓库的正式公钥验证了两份桌面更新包的 Minisign 签名及受信版本。Android 签名证书与 v1.5.0 一致。
+- 匿名读取 GHCR 得到索引摘要 `sha256:afb058c1c641cc0fc04fb26d303c99ea980e12d6c280bf85277866dcdce3b5ec`。两种 Linux 镜像架构均指向 `4186a4c`，服务版本为 `1.6.0`，最低客户端版本为 `1.1.0`，升级入口指向本版发布页。
+- 在本机发布构建上运行 `node apps/web/tests/markdown-toolbar.mjs` 和 `node apps/web/tests/native-editors.mjs`，均返回 0，覆盖主题、选区格式、手机控件、偏好同步和导图保存重开。
+- 交付时本地 `main` 为 `5666ef4`，远端 `main` 为 `281df9d`。自动审批依据仓库验收约定拒绝提前快进本地主线，发布分支和 worktree 保留，等用户确认发布提交与核验记录后合入。
