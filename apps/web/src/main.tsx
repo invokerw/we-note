@@ -50,6 +50,7 @@ import { authStyleOptions, Cover, LibraryPanes, usePanes, type AuthStyle } from 
 import {
   loadLocalPreferences,
   mergeRemotePreferences,
+  markdownPreferences,
   saveLocalPreferences,
   updatePluginPreferences,
   type UserPreferences,
@@ -231,6 +232,9 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     setSettingsOpen(false);
     if (note && !dirty.current && originalHandler.current !== handlerKey(note.path)) setEditorRevision(n => n + 1);
   }
+  const preferenceWrites = useRef(Promise.resolve());
+  const markdownRevision = useRef(0);
+  const syncFailure = "主题已在本机应用，账号设置同步失败";
   const preferencesRef = useRef(preferences);
   preferencesRef.current = preferences;
   const assistantSettings = useMemo<AssistantSettingsStore>(() => ({
@@ -331,10 +335,12 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
       .then((x) => setOrigin(x.public_url))
       .catch(() => {});
     let live = true;
+    const revision = markdownRevision.current;
     request(token, "/api/v1/me/plugin-settings")
       .then((r) => r.json())
       .then((remote) => {
         if (!live) return;
+        if (revision !== markdownRevision.current) delete remote.plugins?.["com.wenote.md"];
         const next = mergeRemotePreferences(preferencesRef.current, remote);
         preferencesRef.current = next;
         setPreferences(next);
@@ -354,12 +360,15 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     preferencesRef.current = next;
     setPreferences(next);
     saveLocalPreferences(next);
-    void request(
-      token,
-      "/api/v1/me/plugin-settings/" + encodeURIComponent(pluginId),
-      "PUT",
-      settings,
-    ).catch((e) => msg(String(e)));
+    const write = () => request(token, "/api/v1/me/plugin-settings/" + encodeURIComponent(pluginId), "PUT", next.plugins[pluginId]);
+    if (pluginId === "com.wenote.md") {
+      const revision = ++markdownRevision.current;
+      preferenceWrites.current = preferenceWrites.current.then(async () => {
+        if (revision !== markdownRevision.current) return;
+        try { await write(); }
+        catch { if (revision === markdownRevision.current) msg(syncFailure); }
+      });
+    } else void write().catch(e => msg(String(e)));
   }
   useEffect(() => {
     panes.browse(null);
@@ -643,6 +652,10 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         {message && (
           <div role="status" className="message">
             {message}
+            {message === syncFailure && <button onClick={() => {
+              msg("");
+              updatePluginSetting("com.wenote.md", preferencesRef.current.plugins["com.wenote.md"]);
+            }}>重试</button>}
             <button aria-label="关闭提示" onClick={() => msg("")}>
               ×
             </button>
@@ -701,7 +714,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
             </Button>
           </article>
         ) : trashGate ? <ReadingGate reading={reading} path={trashGate.path} ruleID={trashGate.id} back={phone?()=>panes.setPane("list"):undefined}/> : selectedTrash?.kind === 'file' ? (
-          <TrashDocument key={selectedTrash.key} entry={selectedTrash} read={readTrash} io={{image:entries.image}}
+          <TrashDocument key={selectedTrash.key} entry={selectedTrash} read={readTrash} theme={markdownPreferences(preferences).theme} io={{image:entries.image}}
             action={trashAction} busy={trashBusy} canPurge={!!trash?.can_manage}/>
         ) : (
           <article className="trash-blank" aria-label="回收站空白内容区" />

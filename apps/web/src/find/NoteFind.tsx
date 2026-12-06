@@ -25,6 +25,10 @@ const Controls = createContext<{
   open(menu?: boolean): void;
   bar: React.ReactNode;
 } | null>(null);
+export function useOpenNoteFind() {
+  const controls = useContext(Controls);
+  return controls?.ready ? controls.open : undefined;
+}
 export function FindMenuItem() {
   const controls = useContext(Controls);
   return (

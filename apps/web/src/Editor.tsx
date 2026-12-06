@@ -18,7 +18,7 @@ import { Document, type Mode } from "./markdown/Markdown";
 import { formatMarkdown } from "./markdown/saveFormat";
 import { resolvePath, linkTarget } from "./markdown/document";
 import { download } from "./Resources";
-import { base64, Note, pictureTypes, request, uploadAsset } from "./api";
+import { base64, Note, request, uploadAsset } from "./api";
 import {
   loadNoteMode,
   markdownPreferences,
@@ -159,7 +159,6 @@ export default function Editor({
   useEffect(() => {
     if (draftScope && source.current.text !== saved.current) draft.write(source.current.text);
   }, [draftScope]);
-  const assetPicker = useRef<HTMLInputElement>(null);
   const editor = useRef<EditorView | null>(null);
   useEffect(() => {
     let live = true;
@@ -298,9 +297,9 @@ export default function Editor({
       alive.current = false;
     };
   }, []);
-  async function insert(files: File[]) {
+  async function insert(files: File[], bookmark?: ReturnType<RichWriting["insertion"]>) {
     const fileAtStart = source.current;
-    const insertHere = rich.current?.insertion() ?? captureInsertion(editor.current);
+    const insertHere = bookmark ?? rich.current?.insertion() ?? captureInsertion(editor.current);
     const parts = [];
     for (const file of files) {
       const url = await uploadAsset(token, vault, note.file_id, file, notify);
@@ -315,7 +314,7 @@ export default function Editor({
     }
     if (!alive.current || source.current !== fileAtStart) return;
     const inserted = "\n" + parts.join("\n") + "\n";
-    if (!insertHere?.(inserted)) {
+    if (!insertHere?.(inserted) && !bookmark) {
       edit(source.current.text + inserted);
       setMode(markdown ? "split" : "edit");
     }
@@ -455,17 +454,6 @@ export default function Editor({
         }
       />
       <NoteFindBar />
-      <input
-        type="file"
-        hidden
-        ref={assetPicker}
-        accept={pictureTypes}
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) run(() => insert([f]));
-          e.target.value = "";
-        }}
-      />
       <div className="document-body note-workspace">
         {special && bytes && (
           <div className="note-aux-view">
@@ -484,7 +472,7 @@ export default function Editor({
         )}
         {!special && (
           <div className="note-content" inert={!base || busy}>
-            <Document key={restoredVersion}
+            <Document key={restoredVersion} openOutline={() => setPanelOpen(true)}
               writing={rich}
               upload={file => uploadAsset(token, vault, note.file_id, file, notify)}
               imageURL={async url => {
@@ -494,7 +482,7 @@ export default function Editor({
               }}
               metadataHost={panelOpen ? metadataHost : null}
               resolveNote={raw => resolvePath(note.path, raw, files.map(f => f.path))}
-              attach={markdown ? () => assetPicker.current?.click() : undefined}
+              attach={markdown ? (file, bookmark) => run(() => insert([file], bookmark).finally(() => bookmark.cancel?.())) : undefined}
               markdown={markdown}
               text={text}
               edit={edit}

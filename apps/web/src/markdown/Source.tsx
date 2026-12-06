@@ -2,6 +2,7 @@ import { FindBinding } from "../find/binding";
 import { sourceFindExtension, sourceSurface } from "../find/sourceFind";
 import { useContext, useEffect, useMemo, useRef, type RefObject } from "react";
 import {
+  ViewPlugin, type ViewUpdate,
   drawSelection,
   EditorView,
   highlightSpecialChars,
@@ -49,24 +50,37 @@ export function resumeWriting(
   });
 }
 
+const insertionBookmarks = ViewPlugin.fromClass(class {
+  pending = new Set<{ from: number; to: number }>();
+  update({ changes }: ViewUpdate) {
+    if (changes.empty) return;
+    for (const point of this.pending) {
+      const empty = point.from === point.to;
+      point.from = changes.mapPos(point.from, 1);
+      point.to = empty ? point.from : Math.max(point.from, changes.mapPos(point.to, -1));
+    }
+  }
+});
+
 export function captureInsertion(view: EditorView | null) {
   if (!view) return;
-  const { doc, selection } = view.state,
-    trigger = view.root.activeElement;
-  return (text: string) => {
-    if (!view.dom.isConnected) return false;
-    const { from, to } = (
-      view.state.doc === doc ? selection : view.state.selection
-    ).main;
+  const { from, to } = view.state.selection.main, point = { from, to };
+  const pending = view.plugin(insertionBookmarks)?.pending;
+  pending?.add(point);
+  const trigger = view.root.activeElement;
+  function cancel() { pending?.delete(point); }
+  return Object.assign((text: string) => {
+    if (!view.dom.isConnected || (pending && !pending.has(point))) return false;
+    cancel();
     view.dispatch({
-      changes: { from, to, insert: text },
-      selection: { anchor: from + text.length },
-      userEvent: "input.paste",
+      changes: { ...point, insert: text },
+      selection: { anchor: point.from + text.length },
+      userEvent: "input.paste", annotations: isolateHistory.of("full"),
       scrollIntoView: true,
     });
     resumeWriting(view, trigger);
     return true;
-  };
+  }, { cancel });
 }
 
 export function applyDocumentText(view: EditorView, text: string) {
@@ -139,7 +153,7 @@ export default function Source({
             Prec.highest(liveKeys),
             placeholder("开始写作…"),
           ]
-        : [basicSetup, Prec.highest(keymap.of([indentWithTab]))],
+        : [basicSetup, ...(language === "markdown" ? [liveCodeHighlight] : []), Prec.highest(keymap.of([indentWithTab]))],
       language === "markdown"
         ? markdown({ base: markdownLanguage, codeLanguages: fenceLanguage })
         : language === "json" ? json() : [],
@@ -157,6 +171,7 @@ export default function Source({
       doc: text,
       extensions: [
         compartment.of(setup),
+        insertionBookmarks,
         find ? sourceFindExtension : [],
         EditorView.lineWrapping,
         EditorView.updateListener.of((u) => {

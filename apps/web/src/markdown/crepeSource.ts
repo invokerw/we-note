@@ -1,5 +1,7 @@
 import type { EditorView } from "@milkdown/kit/prose/view";
 
+import type { ActionId, MarkId } from "./toolbar";
+
 export type Span = [number, number];
 
 // Use the surrounding source as-is, including blank lines and trailing whitespace.
@@ -18,5 +20,9 @@ export function patchBlocks(
 export type RichWriting = {
   focusedView(): EditorView | undefined;
   compositionEnd(): Promise<void>;
-  insertion(): (markdown: string) => boolean;
+  insertion(): ((markdown: string) => boolean) & { cancel?: () => void };
+  run(command: ActionId, level?: number): void;
+  selectionText(): string;
+  focus(): void;
+  marks(): MarkId[];
 };

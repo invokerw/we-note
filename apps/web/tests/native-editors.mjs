@@ -129,7 +129,7 @@ try {
   const modeNames = await page.locator(".popup-list button").allTextContents();
   await button("可视化编辑").click();
   await (await import("./crepe-appearance.mjs")).verifyAppearance(page);
-  assert.equal(await button("插入图片").count(), 0);
+  await page.getByRole("toolbar", { name: "Markdown 编辑工具" }).getByRole("button", { name: "插入图片" }).waitFor();
   assert.deepEqual(modeNames, ["分屏编辑", "可视化编辑", "预览"]);
   await page.locator(".mode-crepe .ProseMirror > p").last().click();
   await page.keyboard.insertText("周日再读。");

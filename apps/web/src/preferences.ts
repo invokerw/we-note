@@ -1,4 +1,5 @@
-export type MarkdownTheme = "clean" | "paper" | "developer";
+import { normalizeMarkdownTheme, type MarkdownTheme } from "./markdown/themes";
+export type { MarkdownTheme } from "./markdown/themes";
 import { normalizeMarkdownMode, type MarkdownMode } from "./markdown/modes";
 export type MarkdownFontSize = "small" | "medium" | "large";
 
@@ -55,11 +56,9 @@ function object(value: unknown): Record<string, unknown> {
 
 function markdown(value: unknown): MarkdownPreferences {
   const input = object(value);
-  const theme = input.theme;
   const fontSize = input.fontSize;
   return {
-    theme:
-      theme === "paper" || theme === "developer" ? theme : "clean",
+    theme: normalizeMarkdownTheme(input.theme),
     defaultMode: normalizeMarkdownMode(input.defaultMode) ?? defaultMarkdownPreferences.defaultMode,
     rememberNoteMode: input.rememberNoteMode !== false,
     splitRatio:

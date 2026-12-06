@@ -2,6 +2,9 @@ import Choice from "../Choice";
 import { markdownModes, type MarkdownMode } from "./modes";
 import { MarkdownView } from "./MarkdownView";
 import type { MarkdownFontSize, MarkdownPreferences } from "../preferences";
+import { useState } from "react";
+import type { MarkdownTheme } from "./themes";
+import { ThemeActions, MarkdownThemeCards } from "./MarkdownThemePicker";
 
 const sample = [
   "## 笔记索引",
@@ -21,6 +24,7 @@ export default function MarkdownSettings({
   value: MarkdownPreferences;
   onChange: (patch: Partial<MarkdownPreferences>) => void;
 }) {
+  const [trial, preview] = useState<MarkdownTheme | null>(null);
   const update = <K extends keyof MarkdownPreferences>(
     key: K,
     next: MarkdownPreferences[K],
@@ -39,6 +43,12 @@ export default function MarkdownSettings({
           options={[{ value: "small", label: "小" }, { value: "medium", label: "标准" }, { value: "large", label: "大" }]}
           onChange={size => update("fontSize", size)} />
       </label>
+      <fieldset className="markdown-theme-settings">
+        <legend>Markdown 主题</legend>
+        <p>同一主题会随应用的白天与黑夜模式自动调整。</p>
+        <MarkdownThemeCards value={value.theme} trial={trial} onSelect={theme => preview(theme === value.theme ? null : theme)} />
+        {trial && <ThemeActions cancel={() => preview(null)} apply={() => { update("theme", trial); preview(null); }} />}
+      </fieldset>
       <label className="settings-check">
         <input
           type="checkbox"
@@ -49,7 +59,7 @@ export default function MarkdownSettings({
       </label>
       <figure
         className="document-mode theme-preview"
-        data-markdown-theme="clean"
+        data-markdown-theme={trial ?? value.theme}
         data-markdown-font-size={value.fontSize}
       >
         <figcaption>正文字号预览</figcaption>
