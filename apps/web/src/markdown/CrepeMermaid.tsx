@@ -2,6 +2,7 @@ import { LanguageDescription, LanguageSupport, StreamLanguage } from "@codemirro
 import type { CodeBlockConfig } from "@milkdown/kit/component/code-block";
 import { useEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { commonLanguageDescriptions, commonLanguageLabels } from "./codeHighlight";
 import { MermaidDiagram } from "./MermaidDiagram";
 
 const mermaidLanguage = LanguageDescription.of({
@@ -22,9 +23,13 @@ let nextPreviewId = 0;
 export function withMermaid(config: CodeBlockConfig): CodeBlockConfig {
   return {
     ...config,
-    languages: [...config.languages, mermaidLanguage],
-    renderLanguage: (language, selected) =>
-      language === "mermaid" ? "Mermaid" : config.renderLanguage(language, selected),
+    languages: [...config.languages, ...commonLanguageDescriptions, mermaidLanguage],
+    renderLanguage: (language, selected) => {
+      const key = language.toLowerCase();
+      return key === "mermaid"
+        ? "Mermaid"
+        : commonLanguageLabels[key] ?? config.renderLanguage(language, selected);
+    },
     renderPreview(language, content, applyPreview) {
       if (language.toLowerCase() !== "mermaid")
         return config.renderPreview(language, content, applyPreview);

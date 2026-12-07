@@ -65,4 +65,20 @@ export async function checkMermaidEditing({ page, writing, openDraft, checkSourc
   await blocks.getByRole("listitem").filter({ hasText: /^JavaScript$/ }).click();
   await blocks.locator(".preview-panel").waitFor({ state: "detached" });
   await checkSource(fence("JavaScript", sequence));
+
+  await openDraft("```\n普通文本\n```");
+  const common = blocks.first();
+  for (const [query, label] of [
+    ["GraphQL", "GraphQL"],
+    ["Makefile", "Makefile"],
+    ["SVG", "SVG"],
+    ["Patch", "Patch"],
+    ["Text", "Text"],
+  ]) {
+    await common.locator(".language-button").click();
+    await common.locator(".search-input").fill(query);
+    await common.getByRole("listitem").filter({ hasText: new RegExp(`^${label}$`) }).click();
+    assert.equal((await common.locator(".language-button").innerText()).trim(), label);
+  }
+  await checkSource(fence("Text", "普通文本"));
 }
