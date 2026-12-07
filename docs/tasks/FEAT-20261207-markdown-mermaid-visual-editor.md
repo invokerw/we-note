@@ -3,7 +3,8 @@
 | 项目 | 记录 |
 | --- | --- |
 | 任务 | `FEAT-20261207-markdown-mermaid-visual-editor`，`feature`，2026-12-07 |
-| 状态 | `IN_PROGRESS`，任务分支验收 |
+| 状态 | `DELIVERED`，任务分支验收 |
+| 受测提交 | `443a4a8` |
 | 影响端 | Web、桌面、Android 和 iOS 共用的 Markdown 编辑器 |
 | 基线 | `main` 的 `1cff376` |
 | 任务分支 | `codex/feature-markdown-mermaid-visual-20261207` |
@@ -74,3 +75,4 @@ npm exec -- tauri build --ci --debug --bundles app --config '{"productName":"WeN
 | --- | --- | --- |
 | 2026-12-07 | `PLANNED` | 独立登记语言搜索与可视化显示需求。 |
 | 2026-12-07 | `IN_PROGRESS` | 复现候选缺失，实现图表预览并完成自审和复测。 |
+| 2026-12-07 | `DELIVERED` | 受测提交 `443a4a8`，Web 试用笔记和 macOS 验收包就绪。保留任务分支、worktree 和本地实例，等待用户验收。 |
