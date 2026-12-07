@@ -1,4 +1,5 @@
 import { choose as chooseOption } from "./choices.mjs";
+import { checkMermaidEditing } from "./crepe-mermaid.mjs";
 import { checkOrderedListAlignment } from "./crepe-appearance.mjs";
 import assert from "node:assert/strict";
 import { readFile, writeFile, mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -338,6 +339,8 @@ try {
   await keys.press("Enter");
   await keys.insertText("n++");
   await checkSource("```js\nlet n = 1\nn++\n```");
+
+  await checkMermaidEditing({ page, writing, openDraft, checkSource, switchMode });
 
   await openDraft("- [x] 第一项");
   await placeCaret(writing, "第一项", 3);
