@@ -3,7 +3,7 @@
 | 项目 | 记录 |
 | --- | --- |
 | 任务 | `FEAT-20261207-markdown-mermaid-visual-editor`，`feature`，2026-12-07 |
-| 状态 | `DELIVERED`，补充五项代码语言 |
+| 状态 | `ACCEPTED`，用户已完成验收 |
 | 受测提交 | `eeae78c` |
 | 影响端 | Web、桌面、Android 和 iOS 共用的 Markdown 编辑器 |
 | 基线 | `main` 的 `1cff376` |
@@ -85,3 +85,4 @@ npm exec -- tauri build --ci --debug --bundles app --config '{"productName":"WeN
 | 2026-12-07 | `CHANGES_REQUESTED` | 用户要求补查常见代码语言，后确认只补充 GraphQL、Makefile、SVG、Patch 和纯文本。 |
 | 2026-12-07 | `IN_PROGRESS` | 完成五项语言的列表接入、围栏高亮别名和浏览器回归测试。 |
 | 2026-12-07 | `DELIVERED` | 受测提交 `eeae78c`。57 项 Web 单元测试、阶段二浏览器验收、原生编辑器回归、笔记查找回归和 macOS 签名构建通过。保留任务分支、worktree 和本地实例，等待用户验收。 |
+| 2026-12-07 | `ACCEPTED` | 用户确认验收完毕，准备合入本地 `main`。 |
