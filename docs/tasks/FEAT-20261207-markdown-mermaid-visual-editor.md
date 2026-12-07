@@ -3,7 +3,7 @@
 | 项目 | 记录 |
 | --- | --- |
 | 任务 | `FEAT-20261207-markdown-mermaid-visual-editor`，`feature`，2026-12-07 |
-| 状态 | `ACCEPTED`，用户已完成验收 |
+| 状态 | `MERGED`，已合入本地 `main` |
 | 受测提交 | `eeae78c` |
 | 影响端 | Web、桌面、Android 和 iOS 共用的 Markdown 编辑器 |
 | 基线 | `main` 的 `1cff376` |
@@ -86,3 +86,4 @@ npm exec -- tauri build --ci --debug --bundles app --config '{"productName":"WeN
 | 2026-12-07 | `IN_PROGRESS` | 完成五项语言的列表接入、围栏高亮别名和浏览器回归测试。 |
 | 2026-12-07 | `DELIVERED` | 受测提交 `eeae78c`。57 项 Web 单元测试、阶段二浏览器验收、原生编辑器回归、笔记查找回归和 macOS 签名构建通过。保留任务分支、worktree 和本地实例，等待用户验收。 |
 | 2026-12-07 | `ACCEPTED` | 用户确认验收完毕，准备合入本地 `main`。 |
+| 2026-12-07 | `MERGED` | 合并提交 `3af8f76` 已进入本地 `main`，合并后 Web 构建和新增语言回归测试通过。验收服务已停止，任务 worktree 和分支已清理。 |
