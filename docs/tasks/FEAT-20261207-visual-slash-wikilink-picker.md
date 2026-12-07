@@ -8,7 +8,7 @@
 | 类型 | `feature` |
 | 登记日期 | `2026-12-07` |
 | 影响端 | `web` / `desktop` / `android` / `iOS` |
-| 状态 | `ACCEPTED`，准备合入本地 `main` |
+| 状态 | `MERGED`，已合入本地 `main` |
 | 验收方式 | 任务分支验收 |
 | 基线分支 | `main` |
 | 基线提交 | `1cff3766d2e5e74ad389ef47624f11f46c30822d` |
@@ -150,6 +150,7 @@
 | `2026-12-07` | `IN_PROGRESS` | 已确认 Crepe 7.23 提供 `buildMenu`，开始按 TDD 接入 Wiki Link 入口 | 完成测试、自审并提交任务分支 |
 | `2026-12-07` | `DELIVERED` | 提交 `d8b789d` 已通过 Wiki Link 单元测试、Web 全量测试、Chrome 页面验收和 Web/桌面构建 | 等待用户验收 |
 | `2026-12-07` | `ACCEPTED` | 用户确认“验收完毕” | 合入本地 `main`，完成合并验证后清理任务 worktree 和分支 |
+| `2026-12-07` | `MERGED` | 本地 `main` 已快进至 `ff3a868`。合并后 Wiki Link 单元测试 6 项和完整差异检查通过 | 已清理任务 worktree 和分支 |
 
 ## 用户验收
 
@@ -161,7 +162,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 用户确认通过的交付提交 | 待填写 |
-| 合并后验证 | 待填写 |
-| worktree 清理时间 | 待填写 |
-| 分支清理时间 | 待填写 |
+| 用户确认通过的交付提交 | `c49eefe`，验收记录提交 `ff3a868` |
+| 合并后验证 | `main` 快进至 `ff3a868`。`node --test apps/web/tests/wikilink-completion.test.mjs` 6 项通过，`git diff --check 1cff3766d2e5e74ad389ef47624f11f46c30822d..HEAD` 通过 |
+| worktree 清理时间 | `2026-12-07`，已移除 `/Users/weifei/.codex/worktrees/feature-visual-slash-wikilink-20261207/we-note` |
+| 分支清理时间 | `2026-12-07`，已删除 `codex/feature-visual-slash-wikilink-20261207` |
