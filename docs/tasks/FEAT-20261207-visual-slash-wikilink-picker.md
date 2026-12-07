@@ -8,7 +8,7 @@
 | 类型 | `feature` |
 | 登记日期 | `2026-12-07` |
 | 影响端 | `web` / `desktop` / `android` / `iOS` |
-| 状态 | `IN_PROGRESS` |
+| 状态 | `DELIVERED`，等待用户验收 |
 | 验收方式 | 任务分支验收 |
 | 基线分支 | `main` |
 | 基线提交 | `1cff3766d2e5e74ad389ef47624f11f46c30822d` |
@@ -110,7 +110,7 @@
 
 | 轮次 / 对应反馈 | 自审发现及优化处理 | 复测命令和结果 | 验收分支及受测提交号 | 验收入口 |
 | --- | --- | --- | --- | --- |
-| 首次交付 | 复核 Crepe `/` 菜单扩展、ProseMirror 插入范围、已有 Wiki Link 候选浮层和当前笔记库路径传递。修正 slash 替换起点，补充无候选保护，调整浏览器断言到新建段落并确认保存结果。 | Wiki Link 单元测试 6 项、Web 全量测试 58 项、Chrome 原生编辑器验收、Web/桌面构建和 `git diff --check` 均通过。 | 待提交 | `/` → “笔记链接” → 文件候选列表 |
+| 首次交付 | 复核 Crepe `/` 菜单扩展、ProseMirror 插入范围、已有 Wiki Link 候选浮层和当前笔记库路径传递。修正 slash 替换起点，补充无候选保护，调整浏览器断言到新建段落并确认保存结果。 | Wiki Link 单元测试 6 项、Web 全量测试 58 项、Chrome 原生编辑器验收、Web/桌面构建和 `git diff --check` 均通过。 | `codex/feature-visual-slash-wikilink-20261207`，提交 `d8b789d` | `/` → “笔记链接” → 文件候选列表 |
 
 ### 验收环境账号
 
@@ -148,6 +148,7 @@
 | --- | --- | --- | --- |
 | `2026-12-07` | `PLANNED` | 已在任务 worktree 登记用户需求、基线和验收条件 | 确认 Crepe `/` 菜单扩展点并按用户要求开始实现 |
 | `2026-12-07` | `IN_PROGRESS` | 已确认 Crepe 7.23 提供 `buildMenu`，开始按 TDD 接入 Wiki Link 入口 | 完成测试、自审并提交任务分支 |
+| `2026-12-07` | `DELIVERED` | 提交 `d8b789d` 已通过 Wiki Link 单元测试、Web 全量测试、Chrome 页面验收和 Web/桌面构建 | 保留任务分支和 worktree，等待用户验收 |
 
 ## 用户验收
 
