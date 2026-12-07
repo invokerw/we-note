@@ -11,8 +11,8 @@
 - [x] 发布静态版本元数据统一为 `1.7.1`，Web、客户端、API 默认版本、服务镜像和 Apple 工程版本一致。
 - [x] 发布说明列出升级前备份、镜像替换、健康检查、最低客户端版本和回滚入口。
 - [x] 从 v1.7.0 的旧数据、配置和客户端门槛完成 Go、Rust、Web 和发布配置回归。
-- [ ] 创建附注标签 `v1.7.1`，推送 `main` 与标签到 `invokerw/we-note`，触发五平台客户端、双架构服务镜像和 GitHub Release 工作流。
-- [ ] 发布作业成功后核对 GitHub Release 状态、全部客户端附件、`latest.json`、更新签名、服务镜像架构和标签提交。
+- [x] 创建附注标签 `v1.7.1`，推送 `main` 与标签到 `invokerw/we-note`，触发五平台客户端、双架构服务镜像和 GitHub Release 工作流。
+- [x] 发布作业成功后核对 GitHub Release 状态、全部客户端附件、`latest.json`、更新签名、服务镜像架构和标签提交。
 
 本次发布包含以下已验收任务。
 
@@ -56,20 +56,33 @@
 
 ## 发布执行
 
-完成候选版本自审和本地验证后，在任务分支提交版本元数据、发布说明、任务记录和账本更新。随后将任务分支快进合入本地 `main`，以 `git push --atomic origin main refs/tags/v1.7.1` 推送主线和附注标签，等待 Release 工作流完成。
+完成候选版本自审和本地验证后，在任务分支提交版本元数据、发布说明、任务记录和账本更新。随后将任务分支快进合入本地 `main`，以 `git push --atomic origin main refs/tags/v1.7.1` 推送主线和附注标签，Release 工作流已完成并公开 v1.7.1。
 
-## 发布后核对
+## 正式发布与发布后核对
 
-公开 Release 后补录以下真实结果。
+2026-12-07 19:25:56（北京时间）GitHub Release `v1.7.1` 公开并列为 Latest，发布提交为 `dd4eacd4735d79c710f6364041e9460792d62f50`。发布工作流 `47807718197` 的 Server image、Windows、macOS Universal、Linux、Android、iOS 和 Publish GitHub Release 共 7 个作业全部成功。
 
-- GitHub Release 为公开状态并列为 Latest，标签提交与发布候选一致。
-- macOS 通用 DMG、通用 `.app.tar.gz` 及签名、Windows x64 NSIS 安装包及签名、Linux x64 DEB、Android ARM64 APK 和 iPhone ARM64 IPA 均可下载。
-- `latest.json` 中的版本、下载地址、SHA-256 和更新签名与附件一致。
-- `ghcr.io/invokerw/we-note:v1.7.1` 包含 `linux/amd64` 和 `linux/arm64`，镜像启动、健康检查、登录和已有笔记读取通过。
-- 发布说明中的升级步骤、最低支持版本、回滚入口和修复入口与实际发布内容一致。
+| 命令或操作 | 退出状态 | 结果 |
+| --- | --- | --- |
+| `gh release view v1.7.1 --repo invokerw/we-note` | 0 | Release 为公开、非草稿、非预发布，标题为 `WeNote v1.7.1`，发布页为 https://github.com/invokerw/we-note/releases/tag/v1.7.1。 |
+| `gh api repos/invokerw/we-note/releases/latest` | 0 | Latest 标签为 `v1.7.1`。 |
+| `git ls-remote origin refs/tags/v1.7.1 refs/tags/v1.7.1^{}` | 0 | 附注标签对象为 `a873ae5d42a7bdaa5bd3ca035047b1a974e229e8`，解析提交为 `dd4eacd4735d79c710f6364041e9460792d62f50`。 |
+| `gh release download v1.7.1 --dir dist/v1.7.1` | 0 | 下载 9 个公开附件，包含 Web 更新清单、Windows、macOS、Linux、Android 和 iOS 包。本机正式包保存在 `dist/v1.7.1/`。 |
+| `jq` 检查 `dist/v1.7.1/latest.json` | 0 | 更新清单版本为 `1.7.1`，macOS 两个架构共用通用归档，Windows 使用对应安装包，清单 SHA-256 为 `f92d15a196aea6af91adbb7753a5f91eb5b08e3a0f82f7065d5d9adbc411dbed`。 |
+| `minisign -V` 校验 macOS 和 Windows 更新包 | 0 | 两个更新归档及其发布签名通过仓库公开更新密钥校验。 |
+| GHCR OCI Registry API 查询 `ghcr.io/invokerw/we-note:v1.7.1` | 0 | OCI 索引包含 `linux/amd64`（`sha256:4e858468452f264dd3e81b8f330e6cd6074d0292b664ab2b50a808f3661d96b4`）和 `linux/arm64`（`sha256:c852484a1c8a3f451d7c44f00d2b707eb7f20bb93ef7b0b7c7fbb8a904e47f07`）。 |
+
+本机没有 Docker CLI，镜像启动和两架构 Web、健康检查、登录门槛由同一 Release 工作流的 Server image 作业完成，镜像架构通过 GHCR OCI Registry API 复核。
 
 ## 状态变更记录
 
 | 时间 | 状态 | 依据 | 下一步 |
 | --- | --- | --- | --- |
 | `2026-12-07` | `IN_PROGRESS` | 已登记发布任务，固定 release worktree、版本范围和验收条件 | 完成版本准备、发布级验证和公开 Release |
+| `2026-12-07` | `DELIVERED` | `v1.7.1` 已公开，全部平台、镜像和 Publish GitHub Release 作业通过 | 归档任务记录并清理 release worktree 和分支 |
+| `2026-12-07` | `MERGED` | 发布提交已快进进入 `main`，公开附件、更新签名和镜像架构已核对，release worktree 与分支已清理 | 任务完成 |
+
+## 验收清理
+
+- 任务工作树 `/Users/weifei/code/we-note/.worktrees/release-v171` 和本地分支 `codex/chore-release-v171-20261207` 已在 2026-12-07 清理。
+- 公开验收包保存在主工作区的 `dist/v1.7.1/`。本轮服务已停止，18771 端口已关闭。
