@@ -96,6 +96,38 @@ try {
     assert.equal(current.doc.toString(), "正文 [[项目/会议记录.md]]");
     assert.equal(current.selection.main.head, current.doc.length);
   });
+
+  test("reuses a close bracket pair already inserted at the cursor", async () => {
+    const [{ EditorState }, { CompletionContext }, { markdown, markdownLanguage }] =
+      await Promise.all([
+        import("@codemirror/state"),
+        import("@codemirror/autocomplete"),
+        import("@codemirror/lang-markdown"),
+      ]);
+    const doc = "正文 [[]]";
+    const position = "正文 [[".length;
+    const state = EditorState.create({
+      doc,
+      selection: { anchor: position },
+      extensions: [markdown({ base: markdownLanguage })],
+    });
+    const source = wikiLinkCompletion(() => ["项目/会议记录.md"]);
+    const result = source(new CompletionContext(state, position, false));
+    assert.ok(result);
+
+    let current = state;
+    const view = {
+      state: current,
+      dispatch(spec) {
+        current = current.update(spec).state;
+        this.state = current;
+      },
+    };
+    const option = result.options[0];
+    option.apply(view, option, result.from, result.to);
+    assert.equal(current.doc.toString(), "正文 [[项目/会议记录.md]]");
+    assert.equal(current.selection.main.head, current.doc.length);
+  });
 } finally {
   await server.close();
 }

@@ -253,6 +253,41 @@ export default function CrepeEditor(props: Props) {
       setWikiMenu(next);
       return true;
     };
+    const handleWikiKeyDown = (event: KeyboardEvent) => {
+      const menu = wikiMenuRef.current;
+      if (!menu || event.isComposing) return false;
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        moveWikiSelection(1);
+        return true;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        moveWikiSelection(-1);
+        return true;
+      }
+      if (event.key === "Enter" || event.key === "Tab") {
+        event.preventDefault();
+        return chooseWikiLink(menu.candidates[menu.selected]);
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        wikiDismissed.current = {
+          from: menu.from,
+          to: menu.to,
+          query: menu.query,
+        };
+        wikiMenuRef.current = null;
+        setWikiMenu(null);
+        return true;
+      }
+      return false;
+    };
+    const captureWikiKeyDown = (event: KeyboardEvent) => {
+      if (!handleWikiKeyDown(event)) return;
+      event.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", captureWikiKeyDown, true);
     const editor = new Crepe({
       root: mount,
       defaultValue: hasHeader ? initial.slice(ranges[0][0]) : initial,
@@ -330,32 +365,7 @@ export default function CrepeEditor(props: Props) {
           new Plugin({
             props: {
               handleKeyDown(view, event) {
-                const menu = wikiMenuRef.current;
-                if (!menu || event.isComposing) return false;
-                if (event.key === "ArrowDown") {
-                  event.preventDefault();
-                  return moveWikiSelection(1);
-                }
-                if (event.key === "ArrowUp") {
-                  event.preventDefault();
-                  return moveWikiSelection(-1);
-                }
-                if (event.key === "Enter" || event.key === "Tab") {
-                  event.preventDefault();
-                  return chooseWikiLink(menu.candidates[menu.selected]);
-                }
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  wikiDismissed.current = {
-                    from: menu.from,
-                    to: menu.to,
-                    query: menu.query,
-                  };
-                  wikiMenuRef.current = null;
-                  setWikiMenu(null);
-                  return true;
-                }
-                return false;
+                return handleWikiKeyDown(event);
               },
             },
             view(view) {
@@ -556,6 +566,7 @@ export default function CrepeEditor(props: Props) {
     return () => {
       detachFind?.();
       active = false;
+      window.removeEventListener("keydown", captureWikiKeyDown, true);
       if (wikiView.current) wikiView.current = null;
       wikiMenuRef.current = null;
       wikiDismissed.current = null;
