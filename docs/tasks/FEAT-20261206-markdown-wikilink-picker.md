@@ -48,6 +48,7 @@
 - [x] 选择 Markdown、思维导图和普通文件后分别写入正确的 `[[路径]]`，现有预览、跳转和本文链接继续识别。
 - [x] 未完成双链、代码块、行内代码或普通文本输入不会误改正文，空文件列表和无匹配查询可以继续输入。
 - [x] 现有 Markdown 单元测试、受影响浏览器验收和 Web/桌面前端构建通过。
+- [ ] 按仓库构建说明使用 GitHub Actions 完成桌面端矩阵和 Android 模拟器验收，确认客户端构建产物可安装。
 
 ## 兼容性与升级计划
 
@@ -68,13 +69,15 @@
 
 - `2026-12-06` 登记用户提出的 Markdown 双链文件选择提示需求。
 - `2026-12-06` 根据默认编辑入口补充 Milkdown/Crepe 可视化编辑器的同等提示和键盘选择能力。
+- `2026-12-07` 用户要求确认移动端和桌面端，改按仓库构建说明使用 GitHub Actions 和 Android 模拟器验收。
 
 ## 实现计划
 
 1. 提取 Wiki Link 补全的查询、过滤和插入规则，先补失败单元测试。
 2. 在 CodeMirror Markdown 源码编辑器和 Milkdown/Crepe 可视化编辑器接入补全交互，将笔记库文件路径从页面入口传入。
 3. 补充浏览器验收覆盖源码栏和可视化编辑器的键盘、鼠标及多种文件类型，运行回归测试与前端构建。
-4. 自审完整差异，在任务分支提交并交付验收。
+4. 按仓库 GitHub Actions 入口完成桌面端矩阵、Android APK 构建和 Android 模拟器验收。
+5. 自审完整差异，在任务分支提交并交付验收。
 
 ## TDD 证据
 
@@ -99,6 +102,7 @@
 - [x] `git diff --check`
 - [x] 影响模块回归测试
 - [x] 完成端到端和 Web/桌面构建验收
+- [ ] 完成 GitHub Actions 的 Android 模拟器端到端验收
 
 ## 每轮自审与交付
 
@@ -129,11 +133,12 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 构建命令 | `npm run build --prefix apps/web`；`npm run build:desktop --prefix apps/web` |
+| 构建命令 | `npm run build --prefix apps/web`；`npm run build:desktop --prefix apps/web`；GitHub Actions `Desktop and web acceptance`、`Android 测试包`、`Android acceptance` |
 | 启动或安装命令 | `node apps/web/tests/native-editors.mjs` 会启动任务 worktree 的本地 API 和 Chrome 验收页面 |
 | 产物路径 | `apps/web/dist` |
 | 使用的服务端地址 | 浏览器测试动态分配 `127.0.0.1` 端口，数据目录为测试临时目录 |
 | 已验证功能 | 源码栏和可视化编辑器的 Wiki Link 文件提示、过滤、键盘选择、鼠标选择、插入、保存和原有 Markdown 编辑流程 |
+| CI 验收记录 | 桌面端和 Web 矩阵、Android ARM64/x86_64 APK 构建已提交 GitHub Actions 验收，Android 模拟器端到端仍待修复 UI 检查时序后重跑 |
 
 ## 状态变更记录
 
@@ -142,6 +147,7 @@
 | `2026-12-06` | `PLANNED` | 已在任务 worktree 登记用户需求、基线和验收条件 | 开始实现 |
 | `2026-12-06` | `IN_PROGRESS` | 用户已要求更新代码，开始按 TDD 实现 | 完成测试、自审并交付任务分支 |
 | `2026-12-06` | `DELIVERED` | 源码栏和可视化编辑器均已实现，完整测试和构建通过，等待用户验收 | 保留任务分支和 worktree，按反馈继续修改 |
+| `2026-12-07` | `IN_PROGRESS` | GitHub Actions 桌面端矩阵和 Android APK 构建通过，Android 模拟器验收在 `android-assistant-header.py` 的 UIAutomator 读取阶段失败 | 修复 UI 检查等待逻辑并重新触发 Android acceptance |
 
 ## 用户验收
 

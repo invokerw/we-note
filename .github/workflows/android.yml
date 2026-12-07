@@ -22,6 +22,7 @@ jobs:
           rustup target add x86_64-linux-android
           npm ci --prefix apps/client
           npm ci --prefix apps/web
+      - run: python3 apps/web/tests/android-assistant-header.test.py
       - run: npm exec -- tauri android build --debug --apk --target x86_64
         working-directory: apps/client
       - run: go build -o /tmp/wenote-api ./cmd/wenote-api
