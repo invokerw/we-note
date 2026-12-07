@@ -8,7 +8,7 @@
 | 类型 | `feature` |
 | 登记日期 | `2026-12-06` |
 | 影响端 | `web` / `desktop` / `android` / `iOS` |
-| 状态 | `IN_PROGRESS`，补充客户端交互验收 |
+| 状态 | `DELIVERED`，等待用户验收 |
 | 验收方式 | 任务分支验收 |
 | 基线分支 | `main` |
 | 基线提交 | `281df9d3c9d267c30c0c692ae4ea994fe104b345` |
@@ -48,8 +48,8 @@
 - [x] 选择 Markdown、思维导图和普通文件后分别写入正确的 `[[路径]]`，现有预览、跳转和本文链接继续识别。
 - [x] 未完成双链、代码块、行内代码或普通文本输入不会误改正文，空文件列表和无匹配查询可以继续输入。
 - [x] 现有 Markdown 单元测试、受影响浏览器验收和 Web/桌面前端构建通过。
-- [ ] 按仓库构建说明使用 GitHub Actions 完成桌面端矩阵和 Android 模拟器验收，确认客户端构建产物可安装。
-- [ ] 桌面客户端从本地笔记库提供候选。Android 模拟器在已安装 APK 的分屏和可视化编辑器分别输入 `[[`、触摸选中文件，保存后重新打开并跳转。
+- [x] 按仓库构建说明使用 GitHub Actions 完成桌面端矩阵和 Android 模拟器验收，验证 x86_64 APK 安装和启动。
+- [x] 桌面客户端从本地笔记库提供候选。Android 模拟器在已安装 APK 的分屏和可视化编辑器分别输入 `[[`、触摸选中文件，保存后重新打开并跳转。
 
 ## 兼容性与升级计划
 
@@ -110,13 +110,14 @@
 - [x] `git diff --check`
 - [x] 影响模块回归测试
 - [x] 完成端到端和 Web/桌面构建验收
-- [ ] 完成 GitHub Actions 的 Android 模拟器端到端验收
+- [x] 完成 GitHub Actions 的 Android 模拟器端到端验收
 
 ## 每轮自审与交付
 
 | 轮次 / 对应反馈 | 自审发现及优化处理 | 复测命令和结果 | 验收分支及受测提交号 | 验收入口 |
 | --- | --- | --- | --- | --- |
 | 首次交付 | 复核 CodeMirror 与 Milkdown 两个编辑入口的候选过滤、插入范围、代码区域抑制和暗色菜单样式。发现可视化入口默认使用 Crepe，已补充 ProseMirror 菜单和浏览器回归。 | 上述完整 Web 测试 56 项通过，Web 与桌面构建通过，`git diff --check` 通过。 | `d72f599` | 任务 worktree 的 Web 构建和 `node apps/web/tests/native-editors.mjs` |
+| 客户端交互验收 | 客户端接入当前笔记库的文件列表并排除文件夹。CodeMirror 在输入时同步更新候选和替换范围，快速点选可立即插入完整链接。 | 双链单元测试 5 项通过。三平台桌面构建和浏览器回归通过。Android API 35 x86_64 模拟器安装 APK 后，在分屏与可视化编辑器触屏选文件，保存、重开及跳转均通过。 | `2989fa8` | 下方 GitHub Actions 验收记录和安装包 |
 
 ### 验收环境账号
 
@@ -143,10 +144,11 @@
 | --- | --- |
 | 构建命令 | `npm run build --prefix apps/web`；`npm run build:desktop --prefix apps/web`；GitHub Actions `Desktop and web acceptance`、`Android 测试包`、`Android acceptance` |
 | 启动或安装命令 | `node apps/web/tests/native-editors.mjs` 会启动任务 worktree 的本地 API 和 Chrome 验收页面 |
-| 产物路径 | `apps/web/dist` |
+| 测试包 | `WeNote-android-arm64-v8a-debug` 和 `WeNote-android-x86_64-debug`，下载后解压 APK 并安装。[Android 测试包](https://github.com/invokerw/we-note/actions/runs/47733679955) |
+| iOS 模拟器 | ARM64 模拟器包构建、架构和签名校验通过。此次 iOS 验证范围为构建及打包。[iOS 模拟器测试包](https://github.com/invokerw/we-note/actions/runs/47733679781) |
 | 使用的服务端地址 | 浏览器测试动态分配 `127.0.0.1` 端口，数据目录为测试临时目录 |
 | 已验证功能 | 源码栏和可视化编辑器的 Wiki Link 文件提示、过滤、键盘选择、鼠标选择、插入、保存和原有 Markdown 编辑流程 |
-| CI 验收记录 | 桌面端和 Web 矩阵、Android ARM64/x86_64 APK 构建已提交 GitHub Actions 验收，Android 模拟器端到端仍待修复 UI 检查时序后重跑 |
+| CI 验收记录 | 受测提交 `2989fa8`。Windows、macOS 和 Ubuntu 的客户端构建及浏览器回归通过。安卓已安装 APK 的完整端到端验收通过。[桌面矩阵](https://github.com/invokerw/we-note/actions/runs/47733564847) · [Android 模拟器](https://github.com/invokerw/we-note/actions/runs/47733680298) |
 
 ## 状态变更记录
 
@@ -158,6 +160,7 @@
 | `2026-12-07` | `IN_PROGRESS` | GitHub Actions 桌面端矩阵和 Android APK 构建通过，Android 模拟器验收在 `android-assistant-header.py` 的 UIAutomator 读取阶段失败 | 修复 UI 检查等待逻辑并重新触发 Android acceptance |
 | `2026-12-07` | `IN_PROGRESS` | Android UIAutomator 检查已通过，长按操作菜单在 `android.mjs` 等待「复制」时超时 | 修复模拟器长按触摸时序并重新触发 Android acceptance |
 | `2026-12-07` | `IN_PROGRESS` | Android 长按按当前交互进入批量选择模式，旧测试无法打开复制菜单 | 更新 Android 验收入口并重新触发 Android acceptance |
+| `2026-12-07` | `DELIVERED` | `2989fa8` 的 GitHub 桌面三平台矩阵及 Android 模拟器验收通过，Android 和 iOS 模拟器测试包已上传 | 保留原任务分支与 worktree，等待用户验收 |
 
 ## 用户验收
 
