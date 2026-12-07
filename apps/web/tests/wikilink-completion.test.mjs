@@ -48,6 +48,10 @@ try {
     assert.equal(wikiLinkText("项目/会议记录.md"), "[[项目/会议记录.md]]");
   });
 
+  test("offers notebook files and excludes directory entries", () => {
+    assert.deepEqual(wikiLinkCandidates(["资料/", "资料/会议.md"], ""), ["资料/会议.md"]);
+  });
+
   test("provides a completion source only for unfinished links in prose", async () => {
     const [{ EditorState }, { CompletionContext }, { markdown, markdownLanguage }] =
       await Promise.all([

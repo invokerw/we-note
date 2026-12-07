@@ -93,6 +93,10 @@ try {
   ).json();
   const logName = `mobile-${randomUUID().slice(0, 8)}.log`;
   await api(base + "/files", "POST", {
+    path: "双链验收.md",
+    content: Buffer.from("分屏\n\n可视化").toString("base64"),
+  });
+  await api(base + "/files", "POST", {
     path: logName,
     content: Buffer.from("离线日志").toString("base64"),
   });
@@ -151,6 +155,39 @@ try {
   await button("原稿.md").waitFor();
   assert.equal(await button("读书摘录.md").count(), 0);
   console.log("Installed APK passed Ant Design notebook switching, file isolation and cold restart");
+  await button("双链验收.md").click();
+  await editMarkdownSource();
+  const source = page.getByLabel("笔记源码");
+  await page.keyboard.press("End");
+  await page.keyboard.insertText("[[");
+  const meeting = page.getByRole("option", {name: /会议记录-1\.md/});
+  await meeting.waitFor();
+  await page.keyboard.insertText("会议记录-1");
+  await tap(meeting);
+  assert.match(await source.innerText(), /\[\[资料\/会议记录-1\.md\]\]/);
+  await button("更多操作").click();
+  await button("编辑模式").click();
+  await button("可视化编辑").click();
+  const paragraph = page.locator(".milkdown .ProseMirror > p").last();
+  await tap(paragraph);
+  await page.keyboard.press("End");
+  await page.keyboard.insertText("[[");
+  const original = page.getByRole("option", {name: /原稿\.md/});
+  await original.waitFor();
+  await page.keyboard.insertText("原稿");
+  await tap(original);
+  assert.match(await paragraph.innerText(), /\[\[原稿\.md\]\]/);
+  await button("完成").click();
+  const reading = page.locator(".reading");
+  await reading.getByRole("link", {name: "原稿.md"}).click();
+  await reading.getByText("第一版", {exact: true}).waitFor();
+  await button("返回笔记列表").click();
+  await button("双链验收.md").click();
+  await reading.getByRole("link", {name: "原稿.md"}).waitFor();
+  await reading.getByRole("link", {name: "资料/会议记录-1.md"}).click();
+  await reading.getByText("讨论记录", {exact: true}).waitFor();
+  await button("返回笔记列表").click();
+  console.log("Installed APK passed [[ touch selection in split and visual editors, save, reopen and follow");
   await button("打开个人设置").click();
   await button("设备与同步").click();
   await page.getByRole("switch", {name:"Android 后台同步"}).click();
@@ -271,7 +308,7 @@ try {
   await button("临时.md").waitFor({ state: "detached" });
 
   console.log(
-    "Android long press, offline copy/rename/delete and native print passed",
+    "Android file actions, offline copy/rename/delete and native print passed",
   );
   await button("原稿.md").click();
   await tap(button("更多操作"));
@@ -481,7 +518,11 @@ try {
     "网页同时编辑",
   );
   await button("关闭个人设置").click();
-  await button("原稿.md").click();
+  // Background sync replaced the original while its old editor was still mounted.
+  await pickLocal("双链验收.md");
+  await pickLocal("原稿.md");
+  const syncedReading = page.locator(".reading");
+  await syncedReading.getByText("网页同时编辑", {exact: true}).waitFor();
   await editMarkdownSource();
   const image = await page.getByLabel("笔记源码").evaluate(async (el) => {
     const canvas = document.createElement("canvas");
@@ -513,8 +554,8 @@ try {
   const uploaded = assets.find(a => a.name === image.name);
   assert.equal(uploaded?.content_size, image.size);
   assert.equal(uploaded.content_hash, image.hash);
-  await tap(button("完成"));
-  await page.getByText("已保存到本地目录").waitFor();
+  await button("完成").click();
+  await syncedReading.getByRole("img", {name: image.name}).waitFor();
   await openSettings("导出/导入");
   await chooseOption(page.getByLabel("图片链接"), "离线便携（使用包内图片）");
   await button("创建导出").click();

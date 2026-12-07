@@ -900,6 +900,7 @@ function Workspace({
         <Document
           metadataHost={panelOpen ? metadataHost : null}
           resolveNote={raw => resolvePath(path, raw, files)}
+          wikiLinks={markdown ? files : undefined}
           writing={rich}
           upload={uploadFile}
           imageURL={async url => {

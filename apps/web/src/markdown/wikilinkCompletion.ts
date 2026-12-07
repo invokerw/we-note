@@ -7,6 +7,7 @@ import {
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 import type { SyntaxNode } from "@lezer/common";
+import { isFolder } from "../entryPaths";
 
 export type WikiLinkContext = {
   from: number;
@@ -53,7 +54,7 @@ function matchScore(path: string, query: string) {
 export function wikiLinkCandidates(paths: readonly string[], query: string) {
   const normalized = query.trim().toLocaleLowerCase();
   return [...new Set(paths)]
-    .filter((path) => path && !/[\[\]|\r\n]/.test(path))
+    .filter((path) => !isFolder(path) && !/[\[\]|\r\n]/.test(path))
     .filter((path) => {
       if (!normalized) return true;
       const full = path.toLocaleLowerCase();
