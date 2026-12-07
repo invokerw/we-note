@@ -77,7 +77,7 @@ WENOTE_VERSION=vX.Y.Z
 # WENOTE_PUBLIC_URL=https://notes.example.com
 ```
 
-v1.7.0 镜像默认要求客户端至少为 1.1.0。请先下载新版客户端，再升级服务端。沿用旧版 Compose 文件时，在 `.env` 显式设置 `WENOTE_MIN_CLIENT_VERSION=1.1.0`，再运行 `docker compose up -d`。网页用户刷新页面即可更新。低版本和缺少版本号的客户端在登录或同步前收到 HTTP 426、`CLIENT_UPGRADE_REQUIRED` 和下载地址。管理员可在 Compose 示例中通过同一变量调整最低版本，显式设置为空可临时恢复过渡模式。
+v1.7.1 镜像默认要求客户端至少为 1.1.0。请先下载新版客户端，再升级服务端。沿用旧版 Compose 文件时，在 `.env` 显式设置 `WENOTE_MIN_CLIENT_VERSION=1.1.0`，再运行 `docker compose up -d`。网页用户刷新页面即可更新。低版本和缺少版本号的客户端在登录或同步前收到 HTTP 426、`CLIENT_UPGRADE_REQUIRED` 和下载地址。管理员可在 Compose 示例中通过同一变量调整最低版本，显式设置为空可临时恢复过渡模式。
 
 在部署目录执行以下命令。若镜像为私有，先用具有 `read:packages` 权限的账号登录 `ghcr.io`。
 
