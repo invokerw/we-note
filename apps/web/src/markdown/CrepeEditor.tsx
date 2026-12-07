@@ -4,6 +4,8 @@ import { FindBinding, useFindMessage } from "../find/binding";
 import { useContext, useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Crepe } from "@milkdown/crepe";
+import { codeBlockConfig } from "@milkdown/kit/component/code-block";
+import { CrepeMermaidPreviews, withMermaid } from "./CrepeMermaid";
 import { editorViewCtx, editorViewOptionsCtx, parserCtx, remarkStringifyOptionsCtx, serializerCtx } from "@milkdown/kit/core";
 import { Plugin, type SelectionBookmark } from "@milkdown/kit/prose/state";
 import { Slice, type Node as PMNode } from "@milkdown/kit/prose/model";
@@ -213,7 +215,11 @@ export default function CrepeEditor(props: Props) {
       root: mount,
       defaultValue: hasHeader ? initial.slice(ranges[0][0]) : initial,
       featureConfigs: {
-        [Crepe.Feature.CodeMirror]: {extensions: find ? sourceFindExtension : []},
+        [Crepe.Feature.CodeMirror]: {
+          extensions: find ? sourceFindExtension : [],
+          previewLabel: "预览",
+          previewToggleText: (previewOnly) => previewOnly ? "编辑源码" : "隐藏源码",
+        },
         [Crepe.Feature.BlockEdit]: { blockHandle: { getOffset: () => 4 } },
         [Crepe.Feature.ImageBlock]: {
           onUpload: (file) => {
@@ -232,6 +238,7 @@ export default function CrepeEditor(props: Props) {
       },
     });
     editor.editor.config((ctx) => {
+      ctx.update(codeBlockConfig.key, withMermaid);
       ctx.update(editorViewOptionsCtx, options => ({
         ...options,
         handleKeyDown(view, event) {
@@ -417,6 +424,8 @@ export default function CrepeEditor(props: Props) {
           nodes.forEach((n, i) => {
             const raw = initial.slice(...ranges[i]);
             originals.set(n, raw);
+            // Mermaid labels can contain literal markup such as <br/>.
+            if (n.type.name === "code_block" && n.attrs.language.toLowerCase() === "mermaid") return;
             const complexWikiBlock = raw.includes("[[") && !n.isTextblock;
             if (complexWikiBlock || /\\\[\\?\[|^>\s*\[!|<\/?[a-z][^>]*>/im.test(raw))
               protectedBlocks.add(n);
@@ -530,6 +539,7 @@ export default function CrepeEditor(props: Props) {
         </p>
       )}
       <div ref={host} />
+      <CrepeMermaidPreviews editor={host} />
       {wikiLinkPopup}
     </section>
   );

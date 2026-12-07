@@ -2,8 +2,6 @@ import {
   createContext,
   useContext,
   useMemo,
-  useEffect,
-  useState,
   type ReactNode,
 } from "react";
 import { highlightTree } from "@lezer/highlight";
@@ -15,55 +13,8 @@ import katex from "rehype-katex";
 import "katex/dist/katex.min.css";
 import { boardStrokes, Whiteboard } from "./Whiteboard";
 import { extensions, noteSyntax } from "./document";
-import { useColorScheme } from "../appearance";
+import { MermaidDiagram } from "./MermaidDiagram";
 
-let diagramEngine: Promise<(typeof import("mermaid"))["default"]> | undefined;
-function Diagram({ source }: { source: string }) {
-  const [result, set] = useState({ url: "", error: "" });
-  const scheme = useColorScheme();
-  useEffect(() => {
-    let active = true,
-      url = "";
-    set({ url: "", error: "" });
-    async function render() {
-      diagramEngine ??= import("mermaid").then(({ default: m }) => m);
-      const m = await diagramEngine;
-      m.initialize({
-        startOnLoad: false,
-        theme: scheme === "dark" ? "dark" : "default",
-        securityLevel: "strict",
-        htmlLabels: false,
-        suppressErrorRendering: true,
-        secure: [
-          "securityLevel",
-          "startOnLoad",
-          "htmlLabels",
-          "maxTextSize",
-          "maxEdges",
-          "dompurifyConfig",
-          "suppressErrorRendering",
-        ],
-      });
-      const { svg } = await m.render("diagram-" + crypto.randomUUID(), source);
-      if (active) {
-        url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-        set({ url, error: "" });
-      }
-    }
-    render().catch((e) => {
-      if (active) set({ url: "", error: String(e) });
-    });
-    return () => {
-      active = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [source, scheme]);
-  return result.url ? (
-    <img className="diagram" alt="Mermaid 图表" src={result.url} />
-  ) : (
-    <span role="status">{result.error || "正在绘图…"}</span>
-  );
-}
 export type MarkdownIO = {
   image?: (src: string, alt: string) => ReactNode;
   link?: (href: string, label: string) => boolean;
@@ -87,7 +38,7 @@ function Code({ className, children }: { className?: string; children?: ReactNod
     parts.push(children.slice(cursor));
     return parts;
   }, [language, children]);
-  if (language === "mermaid") return <Diagram source={String(children).trimEnd()} />;
+  if (language?.toLowerCase() === "mermaid") return <MermaidDiagram source={String(children).trimEnd()} />;
   return <code className={className} data-language={language}>{content}</code>;
 }
 const components: Components = {
