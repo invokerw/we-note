@@ -38,3 +38,18 @@
 | `python3 apps/web/tests/android-assistant-header.test.py`、`git diff --cached --check` | 0 | 模拟器辅助脚本和暂存差异检查通过。 |
 
 本机 Web 验收实例为 `http://localhost:18770/`，PID `13588`，数据位于任务工作树 `services/api/data/`，日志位于 `dist/local/server.log`。普通账号 `release-170@example.invalid` 已实际登录，库中有「示例.md」「目标.md」。可在本工作树运行 `./scripts/local.py status` 或 `./scripts/local.py stop`。Web 产物在 `apps/web/dist/`，桌面前端在 `apps/client/dist/`。正式下载和部署步骤见[发布说明](../releases/v1.7.0.md)。
+
+## 正式发布和验收交付
+
+2026-12-07 15:31（北京时间）GitHub 将 `v1.7.0` 公开并列为 Latest，状态转为 `DELIVERED`。发布分支和附注标签通过同一次 `git push --atomic` 推送，远端标签解析到 `e46469c2f68f2aeb751900ddd85bbd410d7893f7`。Windows、macOS Universal、Linux、Android、iPhone、服务镜像和发布作业共七项全部成功。[下载和升级说明](https://github.com/invokerw/we-note/releases/tag/v1.7.0) · [发布构建](https://github.com/invokerw/we-note/actions/runs/47771001725)
+
+- 下载全部 9 个附件，逐个核对大小和 GitHub 提供的 SHA-256，并检查五平台包结构、macOS 双架构可执行文件、DMG 完整性、iPhone 包内版本和 Linux DEB 版本。Android 发布作业验证 APK 签名，下载件中的签名证书与 v1.6.0 匹配。本机正式包位于主工作区的 `dist/v1.7.0/`。
+- 使用发布公钥独立核实 macOS 和 Windows 更新包的 Minisign 签名、受信版本和三个更新目标。匿名稳定入口返回的 `latest.json` 与公开附件逐字节相同，SHA-256 为 `6bc93a5d17e508d2e9b537871ec0dd9bfc95bc60cd579e027797e812a85abb02`。Windows、Intel Mac 和 Apple 芯片 Mac 的更新安装验收全部成功。[桌面更新安装](https://github.com/invokerw/we-note/actions/runs/47771001506)
+- 匿名读取 GHCR 的 OCI 索引和架构配置，`ghcr.io/invokerw/we-note:v1.7.0` 的索引摘要为 `sha256:d44092d33c5c5540482fc1bc90f23b7af7449d9f46e3a23732534cbed36270c4`。`linux/amd64` 和 `linux/arm64` 的源码均为 `e46469c`，两端的服务版本、最低客户端和升级入口正确，CI 已分别启动并验证登录门槛。
+- 从普通验收账号登录后，在同一篇「工具栏与双链.md」中选择双链目标，使用 v1.6.0 工具栏的「更多 → Mermaid 图表」，再保存和重开。服务端返回的 Markdown 同时保有双链和代码围栏，重开后图表显示正常。
+- 发布分支同一提交的 Windows、macOS、Ubuntu 桌面与 Web 验收全部通过。[分支验收](https://github.com/invokerw/we-note/actions/runs/47771001351)
+- 标签验收首轮 Ubuntu 在助手搜索设置的窄屏布局断言失败。同一提交的分支验收和本地复测通过。重跑标签作业后，Ubuntu、macOS 和 Windows 三项验收全部通过。[标签验收复测](https://github.com/invokerw/we-note/actions/runs/47771001662/attempts/2)
+
+## 用户验收
+
+2026-12-07 用户确认「验收通过，合并并推送 main」。本轮验收的标签为 `v1.7.0`，提交为 `e46469c`，任务记为 `ACCEPTED`。
