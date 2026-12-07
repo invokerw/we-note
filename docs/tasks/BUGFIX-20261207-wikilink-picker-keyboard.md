@@ -104,7 +104,7 @@
 
 | 轮次 / 对应反馈 | 自审发现及优化处理 | 复测命令和结果 | 验收分支及受测提交号 | 验收入口 |
 | --- | --- | --- | --- | --- |
-| 首次交付 | 复核 CodeMirror 补全范围、Crepe 方向键事件优先级、候选焦点和保存结果。发现 CodeMirror 自动闭合括号需要纳入替换范围，Crepe 候选键盘处理需要在浮层获得焦点时继续生效，已分别补充最小修复和浏览器回归。 | Wiki Link 单元测试 7 项、Web 单元测试 67 项、Chrome 原生编辑器验收、Web 构建、桌面模式构建和 `git diff --check` 均通过。完整 `tests/*test.mjs` 集合另有既有 macOS 测试因缺少 `apps/client/dist/index.html` 失败，未涉及本任务代码。 | `codex/bugfix-wikilink-picker-keyboard-20261207`，待提交 | 分屏源码编辑器输入 `[[` 选择文件；可视化编辑器输入 `[[` 后使用上下键和 Enter 选择文件 |
+| 首次交付 | 复核 CodeMirror 补全范围、Crepe 方向键事件优先级、候选焦点和保存结果。发现 CodeMirror 自动闭合括号需要纳入替换范围，Crepe 候选键盘处理需要在浮层获得焦点时继续生效，已分别补充最小修复和浏览器回归。 | Wiki Link 单元测试 7 项、Web 单元测试 67 项、Chrome 原生编辑器验收、Web 构建、桌面模式构建和 `git diff --check` 均通过。完整 `tests/*test.mjs` 集合另有既有 macOS 测试因缺少 `apps/client/dist/index.html` 失败，未涉及本任务代码。 | `codex/bugfix-wikilink-picker-keyboard-20261207`，代码提交 `0018b17` | 分屏源码编辑器输入 `[[` 选择文件；可视化编辑器输入 `[[` 后使用上下键和 Enter 选择文件 |
 
 ### 验收环境账号
 
