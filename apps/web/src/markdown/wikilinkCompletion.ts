@@ -2,6 +2,8 @@ import {
   insertCompletionText,
   pickedCompletion,
   type Completion,
+  type CompletionContext,
+  type CompletionResult,
   type CompletionSource,
 } from "@codemirror/autocomplete";
 import { syntaxTree } from "@codemirror/language";
@@ -121,12 +123,18 @@ function option(path: string): Completion {
 export function wikiLinkCompletion(
   paths: () => readonly string[],
 ): CompletionSource {
-  return (context) => {
-    const match = wikiLinkContext(context.state.doc.toString(), context.pos);
+  return function complete(context: CompletionContext): CompletionResult | null {
+    const line = context.state.doc.lineAt(context.pos);
+    const match = wikiLinkContext(line.text, context.pos - line.from);
     if (!match || inCode(context.state, context.pos)) return null;
     const options = wikiLinkCandidates(paths(), match.query).map(option);
-    return options.length
-      ? { from: match.from, to: context.pos, options, filter: false }
-      : null;
+    if (!options.length) return null;
+    return {
+      from: line.from + match.from,
+      to: context.pos,
+      options,
+      filter: false,
+      update: (_previous, _from, _to, next) => complete(next),
+    };
   };
 }

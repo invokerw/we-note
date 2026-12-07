@@ -93,6 +93,7 @@
 | `2026-12-06` | `node apps/web/tests/native-editors.mjs` | 1 | 可视化编辑器回归断言先于 Milkdown 菜单实现，等待文件候选超时。 |
 | `2026-12-07` | `node apps/web/tests/desktop-close.mjs` | 1 | 已有桌面前端打开本地 Markdown 后输入 `[[`，等待 `map.mind.json` 候选超时。 |
 | `2026-12-07` | `node --test apps/web/tests/wikilink-completion.test.mjs` | 1 | 客户端目录标记 `资料/` 出现在文件候选中。 |
+| `2026-12-07` | GitHub Actions `47732376906`，`desktop-close.mjs` | 1 | Ubuntu 客户端显示候选后快速输入 `map` 并点选，实际仍是 `[[map`。改为在同一编辑事务更新过滤结果及替换范围。 |
 
 ### 通过测试
 
