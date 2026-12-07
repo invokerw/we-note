@@ -12,7 +12,7 @@ const server = await createServer({
 });
 
 try {
-  const { wikiLinkContext, wikiLinkCandidates, wikiLinkText, wikiLinkCompletion } =
+  const { wikiLinkContext, slashWikiLinkContext, wikiLinkCandidates, wikiLinkText, wikiLinkCompletion } =
     await server.ssrLoadModule("/src/markdown/wikilinkCompletion.ts");
 
   test("finds the unfinished Wiki Link query after the opening brackets", () => {
@@ -24,6 +24,15 @@ try {
     assert.equal(wikiLinkContext("正文 [[已闭合]]", 11), undefined);
     assert.equal(wikiLinkContext("正文 \\[[会", 7), undefined);
     assert.equal(wikiLinkContext("正文 [[会|别名", 10), undefined);
+  });
+
+  test("converts a Crepe slash query into a Wiki Link query", () => {
+    assert.deepEqual(slashWikiLinkContext("/项目/会", 5), {
+      from: 0,
+      query: "项目/会",
+    });
+    assert.deepEqual(slashWikiLinkContext("/", 1), { from: 0, query: "" });
+    assert.equal(slashWikiLinkContext("正文/项目", 8), undefined);
   });
 
   test("matches both a full path and a file name", () => {

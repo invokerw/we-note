@@ -16,6 +16,7 @@ import "./crepe.css";
 import { parseMarkdown } from "./document";
 import { patchBlocks, type RichWriting, type Span } from "./crepeSource";
 import {
+  slashWikiLinkContext,
   wikiLinkCandidates,
   wikiLinkContext,
 } from "./wikilinkCompletion";
@@ -85,7 +86,44 @@ function wikiLinkMenu(view: EditorView, paths: readonly string[]) {
   } satisfies WikiLinkMenu;
 }
 
+const wikiLinkMenuIcon = `
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M9.2 14.8 7.8 16.2a3 3 0 0 1-4.2-4.2l3-3a3 3 0 0 1 4.2 0" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/>
+    <path d="m14.8 9.2 1.4-1.4a3 3 0 0 1 4.2 4.2l-3 3a3 3 0 0 1-4.2 0" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/>
+    <path d="m8.5 15.5 7-7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/>
+  </svg>`;
+
 const unsupported = "这篇笔记含有需要保留原文的语法，请在分屏编辑的源码栏修改。";
+function insertWikiLinkFromSlash(
+  view: EditorView,
+  paths: readonly string[],
+) {
+  const { selection } = view.state;
+  if (!selection.empty) return false;
+  const { $from } = selection;
+  if (
+    !$from.parent.isTextblock ||
+    $from.parent.type.name === "code_block" ||
+    $from.marks().some((mark) => mark.type.name === "code")
+  )
+    return false;
+  const context = slashWikiLinkContext(
+    $from.parent.textContent,
+    $from.parentOffset,
+  );
+  if (!context || !wikiLinkCandidates(paths, context.query).length)
+    return false;
+  view.dispatch(
+    view.state.tr.insertText(
+      `[[${context.query}`,
+      $from.start() + context.from,
+      selection.from,
+    ),
+  );
+  view.focus();
+  return true;
+}
+
 // Crepe adds a writable empty paragraph after a terminal list, quote or table.
 // It acquires a Markdown source range when the user starts typing into it.
 function markdownBlocks(doc: PMNode) {
@@ -214,7 +252,21 @@ export default function CrepeEditor(props: Props) {
       defaultValue: hasHeader ? initial.slice(ranges[0][0]) : initial,
       featureConfigs: {
         [Crepe.Feature.CodeMirror]: {extensions: find ? sourceFindExtension : []},
-        [Crepe.Feature.BlockEdit]: { blockHandle: { getOffset: () => 4 } },
+        [Crepe.Feature.BlockEdit]: {
+          blockHandle: { getOffset: () => 4 },
+          buildMenu(builder) {
+            builder.addGroup("wenote", "WeNote").addItem("wiki-link", {
+              label: "笔记链接",
+              icon: wikiLinkMenuIcon,
+              onRun(ctx) {
+                insertWikiLinkFromSlash(
+                  ctx.get(editorViewCtx),
+                  latest.current.wikiLinks ?? [],
+                );
+              },
+            });
+          },
+        },
         [Crepe.Feature.ImageBlock]: {
           onUpload: (file) => {
             if (!latest.current.upload) throw Error("当前无法上传图片");

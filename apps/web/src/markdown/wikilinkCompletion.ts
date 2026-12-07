@@ -34,6 +34,19 @@ export function wikiLinkContext(
   };
 }
 
+export function slashWikiLinkContext(
+  source: string,
+  position = source.length,
+): WikiLinkContext | undefined {
+  const end = Math.max(0, Math.min(position, source.length));
+  const text = source.slice(0, end);
+  if (!text.startsWith("/") || text.includes("\n")) return;
+  return {
+    from: 0,
+    query: text.slice(1),
+  };
+}
+
 export function wikiLinkText(path: string) {
   return `[[${path}]]`;
 }
