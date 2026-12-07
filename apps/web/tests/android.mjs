@@ -177,22 +177,6 @@ try {
       touchPoints: [],
     });
   }
-  async function longPress(locator) {
-    await locator.click({ trial: true });
-    const rect = await locator.boundingBox();
-    assert(rect);
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchStart",
-      touchPoints: [
-        { id: 1, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 },
-      ],
-    });
-    await delay(700);
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchEnd",
-      touchPoints: [],
-    });
-  }
   const systemBack = () => adb("shell", "input", "keyevent", "KEYCODE_BACK");
   const dialog = page.getByRole("dialog");
   const item = (name) => page.getByRole("menuitem", { name, exact: true });
@@ -245,7 +229,7 @@ try {
   const row = button("原稿.md");
   await row.waitFor();
   await row.scrollIntoViewIfNeeded();
-  await longPress(row);
+  await tap(button("原稿.md 的操作"));
   await item("复制").waitFor();
   const bounds = await dialog.boundingBox();
   assert(

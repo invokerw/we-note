@@ -71,6 +71,7 @@
 - `2026-12-06` 根据默认编辑入口补充 Milkdown/Crepe 可视化编辑器的同等提示和键盘选择能力。
 - `2026-12-07` 用户要求确认移动端和桌面端，改按仓库构建说明使用 GitHub Actions 和 Android 模拟器验收。
 - `2026-12-07` Android 模拟器已通过登录、标题检查、笔记库切换、文件隔离、冷启动和同步检查，长按操作菜单在 GitHub 模拟器中等待「复制」超时，补充完整触摸时序后重跑。
+- `2026-12-07` 重跑确认 Android 长按进入批量选择模式，旧测试错误地等待长按后的复制菜单，改用当前行操作入口验收复制流程。
 
 ## 实现计划
 
@@ -151,6 +152,7 @@
 | `2026-12-06` | `DELIVERED` | 源码栏和可视化编辑器均已实现，完整测试和构建通过，等待用户验收 | 保留任务分支和 worktree，按反馈继续修改 |
 | `2026-12-07` | `IN_PROGRESS` | GitHub Actions 桌面端矩阵和 Android APK 构建通过，Android 模拟器验收在 `android-assistant-header.py` 的 UIAutomator 读取阶段失败 | 修复 UI 检查等待逻辑并重新触发 Android acceptance |
 | `2026-12-07` | `IN_PROGRESS` | Android UIAutomator 检查已通过，长按操作菜单在 `android.mjs` 等待「复制」时超时 | 修复模拟器长按触摸时序并重新触发 Android acceptance |
+| `2026-12-07` | `IN_PROGRESS` | Android 长按按当前交互进入批量选择模式，旧测试无法打开复制菜单 | 更新 Android 验收入口并重新触发 Android acceptance |
 
 ## 用户验收
 
