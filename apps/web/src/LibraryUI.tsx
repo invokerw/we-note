@@ -3,7 +3,7 @@ import { useEntrySelection } from "./useEntrySelection";
 import "./batchEntries.css";
 import { ReadingGate, LockMark, type Reading } from "./ReadingPassword";
 import { Button } from "antd";
-import { AppstoreOutlined, PlusOutlined, StarOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, EditOutlined, EyeOutlined, PlusOutlined, StarOutlined } from "@ant-design/icons";
 import type { NoteStars } from "./StarredNotes";
 import { MatchText, SearchField, useDocumentMatches, useRecentSearches } from "./LibrarySearch";
 import { markdownModes, type MarkdownMode } from "./markdown/modes";
@@ -171,6 +171,13 @@ export function Popup({
 }
 
 const textModes = [["read", "预览模式"], ["edit", "源码"]] as const;
+const splitModeIcon = <i className="mode-icon" aria-hidden="true" />;
+const markdownModeIcons: Record<MarkdownMode, ReactNode> = {
+  split: splitModeIcon,
+  crepe: <EditOutlined aria-hidden="true" />,
+  read: <EyeOutlined aria-hidden="true" />,
+};
+
 export function NoteHeading({
   path,
   mode,
@@ -194,7 +201,7 @@ export function NoteHeading({
     dirty: boolean;
   };
   path: string;
-  mode: string;
+  mode: MarkdownMode | "edit";
   change?: (mode: MarkdownMode | "edit") => void;
   markdown: boolean;
   save?: ReactNode;
@@ -301,7 +308,7 @@ export function NoteHeading({
             label="编辑模式"
             icon={
               <span className="mode-label">
-                <i className="mode-icon" aria-hidden="true" />
+                {markdown && mode !== "edit" ? markdownModeIcons[mode] : splitModeIcon}
                 <span className="mode-name">{modes.find(([id]) => id === mode)?.[1] ?? "编辑模式"}</span>
                 <span aria-hidden="true">⌄</span>
               </span>

@@ -98,6 +98,11 @@ try {
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码").fill(password);
   const button = (name) => page.getByRole("button", { name, exact: true });
+  const modeButton = button("编辑模式");
+  async function checkModeButton(name, iconSelector) {
+    assert.equal(await modeButton.locator(".mode-name").textContent(), name);
+    assert.ok(await modeButton.locator(iconSelector).isVisible(), `${name}按钮应显示对应的图标`);
+  }
   await button("登录").click();
   const wide = page.viewportSize();
   await page.setViewportSize({ width: 360, height: 800 });
@@ -115,8 +120,10 @@ try {
   await page.waitForFunction(
     () => document.querySelector('img[alt="Mermaid 图表"]')?.naturalWidth > 0,
   );
-  await button("编辑模式").click();
+  await checkModeButton("预览", 'svg[data-icon="eye"]');
+  await modeButton.click();
   await button("分屏编辑").click();
+  await checkModeButton("分屏编辑", ".mode-icon");
   const split = page.locator(".split-editor");
   const panelToggle = button("笔记信息");
   const metadata = page.getByRole("complementary", { name: "笔记信息" });
@@ -215,6 +222,7 @@ try {
   assert.equal(await split.getByLabel("笔记源码").innerText(), "**分屏草稿**");
   await button("编辑模式").click();
   await button("可视化编辑").click();
+  await checkModeButton("可视化编辑", 'svg[data-icon="edit"]');
   const writing = page.getByLabel("可视化编辑器").locator(".ProseMirror[contenteditable=true]");
   const keys = page.keyboard;
   async function switchMode(name) {
@@ -393,6 +401,7 @@ try {
     ),
   );
   await switchMode("预览");
+  await checkModeButton("预览", 'svg[data-icon="eye"]');
   await panelToggle.click();
   await metadata.getByRole("button", { name: "交付" }).click();
   await page.locator(".reading h2").waitFor();

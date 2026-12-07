@@ -1319,6 +1319,9 @@ body:has(.auth.auth-style-night) {
   align-items: center;
   font-size: 13px;
 }
+.mode-label > .anticon {
+  font-size: 16px;
+}
 .document-mode > .reading {
   width: 100%;
   max-width: 52rem;
