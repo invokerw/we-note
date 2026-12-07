@@ -7,6 +7,10 @@ import { Crepe } from "@milkdown/crepe";
 import { codeBlockConfig } from "@milkdown/kit/component/code-block";
 import { CrepeMermaidPreviews, withMermaid } from "./CrepeMermaid";
 import { editorViewCtx, editorViewOptionsCtx, parserCtx, remarkStringifyOptionsCtx, serializerCtx } from "@milkdown/kit/core";
+import { richAction } from "./richToolbar";
+import { syntaxHighlighting } from "@codemirror/language";
+import { codeTokens } from "./codeHighlight";
+import type { MarkId } from "./toolbar";
 import { Plugin, type SelectionBookmark } from "@milkdown/kit/prose/state";
 import { Slice, type Node as PMNode } from "@milkdown/kit/prose/model";
 import type { EditorView } from "@milkdown/kit/prose/view";
@@ -254,7 +258,8 @@ export default function CrepeEditor(props: Props) {
       defaultValue: hasHeader ? initial.slice(ranges[0][0]) : initial,
       featureConfigs: {
         [Crepe.Feature.CodeMirror]: {
-          extensions: find ? sourceFindExtension : [],
+          theme: [],
+          extensions: [syntaxHighlighting(codeTokens), ...(find ? [sourceFindExtension] : [])],
           previewLabel: "预览",
           previewToggleText: (previewOnly) => previewOnly ? "编辑源码" : "隐藏源码",
         },
@@ -507,7 +512,7 @@ export default function CrepeEditor(props: Props) {
                   position: view.state.selection.getBookmark(),
                 };
                 bookmarks.add(bookmark);
-                return (markdown) => {
+                return Object.assign((markdown: string) => {
                   if (!active || !bookmarks.delete(bookmark)) return false;
                   const doc = ctx.get(parserCtx)(markdown);
                   // Crepe represents block image alt text as a numeric width. Keep the
@@ -526,7 +531,18 @@ export default function CrepeEditor(props: Props) {
                     .replaceSelection(Slice.maxOpen(doc.content));
                   view.dispatch(tr);
                   return true;
-                };
+                }, { cancel: () => { bookmarks.delete(bookmark); } });
+              },
+              run: (command, level) => richAction(ctx, command, level),
+              selectionText: () => view.state.doc.textBetween(view.state.selection.from, view.state.selection.to, " "),
+              focus: () => view.focus(),
+              marks() {
+                const { from, to, $from, empty } = view.state.selection;
+                const names: Record<MarkId, string> = { bold: "strong", italic: "emphasis", strike: "strike_through", "inline-code": "inlineCode" };
+                return (Object.keys(names) as MarkId[]).filter(id => {
+                  const mark = view.state.schema.marks[names[id]];
+                  return mark && (empty ? mark.isInSet(view.state.storedMarks ?? $from.marks()) : view.state.doc.rangeHasMark(from, to, mark));
+                });
               },
             };
         });

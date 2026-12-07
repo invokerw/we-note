@@ -29,6 +29,10 @@ try {
     await api("vaults", { name: "阅读密码验收 " + Date.now() }, token)
   ).id;
   const items = {};
+  const protectedMap = await api(`vaults/${vault}/files`, {
+    path: "项目/导图.mind.json",
+    content: Buffer.from(JSON.stringify({ nodeData: { id: "root", topic: "发布预算" } })).toString("base64"),
+  }, token);
   for (const path of ["普通.md", "项目/计划.md", "合同.md"])
     items[path] = await api(
       `vaults/${vault}/files`,
@@ -168,6 +172,21 @@ try {
   await mobileFind.getByRole("textbox").fill("验收正文"); await mobileFind.getByText("1/1").waitFor();
   await mobile.reload();
   await mobileFolder.waitFor();
+  assert.equal(await mobileFind.count(), 0);
+  await mobile.goto(origin + "/?vault=" + vault + "&note=" + protectedMap.file_id);
+  await mobileFolder.getByLabel("请输入阅读密码").fill(secret);
+  await mobileFolder.getByRole("button", {name:"解锁", exact:true}).click();
+  const tools = mobile.getByRole("toolbar", {name:"导图工具栏"});
+  await mobile.getByRole("button", {name:"更多操作", exact:true}).click();
+  await mobile.getByRole("button", {name:"在笔记内查找", exact:true}).click();
+  await mobileFind.getByRole("textbox").fill("预算");
+  await mobileFind.getByText("1/1").waitFor();
+  await tools.getByRole("button", {name:"主题", exact:true}).click();
+  await mobile.getByRole("button", {name:"莓果", exact:true}).click();
+  await mobile.reload();
+  await mobileFolder.waitFor();
+  assert.equal(await tools.count(), 0);
+  assert.equal(await mobile.getByRole("complementary", {name:"导图设置"}).count(), 0);
   assert.equal(await mobileFind.count(), 0);
   await mobile.close();
   console.log("手机直达链接先验证文件夹、回到目标笔记、刷新重新上锁通过");

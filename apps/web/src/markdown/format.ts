@@ -1,3 +1,4 @@
+import { delimiters, type MarkId } from "./toolbar.ts";
 import { isolateHistory } from "@codemirror/commands";
 import { syntaxTree } from "@codemirror/language";
 import {
@@ -30,29 +31,31 @@ function selectedLines(state: EditorState) {
 
 function formatLines(state: EditorState, prefix: string): TransactionSpec {
   const lines = selectedLines(state);
+  const heading = !prefix || /^#{1,6} $/.test(prefix);
   const items = lines
     .filter((line) => lines.length === 1 || line.text.trim())
-    .map((line) => {
+    .map((line, index) => {
       const indent = line.text.match(/^[ \t]*/)![0].length;
       const text = line.text.slice(indent);
       const pattern =
-        prefix === "## "
+        heading
           ? /^#{1,6}(?:[ \t]+|$)/
           : prefix === "> "
             ? /^> ?/
             : list;
       const old = text.match(pattern)?.[0] ?? "";
-      const same = prefix === "- [ ] " ? /\[[ xX]\]/.test(old) : old === prefix;
-      return { from: line.from + indent, old, same };
+      const insert = prefix === "1. " ? (index + 1) + ". " : prefix;
+      const same = prefix === "- [ ] " ? /\[[ xX]\]/.test(old) : prefix === "1. " ? /^\d+[.)] $/.test(old) : old === insert;
+      return { from: line.from + indent, old, same, insert };
     });
-  const remove = items.every((item) => item.same);
+  const remove = !heading && items.every((item) => item.same);
   const changes = state.changes(
     items
       .filter((item) => remove || !item.same)
-      .map(({ from, old }) => ({
+      .map(({ from, old, insert }) => ({
         from,
         to: from + old.length,
-        insert: remove ? "" : prefix,
+        insert: remove ? "" : insert,
       })),
   );
   const { anchor, head } = state.selection.main;
@@ -84,6 +87,16 @@ function enclosingMark(
     (from === to || (to > open.to && from < close.from))
   )
     return { open, close };
+}
+
+export function sourceMarks(state: EditorState): MarkId[] {
+  const { from, to } = state.selection.main;
+  return (Object.keys(delimiters) as MarkId[]).filter(id => {
+    const delimiter = delimiters[id];
+    return !!enclosingMark(state, from, to, marks[delimiter]) || (from === to &&
+      state.sliceDoc(Math.max(0, from - delimiter.length), from) === delimiter &&
+      state.sliceDoc(to, to + delimiter.length) === delimiter);
+  });
 }
 
 function formatText(state: EditorState, delimiter: string): TransactionSpec {

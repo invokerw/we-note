@@ -21,7 +21,7 @@ import DeviceSyncSettings, { type SyncSettings } from "./DeviceSyncSettings";
 import { SyncConflicts } from "./SyncConflicts";
 import { CreateNoteWindow } from "./CreateNoteWindow";
 import { StarButton, useNoteStars } from "./StarredNotes";
-import { checkPicture, pictureTypes } from "./api";
+import { checkPicture } from "./api";
 import { markdownWritingMode } from "./markdown/modes";
 import { PluginEditor } from "./plugins/PluginEditor";
 import { fromBase64, type ExportFile } from "./plugins/archive";
@@ -283,8 +283,7 @@ function Workspace({
   const markdown = localHandler.startsWith("com.wenote.md:");
   const rich = useRef<RichWriting | null>(null);
   const source = useRef(new TextFile("")),
-    editor = useRef<EditorView | null>(null),
-    picker = useRef<HTMLInputElement>(null);
+    editor = useRef<EditorView | null>(null);
   const vault = binding.vault,
     dirty = pluginDirty || text !== saved,
     editing = mode === "crepe" || mode === "edit" || mode === "split";
@@ -826,8 +825,8 @@ function Workspace({
       throw error;
     }
   }
-  async function attach(input: File[]) {
-    const insertHere = rich.current?.insertion() ?? captureInsertion(editor.current),
+  async function attach(input: File[], bookmark?: ReturnType<RichWriting["insertion"]>) {
+    const insertHere = bookmark ?? rich.current?.insertion() ?? captureInsertion(editor.current),
       file = source.current;
     const links = [];
     for (const f of input) {
@@ -842,7 +841,7 @@ function Workspace({
       );
     }
     const value = "\n" + links.join("\n") + "\n";
-    if (file === source.current && !insertHere?.(value)) {
+    if (file === source.current && !insertHere?.(value) && !bookmark) {
       edit(file.text + value);
       changeMode(markdown ? "split" : "edit");
     }
@@ -885,19 +884,8 @@ function Workspace({
     />
   ) : (
     <>
-      <input
-        type="file"
-        hidden
-        ref={picker}
-        accept={pictureTypes}
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) run(() => attach([f]));
-          e.target.value = "";
-        }}
-      />
       <div className="document-body" inert={busy}>
-        <Document
+        <Document openOutline={() => setPanelOpen(true)}
           metadataHost={panelOpen ? metadataHost : null}
           resolveNote={raw => resolvePath(path, raw, files)}
           wikiLinks={markdown ? files : undefined}
@@ -910,7 +898,7 @@ function Workspace({
           }}
           key={path}
           focusSource={phone && (mode === "edit" || mode === "split")}
-          attach={markdown ? () => picker.current?.click() : undefined}
+          attach={markdown ? (file, bookmark) => run(() => attach([file], bookmark).finally(() => bookmark.cancel?.())) : undefined}
           markdown={markdown}
           text={text}
           edit={edit}
@@ -1093,7 +1081,7 @@ function Workspace({
           </p>
         )}
         {!reading.ready ? <p role="status">{reading.error || "正在读取保护状态…"}</p> : view === "笔记" && folderGate ? null : view === "笔记" && gate ? <ReadingGate key={gate.path} reading={reading} path={gate.path} back={phone?back:undefined}/> : view !== "笔记" ? (
-          selectedTrash?.kind === 'file' ? <TrashDocument key={selectedTrash.key} entry={selectedTrash} read={readTrash}
+          selectedTrash?.kind === 'file' ? <TrashDocument key={selectedTrash.key} entry={selectedTrash} read={readTrash} theme={markdownSettings.theme}
             io={{image:entries.image}} action={trashAction} canPurge busy={busy}/> : <article className="trash-blank"/>
         ) : (
           <FindDocument key={JSON.stringify([vault,path,localHandler])} enabled={!!path} className={path ? "document" : "blank-document"}>

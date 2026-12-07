@@ -38,7 +38,11 @@ try {
         if (command !== 'notebook') return false;
         const { action, path, text } = args.operation;
         if (action === 'library') return Object.fromEntries(Object.keys(files).map(p => [p, 'revision']));
-        if (action === 'read_bytes') return { data: btoa(files[path]), hash: 'revision' };
+        if (action === 'read_bytes') return { data: btoa(String.fromCharCode(...new TextEncoder().encode(files[path]))), hash: 'revision' };
+        if (action === 'save_bytes') {
+          assertLocalSave(args.operation);
+          return 'saved';
+        }
         if (action === 'save') {
           if (window.failSave) throw Error('写入失败');
           files[path] = text;
@@ -47,6 +51,10 @@ try {
         return {};
       } },
     };
+    function assertLocalSave(operation) {
+      if (operation.base !== 'revision') throw Error('Unexpected local revision');
+      files[operation.path] = new TextDecoder().decode(Uint8Array.from(atob(operation.data), c => c.charCodeAt(0)));
+    }
   });
   await page.goto('https://native.test');
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('open-notebook', {
@@ -115,6 +123,24 @@ try {
   assert.equal(await dialog.count(), 1);
   await dialog.getByRole('button', { name: '放弃编辑' }).click();
   assert.equal(await count(), 2, 'confirming a file switch must only switch the file');
+  const tools = page.getByRole('toolbar', {name:'导图工具栏'});
+  const settings = page.getByRole('complementary', {name:'导图设置'});
+  await tools.getByRole('button', {name:'主题', exact:true}).click();
+  await settings.getByRole('button', {name:'暖阳', exact:true}).click();
+  assert.equal(await button('已保存').isDisabled(), true);
+  await settings.getByRole('button', {name:'应用', exact:true}).click();
+  await button('关闭设置').click();
+  await button('note.md').click();
+  await dialog.getByRole('button', {name:'取消'}).click();
+  await page.context().setOffline(true);
+  await button('保存').click();
+  await button('已保存').waitFor();
+  await button('note.md').click();
+  await button('map.mind.json').click();
+  await tools.getByRole('button', {name:'主题', exact:true}).click();
+  assert.equal(await settings.getByRole('button', {name:'暖阳', exact:true}).getAttribute('aria-pressed'), 'true');
+  await button('关闭设置').click();
+  await page.context().setOffline(false);
   await page.locator('.me-tpc').filter({ hasText: 'Leaf' }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: '备注', exact: true }).click();
   await page.getByRole('dialog', { name: '备注' }).getByRole('textbox').fill('draft remark');

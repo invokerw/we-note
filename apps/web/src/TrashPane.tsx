@@ -1,3 +1,4 @@
+import type { MarkdownTheme } from "./markdown/themes";
 import { PhoneSheet } from "./PhoneUI";
 import { decodeText } from "./plugins/archive";
 import {
@@ -169,6 +170,7 @@ export function TrashList({
 
 export function TrashDocument({
   entry,
+  theme,
   read,
   io,
   action,
@@ -176,6 +178,7 @@ export function TrashDocument({
   busy,
 }: Actions & {
   entry: TrashEntry;
+  theme: MarkdownTheme;
   read: (entry: TrashEntry) => Promise<Uint8Array>;
   io: MarkdownIO;
 }) {
@@ -209,7 +212,7 @@ export function TrashDocument({
           )}
         </div>
       </header>
-      <div className="trash-preview-content document-mode" data-markdown-theme="clean">
+      <div className="trash-preview-content document-mode" data-markdown-theme={/\.md$/i.test(entry.path) ? theme : undefined}>
         {content.text === undefined ? (
           <p>{content.error || "正在加载笔记…"}</p>
         ) : isMindMap(entry.path) ? (

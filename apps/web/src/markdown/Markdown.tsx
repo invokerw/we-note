@@ -4,13 +4,22 @@ import { createPortal } from "react-dom";
 import { boardText, boardStrokes, Whiteboard } from "./Whiteboard";
 import type { MarkdownMode } from "./modes";
 import type { RichWriting } from "./crepeSource";
-import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import SplitEditor from "./SplitEditor";
 import { inspect, linkTarget, taskCheckChange, type Branch } from "./document";
-import Source from "./Source";
-import { formatSelection } from "./format";
+import Source, { captureInsertion } from "./Source";
+import { sourceMarks } from "./format";
+import { sourceAction } from "./sourceToolbar";
+import { MarkdownThemePanel } from "./MarkdownThemePicker";
+import { pictureTypes } from "../api";
+import { LinkDialog } from "./LinkDialog";
+import { useOpenNoteFind } from "../find/NoteFind";
+import type { ActionId, MarkId } from "./toolbar";
+import "./toolbar.css";
 import { EditorView } from "@codemirror/view";
 import { MarkdownView, type MarkdownIO } from "./MarkdownView";
+import { MarkdownToolbar } from "./MarkdownToolbar";
+import type { MarkdownTheme } from "./themes";
 import {
   defaultMarkdownPreferences,
   type MarkdownPreferences,
@@ -52,17 +61,6 @@ function Branches({
 }
 const CrepeEditor = lazy(() => import("./CrepeEditor"));
 export type Mode = MarkdownMode | "edit";
-const formats = [
-  ["B", "加粗", "**", "**", "粗体"],
-  ["I", "斜体", "*", "*", "斜体"],
-  ["S", "删除线", "~~", "~~", "文字"],
-  ["H", "标题", "## ", "", "标题"],
-  ["❝", "引用", "> ", "", "引用"],
-  ["☷", "无序列表", "- ", "", "列表项"],
-  ["☑", "任务列表", "- [ ] ", "", "待办事项"],
-  ["↗", "链接", "[", "](https://)", "链接文字"],
-  ["‹/›", "行内代码", "`", "`", "代码"],
-] as const;
 export function Document({
   text,
   edit,
@@ -73,7 +71,7 @@ export function Document({
   markdown = true,
   focusSource = false,
   writing, upload, imageURL,
-  metadataHost, resolveNote, wikiLinks,
+  metadataHost, resolveNote, openOutline, wikiLinks,
   attach,
   preferences = defaultMarkdownPreferences,
   onPreferencesChange,
@@ -90,9 +88,10 @@ export function Document({
   upload?: (file: File) => Promise<string>;
   imageURL?: (url: string) => Promise<string>;
   metadataHost?: HTMLElement | null;
+  openOutline?: () => void;
   resolveNote?: (raw: string) => string | undefined;
   wikiLinks?: readonly string[];
-  attach?: () => void;
+  attach?: (file: File, bookmark: ReturnType<RichWriting["insertion"]>) => void;
   preferences?: MarkdownPreferences;
   onPreferencesChange?: (patch: Partial<MarkdownPreferences>) => void;
 }) {
@@ -100,6 +99,44 @@ export function Document({
     markdown && metadataHost !== null ? text : "";
   const info = useMemo(() => inspect(metadataText), [metadataText]);
   const root = useRef<HTMLDivElement>(null);
+  const [themePreview, setThemePreview] = useState<MarkdownTheme | null>(null);
+  const [themeOpen, openTheme] = useState(false);
+  const shell = useRef<HTMLDivElement>(null), themeButton = useRef<HTMLButtonElement | HTMLAnchorElement>(null);
+  const [width, setWidth] = useState(0);
+  const [link, setLink] = useState<{ text: string; insert: (s: string) => boolean; cancel?: () => void } | null>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const pendingImage = useRef<ReturnType<RichWriting["insertion"]> | undefined>(undefined);
+  useEffect(() => {
+    const input = imageInput.current;
+    const cancel = () => { pendingImage.current?.cancel?.(); pendingImage.current = undefined; };
+    input?.addEventListener("cancel", cancel);
+    return () => { input?.removeEventListener("cancel", cancel); cancel(); };
+  }, [mode]);
+  const [hint, setHint] = useState("");
+  const [marks, setMarks] = useState<MarkId[]>([]);
+  const openFind = useOpenNoteFind();
+  const drawer = width < (mode === "split" ? 920 : 680);
+  function closeTheme() {
+    openTheme(false);
+    setThemePreview(null);
+    requestAnimationFrame(() => themeButton.current?.focus({ preventScroll: true }));
+  }
+  function applyTheme() {
+    if (themePreview) onPreferencesChange?.({ theme: themePreview });
+    closeTheme();
+  }
+  useEffect(() => {
+    if ((!themeOpen && !themePreview) || link) return;
+    const back = (event: Event) => {
+      if (document.querySelector("dialog[open]:not(.markdown-theme-panel), .ant-dropdown:not(.ant-dropdown-hidden)")) return;
+      event.preventDefault(); closeTheme();
+    };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented) back(event); };
+    window.addEventListener("keydown", escape);
+    window.addEventListener("wenote-choice-back", back);
+    return () => { window.removeEventListener("keydown", escape); window.removeEventListener("wenote-choice-back", back); };
+  }, [themeOpen, themePreview, link]);
+  useEffect(() => () => link?.cancel?.(), [link]);
   const previousMode = useRef(mode);
   const focusFrom = useRef<Element | null>(null);
   useLayoutEffect(() => {
@@ -140,9 +177,47 @@ export function Document({
     if (change)
       edit(text.slice(0, change.from) + change.insert + text.slice(change.to));
   };
-  function format(before: string, after: string, sample: string) {
-    const cm = editor.current;
-    if (cm && !cm.composing) formatSelection(cm, before, after, sample);
+  function refreshMarks() {
+    const next = editor.current ? sourceMarks(editor.current.state) : writing?.current?.marks() ?? [];
+    setMarks(previous => previous.join() === next.join() ? previous : next);
+  }
+  useEffect(() => {
+    document.addEventListener("selectionchange", refreshMarks);
+    return () => document.removeEventListener("selectionchange", refreshMarks);
+  }, [mode, editor, writing]);
+  function command(id: ActionId, level?: number) {
+    const cm = editor.current, rich = writing?.current;
+    const selection = window.getSelection();
+    if (mode === "split" && !selection?.isCollapsed && selection?.anchorNode && root.current?.querySelector(".split-preview")?.contains(selection.anchorNode)) {
+      setHint("请在源码栏选择文字"); return;
+    }
+    if (cm?.composing || rich?.focusedView()?.composing) {
+      const view = cm ?? rich?.focusedView();
+      if (view) {
+        view.dom.addEventListener("compositionend", () => setTimeout(() => {
+          if (view.dom.isConnected) command(id, level);
+        }, 0), { once: true });
+        (view.dom.ownerDocument.activeElement as HTMLElement | null)?.blur();
+      }
+      return;
+    }
+    if (!cm && !rich) { setHint("请在分屏编辑的源码栏修改"); return; }
+    setHint("");
+    if (id === "image") {
+      pendingImage.current?.cancel?.();
+      pendingImage.current = rich?.insertion() ?? captureInsertion(cm);
+      if (pendingImage.current) imageInput.current?.click();
+      return;
+    }
+    if (id === "link") {
+      const captured = rich?.insertion() ?? captureInsertion(cm);
+      if (captured) setLink({ text: rich?.selectionText() ?? cm!.state.sliceDoc(cm!.state.selection.main.from, cm!.state.selection.main.to),
+        insert: captured, cancel: captured.cancel });
+      return;
+    }
+    if (cm) sourceAction(cm, id, level);
+    else rich?.run(id, level);
+    refreshMarks();
   }
   const sourcePane = (
     <Source
@@ -157,6 +232,16 @@ export function Document({
   );
   const strokes = markdown ? boardStrokes(text) : null;
   const board = !!strokes && (mode === "crepe" || mode === "read");
+  const hasTools = markdown && !!onPreferencesChange && !board;
+  useLayoutEffect(() => {
+    const element = shell.current;
+    if (!hasTools || !element) return;
+    const measure = () => setWidth(element.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hasTools]);
   const find = useContext(FindBinding);
   useFindMessage(board ? "此画布没有可查找的文字" : undefined);
   useLayoutEffect(() => {
@@ -191,11 +276,11 @@ export function Document({
       ))}
     </>
   );
-  const documentView = (
+  const body = (
     <div
       ref={root}
       className={"document-mode mode-" + mode}
-      data-markdown-theme={markdown ? "clean" : undefined}
+      data-markdown-theme={markdown ? themePreview ?? preferences.theme : undefined}
       data-markdown-font-size={markdown ? preferences.fontSize : undefined}
       onKeyDownCapture={(e) => {
         if (
@@ -208,40 +293,34 @@ export function Document({
           e.altKey
         )
           return;
-        const style =
-          e.key.toLowerCase() === "b"
-            ? formats[0]
-            : e.key.toLowerCase() === "i"
-              ? formats[1]
-              : null;
-        if (style) {
+        const key = e.key.toLowerCase();
+        if (key === "b" || key === "i") {
           e.preventDefault();
           e.stopPropagation();
-          format(style[2], style[3], style[4]);
+          command(key === "b" ? "bold" : "italic");
         }
       }}
     >
-      {(markdown || attach) && (mode === "edit" || mode === "split") && (
-        <nav className="format-bar" aria-label="编辑工具">
-          {markdown &&
-            formats.map(([symbol, label, before, after, sample]) => (
-              <button
-                key={label}
-                aria-label={label}
-                title={label}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => format(before, after, sample)}
-              >
-                {symbol}
-              </button>
-            ))}
-          {attach && (
-            <button aria-label="插入图片" title="插入图片" onClick={attach}>
-              ⊕
-            </button>
-          )}
-        </nav>
-      )}
+      {hasTools && <MarkdownToolbar width={width - (themeOpen && !drawer ? 320 : 0)}
+        reading={mode === "read"} outline={openOutline && (() => {
+          openTheme(false); setThemePreview(null); openOutline();
+        })} find={openFind}
+        run={command} activeMarks={marks} themeButton={themeButton} themeOpen={themeOpen} trial={themePreview}
+        toggleTheme={() => themeOpen ? closeTheme() : openTheme(true)} apply={applyTheme} cancel={closeTheme} />}
+      {hint && mode !== "read" && <p className="markdown-toolbar-hint" role="status">{hint}</p>}
+      {link && <LinkDialog initial={link.text} insert={link.insert} close={() => {
+        setLink(null);
+        requestAnimationFrame(() => { editor.current?.focus(); writing?.current?.focus(); });
+      }} />}
+      {attach && <input ref={imageInput} type="file" hidden accept={pictureTypes} aria-label="选择插入的图片"
+        onChange={event => {
+          const file = event.target.files?.[0];
+          const bookmark = pendingImage.current ?? writing?.current?.insertion() ?? captureInsertion(editor.current);
+          pendingImage.current = undefined;
+          if (file && bookmark) attach(file, bookmark);
+          else bookmark?.cancel?.();
+          event.target.value = "";
+        }} />}
       {mode === "split" || mode === "edit" ? (
         <SplitEditor
           editor={editor}
@@ -279,6 +358,15 @@ export function Document({
       )}
     </div>
   );
+  const documentView = hasTools ? <div className="markdown-workbench" ref={shell} data-theme-panel={themeOpen || undefined}>
+    {body}
+    {themeOpen && <MarkdownThemePanel drawer={drawer} width={width} value={preferences.theme} trial={themePreview}
+      choose={theme => {
+        if (theme === preferences.theme) return closeTheme();
+        setThemePreview(theme);
+        if (drawer) { openTheme(false); requestAnimationFrame(() => themeButton.current?.focus()); }
+      }} close={closeTheme} apply={applyTheme} />}
+  </div> : body;
   if (!metadataHost || !metadata) return documentView;
   const outgoing = new Map<string, string>();
   for (const href of info.links) {

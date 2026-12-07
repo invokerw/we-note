@@ -24,6 +24,7 @@ try {
   );
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "platform", {value: "MacIntel"});
+    Object.defineProperty(navigator, "maxTouchPoints", {value: 0});
     const books = {
       alice: [
         { id: "one", name: "工作" },
@@ -273,6 +274,7 @@ try {
   await chooseOption(select, "生活");
   const confirm = page.locator(".action-dialog");
   await confirm.getByRole("button", {name: "取消"}).click();
+  await confirm.waitFor({state: "hidden"});
   assert.match(await editor.innerText(), /保留这次编辑/);
   assert.deepEqual(await choiceLabels(select, true), ["工作"]);
   await chooseOption(select, "生活");

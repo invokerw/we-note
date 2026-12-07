@@ -25,6 +25,10 @@ const Controls = createContext<{
   open(menu?: boolean): void;
   bar: React.ReactNode;
 } | null>(null);
+export function useOpenNoteFind() {
+  const controls = useContext(Controls);
+  return controls?.ready ? controls.open : undefined;
+}
 export function FindMenuItem() {
   const controls = useContext(Controls);
   return (
@@ -197,6 +201,7 @@ export function FindDocument({
         !commands.current.enabled ||
         !root.getClientRects().length ||
         e.defaultPrevented ||
+          (e.key === "Escape" && e.target instanceof Element && !!e.target.closest(".mind-settings, .native-mind:has(.mind-settings) .mind-tools")) ||
         e.isComposing ||
         e.keyCode === 229
       )

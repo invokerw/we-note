@@ -2,7 +2,7 @@
   /* Move the editor and its block controls together as the writing area widens. */
   --crepe-control-gutter: 40px;
   margin-inline-start: calc(clamp(var(--crepe-control-gutter), 7%, 96px) - var(--crepe-control-gutter));
-  --crepe-font-default: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --crepe-font-default: var(--md-font, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
   --crepe-font-title: var(--crepe-font-default);
   --crepe-base-font-size: 1rem;
   --crepe-color-background: var(--md-bg);
@@ -63,6 +63,9 @@
 .mode-crepe .milkdown .ProseMirror blockquote::before { content: none; }
 .mode-crepe .milkdown .ProseMirror :not(pre) > code { padding-inline: .32em; }
 .mode-crepe .milkdown .milkdown-code-block { margin-block: .9em; border-radius: .5rem; }
+.mode-crepe .milkdown .milkdown-code-block .cm-editor { color: var(--md-code-ink); background: var(--md-code-bg); }
+.mode-crepe .milkdown .milkdown-code-block .cm-gutters { color: var(--md-comment); background: var(--md-code-bg); }
+.mode-crepe .milkdown .milkdown-code-block :is(.cm-activeLine,.cm-activeLineGutter) { background: color-mix(in srgb, var(--md-code-bg) 90%, var(--md-accent)); }
 .mode-crepe .milkdown .milkdown-code-block .cm-cursor { border-left-color: var(--md-cursor); }
 
 .mode-crepe .milkdown .milkdown-block-handle { flex-direction: column; }

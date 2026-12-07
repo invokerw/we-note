@@ -1,4 +1,5 @@
 import { readMindMap, type MindData } from "../plugins/mindFile.ts";
+import { appearance, removeNodeLooks } from "../plugins/mindAppearance.ts";
 
 export function fail(code: string, message: string): never {
   throw Object.assign(new Error(`${code}: ${message}`), { code });
@@ -152,6 +153,7 @@ export function changeMap(source: string, operations: MapEdit[]) {
       if (node.children?.length && !op.subtree)
         fail("HAS_CHILDREN", `该节点有 ${index(node).size - 1} 个后代`);
       const deleted = index(node);
+      removeNodeLooks(appearance(data), deleted.keys());
       removedNodes += deleted.size;
       parent.children = parent.children!.filter((child) => child !== node);
       if (data.arrows)

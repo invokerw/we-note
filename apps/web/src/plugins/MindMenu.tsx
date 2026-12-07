@@ -1,6 +1,7 @@
 import Choice from "../Choice";
 import { useLayoutEffect, useRef, useState } from "react";
-import MindElixir from "mind-elixir";
+import type MindElixir from "mind-elixir";
+import type { PanelTab } from "./MindToolbar";
 
 export type Topic = MindElixir["currentNodes"][number];
 export type MindMenuTarget = { x: number; y: number; node: Topic | null };
@@ -12,7 +13,7 @@ type MenuProps = FileActions & {
   target: MindMenuTarget;
   close: () => void;
   details: (node: Topic, kind: Detail) => void;
-  change: (source: string) => void;
+  settings: (tab: PanelTab) => void;
 };
 
 export function MindMenu({
@@ -21,7 +22,7 @@ export function MindMenu({
   close,
   details,
   exportFile,
-  change,
+  settings,
 }: MenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -94,6 +95,8 @@ export function MindMenu({
             item(kind, () => details(node, kind), kind === "移动到" && root),
           )}
           {item("摘要", () => mind.createSummary())}
+          {item("节点样式…", () => settings("样式"))}
+          {item("添加图标…", () => settings("图标"))}
           {item("删除主题", () => mind.removeNodes(mind.currentNodes), root)}
           <details>
             <summary>更多节点操作</summary>
@@ -114,17 +117,8 @@ export function MindMenu({
           {item("撤销", () => mind.undo())}
           {item("重做", () => mind.redo())}
           {item("适应画布", () => mind.scaleFit())}
-          {item("切换布局", () =>
-            mind.direction === 2 ? mind.initRight() : mind.initSide(),
-          )}
-          {item("切换导图主题", () => {
-            mind.changeTheme(
-              mind.theme.name === MindElixir.DARK_THEME.name
-                ? MindElixir.THEME
-                : MindElixir.DARK_THEME,
-            );
-            change(mind.getDataString());
-          })}
+          {item("选择布局…", () => settings("布局"))}
+          {item("选择主题…", () => settings("主题"))}
         </>
       )}
     </div>
