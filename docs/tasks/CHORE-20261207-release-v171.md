@@ -79,10 +79,9 @@
 | 时间 | 状态 | 依据 | 下一步 |
 | --- | --- | --- | --- |
 | `2026-12-07` | `IN_PROGRESS` | 已登记发布任务，固定 release worktree、版本范围和验收条件 | 完成版本准备、发布级验证和公开 Release |
-| `2026-12-07` | `DELIVERED` | `v1.7.1` 已公开，全部平台、镜像和 Publish GitHub Release 作业通过 | 归档任务记录并清理 release worktree 和分支 |
-| `2026-12-07` | `MERGED` | 发布提交已快进进入 `main`，公开附件、更新签名和镜像架构已核对，release worktree 与分支已清理 | 任务完成 |
+| `2026-12-07` | `DELIVERED` | `v1.7.1` 已公开，全部平台、镜像和 Publish GitHub Release 作业通过，归档提交已进入 `main` | 等待用户明确确认后清理 release worktree 和分支 |
 
-## 验收清理
+## 验收环境保留
 
-- 任务工作树 `/Users/weifei/code/we-note/.worktrees/release-v171` 和本地分支 `codex/chore-release-v171-20261207` 已在 2026-12-07 清理。
+- 任务工作树 `/Users/weifei/code/we-note/.worktrees/release-v171` 和本地分支 `codex/chore-release-v171-20261207` 按仓库流程保留，等待用户明确确认后清理。
 - 公开验收包保存在主工作区的 `dist/v1.7.1/`。本轮服务已停止，18771 端口已关闭。
