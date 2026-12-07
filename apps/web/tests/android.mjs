@@ -177,6 +177,22 @@ try {
       touchPoints: [],
     });
   }
+  async function longPress(locator) {
+    await locator.click({ trial: true });
+    const rect = await locator.boundingBox();
+    assert(rect);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [
+        { id: 1, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 },
+      ],
+    });
+    await delay(700);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  }
   const systemBack = () => adb("shell", "input", "keyevent", "KEYCODE_BACK");
   const dialog = page.getByRole("dialog");
   const item = (name) => page.getByRole("menuitem", { name, exact: true });
@@ -229,12 +245,7 @@ try {
   const row = button("原稿.md");
   await row.waitFor();
   await row.scrollIntoViewIfNeeded();
-  const box = await row.boundingBox();
-  await cdp.send("Input.dispatchTouchEvent", {
-    type: "touchStart",
-    touchPoints: [{ x: box.x + 20, y: box.y + 12 }],
-  });
-
+  await longPress(row);
   await item("复制").waitFor();
   const bounds = await dialog.boundingBox();
   assert(
@@ -243,10 +254,6 @@ try {
     ) < 2,
     "Actions sit at the bottom edge",
   );
-  await cdp.send("Input.dispatchTouchEvent", {
-    type: "touchEnd",
-    touchPoints: [],
-  });
   await item("复制").click();
 
   await dialog.getByRole("button", { name: "确定", exact: true }).click();
