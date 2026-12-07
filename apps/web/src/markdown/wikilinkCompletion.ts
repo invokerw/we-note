@@ -125,8 +125,9 @@ function option(path: string): Completion {
     detail: folder || "笔记库根目录",
     type: "text",
     apply(view, completion, from, to) {
+      const closeTo = view.state.sliceDoc(to, to + 2) === "]]" ? to + 2 : to;
       view.dispatch({
-        ...insertCompletionText(view.state, completion.label + "]]", from, to),
+        ...insertCompletionText(view.state, completion.label + "]]", from, closeTo),
         annotations: pickedCompletion.of(completion),
       });
     },

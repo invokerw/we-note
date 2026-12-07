@@ -97,6 +97,7 @@ try {
     }),
   );
   const typed = await create("手写双链.md", "参考资料");
+  const keyboardNote = await create("双链交互.md", "分屏起点\n\n可视起点");
   await create("链接索引.md", "# 项目索引\n\n[[笔记|会议记录]] 和 [路线图](路线.mind.json)\n");
   await create("普通.json", "{}");
   await create("引用.md", "[首页][home]\n\n[home]: /home");
@@ -235,12 +236,90 @@ try {
   const slashMenu = page.locator(".milkdown-slash-menu[data-show=\"true\"]");
   await slashMenu.getByText("笔记链接", { exact: true }).waitFor();
   await slashMenu.getByText("笔记链接", { exact: true }).click();
-  await page.keyboard.insertText("笔");
-  await page.getByRole("option", { name: /笔记\.md/ }).waitFor();
+  const slashWikiMenu = page.getByRole("listbox", { name: "选择笔记" });
+  await slashWikiMenu.waitFor();
+  const selectedSlashPath = () =>
+    page.locator(".crepe-wiki-link-menu button[aria-selected=\"true\"] span").innerText();
+  const firstSlashPath = await selectedSlashPath();
+  await page.keyboard.press("ArrowDown");
+  await page.waitForFunction((previous) => {
+    const selected = document.querySelector(
+      '.crepe-wiki-link-menu button[aria-selected="true"] span',
+    );
+    return selected?.textContent !== previous;
+  }, firstSlashPath);
+  const secondSlashPath = await selectedSlashPath();
+  assert.notEqual(secondSlashPath, firstSlashPath);
+  await page.keyboard.press("ArrowUp");
+  await page.waitForFunction((expected) => {
+    const selected = document.querySelector(
+      '.crepe-wiki-link-menu button[aria-selected="true"] span',
+    );
+    return selected?.textContent === expected;
+  }, firstSlashPath);
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   const slashParagraph = page.locator(".milkdown .ProseMirror > p").last();
-  assert.equal(await slashParagraph.innerText(), "[[笔记.md]]");
-  assert.match(await saveFile(typed), /\[\[笔记\.md\]\]$/);
+  assert.equal(await slashParagraph.innerText(), `[[${secondSlashPath}]]`);
+  assert.ok((await saveFile(typed)).includes(`[[${secondSlashPath}]]`));
+  await button("双链交互.md").click();
+  await button("编辑模式").click();
+  await button("分屏编辑").click();
+  const keyboardSource = page.locator(".mode-split .source .cm-content");
+  await keyboardSource.click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("[");
+  await page.keyboard.press("[");
+  const keyboardSuggestion = page.getByRole("option", { name: /笔记\.md/ });
+  await keyboardSuggestion.waitFor();
+  await keyboardSuggestion.click();
+  assert.match(await keyboardSource.innerText(), /可视起点\[\[笔记\.md\]\]$/);
+  assert.equal(await saveFile(keyboardNote), "分屏起点\n\n可视起点[[笔记.md]]");
+  await button("编辑模式").click();
+  await button("可视化编辑").click();
+  const keyboardParagraph = page
+    .locator(".milkdown .ProseMirror > p")
+    .filter({ hasText: "可视起点" });
+  await keyboardParagraph.click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("[");
+  await page.keyboard.press("[");
+  await page.keyboard.insertText("md");
+  const wikiMenu = page.getByRole("listbox", { name: "选择笔记" });
+  await wikiMenu.waitFor();
+  const selectedWikiPath = () =>
+    page.locator(".crepe-wiki-link-menu button[aria-selected=\"true\"] span").innerText();
+  const firstWikiPath = await selectedWikiPath();
+  await wikiMenu.getByRole("option").first().focus();
+  await page.keyboard.press("ArrowDown");
+  await page.waitForFunction((previous) => {
+    const selected = document.querySelector(
+      '.crepe-wiki-link-menu button[aria-selected="true"] span',
+    );
+    return selected?.textContent !== previous;
+  }, firstWikiPath);
+  const secondWikiPath = await selectedWikiPath();
+  assert.notEqual(secondWikiPath, firstWikiPath);
+  await page.keyboard.press("ArrowUp");
+  await page.waitForFunction((expected) => {
+    const selected = document.querySelector(
+      '.crepe-wiki-link-menu button[aria-selected="true"] span',
+    );
+    return selected?.textContent === expected;
+  }, firstWikiPath);
+  assert.equal(await selectedWikiPath(), firstWikiPath);
+  await page.keyboard.press("ArrowDown");
+  await page.waitForFunction((expected) => {
+    const selected = document.querySelector(
+      '.crepe-wiki-link-menu button[aria-selected="true"] span',
+    );
+    return selected?.textContent === expected;
+  }, secondWikiPath);
+  await page.keyboard.press("Enter");
+  const keyboardLinkParagraph = keyboardParagraph;
+  assert.ok((await keyboardLinkParagraph.innerText()).endsWith(`[[${secondWikiPath}]]`));
+  const keyboardSaved = await saveFile(keyboardNote);
+  assert.ok(keyboardSaved.includes(`[[${secondWikiPath}]]`));
   await button("路线.mind.json").click();
   const branch = page.locator(".me-tpc").filter({ hasText: "调研" });
   const surface = page.locator(".mind-host .map-container");
