@@ -1,5 +1,5 @@
 FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS web
-ARG WENOTE_VERSION=1.6.0
+ARG WENOTE_VERSION=1.7.0
 WORKDIR /src
 COPY apps/web/package*.json ./
 RUN npm ci
@@ -15,7 +15,7 @@ COPY services/api/ ./
 RUN CGO_ENABLED=1 go build -mod=readonly -trimpath -o /out/wenote-api ./cmd/wenote-api
 
 FROM debian:bookworm-slim
-ARG WENOTE_VERSION=1.6.0
+ARG WENOTE_VERSION=1.7.0
 ARG WENOTE_UPGRADE_URL=
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/* \

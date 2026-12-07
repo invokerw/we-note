@@ -1,6 +1,6 @@
 {
   "productName": "WeNote",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "identifier": "com.wenote.desktop",
   "build": {
     "frontendDist": "../dist",
