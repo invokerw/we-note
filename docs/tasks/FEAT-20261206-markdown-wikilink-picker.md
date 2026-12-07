@@ -8,7 +8,7 @@
 | 类型 | `feature` |
 | 登记日期 | `2026-12-06` |
 | 影响端 | `web` / `desktop` / `android` / `iOS` |
-| 状态 | `ACCEPTED`，用户已在任务分支验收通过 |
+| 状态 | `MERGED`，已验收并合入本地 `main` |
 | 验收方式 | 任务分支验收 |
 | 基线分支 | `main` |
 | 基线提交 | `281df9d3c9d267c30c0c692ae4ea994fe104b345` |
@@ -162,6 +162,7 @@
 | `2026-12-07` | `IN_PROGRESS` | Android 长按按当前交互进入批量选择模式，旧测试无法打开复制菜单 | 更新 Android 验收入口并重新触发 Android acceptance |
 | `2026-12-07` | `DELIVERED` | `2989fa8` 的 GitHub 桌面三平台矩阵及 Android 模拟器验收通过，Android 和 iOS 模拟器测试包已上传 | 保留原任务分支与 worktree，等待用户验收 |
 | `2026-12-07` | `ACCEPTED` | 用户确认「验收完毕」，交付提交为 `0ee5c2e` | 合入本地 `main` 并核对受测代码 |
+| `2026-12-07` | `MERGED` | 本地 `main` 已快进至 `597e5b2`，已核对受测代码并清理任务工作树和本地分支 | 已归档 |
 
 ## 用户验收
 
@@ -174,6 +175,6 @@
 | 项目 | 内容 |
 | --- | --- |
 | 用户确认通过的交付提交 | `0ee5c2e`，对应受测提交 `2989fa8` |
-| 合并后验证 | 待填写 |
-| worktree 清理时间 | 待填写 |
-| 分支清理时间 | 待填写 |
+| 合并后验证 | `git merge-base --is-ancestor 0ee5c2e main` 通过。对比 `2989fa8` 与 `main`，差异仅涉及任务记录和开发账本。`git diff --check 281df9d..main` 通过。 |
+| worktree 清理时间 | `2026-12-07`，已移除 `.worktrees/markdown-wikilink-picker` |
+| 分支清理时间 | `2026-12-07`，已删除本地分支 `codex/feature-markdown-wikilink-picker-20261206` |
