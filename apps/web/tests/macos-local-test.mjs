@@ -130,10 +130,12 @@ try {
     await page.reload();
     await button("测试笔记.md").waitFor();
     if (offline) {
-      const today = page.getByRole("region", {name:"日记日历"}).locator('[aria-current="date"]');
+      await button("显示日历").click();
+      const popup = page.getByRole("dialog", {name:"日记月历"});
+      const today = popup.locator('[aria-current="date"]');
       const key = (await today.getAttribute("aria-label")).split(" ")[1];
       const period = key.slice(0, 7), year = key.slice(0, 4);
-      for (const [label, stem] of [[today, key], [button(`打开 ${period} 月记`), period], [button(`打开 ${year} 年记`), year], [today, key]]) {
+      for (const [label, stem] of [[today, key], [button("今月"), period], [button("今年"), year], [button("今日"), key]]) {
         await label.click();
         await page.locator(`.document-head h1[title="验收/日记/${stem}.md"]`).waitFor();
       }
@@ -144,7 +146,7 @@ try {
       assert.ok(writes.every(call => call.operation.base === null && call.vault === 'test-book'));
       const path = `验收/日记/${key}.md`;
       await page.evaluate(path => window.moveLocalFile(path, '归档/旧日记.md'), path);
-      await today.click();
+      await button("今日").click();
       await page.waitForFunction(p => Object.hasOwn(JSON.parse(localStorage.getItem('test-notebook-files')), p), path);
       assert.equal((await calls('notebook')).filter(call => call.operation.action === 'save_bytes').length, 4);
     }

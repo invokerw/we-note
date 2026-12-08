@@ -197,7 +197,8 @@ try {
   await button("保存目录").click();
   await button("关闭个人设置").click();
   await page.reload();
-  const journalDay = page.getByRole("region", {name:"日记日历"}).locator('[aria-current="date"]');
+  await button("显示日历").click();
+  const journalDay = page.getByRole("dialog", {name:"日记月历"}).locator('[aria-current="date"]');
   const journalDate = (await journalDay.getAttribute("aria-label")).split(" ")[1];
   const journalPath = `项目/${journalDate}.md`;
   let writes = 0;
@@ -208,13 +209,13 @@ try {
   const unlock = page.getByRole("dialog", {name:"解锁后继续操作"});
   await unlock.getByRole("button", {name:"取消",exact:true}).click();
   assert.equal(writes, 0);
-  await journalDay.click();
+  await button("今日").click();
   await unlock.getByLabel("当前阅读密码").fill(secret);
   await unlock.getByRole("button", {name:"确定",exact:true}).click();
   await page.locator(`.document-head h1[title="${journalPath}"]`).waitFor();
   assert.equal(writes, 1);
   await page.reload();
-  await journalDay.click();
+  await button("今日").click();
   await unlock.getByLabel("当前阅读密码").fill(secret);
   await unlock.getByRole("button", {name:"确定",exact:true}).click();
   await page.locator(`.document-head h1[title="${journalPath}"]`).waitFor();

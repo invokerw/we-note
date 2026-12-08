@@ -747,7 +747,7 @@ export function LibraryPanes({
           disabled={trash.disabled} onClick={trash.open}><PhoneIcon name="trash" />回收站</button>
       </div>
       {phone && <div className="phone-library-actions">{listActions}</div>}
-      {journal && <Suspense fallback={null}>
+      {journal?.preferences.visible && <Suspense fallback={null}>
         <JournalCalendar {...journal} active={trash.active ? "" : active}
           disabled={busy || !journal.preferences.ready || !reading?.ready} />
       </Suspense>}

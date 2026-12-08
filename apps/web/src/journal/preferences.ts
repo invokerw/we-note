@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useReducer } from "react";
 import { defaultJournalDirectory, journalDirectory } from "./files";
 
-const visibilityKey = "wenote-journal-visible";
+// Older versions stored whether the inline month grid was expanded, not toolbar visibility.
+const visibilityKey = "wenote-journal-shortcuts-visible";
 
 export function useJournalPreferences(scope?: string) {
   const folderKey = scope && `wenote-journal-folder:${scope}`;
