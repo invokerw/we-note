@@ -3,7 +3,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 任务 ID / 类型 / 日期 | `FIX-20261208-visual-wikilinks` / `bugfix` / `2026-12-08` |
-| 状态 / 验收方式 | `IN_PROGRESS` / 任务分支验收 |
+| 状态 / 验收方式 | `DELIVERED` / 任务分支验收 |
 | 基线 | `main@9edba073cacb8e2be1503cac57fcf27eca338ba4` |
 | 分支 | `codex/bugfix-visual-wikilinks-20261208` |
 | worktree | `/Users/weifei/.codex/worktrees/visual-wikilinks-20261208/we-note` |
@@ -36,6 +36,7 @@
 
 - 2026-12-08 `PLANNED`，从本地 `main` 建立任务分支并登记验收条件。
 - 2026-12-08 `IN_PROGRESS`，确认两处入口并开始页面回归。
+- 2026-12-08 `DELIVERED`，受测代码提交 `6110d48`。任务分支、worktree、本机服务和 macOS 测试包保留供用户验收。
 
 ## 实现与自审
 
