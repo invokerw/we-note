@@ -3,11 +3,11 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FEAT-20261208-journal-calendar`，`feature`，2026-12-08 |
-| 状态与验收方式 | `ACCEPTED`，任务分支验收通过 |
+| 状态与验收方式 | `MERGED`，任务分支验收通过，已合入本地 `main` |
 | 受测代码提交 | `38be85c`，前两轮为 `240e656`、`d421054` |
 | 基线 | `main@f43a516e8e64610d4c64682291f5541ddc5f2c11`，上一正式版本 `v1.7.1` |
-| 分支 | `codex/feature-journal-calendar-20261208` |
-| worktree | `/Users/weifei/.codex/worktrees/journal-calendar/we-note` |
+| 原任务分支 | `codex/feature-journal-calendar-20261208`，已删除 |
+| 原 worktree | `/Users/weifei/.codex/worktrees/journal-calendar/we-note`，已移除 |
 | 影响端 | Web、macOS 桌面及移动端共享的目录和个人设置 |
 
 ## 用户原始需求
@@ -49,6 +49,7 @@
 - 2026-12-08 `CHANGES_REQUESTED`，用户追加缺少日记时询问创建，并参照截图在个人设置中配置命名格式和分层路径。本轮复查确认取消、并发创建、草稿和阅读保护。
 - 2026-12-08 `DELIVERED`，受测代码 `38be85c` 已在原任务分支提交。Web 18969 和独立 macOS 包已更新，普通验收账号已登录验证日记路径预览和取消操作。
 - 2026-12-08 `ACCEPTED`，用户确认「验收完毕」，通过受测代码 `38be85c`。交付记录 `686494b` 与受测提交之间只有任务文档和开发账本变更。
+- 2026-12-08 19:19（北京时间）`MERGED`。本地 `main` 快进至验收记录 `a19cfde`，已核对受测代码 `38be85c` 在历史中，主分支应用代码与受测版本一致。日历专用服务已停止，端口 `18969` 已释放，原任务 worktree 和本地任务分支已清理。
 
 ## TDD 证据
 
@@ -148,3 +149,7 @@ npm exec -- tauri build --ci --debug --bundles app --config '{"productName":"WeN
 1. 在 `http://localhost:18969/?vault=7vy03ykk` 输入普通账号 `journal-review@example.invalid` 和交付密码。点「今日」打开已有 `日记/2026-12-08.md`。打开月历，选择库中没有笔记的日期，先点「取消」，再点同一日期并选择「创建笔记」。
 2. 打开「个人设置 → 日历与日记」，选择「日记」，把「日记目录」设为 `随记`，日期格式选 `YYYY/MM/YYYY-MM-DD` 对应的日期示例。预览显示 `随记/2026/12/2026-12-08.md`。保存后点「今日」，弹窗显示相同路径。可用「月记」「年记」分别配置相应格式。
 3. 已在普通验收账号验证示例路径与取消返回原笔记。桌面设置、确认弹窗、手机设置截图位于 `dist/local/journal-format-settings.png`、`dist/local/journal-format-confirm.png`、`dist/local/journal-format-settings-phone.png`。手机使用浏览器视口验收。独立服务和 macOS 包沿用前述入口，验收期间保持运行。
+
+## 验收归档
+
+主工作区的 `dist/accepted/FEAT-20261208-journal-calendar/` 保留 `WeNote Journal Calendar.app`、`web/`、`client/` 及 `evidence/` 中的验收截图和日志。已核对构建产物并验证归档应用的签名。`server/data/` 与停服后的验收数据逐文件一致，SQLite 完整性快检通过。
