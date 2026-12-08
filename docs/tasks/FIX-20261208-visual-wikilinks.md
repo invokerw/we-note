@@ -3,7 +3,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 任务 ID / 类型 / 日期 | `FIX-20261208-visual-wikilinks` / `bugfix` / `2026-12-08` |
-| 状态 / 验收方式 | `ACCEPTED` / 任务分支验收 |
+| 状态 / 验收方式 | `MERGED` / 任务分支验收 |
 | 基线 | `main@9edba073cacb8e2be1503cac57fcf27eca338ba4` |
 | 分支 | `codex/bugfix-visual-wikilinks-20261208` |
 | worktree | `/Users/weifei/.codex/worktrees/visual-wikilinks-20261208/we-note` |
@@ -38,6 +38,7 @@
 - 2026-12-08 `IN_PROGRESS`，确认两处入口并开始页面回归。
 - 2026-12-08 `DELIVERED`，受测代码提交 `6110d48`。任务分支、worktree、本机服务和 macOS 测试包保留供用户验收。
 - 2026-12-08 `ACCEPTED`，用户确认“验收完毕”。受测代码为 `6110d48`，交付记录为 `4a18635`。
+- 2026-12-08 `MERGED`，本地 `main` 从 `9edba07` 快进至 `5b91674`，已用 `git merge-base --is-ancestor` 确认包含受测修复 `6110d48`。
 
 ## 实现与自审
 
@@ -66,9 +67,9 @@
 
 桌面 Chrome 和 390 × 844 的 Chrome 触屏模拟都使用验收账号，从登录页实际打开笔记并通过别名往返。Android 和 iOS 的覆盖范围为共享前端及窄屏触摸交互，本轮未做真机安装验收。
 
-## 客户端与验收环境
+## 交付时的客户端与验收环境
 
-从任务 worktree 执行 `./scripts/local.py start --port 18968`。实际地址为 `http://localhost:18968`，PID `47251`，数据位于 `services/api/data/`，日志位于 `dist/local/server.log`。`./scripts/local.py status` 确认实例运行，`curl -fsS http://127.0.0.1:18968/healthz` 返回 `ok`。验收通过后从此 worktree 使用 `./scripts/local.py stop` 停止实例。
+从任务 worktree 执行 `./scripts/local.py start --port 18968`。实际地址为 `http://localhost:18968`，PID `47251`，数据位于 `services/api/data/`，日志位于 `dist/local/server.log`。`./scripts/local.py status` 确认实例运行，`curl -fsS http://127.0.0.1:18968/healthz` 返回 `ok`。
 
 Web 产物为 `apps/web/dist/`。macOS 验收包为 `target/debug/bundle/macos/WeNote Wiki Links.app`，使用独立应用标识，连接本机 18968 端口。桌面前端产物为 `apps/client/dist/`。在 `apps/client` 中构建测试包使用以下命令。
 
@@ -77,3 +78,9 @@ npm exec -- tauri build --ci --debug --bundles app --config '{"productName":"WeN
 ```
 
 普通验收账号为 `wikilinks-review@example.invalid`，已验证网页登录，密码随交付消息提供。登录后打开「双链验收」库中的 `双链示例.md`，在可视化编辑中点「本周会议」跳转，在目标页点「示例」返回。另起一行输入 `[[`，按上下键和 Enter，保存后可切换分屏编辑核对原文。
+
+## 合入后复测与清理
+
+本地 `main` 的 67 项 Web 单测通过。在任务 worktree 的受测构建上重跑 Chrome 编辑器回归，候选键盘高亮、正文双链和保存重开通过。`git diff 6110d48 main -- apps/web` 为空。
+
+2026-12-08 11:50（北京时间），已停止验收服务并确认端口 `18968` 释放，随后移除任务 worktree 和分支。macOS 验收包留存在主工作区的 `dist/accepted/FIX-20261208-visual-wikilinks/WeNote Wiki Links.app`，归档后已验证签名。验收数据库和附件保存在同目录的 `server/data/`，与停服后的数据逐文件一致，SQLite 完整性快检通过。
