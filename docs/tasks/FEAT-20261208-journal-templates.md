@@ -1,6 +1,6 @@
 # 日记和普通文档从模板创建
 
-2026-12-08，`feature`，Web、桌面、Android 和 iOS 共享工作区。状态 `IN_PROGRESS`。在 `codex/feature-journal-templates-20261208` 分支验收，worktree 为 `/Users/weifei/code/we-note/.worktrees/journal-templates`，基线及已确认的[设计文档](../日记模板设计.md)来源为 `main@f638175`。
+2026-12-08，`feature`，Web、桌面、Android 和 iOS 共享工作区。状态 `DELIVERED`，受测代码 `fda8fcf`。在 `codex/feature-journal-templates-20261208` 分支验收，worktree 为 `/Users/weifei/code/we-note/.worktrees/journal-templates`，基线及已确认的[设计文档](../日记模板设计.md)来源为 `main@f638175`。
 
 > 设计一下日记的模板功能，我的需求是可以依据模板创建文档。可以提供一些函数或者变量动态创建一些内容？
 >
@@ -55,3 +55,5 @@
 2. 点「今日」或从日历选一个尚无日记的日期。在「正文模板」选 `模板/晚间复盘.md`，填写「一件小事」，展开预览并创建。重开可继续编辑原笔记。在「个人设置 → 日历与日记」中为各周期选择默认模板。
 3. 在「会议」目录点「新建笔记 → 从模板创建」，选择 `模板/会议纪要.md`，填主持人并创建。要编写模板，可选内置样例，点「复制为我的模板」并保存，在编辑模式点「插入变量或函数」。
 4. 桌面产物为 `target/debug/bundle/macos/WeNote Journal Templates.app`，对应独立服务 `127.0.0.1:18973`。Web 与安装版前端产物分别在 `apps/web/dist/` 和 `apps/client/dist/`。
+
+- 2026-12-08 `DELIVERED`。受测提交 `fda8fcf`，自审后完整差异及 `git diff --cached --check` 通过。独立服务、验收账号和 macOS 产物保留在任务 worktree，等待用户验收。
