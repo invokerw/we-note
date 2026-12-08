@@ -344,7 +344,7 @@ export function Document({
           )}
         </SplitEditor>
       ) : mode === "crepe" ? (
-        <Suspense fallback="正在载入可视化编辑器…"><CrepeEditor focusFrom={focusFrom} text={text} edit={edit} writing={writing} upload={upload} imageURL={imageURL} wikiLinks={wikiLinks} openSplit={() => setMode("split")} /></Suspense>
+        <Suspense fallback="正在载入可视化编辑器…"><CrepeEditor focusFrom={focusFrom} text={text} edit={edit} writing={writing} upload={upload} imageURL={imageURL} wikiLinks={wikiLinks} openLink={io.link} openSplit={() => setMode("split")} /></Suspense>
       ) : markdown ? (
         <MarkdownView text={text} io={io} />
       ) : (

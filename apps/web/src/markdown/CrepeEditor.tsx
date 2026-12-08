@@ -1,7 +1,7 @@
 import { sourceFindExtension } from "../find/sourceFind";
 import { richFindPlugin, richSurface } from "../find/richFind";
 import { FindBinding, useFindMessage } from "../find/binding";
-import { useContext, useEffect, useRef, useState, type RefObject } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Crepe } from "@milkdown/crepe";
 import { codeBlockConfig } from "@milkdown/kit/component/code-block";
@@ -19,6 +19,8 @@ import { $prose } from "@milkdown/kit/utils";
 import "@milkdown/crepe/theme/common/style.css";
 import "@milkdown/crepe/theme/frame.css";
 import "./crepe.css";
+import { crepeWikiLinks, cursorInWikiLink } from "./crepeWikiLinks";
+import type { MarkdownIO } from "./MarkdownView";
 import { parseMarkdown } from "./document";
 import { patchBlocks, type RichWriting, type Span } from "./crepeSource";
 import {
@@ -36,6 +38,7 @@ type Props = {
   upload?: (file: File) => Promise<string>;
   imageURL?: (url: string) => Promise<string>;
   wikiLinks?: readonly string[];
+  openLink?: MarkdownIO["link"];
 };
 
 type WikiLinkMenu = {
@@ -46,6 +49,7 @@ type WikiLinkMenu = {
   selected: number;
   left: number;
   top: number;
+  bottom: number;
 };
 
 function sameWikiLinkMenu(a: WikiLinkMenu | null, b: WikiLinkMenu | null) {
@@ -57,6 +61,7 @@ function sameWikiLinkMenu(a: WikiLinkMenu | null, b: WikiLinkMenu | null) {
     a.selected === b.selected &&
     a.left === b.left &&
     a.top === b.top &&
+    a.bottom === b.bottom &&
     a.candidates.length === b.candidates.length &&
     a.candidates.every((path, index) => path === b.candidates[index])
   );
@@ -73,11 +78,11 @@ function wikiLinkMenu(view: EditorView, paths: readonly string[]) {
   if (
     !$from.parent.isTextblock ||
     $from.parent.type.name === "code_block" ||
-    $from.marks().some((mark) => mark.type.name === "code")
+    (view.state.storedMarks ?? $from.marks()).some(mark => mark.type.spec.code)
   )
     return null;
   const context = wikiLinkContext($from.parent.textContent, $from.parentOffset);
-  if (!context) return null;
+  if (!context || cursorInWikiLink(view.state)) return null;
   const candidates = wikiLinkCandidates(paths, context.query);
   if (!candidates.length) return null;
   const coords = view.coordsAtPos(selection.from);
@@ -88,7 +93,8 @@ function wikiLinkMenu(view: EditorView, paths: readonly string[]) {
     to: selection.from,
     selected: 0,
     left: coords.left,
-    top: coords.bottom + 4,
+    top: coords.top,
+    bottom: coords.bottom,
   } satisfies WikiLinkMenu;
 }
 
@@ -110,7 +116,7 @@ function insertWikiLinkFromSlash(
   if (
     !$from.parent.isTextblock ||
     $from.parent.type.name === "code_block" ||
-    $from.marks().some((mark) => mark.type.name === "code")
+    (view.state.storedMarks ?? $from.marks()).some(mark => mark.type.spec.code)
   )
     return false;
   const context = slashWikiLinkContext(
@@ -157,6 +163,18 @@ export default function CrepeEditor(props: Props) {
   const [initial, reset] = useState(props.text);
   const [message, report] = useState("");
   const [wikiMenu, setWikiMenu] = useState<WikiLinkMenu | null>(null);
+  const listbox = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = listbox.current;
+    if (!list || !wikiMenu) return;
+    const { top, bottom, left } = wikiMenu;
+    const below = bottom + 4;
+    list.style.left = `${Math.max(4, Math.min(left, innerWidth - list.offsetWidth - 4))}px`;
+    list.style.top = `${Math.max(4, below + list.offsetHeight <= innerHeight ? below : top - list.offsetHeight - 4)}px`;
+    const selected = list.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+    if (list.contains(document.activeElement)) selected?.focus({ preventScroll: true });
+    selected?.scrollIntoView({ block: "nearest" });
+  }, [wikiMenu]);
   const wikiMenuRef = useRef<WikiLinkMenu | null>(null);
   const wikiView = useRef<EditorView | null>(null);
   const wikiDismissed = useRef<{
@@ -234,11 +252,9 @@ export default function CrepeEditor(props: Props) {
         }
         wikiDismissed.current = null;
         const previous = wikiMenuRef.current;
-        const selectedPath = previous?.candidates[previous.selected];
-        const selected = selectedPath
-          ? next.candidates.indexOf(selectedPath)
-          : Math.min(previous?.selected ?? 0, next.candidates.length - 1);
-        next.selected = selected < 0 ? 0 : selected;
+        if (previous?.from === next.from && previous.query === next.query) {
+          next.selected = Math.max(0, next.candidates.indexOf(previous.candidates[previous.selected]));
+        }
       }
       if (sameWikiLinkMenu(wikiMenuRef.current, next)) return;
       wikiMenuRef.current = next;
@@ -358,6 +374,7 @@ export default function CrepeEditor(props: Props) {
         } };
       });
     });
+    editor.editor.use($prose(() => crepeWikiLinks((href, label) => latest.current.openLink?.(href, label))));
     if (find) editor.editor.use($prose(() => richFindPlugin));
     editor.editor.use(
       $prose(
@@ -581,7 +598,7 @@ export default function CrepeEditor(props: Props) {
       className="crepe-wiki-link-menu"
       role="listbox"
       aria-label="选择笔记"
-      style={{ left: wikiMenu.left, top: wikiMenu.top }}
+      ref={listbox}
     >
       {wikiMenu.candidates.map((path, index) => {
         const name = fileName(path);
@@ -593,14 +610,7 @@ export default function CrepeEditor(props: Props) {
             role="option"
             aria-selected={index === wikiMenu.selected}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              const menu = wikiMenuRef.current;
-              if (!menu) return;
-              const selected = { ...menu, selected: index };
-              wikiMenuRef.current = selected;
-              setWikiMenu(selected);
-              chooseWikiLink(path);
-            }}
+            onClick={() => chooseWikiLink(path)}
           >
             <span>{name}</span>
             <small>{folder || "笔记库根目录"}</small>

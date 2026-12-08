@@ -81,6 +81,18 @@ export function inspect(source: string) {
   return { outline, properties, tags: [...tags].sort(), links: [...links] };
 }
 const wikiPrefix = "#wenote-link=";
+export function* wikiLinksIn(text: string) {
+  for (const match of text.matchAll(/\[\[([^\[\]\n|]+)(?:\|([^\[\]\n]+))?\]\]/g)) {
+    const [, target, alias] = match;
+    yield {
+      from: match.index,
+      to: match.index + match[0].length,
+      target,
+      label: alias ?? target,
+      href: wikiPrefix + encodeURIComponent(target),
+    };
+  }
+}
 export function linkTarget(href: string) {
   if (!href.startsWith(wikiPrefix)) return href;
   try {
@@ -115,19 +127,18 @@ export function noteSyntax() {
         parent.type === "linkReference"
       )
         return;
-      const re = /\[\[([^\[\]\n|]+)(?:\|([^\[\]\n]+))?\]\]/g;
       let end = 0;
       const values: PhrasingContent[] = [];
-      for (const m of node.value.matchAll(re)) {
+      for (const { from, to, href, label } of wikiLinksIn(node.value)) {
         values.push(
-          { type: "text", value: node.value.slice(end, m.index) },
+          { type: "text", value: node.value.slice(end, from) },
           {
             type: "link",
-            url: wikiPrefix + encodeURIComponent(m[1]),
-            children: [{ type: "text", value: m[2] || m[1] }],
+            url: href,
+            children: [{ type: "text", value: label }],
           },
         );
-        end = m.index! + m[0].length;
+        end = to;
       }
       if (end) {
         values.push({ type: "text", value: node.value.slice(end) });

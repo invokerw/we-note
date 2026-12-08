@@ -98,7 +98,8 @@ try {
   );
   const typed = await create("手写双链.md", "参考资料");
   const keyboardNote = await create("双链交互.md", "分屏起点\n\n可视起点");
-  await create("链接索引.md", "# 项目索引\n\n[[笔记|会议记录]] 和 [路线图](路线.mind.json)\n");
+  await create("链接索引.md", "# 项目索引\n\n[[笔记|会议记录]] 和 [路线图](路线.mind.json)\n\n`[[代码示例]]`\n\n```txt\n[[代码示例]]\n```\n");
+  for (let i = 1; i <= 16; i++) await create(`资料/参考${i}.md`, "");
   await create("普通.json", "{}");
   await create("引用.md", "[首页][home]\n\n[home]: /home");
   const readingSource = [
@@ -186,6 +187,20 @@ try {
   await verifyDock(mapCanvas);
   await infoPanel.getByRole("button", {name:"链接索引.md"}).click();
   await verifyDock(page.locator(".mode-crepe"));
+  const richBody = page.locator(".mode-crepe .ProseMirror");
+  await richBody.getByText("项目索引", { exact: true }).waitFor();
+  const alias = richBody.getByRole("link", { name: "会议记录", exact: true });
+  assert.equal(await alias.count(), 1, "a saved Wiki Link must render with its alias in the visual editor");
+  assert.equal(await alias.getAttribute("href"), "#wenote-link=" + encodeURIComponent("笔记"));
+  const syntaxWidths = await richBody.locator(":scope > p").first().locator('[aria-hidden="true"]').evaluateAll(nodes =>
+    nodes.map(el => el.getBoundingClientRect().width));
+  assert.deepEqual(syntaxWidths, [0, 0], "the Wiki Link target and brackets must take no visible space");
+  assert.equal(await richBody.getByRole("link", { name: "代码示例" }).count(), 0);
+  await alias.click();
+  await page.locator(".mode-read .reading").getByText("编辑段落完成", { exact: true }).waitFor();
+  await infoButton.click();
+  await infoPanel.getByRole("button", { name: "链接索引.md" }).click();
+  await verifyDock(page.locator(".mode-crepe"));
   const outgoing = infoPanel.getByRole("region", { name: "本文链接" });
   if (process.env.WENOTE_INFO_PREVIEW) await page.locator(".document").screenshot({path:process.env.WENOTE_INFO_PREVIEW});
   await outgoing.getByRole("button", { name:"笔记.md" }).click();
@@ -225,8 +240,17 @@ try {
   await page.keyboard.press("End");
   await page.keyboard.insertText(" [[链");
   await page.getByRole("option", { name: /链接索引\.md/ }).waitFor();
+  assert.equal(await page.getByRole("option", { selected: true }).locator("span").innerText(), "链接索引.md",
+    await page.getByRole("listbox", { name: "选择笔记" }).innerText());
   await page.keyboard.press("Tab");
-  assert.match(await typedParagraph.innerText(), /\[\[笔记\.md\]\] \[\[手写双链\.md\]\] \[\[链接索引\.md\]\]/);
+  assert.deepEqual(await typedParagraph.getByRole("link").allTextContents(), ["笔记.md", "手写双链.md", "链接索引.md"], await typedParagraph.textContent());
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
+  assert.equal(await page.getByRole("listbox", { name: "选择笔记" }).count(), 0,
+    "moving the caret into a completed link must leave its source editable");
+  await page.keyboard.insertText("X");
+  assert.match(await typedParagraph.getByRole("link").last().textContent(), /X/);
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("End");
   await page.keyboard.insertText("补充");
   assert.match(await saveFile(typed), /\[\[笔记\.md\]\] \[\[手写双链\.md\]\] \[\[链接索引\.md\]\]补充/);
   await typedParagraph.click();
@@ -260,7 +284,7 @@ try {
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   const slashParagraph = page.locator(".milkdown .ProseMirror > p").last();
-  assert.equal(await slashParagraph.innerText(), `[[${secondSlashPath}]]`);
+  assert.equal(await slashParagraph.getByRole("link").innerText(), secondSlashPath);
   assert.ok((await saveFile(typed)).includes(`[[${secondSlashPath}]]`));
   await button("双链交互.md").click();
   await button("编辑模式").click();
@@ -300,6 +324,20 @@ try {
   }, firstWikiPath);
   const secondWikiPath = await selectedWikiPath();
   assert.notEqual(secondWikiPath, firstWikiPath);
+  const selected = wikiMenu.getByRole("option", { selected: true });
+  assert.equal(await selected.evaluate(el => el === document.activeElement), true,
+    "when the listbox has focus, its focus ring must follow keyboard selection");
+  const firstOption = wikiMenu.getByRole("option").first();
+  await firstOption.hover();
+  const background = (el) => getComputedStyle(el).backgroundColor;
+  for (const scheme of ["light", "dark"]) {
+    await page.evaluate(value => document.documentElement.dataset.colorScheme = value, scheme);
+    const fill = await selected.evaluate(background);
+    assert.notEqual(fill, "rgba(0, 0, 0, 0)", `${scheme} keyboard selection needs a visible background`);
+    assert.notEqual(fill, await firstOption.evaluate(background), `${scheme} hover must differ from selection`);
+    assert.notEqual(fill, await wikiMenu.evaluate(background));
+  }
+  await page.evaluate(() => document.documentElement.dataset.colorScheme = "light");
   await page.keyboard.press("ArrowUp");
   await page.waitForFunction((expected) => {
     const selected = document.querySelector(
@@ -308,6 +346,13 @@ try {
     return selected?.textContent === expected;
   }, firstWikiPath);
   assert.equal(await selectedWikiPath(), firstWikiPath);
+  await page.keyboard.press("ArrowUp");
+  assert.equal(await wikiMenu.getByRole("option").last().getAttribute("aria-selected"), "true");
+  assert.ok(await selected.evaluate(el => {
+    const list = el.parentElement.getBoundingClientRect(), row = el.getBoundingClientRect();
+    return row.top >= list.top && row.bottom <= list.bottom && row.bottom <= window.innerHeight;
+  }), "the last candidate must be visible when ArrowUp wraps the selection");
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await page.waitForFunction((expected) => {
     const selected = document.querySelector(
@@ -316,10 +361,34 @@ try {
     return selected?.textContent === expected;
   }, secondWikiPath);
   await page.keyboard.press("Enter");
-  const keyboardLinkParagraph = keyboardParagraph;
-  assert.ok((await keyboardLinkParagraph.innerText()).endsWith(`[[${secondWikiPath}]]`));
+  assert.equal(await keyboardParagraph.getByRole("link").last().innerText(), secondWikiPath);
+  await page.keyboard.insertText("，另见 ");
+  await page.keyboard.press("[");
+  await page.keyboard.press("[");
+  await page.keyboard.insertText("链接索引|索引页");
+  await page.keyboard.press("]");
+  assert.equal(await keyboardParagraph.getByRole("link", { name: "索引页" }).count(), 0);
+  await page.keyboard.press("]");
+  await page.keyboard.insertText("。");
+  await keyboardParagraph.getByRole("link", { name: "索引页" }).waitFor();
   const keyboardSaved = await saveFile(keyboardNote);
-  assert.ok(keyboardSaved.includes(`[[${secondWikiPath}]]`));
+  assert.equal(keyboardSaved, `分屏起点\n\n可视起点[[笔记.md]][[${secondWikiPath}]]，另见 [[链接索引|索引页]]。`);
+  const wideWikiViewport = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(".phone-document-head").waitFor();
+  await keyboardParagraph.click({ position: { x: 1, y: 4 } });
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.insertText(" [[");
+  await wikiMenu.waitFor();
+  await page.keyboard.press("ArrowUp");
+  const lastCandidate = wikiMenu.getByRole("option").last();
+  assert.equal(await lastCandidate.getAttribute("aria-selected"), "true");
+  const box = await lastCandidate.boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= 390 && box.y >= 0 && box.y + box.height <= 844);
+  await page.keyboard.press("Escape");
+  await wikiMenu.waitFor({ state: "hidden" });
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Backspace");
+  await page.setViewportSize(wideWikiViewport);
   await button("路线.mind.json").click();
   const branch = page.locator(".me-tpc").filter({ hasText: "调研" });
   const surface = page.locator(".mind-host .map-container");
