@@ -3,7 +3,8 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FEAT-20261208-journal-calendar`，`feature`，2026-12-08 |
-| 状态与验收方式 | `IN_PROGRESS`，任务分支验收 |
+| 状态与验收方式 | `DELIVERED`，任务分支验收 |
+| 受测代码提交 | `d421054` |
 | 基线 | `main@f43a516e8e64610d4c64682291f5541ddc5f2c11`，上一正式版本 `v1.7.1` |
 | 分支 | `codex/feature-journal-calendar-20261208` |
 | worktree | `/Users/weifei/.codex/worktrees/journal-calendar/we-note` |
@@ -33,6 +34,7 @@
 
 - 2026-12-08 `PLANNED`，从本地 `main` 登记独立需求。
 - 2026-12-08 `IN_PROGRESS`，按上述条件开始实现。
+- 2026-12-08 `DELIVERED`，受测代码 `d421054` 已在本分支提交，独立网页、普通验收账号与 macOS 包已就绪，保留至用户验收。
 
 ## TDD 证据
 
