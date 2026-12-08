@@ -498,7 +498,7 @@ export function LibraryPanes({
   create: (anchor: HTMLElement) => void;
   trash: { active: boolean; open: () => void; disabled?: boolean; list: ReactNode };
   avatar: ReactNode;
-  journal?: { preferences: JournalPreferences; open: (path: string) => Promise<boolean> };
+  journal?: { preferences: JournalPreferences; open: (path: string, period: string) => Promise<boolean> };
   searchContent: (query: string) => Promise<string[]>;
   stars: NoteStars;
   historyKey: string;

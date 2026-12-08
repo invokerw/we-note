@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { choose } from "./choices.mjs";
 import { chromium } from "playwright-core";
 const origin = process.env.WENOTE_TEST_ORIGIN;
 const email = process.env.WENOTE_TEST_EMAIL;
@@ -42,6 +43,9 @@ try {
       },
       token,
     );
+  const privateTemplate = await api(`vaults/${vault}/files`, {
+    path: "模板/私人.md", content:Buffer.from('# {{ title }}\n{{ input("私密字段") }}').toString('base64'),
+  }, token);
   await page.addInitScript(
     (token) => sessionStorage.setItem("wenote-session", token),
     token,
@@ -226,6 +230,25 @@ try {
   assert.equal(writes, 1, "重开已保护的日记应保留原内容和版本");
   await button("全部笔记").click();
   console.log("日历对受保护目录先解锁再创建，取消及已有文件重开均不写入");
+  await menu("模板/私人.md", "设置阅读密码…");
+  await dialog().getByRole("button", {name:"确定",exact:true}).click();
+  await dialog().waitFor({state:"hidden"});
+  await page.reload();
+  let sourceReads = 0;
+  page.on('request', r => { if (r.url().endsWith(`/files/${privateTemplate.file_id}/content`)) sourceReads++; });
+  await button('新建笔记').click(); await button('从模板创建').click();
+  await choose(creation.getByRole('combobox',{name:'正文模板'}),'模板/私人.md');
+  await creation.getByRole('button',{name:'解锁模板'}).waitFor();
+  assert.equal(sourceReads, 0);
+  assert.equal(await creation.getByLabel('私密字段').count(),0);
+  await creation.getByRole('button',{name:'解锁模板'}).click();
+  await unlock.getByLabel('当前阅读密码').fill(secret);
+  await unlock.getByRole('button',{name:'确定',exact:true}).click();
+  await creation.getByLabel('私密字段').waitFor();
+  assert.ok(sourceReads > 0);
+  await creation.getByText('目标位置的这份内容将可以直接阅读。').waitFor();
+  await creation.getByRole('button',{name:'取消',exact:true}).click();
+  console.log('受保护的模板经解锁后读取并展开输入字段');
   const inbox = process.env.WENOTE_TEST_MAILBOX;
   if (inbox) {
     const reset = async (next) => {

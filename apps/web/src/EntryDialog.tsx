@@ -1,3 +1,4 @@
+import { entryPathOccupied } from "./entryPaths";
 import { foldersOf } from "./batchEntries";
 import { Button, Input, Select } from "antd";
 import { isMindMap, mindSuffix } from "./plugins/mindFile";
@@ -104,18 +105,7 @@ export function EntryDialog({
       throw Error("请输入有效的名称");
   }
   function checkFree(path: string) {
-    const key = path.replace(/\/$/, "").normalize().toLowerCase();
-    if (
-      paths.some((p) => {
-        const other = p.replace(/\/$/, "").normalize().toLowerCase();
-        return (
-          other === key ||
-          other.startsWith(key + "/") ||
-          (!isFolder(p) && key.startsWith(other + "/"))
-        );
-      })
-    )
-      throw Error("目标位置已存在同名项目");
+    if (entryPathOccupied(path, paths)) throw Error("目标位置已存在同名项目");
   }
   async function submit() {
     if (running.current) return;

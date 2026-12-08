@@ -1,4 +1,6 @@
 import { ensureJournalFile } from "./journal/files";
+import { isTemplateFile } from "./journal/templates";
+import { TemplateDialog, useTemplateCreation } from "./journal/useTemplateCreation";
 import { useJournalPreferences } from "./journal/preferences";
 import { FindDocument, NoteFindBar } from "./find/NoteFind";
 import { clearBatchHistory, notifyEntryChange } from "./libraryEntries";
@@ -8,7 +10,7 @@ import { Sharing } from "./Sharing";
 import { ReadingGate, useReadingPassword } from "./ReadingPassword";
 import { readingGrants, readingHeader } from "./readingSession";
 import { readNativePage } from "./assistant/nativePage";
-import { askAction, confirmJournalCreation } from "./actionDialog";
+import { askAction } from "./actionDialog";
 import { confirmDiscardEdits, useBeforeUnload } from "./unsavedChanges";
 import { bindCloseEditor } from "./desktopClose";
 import Choice from "./Choice";
@@ -26,11 +28,11 @@ import { StarButton, useNoteStars } from "./StarredNotes";
 import { checkPicture } from "./api";
 import { markdownWritingMode } from "./markdown/modes";
 import { PluginEditor } from "./plugins/PluginEditor";
-import { fromBase64, type ExportFile } from "./plugins/archive";
+import { decodeText, fromBase64, utf8, type ExportFile } from "./plugins/archive";
 import { handler, handlerKey, openTextDocument } from "./plugins/registry";
 import PersonalSettings, { SettingsButton, useAccountProfile, type ProfileRequest } from "./PersonalSettings";
 import { TextFile } from "./markdown/textFile";
-import { useEffect, useRef, useState, useMemo, useCallback, useEffectEvent, useLayoutEffect, useId } from "react";
+import { Suspense, useEffect, useRef, useState, useMemo, useCallback, useEffectEvent, useLayoutEffect, useId } from "react";
 import { catalogVersion } from "./assistant/clientVersion";
 import { createRoot } from "react-dom/client";
 import type { RichWriting } from "./markdown/crepeSource";
@@ -727,7 +729,8 @@ function Workspace({
     },
   };
   const journal = useJournalPreferences(JSON.stringify([origin, binding.owner || principal || "local", vault]));
-  async function openJournal(target: string) {
+  const templates = useTemplateCreation(batchScope);
+  async function openJournal(target: string, period: string) {
     if (busy || installingDesktopUpdate() || !reading.ready) return false;
     setBusy(true);
     try {
@@ -739,10 +742,11 @@ function Workspace({
       }
       const selected = view === "笔记" && path === target;
       const existing = await find();
-      if (existing === undefined && !await confirmJournalCreation(target)) return false;
+      const body = existing === undefined ? await templates.journal(target, period) : "";
+      if (body === null) return false;
       if (existing === undefined || !selected || existing !== base) {
         if (!await leave()) return false;
-        await ensureJournalFile(existing, () => entries.write(target, new Uint8Array()), find);
+        await ensureJournalFile(existing, () => entries.write(target, utf8.encode(body)), find);
         await open(target, true, existing === undefined);
       }
       panes.browse(parentFolder(target));
@@ -911,7 +915,7 @@ function Workspace({
   ) : (
     <>
       <div className="document-body" inert={busy}>
-        <Document openOutline={() => setPanelOpen(true)}
+        <Document templateFile={isTemplateFile(path, journal.templateDirectory)} openOutline={() => setPanelOpen(true)}
           metadataHost={panelOpen ? metadataHost : null}
           resolveNote={raw => resolvePath(path, raw, files)}
           wikiLinks={markdown ? files : undefined}
@@ -1075,7 +1079,7 @@ function Workspace({
       />
       {conflictsOpen && <SyncConflicts invoke={conflictAction} close={() => setConflictsOpen(false)} changed={async () => {await load(); if(path) await open(path,true);}} />}
       {createAnchor && <CreateNoteWindow anchor={createAnchor} phone={phone} folder={panes.folder || ""}
-        paths={files} io={entries} close={() => setCreateAnchor(null)}
+        fromTemplate={() => templates.document(panes.folder || "")} paths={files} io={entries} close={() => setCreateAnchor(null)}
         createAtPath={async (target, bytes) => {
           if (!await leave()) return;
           await entries.write(target, bytes);
@@ -1092,6 +1096,16 @@ function Workspace({
         if (!await binding.synchronize?.()) throw Error("请完成同步后查看导入的笔记");
         await load(); setSettingsOpen(false); setView("笔记"); choose(""); setSaved(text); setPluginDirty(false); setPluginBytes(null); panes.browse(folder ? folder + "/" : null);
       }}/>} preferences={preferences} updatePluginSetting={updatePluginSetting}/>}
+      {templates.request && reading.ready && <Suspense fallback={null}><TemplateDialog request={templates.request} preferences={journal} paths={files}
+        close={templates.close} reading={reading}
+        read={async target => decodeText(await entries.read(target))} create={async (target, body) => {
+          await reading.authorizePath(target);
+          if (!await leave()) return;
+          await entries.write(target, utf8.encode(body));
+          await load();
+          panes.browse(parentFolder(target));
+          await open(target, true, true);
+        }} /></Suspense>}
       {reading.dialogs}
       {sharing.dialog}
       <AppShell.Main className="workspace">

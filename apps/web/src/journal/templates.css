@@ -1,0 +1,16 @@
+.template-dialog { box-sizing: border-box; width: min(440px, calc(100vw - 24px)); max-height: 88dvh; padding: 0; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); background: var(--paper); box-shadow: 0 12px 40px #0003; }
+.template-dialog::backdrop { background: #161c2d66; }
+.template-dialog form { display: flex; flex-direction: column; max-height: 86dvh; }
+.template-dialog header, .template-dialog footer { padding: 14px 20px; }
+.template-dialog h2 { margin: 0; font-size: 18px; }
+.template-dialog-body { display: grid; gap: 13px; padding: 2px 20px 16px; overflow: auto; }
+.template-dialog-body label { display: block; font-size: 13px; font-weight: 550; }
+.template-dialog-body :is(.ant-input, .ant-select) { display: block; width: 100%; margin-top: 4px; }
+.template-dialog-body .ant-select { display: inline-flex; }
+.template-dialog .template-target, .template-dialog pre { margin: 0; overflow-wrap: anywhere; }
+.template-dialog .template-target { color: var(--muted); }
+.template-dialog summary { cursor: pointer; font-weight: 550; font-size: 13px; }
+.template-dialog pre { margin-top: 8px; padding: 12px; white-space: pre-wrap; border-radius: 6px; background: var(--rail); }
+.template-dialog [role=alert] { margin: 0; color: var(--ant-color-error-text, #b33); }
+.template-recovery, .template-dialog footer { display: flex; gap: 8px; }
+.template-dialog footer { justify-content: flex-end; border-top: 1px solid var(--line); }

@@ -16,7 +16,7 @@ export default function JournalCalendar({ preferences, active, disabled, open }:
   preferences: JournalPreferences;
   active: string;
   disabled: boolean;
-  open: (path: string) => Promise<boolean>;
+  open: (path: string, period: string) => Promise<boolean>;
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -108,7 +108,7 @@ export default function JournalCalendar({ preferences, active, disabled, open }:
     setPending(true);
     setError("");
     try {
-      await open(journalPath(directory, key, formats));
+      await open(journalPath(directory, key, formats), key);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

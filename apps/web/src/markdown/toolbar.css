@@ -110,3 +110,7 @@ dialog.markdown-theme-panel {
 @media print {
   .markdown-toolbar, .markdown-theme-panel { display: none; }
 }
+
+.template-insert { padding: 3px 10px; border-bottom: 1px solid var(--line); }
+.template-snippet { display: grid; gap: 1px; }
+.template-snippet code { color: var(--muted); font-size: 11px; }

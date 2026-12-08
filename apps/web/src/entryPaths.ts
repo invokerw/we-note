@@ -33,3 +33,12 @@ export function isPortablePath(path: string) {
       )
   );
 }
+
+export function entryPathOccupied(path: string, paths: readonly string[]) {
+  const key = (value: string) => value.replace(/\/$/, "").normalize().toLowerCase();
+  const target = key(path);
+  return paths.some(entry => {
+    const other = key(entry);
+    return other === target || other.startsWith(target + "/") || (!isFolder(entry) && target.startsWith(other + "/"));
+  });
+}

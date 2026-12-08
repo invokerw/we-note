@@ -1,3 +1,5 @@
+import { builtins, defaultTemplateDirectory, emptyDefaults } from "./templates";
+import { isPortablePath } from "../entryPaths";
 import { useEffect, useMemo, useReducer } from "react";
 import { defaultJournalDirectory, defaultJournalFormats, journalDirectory, validateJournalFormats, type JournalFormats } from "./files";
 
@@ -11,6 +13,8 @@ export function useJournalPreferences(scope?: string) {
   const preferences = useMemo(() => {
     let visible = true;
     let directory = defaultJournalDirectory;
+    let templateDirectory = defaultTemplateDirectory;
+    const defaults = {...emptyDefaults};
     try {
       visible = localStorage.getItem(visibilityKey) !== "false";
       const stored = settingsKey && localStorage.getItem(settingsKey);
@@ -18,14 +22,22 @@ export function useJournalPreferences(scope?: string) {
         const settings = JSON.parse(stored);
         directory = journalDirectory(settings.directory);
         const formats = validateJournalFormats({...defaultJournalFormats, ...settings.formats}, directory);
-        return {visible, directory, formats};
+        if (typeof settings.templateDirectory === "string") {
+          try { templateDirectory = journalDirectory(settings.templateDirectory); }
+          catch { /* Preserve valid naming and template bindings if the directory is damaged. */ }
+        }
+        for (const kind of Object.keys(defaults) as (keyof JournalFormats)[]) {
+          const id = settings.defaults?.[kind];
+          if (typeof id === "string" && (builtins.has(id) || (/\.md$/i.test(id) && isPortablePath(id)))) defaults[kind] = id;
+        }
+        return {visible, directory, formats, templateDirectory, defaults};
       }
     } catch { /* Keep valid preferences and fall back to the older folder setting. */ }
     try {
       const legacy = folderKey && localStorage.getItem(folderKey);
       if (legacy != null) directory = journalDirectory(legacy);
     } catch { /* Storage may be unavailable. */ }
-    return {visible, directory, formats: defaultJournalFormats};
+    return {visible, directory, formats: defaultJournalFormats, templateDirectory, defaults};
   }, [folderKey, settingsKey, revision]);
   useEffect(() => {
     function changed(event: StorageEvent) {
@@ -43,10 +55,12 @@ export function useJournalPreferences(scope?: string) {
     ...preferences,
     ready: !!folderKey,
     setVisible: (visible: boolean) => store(visibilityKey, String(visible)),
-    setNaming: (directory: string, formats: JournalFormats) => {
+    setNaming: (directory: string, formats: JournalFormats, templateDirectory: string, defaults: typeof emptyDefaults) => {
       if (!settingsKey) throw Error("请先打开笔记库");
       const folder = journalDirectory(directory);
-      store(settingsKey, JSON.stringify({directory: folder, formats: validateJournalFormats(formats, folder)}));
+      const naming = validateJournalFormats(formats, folder);
+      const templates = journalDirectory(templateDirectory);
+      store(settingsKey, JSON.stringify({directory: folder, formats: naming, templateDirectory: templates, defaults}));
     },
   };
 }

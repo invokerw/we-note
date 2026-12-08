@@ -1,6 +1,7 @@
 import { AutoComplete, Button, Form, Input, Switch, type InputRef } from "antd";
 import { useMemo, useRef, useState } from "react";
 import Choice, { useChoicePopup } from "../Choice";
+import { templateOptions } from "./templates";
 import { foldersOf } from "../batchEntries";
 import { defaultJournalFormats, journalDirectory, journalKinds, journalPath, localDate, type JournalKind } from "./files";
 import type { JournalPreferences } from "./preferences";
@@ -14,6 +15,8 @@ const presets: Record<JournalKind, string[]> = {
 
 export function JournalSettings({ preferences, paths }: {preferences: JournalPreferences; paths: string[]}) {
   const [folder, setFolder] = useState(preferences.directory);
+  const [templateDirectory, setTemplateDirectory] = useState(preferences.templateDirectory);
+  const [defaults, setDefaults] = useState(preferences.defaults);
   const [formats, setFormats] = useState(preferences.formats);
   const [kind, setKind] = useState<JournalKind>("day");
   const [custom, setCustom] = useState(false);
@@ -38,7 +41,9 @@ export function JournalSettings({ preferences, paths }: {preferences: JournalPre
   function save() {
     try {
       const value = journalDirectory(folder, paths);
-      preferences.setNaming(value, formats);
+      const directory = journalDirectory(templateDirectory, paths);
+      preferences.setNaming(value, formats, directory, defaults);
+      setTemplateDirectory(directory);
       setFolder(value);
       setError("");
       setSaved(true);
@@ -86,6 +91,17 @@ export function JournalSettings({ preferences, paths }: {preferences: JournalPre
         options={folders.filter(value => folder === preferences.directory || value.includes(folder)).map(value => ({value}))}
         showSearch={{filterOption: false}}
         onChange={value => { setFolder(value); edited(); }} />
+    </div>
+    <div className="journal-setting-row">
+      <label htmlFor="journal-body-template">默认正文模板</label>
+      <Choice id="journal-body-template" aria-label="默认正文模板" value={defaults[kind]} disabled={!preferences.ready}
+        options={templateOptions(paths, templateDirectory.trim().replace(/\/$/, ""), defaults[kind])}
+        onChange={value => { setDefaults({...defaults, [kind]: value}); edited(); }} />
+    </div>
+    <div className="journal-setting-row">
+      <div><label htmlFor="journal-template-directory">模板目录</label><small>此目录及子目录中的 Markdown 文件可用作模板。</small></div>
+      <Input id="journal-template-directory" value={templateDirectory} disabled={!preferences.ready} placeholder="笔记库根目录"
+        onChange={e => { setTemplateDirectory(e.target.value); edited(); }} />
     </div>
     {error && <p role="alert">{error}</p>}
     <div className="journal-settings-actions">

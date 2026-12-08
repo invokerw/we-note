@@ -28,6 +28,7 @@ import {
 
 
 type Props = {
+  templateFile: boolean;
   account: string;
   discardOnLeave: {current:string|null};
   actions: ReactNode;
@@ -90,6 +91,7 @@ export function AssetImage({
   );
 }
 export default function Editor({
+  templateFile,
   account,
   discardOnLeave,
   actions,
@@ -472,7 +474,7 @@ export default function Editor({
         )}
         {!special && (
           <div className="note-content" inert={!base || busy}>
-            <Document key={restoredVersion} openOutline={() => setPanelOpen(true)}
+            <Document templateFile={templateFile} key={restoredVersion} openOutline={() => setPanelOpen(true)}
               writing={rich}
               upload={file => uploadAsset(token, vault, note.file_id, file, notify)}
               imageURL={async url => {

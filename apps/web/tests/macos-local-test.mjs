@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
+import { choose } from "./choices.mjs";
 import { chromium } from "playwright-core";
 
 const origin = "http://127.0.0.1:18947";
@@ -42,6 +43,8 @@ try {
     }
     const vaults = [{id: "test-book", name: "测试库"}];
     const contents = JSON.parse(localStorage.getItem('test-notebook-files') || '{}');
+    const localTemplate = '模板/离线日记.md';
+    const templateBody = '# {{ date }} {{ weekday }}\n{{ journalLink("month", 0) }}';
     window.moveLocalFile = (from, to) => {
       contents[to] = contents[from];
       delete contents[from];
@@ -64,7 +67,7 @@ try {
         case "account_vaults": return {vaults};
         case "sync": return {device_id:"test-device"};
         case "notebook":
-          if (args.operation.action === "library") return {"测试笔记.md":"hash",
+          if (args.operation.action === "library") return {"测试笔记.md":"hash", [localTemplate]:"template-hash",
             ...Object.fromEntries(Object.keys(contents).map(path => [path, "local-hash"]))};
           if (args.operation.action === "save_bytes") {
             const {path, data, base} = args.operation;
@@ -73,7 +76,7 @@ try {
             localStorage.setItem('test-notebook-files', JSON.stringify(contents));
             return "local-hash";
           }
-          if (args.operation.action === "read_bytes") return {data: contents[args.operation.path] || "", hash:"local-hash"};
+          if (args.operation.action === "read_bytes") return {data: args.operation.path === localTemplate ? btoa(String.fromCharCode(...new TextEncoder().encode(templateBody))) : contents[args.operation.path] || "", hash:"local-hash"};
           if (args.operation.action === "reading_state") return {owner:true, verified:true, rules:[]};
           if (args.operation.action === "completed_syncs") return 0;
           return {};
@@ -119,6 +122,7 @@ try {
   await button("日历与日记").click();
   await page.getByRole("textbox", {name:"自定义格式"}).fill("YYYY/MM/YYYY-MM-DD");
   await page.getByRole("combobox", {name:"日记目录"}).fill("验收/日记");
+  await choose(page.getByRole("combobox", {name:"默认正文模板"}), "模板/离线日记.md");
   await button("保存日记设置").click();
   await button("关闭个人设置").click();
   // A prior experimental build may have left ciphertext even within the test profile.
@@ -152,6 +156,9 @@ try {
       await button("今日").click();
       await page.locator(`.document-head h1[title="${path}"]`).waitFor();
       const files = await page.evaluate(() => JSON.parse(localStorage.getItem('test-notebook-files')));
+      const offlineBody = Buffer.from(files[path], 'base64').toString('utf8');
+      assert.ok(offlineBody.startsWith('# ' + key + ' 星期'));
+      assert.ok(offlineBody.endsWith('[[/' + monthPath + ']]'));
       assert.deepEqual(Object.keys(files).sort(), [path, monthPath, yearPath].sort());
       const writes = (await calls("notebook")).filter(call => call.operation.action === "save_bytes");
       assert.equal(writes.length, 3);

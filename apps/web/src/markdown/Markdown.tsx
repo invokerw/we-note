@@ -1,3 +1,4 @@
+import { TemplateInsert } from "../journal/TemplateInsert";
 import { readSurface } from "../find/dom";
 import { FindBinding, useFindMessage } from "../find/binding";
 import { createPortal } from "react-dom";
@@ -68,7 +69,7 @@ export function Document({
   setMode,
   io,
   editor,
-  markdown = true,
+  markdown = true, templateFile = false,
   focusSource = false,
   writing, upload, imageURL,
   metadataHost, resolveNote, openOutline, wikiLinks,
@@ -83,6 +84,7 @@ export function Document({
   io: MarkdownIO;
   editor: RefObject<EditorView | null>;
   markdown?: boolean;
+  templateFile?: boolean;
   focusSource?: boolean;
   writing?: RefObject<RichWriting | null>;
   upload?: (file: File) => Promise<string>;
@@ -307,6 +309,7 @@ export function Document({
         })} find={openFind}
         run={command} activeMarks={marks} themeButton={themeButton} themeOpen={themeOpen} trial={themePreview}
         toggleTheme={() => themeOpen ? closeTheme() : openTheme(true)} apply={applyTheme} cancel={closeTheme} />}
+      {templateFile && markdown && mode !== "read" && <TemplateInsert capture={() => writing?.current?.insertion() ?? captureInsertion(editor.current)} />}
       {hint && mode !== "read" && <p className="markdown-toolbar-hint" role="status">{hint}</p>}
       {link && <LinkDialog initial={link.text} insert={link.insert} close={() => {
         setLink(null);

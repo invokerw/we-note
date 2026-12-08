@@ -29,7 +29,3 @@ export function askAction(message: string, action: string, mode: boolean | 'conf
     dialog.showModal();
   });
 }
-
-export function confirmJournalCreation(path: string) {
-  return askAction(`创建这篇笔记？\n${path}`, '创建笔记', 'confirm');
-}

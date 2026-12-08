@@ -1,6 +1,6 @@
 import { HolidayUtil, Solar } from "lunar-typescript";
 
-function describeDay(solar: Solar) {
+export function describeDay(solar: Solar) {
   const key = solar.toYmd();
   const lunar = solar.getLunar();
   const lunarMonth = `${lunar.getMonthInChinese()}月`;
@@ -12,7 +12,7 @@ function describeDay(solar: Solar) {
   const schedule = holiday && `${holiday.getName()}${holiday.isWork() ? "调休上班" : "放假"}`;
   const label = festivals[0] || term || (lunar.getDay() === 1 ? lunarMonth : lunarDay);
   return {
-    key, day: solar.getDay(), label, duty,
+    key, day: solar.getDay(), label, duty, lunar: lunarMonth + lunarDay, festival: festivals.join("、"), solarTerm: term,
     special: festivals.length > 0 || !!term,
     detail: [key, `农历${lunarMonth}${lunarDay}`, ...festivals, term, schedule].filter(Boolean).join(" · "),
   };

@@ -1,9 +1,11 @@
 import { ensureJournalFile } from "./journal/files";
+import { isTemplateFile } from "./journal/templates";
+import { TemplateDialog, useTemplateCreation } from "./journal/useTemplateCreation";
 import { useJournalPreferences } from "./journal/preferences";
 import { clearBatchHistory, notifyEntryChange } from "./libraryEntries";
 import { useNoteShare, webShareClient } from "./NoteShare";
 import { ReadingGate, useReadingPassword } from "./ReadingPassword";
-import { askAction, confirmJournalCreation } from "./actionDialog";
+import { askAction } from "./actionDialog";
 import { confirmDiscardEdits, useBeforeUnload } from "./unsavedChanges";
 import Choice from "./Choice";
 import {
@@ -31,7 +33,7 @@ import { catalogVersion } from "./assistant/clientVersion";
 import { createRoot } from "react-dom/client";
 import { handlerKey } from "./plugins/registry";
 import PersonalSettings, { SettingsButton, useAccountProfile, type ProfileRequest } from "./PersonalSettings";
-import { browserExport } from "./plugins/archive";
+import { browserExport, decodeText, utf8 } from "./plugins/archive";
 import {
   containsEntry,
   entryName,
@@ -446,7 +448,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   }
   const trashAction: TrashAction = (op,entry) => void run(() => changeTrash(op,entry));
   const batchScope = JSON.stringify([location.origin, profile.email, vault]);
-  async function create(path: string, bytes: Uint8Array) {
+  async function create(path: string, bytes: Uint8Array, browseTarget = false) {
     const r = await (
       await request(token, base + "/files", "POST", {
         path,
@@ -456,6 +458,11 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     await list();
     notifyEntryChange(batchScope);
     const f = await (await request(token, base + "/files/" + r.file_id)).json();
+    if (activeVault.current !== vault) return;
+    if (browseTarget) {
+      reading.navigate(path);
+      panes.browse(parentFolder(path));
+    }
     setView("files");
     setNote(f);
     panes.setPane("doc");
@@ -575,7 +582,8 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     },
   };
   const journal = useJournalPreferences(profile.email && vault ? batchScope : undefined);
-  async function openJournal(target: string) {
+  const templates = useTemplateCreation(batchScope);
+  async function openJournal(target: string, period: string) {
     if (!journal.ready || !reading.ready) return false;
     await reading.authorizePath(target);
     async function find() {
@@ -585,12 +593,13 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     }
     const existing = await find();
     if (activeVault.current !== vault) return false;
-    if (existing === undefined && !await confirmJournalCreation(target)) return false;
+    const body = existing === undefined ? await templates.journal(target, period) : "";
+    if (body === null) return false;
     const same = view === "files" && !!existing && note?.file_id === existing.file_id;
     const discard = !same && dirty.current;
     if (discard && !await confirmDiscardEdits()) return false;
     if (activeVault.current !== vault) return false;
-    const file = await ensureJournalFile(existing, () => entries.write(target, new Uint8Array()), find);
+    const file = await ensureJournalFile(existing, () => entries.write(target, utf8.encode(body)), find);
     if (activeVault.current !== vault) return false;
     if (discard) {
       pluginDraft.current = null;
@@ -649,6 +658,18 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
           </button>
         }
       />
+      {templates.request && reading.ready && <Suspense fallback={null}><TemplateDialog request={templates.request} preferences={journal} paths={paths}
+        close={templates.close} reading={reading}
+        read={async path => {
+          const file = (await readFiles()).find(f => f.path === path);
+          if (!file) throw Error("文件已移动或删除");
+          const response = await request(token, `${base}/files/${file.file_id}/content`);
+          return decodeText(new Uint8Array(await response.arrayBuffer()));
+        }} create={async (path, text) => {
+          await reading.authorizePath(path);
+          if (activeVault.current !== vault || !await leave() || activeVault.current !== vault) return;
+          await create(path, utf8.encode(text), true);
+        }} /></Suspense>}
       {reading.dialogs}
       {sharing.dialog}
       {nameDialog && <LibraryNameDialog title={nameDialog === "vault" ? "新建笔记库" : "上传笔记"}
@@ -661,7 +682,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
       {fileCommand && <EntryDialog command={fileCommand} paths={paths} io={entries}
         onChange={(_, destination) => panes.browse(destination)} close={() => setFileCommand(null)} />}
       {createAnchor && vault && <CreateNoteWindow anchor={createAnchor} phone={phone} folder={panes.folder || ""}
-        paths={paths} io={entries} close={() => setCreateAnchor(null)}
+        fromTemplate={() => templates.document(panes.folder || "")} paths={paths} io={entries} close={() => setCreateAnchor(null)}
         createAtPath={async (path, bytes) => { if (await leave()) await create(path, bytes); }}
         browse={folder => { setView("files"); panes.browse(folder); }} />}
       {settingsOpen && <PersonalSettings journal={vault ? {preferences: journal, paths} : undefined} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={() => {clearBatchHistory(location.origin, profile.email); logout();}} preferences={preferences} updatePluginSetting={updatePluginSetting}
@@ -702,6 +723,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
               key={JSON.stringify([note.file_id, note.path, editorRevision])}
               {...{
                 note,
+                templateFile: isTemplateFile(note.path, journal.templateDirectory),
                 stars,
                 phoneBack: phone ? () => {reading.navigate(panes.folder || "");panes.setPane("list");} : undefined,
                 pluginDraft, saveBeforeProtect, openShare: () => sharing.open(note.path),
