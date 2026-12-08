@@ -2,7 +2,7 @@ import { CalendarOutlined, LeftOutlined, RightOutlined } from "@ant-design/icons
 import { Button } from "antd";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { monthDays } from "./calendar";
-import { journalPath } from "./files";
+import { journalPath, localDate } from "./files";
 import type { JournalPreferences } from "./preferences";
 import "./journal.css";
 
@@ -12,11 +12,6 @@ const shortcuts = [
   {label: "今月", kind: "月记", length: 7},
   {label: "今年", kind: "年记", length: 4},
 ];
-function localDate(date: Date) {
-  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-    .map(n => String(n).padStart(2, "0")).join("-");
-}
-
 export default function JournalCalendar({ preferences, active, disabled, open }: {
   preferences: JournalPreferences;
   active: string;
@@ -34,7 +29,7 @@ export default function JournalCalendar({ preferences, active, disabled, open }:
   const running = useRef(false);
   const period = browsed ?? today.slice(0, 7);
   const [year, month] = period.split("-").map(Number);
-  const { directory } = preferences;
+  const { directory, formats } = preferences;
   const dates = useMemo(() => expanded ? monthDays(year, month) : [], [expanded, year, month]);
   useLayoutEffect(() => {
     if (!expanded) return;
@@ -113,7 +108,7 @@ export default function JournalCalendar({ preferences, active, disabled, open }:
     setPending(true);
     setError("");
     try {
-      await open(journalPath(directory, key));
+      await open(journalPath(directory, key, formats));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -123,7 +118,7 @@ export default function JournalCalendar({ preferences, active, disabled, open }:
   }
   function noteButton(key: string) {
     return {
-      "aria-pressed": active === journalPath(directory, key),
+      "aria-pressed": active === journalPath(directory, key, formats),
       disabled: pending || disabled,
       onClick: () => void pick(key),
     };

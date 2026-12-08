@@ -194,7 +194,7 @@ try {
   await button("打开个人设置").click();
   await button("日历与日记").click();
   await page.getByRole("combobox", {name:"日记目录"}).fill("项目");
-  await button("保存目录").click();
+  await button("保存日记设置").click();
   await button("关闭个人设置").click();
   await page.reload();
   await button("显示日历").click();
@@ -212,6 +212,10 @@ try {
   await button("今日").click();
   await unlock.getByLabel("当前阅读密码").fill(secret);
   await unlock.getByRole("button", {name:"确定",exact:true}).click();
+  const creation = page.getByRole("dialog", {name:"创建笔记"});
+  await creation.getByText(journalPath,{exact:false}).waitFor();
+  assert.equal(writes, 0, "通过阅读密码后也要等到确认才写入");
+  await creation.getByRole("button", {name:"创建笔记", exact:true}).click();
   await page.locator(`.document-head h1[title="${journalPath}"]`).waitFor();
   assert.equal(writes, 1);
   await page.reload();

@@ -39,6 +39,11 @@ try {
   const show = () => button('显示日历').click();
   const day = date => button(`打开 ${date} 日记`);
   const doc = name => page.locator('.document-head h1,.phone-document-head h1').filter({hasText:name});
+  const creation = page.getByRole('dialog',{name:'创建笔记',exact:true});
+  async function respondToCreation(path, accept = true) {
+    await creation.getByText(path,{exact:false}).waitFor();
+    await creation.getByRole('button',{name:accept ? '创建笔记' : '取消',exact:true}).click();
+  }
   await calendar.waitFor();
   await button('今日').waitFor();
   assert.equal(await popup.count(), 0);
@@ -93,8 +98,14 @@ try {
   await show();
   await button('下个月').click();
   await button('今月').click();
+  await respondToCreation('日记/2026-12.md', false);
+  assert.deepEqual(await paths(), start);
+  await doc('2026-12-08.md').waitFor();
+  await button('今月').click();
+  await respondToCreation('日记/2026-12.md');
   await doc('2026-12.md').waitFor();
   await button('今年').click();
+  await respondToCreation('日记/2026.md');
   await doc('2026.md').waitFor();
   assert.deepEqual(await paths(), [...start, '日记/2026-12.md','日记/2026.md'].sort());
   // Another client moves the visible file while this tab still has its old path in the list.
@@ -103,6 +114,7 @@ try {
   await api(`${endpoint}/${yearNote.file_id}`, {path:'归档/2026.md', base_version_id:yearNote.current_version_id}, 'PATCH');
   await show();
   await button('打开 2026 年记').click();
+  await respondToCreation('日记/2026.md');
   await doc('2026.md').waitFor();
   assert.ok((await paths()).includes('日记/2026.md'), '外部移走的文件应当在配置路径重新创建');
   await button('编辑模式').click();
@@ -113,12 +125,18 @@ try {
   assert.equal(await source.innerText(), '还没保存的年记');
   await show();
   await day('2026-12-09').click();
+  await respondToCreation('日记/2026-12-09.md',false);
+  assert.equal(await source.innerText(), '还没保存的年记');
+  await show();
+  await day('2026-12-09').click();
+  await respondToCreation('日记/2026-12-09.md');
   const confirm = page.getByRole('dialog',{name:'放弃编辑'});
   await confirm.getByRole('button',{name:'取消'}).click();
   assert.equal(await source.innerText(), '还没保存的年记');
   assert.ok(!(await paths()).includes('日记/2026-12-09.md'));
   await show();
   await day('2026-12-09').click();
+  await respondToCreation('日记/2026-12-09.md');
   await confirm.getByRole('button',{name:'放弃编辑'}).click();
   await doc('2026-12-09.md').waitFor();
   // Win the create race between the lookup and this tab's first write.
@@ -131,15 +149,21 @@ try {
   });
   await show();
   await day('2026-12-10').click();
+  await respondToCreation('日记/2026-12-10.md');
   await doc('2026-12-10.md').waitFor();
   assert.ok(competing);
   assert.equal((await api(endpoint)).files.find(f => f.path === '日记/2026-12-10.md').current_version_id, competing.version_id);
   await page.unroute(`**/api/v1/${endpoint}`);
+  // A newly synced note is already on the server but absent from this tab's list.
+  const synced = await seed('日记/2026-12-11.md','另一端刚同步的正文');
+  await show(); await day('2026-12-11').click();
+  await doc('2026-12-11.md').waitFor();
+  assert.equal((await api(endpoint)).files.find(f => f.path === '日记/2026-12-11.md').current_version_id,synced.version_id);
   await button('打开个人设置').click();
   await button('日历与日记').click();
   const directory = page.getByRole('combobox',{name:'日记目录'});
   await directory.fill('../无效');
-  await button('保存目录').click();
+  await button('保存日记设置').click();
   await page.getByText('请输入笔记库内的有效相对目录').waitFor();
   await directory.fill('工作/复盘');
   await page.getByRole('option',{name:'工作/复盘',exact:true}).waitFor();
@@ -147,20 +171,42 @@ try {
   assert.ok(await page.getByRole('dialog',{name:'个人设置'}).isVisible());
   await directory.click();
   await page.getByRole('option',{name:'工作/复盘',exact:true}).click();
-  await button('保存目录').click();
+  const formatChoice = page.getByRole('combobox',{name:'日期格式'});
+  const pattern = page.getByRole('textbox',{name:'自定义格式'});
+  await choose(formatChoice,'2026/12/2026-12-08');
+  assert.equal(await pattern.inputValue(),'YYYY/MM/YYYY-MM-DD');
+  await page.getByText('工作/复盘/2026/12/2026-12-08.md',{exact:true}).waitFor();
+  await pattern.fill('../YYYY/MM/DD');
+  await button('保存日记设置').click();
+  assert.ok(await page.getByRole('alert').last().isVisible());
+  await pattern.fill('YYYY/MM/YYYY-MM-DD');
+  await button('月记').click();
+  await pattern.fill('YYYY年/月记/M月');
+  await button('年记').click();
+  await pattern.fill('YYYY年/年度总结');
+  await button('保存日记设置').click();
   await button('关闭个人设置').click();
   await show();
   await day('2027-01-01').click();
+  await respondToCreation('工作/复盘/2027/01/2027-01-01.md');
   await doc('2027-01-01.md').waitFor();
-  assert.ok((await paths()).includes('工作/复盘/2027-01-01.md'));
+  assert.ok((await paths()).includes('工作/复盘/2027/01/2027-01-01.md'));
   await page.reload();
   await button('今日').click();
+  await respondToCreation('工作/复盘/2026/12/2026-12-08.md');
   await doc('2026-12-08.md').waitFor();
-  assert.ok((await paths()).includes('工作/复盘/2026-12-08.md'));
+  assert.ok((await paths()).includes('工作/复盘/2026/12/2026-12-08.md'));
+  await button('今月').click(); await respondToCreation('工作/复盘/2026年/月记/12月.md');
+  await doc('12月.md').waitFor();
+  await button('今年').click(); await respondToCreation('工作/复盘/2026年/年度总结.md');
+  await doc('年度总结.md').waitFor();
   await choose(page.getByLabel('笔记库',{exact:true}), '另一个库');
   await button('今日').click();
+  await respondToCreation('日记/2026-12-08.md');
   await doc('2026-12-08.md').waitFor();
   assert.deepEqual((await api(`vaults/${other.id}/files`)).files.map(f => f.path), ['日记/2026-12-08.md']);
+  // Reload the second vault explicitly, including after changing the visibility preference.
+  await page.goto(`${origin}/?vault=${other.id}`);
   await button('打开个人设置').click();
   await button('日历与日记').click();
   const visibility = page.getByRole('switch',{name:'显示日记快捷栏'});
@@ -182,6 +228,7 @@ try {
   await show();
   await button('下个月').click();
   await button('打开 2027 年记').click();
+  await respondToCreation('日记/2027.md');
   await doc('2027.md').waitFor();
   await page.setViewportSize({width:390,height:844});
   await button('返回笔记列表').click();
@@ -190,11 +237,13 @@ try {
   const mobileBox = await popup.boundingBox();
   assert.ok(mobileBox.x >= 0 && mobileBox.x + mobileBox.width <= 390 && mobileBox.y >= 0 && mobileBox.y + mobileBox.height <= 844);
   await day('2026-12-09').click();
+  await respondToCreation('日记/2026-12-09.md');
   await doc('2026-12-09.md').waitFor();
   await button('返回笔记列表').click();
   await button('打开笔记库目录').click();
   await show();
   await button('打开 2026-12 月记').click();
+  await respondToCreation('日记/2026-12.md');
   await doc('2026-12.md').waitFor();
   // A tab left open over New Year must use the new local date for all three shortcuts.
   await page.setViewportSize({width:1360,height:900});
@@ -202,6 +251,7 @@ try {
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   for (const [label, key] of [['今日','2027-01-01'],['今月','2027-01'],['今年','2027']]) {
     await button(label).click();
+    if (label !== '今年') await respondToCreation(`日记/${key}.md`);
     await doc(`${key}.md`).waitFor();
   }
   // The installed iOS client still supports webviews without the HTML Popover API.
@@ -212,8 +262,29 @@ try {
   await page.reload();
   await show();
   await day('2027-01-02').click();
+  await respondToCreation('日记/2027-01-02.md');
   await doc('2027-01-02.md').waitFor();
   await button('今月').click();
   await doc('2027-01.md').waitFor();
-  console.log('PASS 快捷栏、跨年、日历浮层、浅深色、目录设置、已有文件、并发创建、草稿、平板和手机');
+  // Keep an existing custom folder from clients that predate the naming preferences.
+  await page.evaluate(([email,vault]) => localStorage.setItem(`wenote-journal-folder:${JSON.stringify([location.origin,email,vault])}`,'旧版日记'), [credentials.email,other.id]);
+  await page.reload();
+  await button('今日').click();
+  await respondToCreation('旧版日记/2027-01-01.md', false);
+  assert.ok(!(await api(`vaults/${other.id}/files`)).files.some(f => f.path.startsWith('旧版日记/')));
+  await page.evaluate(([email,vault]) => {
+    localStorage.setItem('wenote-journal-shortcuts-visible','false');
+    localStorage.setItem(`wenote-journal-settings:${JSON.stringify([location.origin,email,vault])}`,'{');
+  },[credentials.email,other.id]);
+  await page.reload();
+  await button('打开个人设置').click(); await button('日历与日记').click();
+  assert.equal(await visibility.getAttribute('aria-checked'),'false');
+  assert.equal(await directory.inputValue(),'旧版日记');
+  await button('关闭个人设置').click();
+  await page.setViewportSize({width:390,height:844}); await page.reload();
+  await button('打开个人设置').click(); await button('日历与日记').click();
+  const track = await visibility.boundingBox();
+  assert.ok(track.width >= track.height * 1.8, '手机开关应保持横向轨道');
+  assert.ok(await page.locator('.journal-settings').evaluate(el => el.scrollWidth <= el.clientWidth));
+  console.log('PASS 快捷栏、跨年、日历浮层、浅深色、日月年格式、目录升级、创建确认和取消、并发创建、草稿、平板和手机');
 } finally { await browser.close(); }

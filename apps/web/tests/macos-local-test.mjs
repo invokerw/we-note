@@ -117,8 +117,9 @@ try {
   await checkIsolation();
   await button("打开个人设置").click();
   await button("日历与日记").click();
+  await page.getByRole("textbox", {name:"自定义格式"}).fill("YYYY/MM/YYYY-MM-DD");
   await page.getByRole("combobox", {name:"日记目录"}).fill("验收/日记");
-  await button("保存目录").click();
+  await button("保存日记设置").click();
   await button("关闭个人设置").click();
   // A prior experimental build may have left ciphertext even within the test profile.
   await page.evaluate(() => {
@@ -135,18 +136,30 @@ try {
       const today = popup.locator('[aria-current="date"]');
       const key = (await today.getAttribute("aria-label")).split(" ")[1];
       const period = key.slice(0, 7), year = key.slice(0, 4);
-      for (const [label, stem] of [[today, key], [button("今月"), period], [button("今年"), year], [button("今日"), key]]) {
+      const path = `验收/日记/${year}/${key.slice(5,7)}/${key}.md`;
+      const monthPath = `验收/日记/${period}.md`, yearPath = `验收/日记/${year}.md`;
+      const creation = page.getByRole("dialog", {name:"创建笔记"});
+      await today.click();
+      await creation.getByText(path,{exact:false}).waitFor();
+      await creation.getByRole("button",{name:"取消",exact:true}).click();
+      assert.equal((await calls("notebook")).filter(call => call.operation.action === "save_bytes").length, 0);
+      for (const [label, target] of [[button("今日"), path], [button("今月"), monthPath], [button("今年"), yearPath]]) {
         await label.click();
-        await page.locator(`.document-head h1[title="验收/日记/${stem}.md"]`).waitFor();
+        await creation.getByText(target,{exact:false}).waitFor();
+        await creation.getByRole("button",{name:"创建笔记",exact:true}).click();
+        await page.locator(`.document-head h1[title="${target}"]`).waitFor();
       }
+      await button("今日").click();
+      await page.locator(`.document-head h1[title="${path}"]`).waitFor();
       const files = await page.evaluate(() => JSON.parse(localStorage.getItem('test-notebook-files')));
-      assert.deepEqual(Object.keys(files).sort(), [key, period, year].map(stem => `验收/日记/${stem}.md`).sort());
+      assert.deepEqual(Object.keys(files).sort(), [path, monthPath, yearPath].sort());
       const writes = (await calls("notebook")).filter(call => call.operation.action === "save_bytes");
       assert.equal(writes.length, 3);
       assert.ok(writes.every(call => call.operation.base === null && call.vault === 'test-book'));
-      const path = `验收/日记/${key}.md`;
       await page.evaluate(path => window.moveLocalFile(path, '归档/旧日记.md'), path);
       await button("今日").click();
+      await creation.getByText(path,{exact:false}).waitFor();
+      await creation.getByRole("button",{name:"创建笔记",exact:true}).click();
       await page.waitForFunction(p => Object.hasOwn(JSON.parse(localStorage.getItem('test-notebook-files')), p), path);
       assert.equal((await calls('notebook')).filter(call => call.operation.action === 'save_bytes').length, 4);
     }

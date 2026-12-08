@@ -8,7 +8,7 @@ import { Sharing } from "./Sharing";
 import { ReadingGate, useReadingPassword } from "./ReadingPassword";
 import { readingGrants, readingHeader } from "./readingSession";
 import { readNativePage } from "./assistant/nativePage";
-import { askAction } from "./actionDialog";
+import { askAction, confirmJournalCreation } from "./actionDialog";
 import { confirmDiscardEdits, useBeforeUnload } from "./unsavedChanges";
 import { bindCloseEditor } from "./desktopClose";
 import Choice from "./Choice";
@@ -738,9 +738,9 @@ function Workspace({
         return fresh[target];
       }
       const selected = view === "笔记" && path === target;
-      const checkDisk = selected || Object.hasOwn(revisions, target) || reading.blocker(target);
-      const existing = checkDisk ? await find() : undefined;
-      if (!selected || existing !== base) {
+      const existing = await find();
+      if (existing === undefined && !await confirmJournalCreation(target)) return false;
+      if (existing === undefined || !selected || existing !== base) {
         if (!await leave()) return false;
         await ensureJournalFile(existing, () => entries.write(target, new Uint8Array()), find);
         await open(target, true, existing === undefined);

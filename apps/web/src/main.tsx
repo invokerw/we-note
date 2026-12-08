@@ -3,7 +3,7 @@ import { useJournalPreferences } from "./journal/preferences";
 import { clearBatchHistory, notifyEntryChange } from "./libraryEntries";
 import { useNoteShare, webShareClient } from "./NoteShare";
 import { ReadingGate, useReadingPassword } from "./ReadingPassword";
-import { askAction } from "./actionDialog";
+import { askAction, confirmJournalCreation } from "./actionDialog";
 import { confirmDiscardEdits, useBeforeUnload } from "./unsavedChanges";
 import Choice from "./Choice";
 import {
@@ -583,11 +583,13 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
       if (activeVault.current === vault) setFiles(fresh);
       return fresh.find(f => f.path === target);
     }
-    const existing = byPath.has(target) || reading.blocker(target) ? await find() : undefined;
+    const existing = await find();
     if (activeVault.current !== vault) return false;
+    if (existing === undefined && !await confirmJournalCreation(target)) return false;
     const same = view === "files" && !!existing && note?.file_id === existing.file_id;
     const discard = !same && dirty.current;
     if (discard && !await confirmDiscardEdits()) return false;
+    if (activeVault.current !== vault) return false;
     const file = await ensureJournalFile(existing, () => entries.write(target, new Uint8Array()), find);
     if (activeVault.current !== vault) return false;
     if (discard) {

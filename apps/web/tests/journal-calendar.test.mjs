@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { monthDays } from '../src/journal/calendar.ts';
-import { journalDirectory, journalPath, ensureJournalFile } from '../src/journal/files.ts';
+import { defaultJournalFormats, ensureJournalFile, journalDirectory, journalPath, validateJournalFormats } from '../src/journal/files.ts';
 
 test('月历从周一到周日完整覆盖闰日、六行月份和跨年补位', () => {
   for (const [year, month, first, last, count] of [
@@ -59,4 +59,24 @@ test('缺失时创建一次，命中已有文件或并发创建时保留原文�
   assert.equal(await ensureJournalFile(undefined, conflict, async () => note), note);
   await assert.rejects(ensureJournalFile(undefined, conflict, async () => undefined), collision);
   await assert.rejects(ensureJournalFile(undefined, async () => {}, async () => undefined));
+});
+
+test('日、月、年模板分别格式化完整的库内路径，支持层级、中文与文字转义', () => {
+  const formats = {day:'YYYY/MM/YYYY-MM-DD', month:'YYYY年/月记/M月', year:'[Year]-YYYY'};
+  assert.equal(journalPath('随记','2026-12-08',formats), '随记/2026/12/2026-12-08.md');
+  assert.equal(journalPath('','2024-02-29',formats), '2024/02/2024-02-29.md');
+  assert.equal(journalPath('随记','2027-01',formats), '随记/2027年/月记/1月.md');
+  assert.equal(journalPath('随记','2027',formats), '随记/Year-2027.md');
+  assert.equal(journalPath('','2026-01-08',{...formats,day:'YY年M月D日.md'}), '26年1月8日.md');
+});
+
+test('拒绝越界、精度不足或包含无效日期字段的命名模板', () => {
+  const validate = day => validateJournalFormats({...defaultJournalFormats, day}, '随记');
+  for (const pattern of ['', '../YYYY-MM-DD', '/YYYY/MM/DD', 'YYYY//MM/DD', 'YYYY/MM/CON/DD', 'YYYY/MM/[COM]D', 'YYYY/[LPT]M/DD', 'YYYY-MM', 'YYYY/MM/[DD]', 'YYYY/HH/MM/DD', 'YYYY/MM/DD?']) {
+    assert.throws(() => validate(pattern), `应拒绝 ${pattern}`);
+  }
+  assert.throws(() => validate('字'.repeat(86)+'/YYYY-MM-DD'));
+  assert.throws(() => validateJournalFormats({...defaultJournalFormats,month:'YYYY/MM/DD'}, ''));
+  assert.throws(() => validateJournalFormats({...defaultJournalFormats,year:'YYYY/MM'}, ''));
+  assert.doesNotThrow(() => validate('YYYY/MM/DD'));
 });
