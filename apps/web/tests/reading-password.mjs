@@ -190,6 +190,37 @@ try {
   assert.equal(await mobileFind.count(), 0);
   await mobile.close();
   console.log("手机直达链接先验证文件夹、回到目标笔记、刷新重新上锁通过");
+  // Creating from the calendar must authorize the destination before writing into a locked folder.
+  await button("打开个人设置").click();
+  await button("日历与日记").click();
+  await page.getByRole("combobox", {name:"日记目录"}).fill("项目");
+  await button("保存目录").click();
+  await button("关闭个人设置").click();
+  await page.reload();
+  const journalDay = page.getByRole("region", {name:"日记日历"}).locator('[aria-current="date"]');
+  const journalDate = (await journalDay.getAttribute("aria-label")).split(" ")[1];
+  const journalPath = `项目/${journalDate}.md`;
+  let writes = 0;
+  page.on("request", req => {
+    if (req.method() === "POST" && req.url().endsWith(`/vaults/${vault}/files`) && req.postDataJSON()?.path === journalPath) writes++;
+  });
+  await journalDay.click();
+  const unlock = page.getByRole("dialog", {name:"解锁后继续操作"});
+  await unlock.getByRole("button", {name:"取消",exact:true}).click();
+  assert.equal(writes, 0);
+  await journalDay.click();
+  await unlock.getByLabel("当前阅读密码").fill(secret);
+  await unlock.getByRole("button", {name:"确定",exact:true}).click();
+  await page.locator(`.document-head h1[title="${journalPath}"]`).waitFor();
+  assert.equal(writes, 1);
+  await page.reload();
+  await journalDay.click();
+  await unlock.getByLabel("当前阅读密码").fill(secret);
+  await unlock.getByRole("button", {name:"确定",exact:true}).click();
+  await page.locator(`.document-head h1[title="${journalPath}"]`).waitFor();
+  assert.equal(writes, 1, "重开已保护的日记应保留原内容和版本");
+  await button("全部笔记").click();
+  console.log("日历对受保护目录先解锁再创建，取消及已有文件重开均不写入");
   const inbox = process.env.WENOTE_TEST_MAILBOX;
   if (inbox) {
     const reset = async (next) => {

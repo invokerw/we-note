@@ -1,3 +1,5 @@
+import { ensureJournalFile } from "./journal/files";
+import { useJournalPreferences } from "./journal/preferences";
 import { FindDocument, NoteFindBar } from "./find/NoteFind";
 import { clearBatchHistory, notifyEntryChange } from "./libraryEntries";
 import type { BatchResult, Versions } from "./batchEntries";
@@ -724,6 +726,30 @@ function Workspace({
       else window.print();
     },
   };
+  const journal = useJournalPreferences(JSON.stringify([origin, binding.owner || principal || "local", vault]));
+  async function openJournal(target: string) {
+    if (busy || installingDesktopUpdate() || !reading.ready) return false;
+    setBusy(true);
+    try {
+      await reading.authorizePath(target);
+      async function find() {
+        const fresh = await local<Versions>(vault, "library");
+        list(fresh);
+        return fresh[target];
+      }
+      const selected = view === "笔记" && path === target;
+      const checkDisk = selected || Object.hasOwn(revisions, target) || reading.blocker(target);
+      const existing = checkDisk ? await find() : undefined;
+      if (!selected || existing !== base) {
+        if (!await leave()) return false;
+        await ensureJournalFile(existing, () => entries.write(target, new Uint8Array()), find);
+        await open(target, true, existing === undefined);
+      }
+      panes.browse(parentFolder(target));
+      panes.setPane("doc");
+      return true;
+    } finally { setBusy(false); }
+  }
   async function savePlugin(data: Uint8Array) {
     setBusy(true);
     try {
@@ -986,6 +1012,7 @@ function Workspace({
         reading={reading}
         onBrowse={prepareBrowse}
         paths={files}
+        journal={{preferences: journal, open: openJournal}}
         entries={entries}
         panes={panes}
         active={view === "笔记" ? path : ""}
@@ -1056,7 +1083,7 @@ function Workspace({
           await load();
         }}
         browse={folder => { setView("笔记"); panes.browse(folder); }} />}
-      {settingsOpen && <PersonalSettings shares={shareClient && <Sharing client={shareClient} vaults={books || [{id:vault, name:binding.name || vault}]}/>}
+      {settingsOpen && <PersonalSettings journal={{preferences: journal, paths: files}} shares={shareClient && <Sharing client={shareClient} vaults={books || [{id:vault, name:binding.name || vault}]}/>}
         clientUpdate={desktopUpdate.info && <DesktopUpdatePanel/>} serverOrigin={binding.origin} requiresLogin={binding.requiresLogin} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
         settings={binding.syncSettings} name={binding.name || vault} allBooks={!!binding.owner || !!binding.android}
         devices={async remove => window.__TAURI__.core.invoke("devices", { origin: binding.origin, token: await binding.access(), remove })}

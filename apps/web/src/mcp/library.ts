@@ -1,3 +1,4 @@
+import { isPortablePath } from "../entryPaths";
 import { format, convert } from "./formats";
 import type { Action, Backend, Entry } from "./backend";
 import { changeMap, changeText, fail, nodes, validText } from "./content";
@@ -27,26 +28,7 @@ export type State = {
 };
 export const empty = (): State => ({ docs: [], queue: [], receipts: {} });
 function portable(path: string) {
-  const bytes = (s: string) => new TextEncoder().encode(s).length;
-  if (
-    bytes(path) > 2048 ||
-    /[\\:*?"<>|\u0000-\u001f\u007f]/.test(path) ||
-    path
-      .split("/")
-      .some(
-        (s) =>
-          !s ||
-          s === "." ||
-          s === ".." ||
-          bytes(s) > 255 ||
-          /[. ]$/.test(s) ||
-          /^(?:\.git|\.wenote)$/i.test(s) ||
-          /^(?:con|aux|prn|nul|conin\$|conout\$|lpt[1-9]|com[1-9])(?:\.|$)/i.test(
-            s,
-          ),
-      )
-  )
-    fail("INVALID_PATH", "请选择可移植的相对路径");
+  if (!isPortablePath(path)) fail("INVALID_PATH", "请选择可移植的相对路径");
   return path.normalize("NFC");
 }
 function sorted(value: unknown): unknown {

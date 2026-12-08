@@ -223,6 +223,15 @@ export function useReadingPassword(
       }),
     );
   }
+  async function authorizePath(path: string) {
+    let gate = blocker(path);
+    while (gate) {
+      await promptScope("scope", gate.path);
+      if (current.current !== scope) throw Error("已离开当前笔记库");
+      const latest = await io.state();
+      gate = latest.rules.find(rule => !rule.open && containsEntry(rule.path, path));
+    }
+  }
   async function moveOptions(
     source: string,
     destination: string,
@@ -317,6 +326,7 @@ export function useReadingPassword(
     error,
     refresh,
     blocker,
+    authorizePath,
     navigate,
     unlock,
     start,

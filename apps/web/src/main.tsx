@@ -1,3 +1,5 @@
+import { ensureJournalFile } from "./journal/files";
+import { useJournalPreferences } from "./journal/preferences";
 import { clearBatchHistory, notifyEntryChange } from "./libraryEntries";
 import { useNoteShare, webShareClient } from "./NoteShare";
 import { ReadingGate, useReadingPassword } from "./ReadingPassword";
@@ -35,6 +37,7 @@ import {
   entryName,
   entryPath,
   isFolder,
+  parentFolder,
   type EntryIO,
 } from "./libraryEntries";
 import Editor, { AssetImage } from "./Editor";
@@ -306,11 +309,13 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   }
   const activeVault=useRef(vault);activeVault.current=vault;
   const listRequest=useRef(0),initialSelection=useRef("");
+  async function readFiles(): Promise<Note[]> {
+    return (await (await request(token, base + "/files")).json()).files;
+  }
   async function list() {
     if (!vault) return;
     const revision=++listRequest.current;
-    const next: Note[] = (await (await request(token, base + "/files")).json())
-      .files;
+    const next = await readFiles();
     if(activeVault.current!==vault || revision!==listRequest.current)return;
     setFiles(next);
     const wanted=initialLocation.current.get("note");
@@ -507,7 +512,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
           }
         : undefined,
     prepareBatch: async (op, item, reverse) => (await reading.prepareBatch(op, item, reverse, async () => {
-      const fresh: Note[] = (await (await request(token, base + "/files")).json()).files;
+      const fresh = await readFiles();
       return Object.fromEntries(fresh.map(f => [f.path, f.current_version_id]));
     })) ?? item,
     batch: async (operation, items) => {
@@ -564,12 +569,39 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     print: () => window.print(),
     openCreated: async (path) => {
       if (dirty.current) return;
-      const fresh: Note[] = (await (await request(token, base + "/files")).json())
-        .files;
+      const fresh = await readFiles();
       const target = fresh.find((f) => f.path === path);
       if (target) select(target);
     },
   };
+  const journal = useJournalPreferences(profile.email && vault ? batchScope : undefined);
+  async function openJournal(target: string) {
+    if (!journal.ready || !reading.ready) return false;
+    await reading.authorizePath(target);
+    async function find() {
+      const fresh = await readFiles();
+      if (activeVault.current === vault) setFiles(fresh);
+      return fresh.find(f => f.path === target);
+    }
+    const existing = byPath.has(target) || reading.blocker(target) ? await find() : undefined;
+    if (activeVault.current !== vault) return false;
+    const same = view === "files" && !!existing && note?.file_id === existing.file_id;
+    const discard = !same && dirty.current;
+    if (discard && !await confirmDiscardEdits()) return false;
+    const file = await ensureJournalFile(existing, () => entries.write(target, new Uint8Array()), find);
+    if (activeVault.current !== vault) return false;
+    if (discard) {
+      pluginDraft.current = null;
+      discardOnLeave.current = note?.file_id ?? null;
+    }
+    initialLocation.current = new URLSearchParams();
+    reading.navigate(file.path);
+    panes.browse(parentFolder(file.path));
+    setView("files");
+    setNote(file);
+    panes.setPane("doc");
+    return true;
+  }
   const shareClient = useMemo(() => webShareClient(token, vault), [token, vault]);
   const sharing = useNoteShare(shareClient, entries, reading, msg);
   return (
@@ -584,6 +616,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         stars={stars}
         paths={paths}
         entries={vault ? entries : undefined}
+        journal={vault ? {preferences: journal, open: openJournal} : undefined}
         sizes={new Map(files.map((f) => [f.path, f.current_content_size]))}
         dates={new Map(files.map((f) => [f.path, f.updated_at || ""]))}
         active={note?.path || ""}
@@ -629,7 +662,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         paths={paths} io={entries} close={() => setCreateAnchor(null)}
         createAtPath={async (path, bytes) => { if (await leave()) await create(path, bytes); }}
         browse={folder => { setView("files"); panes.browse(folder); }} />}
-      {settingsOpen && <PersonalSettings mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={() => {clearBatchHistory(location.origin, profile.email); logout();}} preferences={preferences} updatePluginSetting={updatePluginSetting}
+      {settingsOpen && <PersonalSettings journal={vault ? {preferences: journal, paths} : undefined} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={() => {clearBatchHistory(location.origin, profile.email); logout();}} preferences={preferences} updatePluginSetting={updatePluginSetting}
         exportPanel={vault ? <LibraryResources authorize={reading.exportWith} vaultName={vaults.find(v => v.id === vault)?.name || vault} base={base} token={token} onImported={list} viewFolder={async folder => { if (!await leave()) return; setNote(null); setView("files"); panes.browse(folder ? folder + "/" : null); closeSettings(); }}/> : <p>请先选择笔记库。</p>}
         audit={<Audit token={token}/>} manage={profile.admin && <a href="/gm" onClick={async e => { if (!dirty.current) return; e.preventDefault(); if (await leave()) location.assign("/gm"); }}>服务端管理</a>}
         shares={<Sharing client={shareClient} vaults={vaults}/>}/>}

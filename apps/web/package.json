@@ -33,6 +33,7 @@
     "codemirror": "^6.0.2",
     "fflate": "^0.8.3",
     "katex": "^0.16.47",
+    "lunar-typescript": "1.8.7",
     "mdast-util-to-string": "^4.0.0",
     "mermaid": "^11.17.2",
     "mind-elixir": "6.0.3",

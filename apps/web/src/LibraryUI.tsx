@@ -1,3 +1,4 @@
+import type { JournalPreferences } from "./journal/preferences";
 import { FindMenuItem } from "./find/NoteFind";
 import { useEntrySelection } from "./useEntrySelection";
 import "./batchEntries.css";
@@ -18,7 +19,7 @@ import {
   type EntryIO,
 } from "./libraryEntries";
 import {
-  useCallback,
+  lazy, Suspense, useCallback,
   useEffect,
   useId,
   useMemo,
@@ -26,6 +27,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
+
+const JournalCalendar = lazy(() => import("./journal/JournalCalendar"));
 
 export type AuthStyle = "paper" | "night";
 
@@ -470,6 +473,7 @@ export function LibraryPanes({
   create,
   trash,
   avatar,
+  journal,
   searchContent,
   stars,
   historyKey,
@@ -494,6 +498,7 @@ export function LibraryPanes({
   create: (anchor: HTMLElement) => void;
   trash: { active: boolean; open: () => void; disabled?: boolean; list: ReactNode };
   avatar: ReactNode;
+  journal?: { preferences: JournalPreferences; open: (path: string) => Promise<boolean> };
   searchContent: (query: string) => Promise<string[]>;
   stars: NoteStars;
   historyKey: string;
@@ -742,6 +747,10 @@ export function LibraryPanes({
           disabled={trash.disabled} onClick={trash.open}><PhoneIcon name="trash" />回收站</button>
       </div>
       {phone && <div className="phone-library-actions">{listActions}</div>}
+      {journal && <Suspense fallback={null}>
+        <JournalCalendar {...journal} active={trash.active ? "" : active}
+          disabled={busy || !journal.preferences.ready || !reading?.ready} />
+      </Suspense>}
       {!phone && (
         <div className="layout-options" aria-label="面板布局">
           {[3, 2, 1].map((n) => (

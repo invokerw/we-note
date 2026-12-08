@@ -81,6 +81,7 @@ try {
     commands.push(
       [process.execPath, ["apps/web/tests/gm.mjs"]],
       [process.execPath, ["apps/web/tests/library-ui.mjs"]],
+      [process.execPath, ["apps/web/tests/journal-calendar.mjs"]],
       [process.execPath, ["apps/web/tests/server-picker.mjs"]],
       [process.execPath, ["apps/web/tests/desktop-storage.mjs"]],
       [process.execPath, ["apps/web/tests/macos-local-test.mjs"]],

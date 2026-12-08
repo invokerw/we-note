@@ -41,6 +41,12 @@ try {
       localStorage.setItem("origin", official);
     }
     const vaults = [{id: "test-book", name: "测试库"}];
+    const contents = JSON.parse(localStorage.getItem('test-notebook-files') || '{}');
+    window.moveLocalFile = (from, to) => {
+      contents[to] = contents[from];
+      delete contents[from];
+      localStorage.setItem('test-notebook-files', JSON.stringify(contents));
+    };
     async function invoke(command, args = {}) {
       window.calls.push([command, args]);
       switch (command) {
@@ -58,7 +64,16 @@ try {
         case "account_vaults": return {vaults};
         case "sync": return {device_id:"test-device"};
         case "notebook":
-          if (args.operation.action === "library") return {"测试笔记.md":"hash"};
+          if (args.operation.action === "library") return {"测试笔记.md":"hash",
+            ...Object.fromEntries(Object.keys(contents).map(path => [path, "local-hash"]))};
+          if (args.operation.action === "save_bytes") {
+            const {path, data, base} = args.operation;
+            if (base === null && Object.hasOwn(contents, path)) throw Error("文件已存在");
+            contents[path] = data;
+            localStorage.setItem('test-notebook-files', JSON.stringify(contents));
+            return "local-hash";
+          }
+          if (args.operation.action === "read_bytes") return {data: contents[args.operation.path] || "", hash:"local-hash"};
           if (args.operation.action === "reading_state") return {owner:true, verified:true, rules:[]};
           if (args.operation.action === "completed_syncs") return 0;
           return {};
@@ -100,6 +115,11 @@ try {
   assert.deepEqual((await calls("refresh")).map(args => args.token), ["refresh-test-secret"]);
   assert.equal((await calls("sync"))[0].token, "rotated-access-secret");
   await checkIsolation();
+  await button("打开个人设置").click();
+  await button("日历与日记").click();
+  await page.getByRole("combobox", {name:"日记目录"}).fill("验收/日记");
+  await button("保存目录").click();
+  await button("关闭个人设置").click();
   // A prior experimental build may have left ciphertext even within the test profile.
   await page.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem("mac-local-test-account"));
@@ -109,6 +129,25 @@ try {
     await page.context().setOffline(offline);
     await page.reload();
     await button("测试笔记.md").waitFor();
+    if (offline) {
+      const today = page.getByRole("region", {name:"日记日历"}).locator('[aria-current="date"]');
+      const key = (await today.getAttribute("aria-label")).split(" ")[1];
+      const period = key.slice(0, 7), year = key.slice(0, 4);
+      for (const [label, stem] of [[today, key], [button(`打开 ${period} 月记`), period], [button(`打开 ${year} 年记`), year], [today, key]]) {
+        await label.click();
+        await page.locator(`.document-head h1[title="验收/日记/${stem}.md"]`).waitFor();
+      }
+      const files = await page.evaluate(() => JSON.parse(localStorage.getItem('test-notebook-files')));
+      assert.deepEqual(Object.keys(files).sort(), [key, period, year].map(stem => `验收/日记/${stem}.md`).sort());
+      const writes = (await calls("notebook")).filter(call => call.operation.action === "save_bytes");
+      assert.equal(writes.length, 3);
+      assert.ok(writes.every(call => call.operation.base === null && call.vault === 'test-book'));
+      const path = `验收/日记/${key}.md`;
+      await page.evaluate(path => window.moveLocalFile(path, '归档/旧日记.md'), path);
+      await today.click();
+      await page.waitForFunction(p => Object.hasOwn(JSON.parse(localStorage.getItem('test-notebook-files')), p), path);
+      assert.equal((await calls('notebook')).filter(call => call.operation.action === 'save_bytes').length, 4);
+    }
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await button("打开个人设置").click();
     await button("重新登录").waitFor();
@@ -130,7 +169,7 @@ try {
   assert.equal(await page.evaluate(() => localStorage.getItem("mac-local-test-account")), null);
   assert.equal((await calls("account_location")).length, 0);
   assert.equal((await calls("refresh")).length, 0);
-  console.log("PASS isolated server, v1.4 profile, in-memory rotation, offline and online restart, relogin");
+  console.log("PASS isolated server, v1.4 profile, in-memory rotation, offline journal creation and reopening, online restart, relogin");
 } finally {
   await browser.close();
 }
