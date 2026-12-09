@@ -13,9 +13,38 @@ const presets: Record<JournalKind, string[]> = {
   year: [defaultJournalFormats.year, "YYYY年", "YYYY/年度总结"],
 };
 
-export function JournalSettings({ preferences, paths }: {preferences: JournalPreferences; paths: string[]}) {
+type SettingsProps = {preferences: JournalPreferences; paths: string[]};
+
+function vaultDirectories(paths: string[], savedDirectory = "") {
+  const folders = foldersOf(paths);
+  if (savedDirectory) folders.add(`${savedDirectory}/`);
+  return [...folders].sort().map(path => path.slice(0, -1));
+}
+
+export function TemplateDirectorySettings({ preferences, paths }: SettingsProps) {
+  const [error, setError] = useState("");
+  const options = useMemo(() => vaultDirectories(paths, preferences.templateDirectory)
+    .map(value => ({value, label: value || "笔记库根目录"})), [paths, preferences.templateDirectory]);
+
+  function selectDirectory(value: string) {
+    try {
+      preferences.setTemplateDirectory(value, paths);
+      setError("");
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+  }
+  return <div className="journal-settings">
+    <div className="journal-setting-row">
+      <div><label htmlFor="journal-template-directory">模板目录</label>
+        <small id="template-directory-help">此目录及子目录中的 Markdown 文件可用作模板。</small></div>
+      <Choice id="journal-template-directory" aria-describedby="template-directory-help" value={preferences.templateDirectory}
+        options={options} disabled={!preferences.ready} onChange={selectDirectory} />
+    </div>
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
+export function JournalSettings({ preferences, paths }: SettingsProps) {
   const [folder, setFolder] = useState(preferences.directory);
-  const [templateDirectory, setTemplateDirectory] = useState(preferences.templateDirectory);
   const [defaults, setDefaults] = useState(preferences.defaults);
   const [formats, setFormats] = useState(preferences.formats);
   const [kind, setKind] = useState<JournalKind>("day");
@@ -25,7 +54,7 @@ export function JournalSettings({ preferences, paths }: {preferences: JournalPre
   const [saved, setSaved] = useState(false);
   const [visibilityError, setVisibilityError] = useState("");
   const popup = useChoicePopup();
-  const folders = useMemo(() => [...foldersOf(paths)].filter(Boolean).sort().map(path => path.slice(0, -1)), [paths]);
+  const folders = useMemo(() => vaultDirectories(paths).filter(Boolean), [paths]);
   const today = localDate(new Date());
   const period = {day: today, month: today.slice(0, 7), year: today.slice(0, 4)}[kind];
   const pattern = formats[kind];
@@ -41,9 +70,7 @@ export function JournalSettings({ preferences, paths }: {preferences: JournalPre
   function save() {
     try {
       const value = journalDirectory(folder, paths);
-      const directory = journalDirectory(templateDirectory, paths);
-      preferences.setNaming(value, formats, directory, defaults);
-      setTemplateDirectory(directory);
+      preferences.setNaming(value, formats, defaults);
       setFolder(value);
       setError("");
       setSaved(true);
@@ -95,13 +122,8 @@ export function JournalSettings({ preferences, paths }: {preferences: JournalPre
     <div className="journal-setting-row">
       <label htmlFor="journal-body-template">默认正文模板</label>
       <Choice id="journal-body-template" aria-label="默认正文模板" value={defaults[kind]} disabled={!preferences.ready}
-        options={templateOptions(paths, templateDirectory.trim().replace(/\/$/, ""), defaults[kind])}
+        options={templateOptions(paths, preferences.templateDirectory, defaults[kind])}
         onChange={value => { setDefaults({...defaults, [kind]: value}); edited(); }} />
-    </div>
-    <div className="journal-setting-row">
-      <div><label htmlFor="journal-template-directory">模板目录</label><small>此目录及子目录中的 Markdown 文件可用作模板。</small></div>
-      <Input id="journal-template-directory" value={templateDirectory} disabled={!preferences.ready} placeholder="笔记库根目录"
-        onChange={e => { setTemplateDirectory(e.target.value); edited(); }} />
     </div>
     {error && <p role="alert">{error}</p>}
     <div className="journal-settings-actions">

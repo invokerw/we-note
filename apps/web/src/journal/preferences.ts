@@ -10,7 +10,7 @@ export function useJournalPreferences(scope?: string) {
   const folderKey = scope && `wenote-journal-folder:${scope}`;
   const settingsKey = scope && `wenote-journal-settings:${scope}`;
   const [revision, refresh] = useReducer(n => n + 1, 0);
-  const preferences = useMemo(() => {
+  function readPreferences() {
     let visible = true;
     let directory = defaultJournalDirectory;
     let templateDirectory = defaultTemplateDirectory;
@@ -38,7 +38,8 @@ export function useJournalPreferences(scope?: string) {
       if (legacy != null) directory = journalDirectory(legacy);
     } catch { /* Storage may be unavailable. */ }
     return {visible, directory, formats: defaultJournalFormats, templateDirectory, defaults};
-  }, [folderKey, settingsKey, revision]);
+  }
+  const preferences = useMemo(readPreferences, [folderKey, settingsKey, revision]);
   useEffect(() => {
     function changed(event: StorageEvent) {
       if (!event.key || event.key === folderKey || event.key === settingsKey || event.key === visibilityKey) refresh();
@@ -48,19 +49,25 @@ export function useJournalPreferences(scope?: string) {
   }, [folderKey, settingsKey]);
   function store(key: string, value: string) {
     try { localStorage.setItem(key, value); }
-    catch { throw Error("无法保存日历设置，请检查本地存储是否可用"); }
+    catch { throw Error("无法保存设置，请检查本地存储是否可用"); }
     refresh();
+  }
+  function updateSettings(changes: Partial<Omit<typeof preferences, "visible">>) {
+    if (!settingsKey) throw Error("请先打开笔记库");
+    // Keep fields saved by the other settings page, including from another tab.
+    const {visible, ...current} = readPreferences();
+    store(settingsKey, JSON.stringify({...current, ...changes}));
   }
   return {
     ...preferences,
     ready: !!folderKey,
     setVisible: (visible: boolean) => store(visibilityKey, String(visible)),
-    setNaming: (directory: string, formats: JournalFormats, templateDirectory: string, defaults: typeof emptyDefaults) => {
-      if (!settingsKey) throw Error("请先打开笔记库");
+    setTemplateDirectory: (directory: string, paths: string[]) => {
+      updateSettings({templateDirectory: journalDirectory(directory, paths)});
+    },
+    setNaming: (directory: string, formats: JournalFormats, defaults: typeof emptyDefaults) => {
       const folder = journalDirectory(directory);
-      const naming = validateJournalFormats(formats, folder);
-      const templates = journalDirectory(templateDirectory);
-      store(settingsKey, JSON.stringify({directory: folder, formats: naming, templateDirectory: templates, defaults}));
+      updateSettings({directory: folder, formats: validateJournalFormats(formats, folder), defaults});
     },
   };
 }

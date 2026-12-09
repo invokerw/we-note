@@ -1,0 +1,55 @@
+# 个人设置中的模板目录选择
+
+2026-12-09 登记，类型 `feature`，基线 `main@56d16a8`。在 `codex/feature-template-directory-picker-20261209` 分支验收，worktree 为 `/Users/weifei/.codex/worktrees/template-directory-picker-20261209/we-note`。Web、桌面、Android 和 iOS 复用同一设置页。
+
+> 模板目录的设置应该在单独的一项，后面的文本框应该变为选择框
+
+## 范围和验收条件
+
+- [x] 「个人设置」有独立的「模板目录」分类。日、月、年默认正文模板在「日历与日记」设置。
+- [x] 目录下拉框可选笔记库根目录、已有文件夹及其子目录，显示完整相对路径。空文件夹也可选，目录列表排除文件。旧设置中尚未出现在库里的目录可以回显。
+- [x] 选择目录即保存到当前笔记库。刷新后仍然生效，创建文档和日记使用所选目录的模板。两个分类的修改分别保存，保留对方的设置。
+- [x] 在宽屏浅色和手机深色界面实际操作选择框，验证选中项和逐层返回。验收环境提供普通账号和预置文件夹。
+
+沿用工作区 `ConfigProvider`、个人设置分类导航、Ant Design `Select` 的共享 `Choice` 封装与 Mantine AppShell 布局。此次范围是共享前端的目录选择和本机保存。
+
+## 兼容性与升级
+
+对照正式版 `v1.8.0`，沿用按服务器、账号和笔记库分组的本机日记设置键、目录相对路径和 Markdown 文件。升级时替换 Web 或安装版前端，用已有设置验证根目录、旧自定义目录、日记命名和默认模板。回滚可恢复 v1.8.0 客户端读取同一份设置。服务端数据格式、同步协议和版本门槛沿用原部署配置，升级提示由既有版本策略处理。发布说明登记模板目录的新入口。
+
+## 验证与交付计划
+
+从任务 worktree 运行 `./scripts/local.py start --port 18976`。先在 `apps/web/tests/journal-templates.mjs` 的真实页面记录失败，再实现和复测。运行模板、日历、安装版前端回归及 Web 单测，构建网页和安装版前端。验收服务、构建产物和日志保留在本目录。
+
+## 记录
+
+- 2026-12-09 `PLANNED`。从已归档原模板功能的主线登记本轮设置改动，采用任务分支验收。
+- 2026-12-09 `IN_PROGRESS`。从设置、创建笔记两个入口增加 Chrome 回归，覆盖历史值、目录筛选、独立保存和根目录选择。
+- 红阶段 `WENOTE_TEST_ORIGIN=http://localhost:18976 node apps/web/tests/journal-templates.mjs` 退出 1。基线网页已打开个人设置，在 6 秒内找不到「模板目录」分类按钮。
+- 拆分后，模板回归在并行构建时一次等待「主持人」超时。核查了保存后的三个周期和刷新后的目录，单独复跑通过。回归现在等到日记表单显示「已保存」再离开。
+- 自审补测本地存储写入失败。相同模板回归退出 1，独立分类仍显示原日历页的错误文案。改为通用保存提示，并验证选中项回退和再次选择。
+- Android 返回键用例首次退出 1，测试在选项收起前立即按了返回。改为等列表收起再返回分类，分别断言下拉打开和收起两种状态。
+
+## 复测和自审
+
+下表命令均从任务 worktree 执行，退出状态均为 0。访问本机服务的浏览器脚本设置 `WENOTE_TEST_ORIGIN=http://localhost:18976`。构建与浏览器测试日志位于 `dist/local/`。
+
+| 命令 | 验证结果 |
+| --- | --- |
+| `node apps/web/tests/journal-templates.mjs` | 验证旧目录回显、父子及空目录、根目录、切库隔离、空库默认值、保存失败与重试。选中目录后重进笔记库，从模板创建只列出该目录范围内的自定义模板。日月年默认模板、正文和手机宽度回归通过。 |
+| `node apps/web/tests/journal-calendar.mjs`、`node apps/web/tests/personal-settings.mjs` | 日记目录与命名、旧文件夹设置升级、未保存笔记、设置分类和返回交互通过。 |
+| `node apps/web/tests/android-entry.mjs`、`node apps/web/tests/macos-local-test.mjs` | 在任务安装版前端验证 Android 返回回调逐层关闭下拉与设置、从本地库选择文件夹，以及 macOS 测试入口的离线模板、重开和重新登录。两项均使用模拟的原生接口。 |
+| `node --test --test-concurrency=1 tests/*.test.mjs`（`apps/web/`） | 78 项通过。 |
+| `npm run build --prefix apps/web` | 类型检查、Web 生产构建通过，产物 `apps/web/dist/`。 |
+| `npm exec -- tauri build --ci --debug --bundles app --config '{"productName":"WeNote Template Directory","identifier":"com.wenote.desktop.localtest.templatedirectory","plugins":{"wenote-local-test":{"port":18976}}}' -- --locked`（`apps/client/`） | 构建安装版前端 `apps/client/dist/` 和独立 [macOS 验收应用](<../../target/debug/bundle/macos/WeNote Template Directory.app>)。`codesign --verify --deep --strict 'target/debug/bundle/macos/WeNote Template Directory.app'` 通过。 |
+| `git diff --exit-code v1.8.0 -- services/api/internal crates/sync-core/src`、`go test -mod=readonly ./internal/httpapi -run 'TestClientVersionGate\|TestNewClientVersionPolicy'`（Go 命令位于 `services/api/`） | 存储与同步实现与发布版一致，服务端最低版本门槛和升级提示策略回归通过。 |
+
+自审检查了 Web 和本地笔记库传入的目录来源、两个页面独立保存的字段、旧设置读取、弹层挂载和失败时的回显。目录枚举复用 `foldersOf`，写入时读取当前库最新的设置，保留另一页已保存的字段。
+
+## 验收入口
+
+1. 登录 [模板目录验收笔记库](http://localhost:18976/?vault=5n7k06f1)。普通账号 `template-directory-review@example.invalid` 已在 Chrome 和 BlueStacks 上用密码登录，密码随交付消息提供。
+2. 打开「个人设置 → 模板目录」，可选择 `工作/会议`、`工作/例行`、空文件夹 `收件箱` 或笔记库根目录。选择 `工作/会议` 后，在「新建 → 从模板创建」可选 `工作/会议/例会纪要.md`，预览会显示「议题」输入框。切到根目录后，库内其他文件夹的 Markdown 也可选。
+3. 桌面 Chrome 1280 × 800 浅色检查了可点击区域，选中根目录后刷新回显。在 BlueStacks 的 Android Chrome 上用触控完成了嵌套目录选择、模板筛选、深色根目录选择和重开设置。桌面应用提供已签名的本地测试包，Windows 和 iOS 原生运行不在本轮实测范围。[桌面截图](../../dist/local/template-directory.png) · [Android 深色截图](../../dist/local/template-directory-android-dark.png)
+
+服务由 `./scripts/local.py start --port 18976` 启动。`./scripts/local.py status` 显示 PID `49589`，`curl -fsS http://localhost:18976/healthz` 返回 `{"status":"ok"}`。任务数据在 `services/api/data/`，日志在 `dist/local/server.log`。用户验收期间保留服务和 BlueStacks 端口映射。验收通过后在任务目录执行 `./scripts/local.py stop` 并移除模拟器的 `tcp:18976` 反向映射。
