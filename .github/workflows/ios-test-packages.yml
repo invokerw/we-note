@@ -23,7 +23,7 @@ jobs:
           rustup target add aarch64-apple-ios-sim
           npm ci --prefix ../web
           npm ci
-          npm exec -- tauri ios build --ci --target aarch64-sim --no-sign
+          npm exec -- tauri ios build --ci --target aarch64-sim
       - name: Verify and package simulator app
         run: |
           shopt -s nullglob
@@ -35,7 +35,9 @@ jobs:
           [[ $(plutil -extract CFBundleSupportedPlatforms.0 raw "$plist") == iPhoneSimulator ]]
           binary=$(plutil -extract CFBundleExecutable raw "$plist")
           lipo "$app/$binary" -verify_arch arm64
-          codesign --force --sign - "$app"
+          # Xcode links the simulated application identity used by the WebKit keychain.
+          otool -l "$app/$binary" > "$RUNNER_TEMP/simulator-sections.txt"
+          grep -Eq 'sectname __entitlements$' "$RUNNER_TEMP/simulator-sections.txt"
           codesign --verify --strict "$app"
           ditto -c -k --keepParent "$app" "$RUNNER_TEMP/WeNote-ios-simulator-arm64.zip"
       - uses: actions/upload-artifact@v4
