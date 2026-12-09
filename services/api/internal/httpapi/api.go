@@ -32,7 +32,7 @@ func NewMuxWithClientVersionPolicy(repository *store.Repository, policy ClientVe
 	mux := http.NewServeMux()
 	mux.Handle("GET /healthz", HealthHandler{})
 	mux.HandleFunc("POST /mcp", api.mcp)
-	for _, method := range []string{"GET", "POST", "DELETE"} {
+	for _, method := range []string{"GET", "POST", "PATCH", "DELETE"} {
 		mux.HandleFunc(method+" /api/v1/me/mcp-connections", api.mcpGrants)
 	}
 	mux.HandleFunc("POST /api/v1/auth/register", api.register)

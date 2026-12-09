@@ -46,6 +46,18 @@ func (a *API) mcpGrants(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, 201, map[string]any{"connection": g, "token": token})
+	case "PATCH":
+		var in store.MCPConnectionChanges
+		if e := decodeJSON(w, r, &in); e != nil {
+			writeError(w, 400, "INVALID_ARGUMENTS", e.Error())
+			return
+		}
+		g, e := a.repository.UpdateMCPConnection(ctx, u.ID, in)
+		if e != nil {
+			resourceError(w, e)
+			return
+		}
+		writeJSON(w, 200, map[string]any{"connection": g})
 	case "DELETE":
 		var in struct {
 			ID string `json:"id"`

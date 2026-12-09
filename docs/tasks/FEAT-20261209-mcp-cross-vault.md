@@ -1,6 +1,6 @@
 # MCP 跨库访问与原生文件迁移
 
-2026-12-09，`FEAT-20261209-mcp-cross-vault`，`feature`，`DELIVERED`。基线 `main@3f3f2e6`，任务分支 `codex/feature-mcp-cross-vault-20261209`，工作树 `/Users/weifei/.codex/worktrees/mcp-cross-vault-20261209/we-note`。影响服务端和各端个人设置，在任务分支验收。
+2026-12-09，`FEAT-20261209-mcp-cross-vault`，`feature`，`IN_PROGRESS`。基线 `main@3f3f2e6`，任务分支 `codex/feature-mcp-cross-vault-20261209`，工作树 `/Users/weifei/.codex/worktrees/mcp-cross-vault-20261209/we-note`。影响服务端和各端个人设置，在任务分支验收。
 
 > 这次最值得补的是跨库访问、新建笔记库、跨库移动。桌面端停在 private 时，从同一个 MCP 连接创建 Betta，把 Job/Betta 的内容移到新库根目录，再查到目标已同步、来源已回收。
 
@@ -11,6 +11,9 @@
 - `export_entries`、`import_bundle` 支持选定条目的相对路径、原生导图和附件。验证 Obsidian Markdown、相对路径 PNG、子目录和空目录。支持一次导入整棵原生导图并返回样式和资源的保留情况。GitMind 提供转换后的树。
 - 个人设置 → MCP 连接中选择授权库、读写和独立建库权限，复制 Codex 配置、撤销授权。兼容现有单库客户端 MCP 和笔记助手。共享个人设置使用 Ant Design 控件、现有 WorkspaceTheme 与 AppShell。
 - 在独立普通账号、模拟库与临时文件上跑两种移动语义，检查内容哈希、同步清单和回收站。真实个人笔记不参与验收。
+
+- 网页和已登录的桌面、移动端在「MCP 连接」只提供一个新建入口。同一个 `/mcp` 地址、令牌和配置可以读写笔记、编辑导图、建库、迁移和查询回执。调整已有连接的授权库与建库权限后，原配置即可使用新权限。
+- 旧版已发的本机授权可查看和撤销，原有离线待同步内容仍可处理。仅本地使用的客户端保留离线笔记工具。
 
 ## 实施与兼容
 
@@ -49,6 +52,23 @@
 ### 复验步骤
 
 1. 登录 `http://127.0.0.1:19083/?vault=6gd0638q`。普通账号 `mcp-review@example.invalid` 已重新登录验证，密码随交付消息提供。账号中已准备 `private`、`Job` 和 `Job/Betta` 下的原生导图、Markdown 与一个空目录。
-2. 保持 `private` 打开。在「个人设置 → MCP 连接 → 新建跨库连接」勾选 `Job`、该库的「可编辑与回收」和「允许创建笔记库」，生成并复制配置，在助手中连接。
+2. 保持 `private` 打开。在「个人设置 → MCP 连接 → 新建连接」勾选 `Job`、该库的「可编辑与回收」和「允许创建笔记库」，生成并复制配置，在助手中连接。
 3. 让助手“创建 Betta 库，只把 Job/Betta 的内容移到 Betta 根目录，然后报告操作 ID、同步和回收状态”。在新库能看到 `机器人profile.mind.json`、`说明.md` 和 `留空`，来源的 `Betta` 目录仍在，`应当保留.md` 在目录外。
 4. 另测整体搬移时，为 `private` 和 `Job` 同时授权编辑，用新操作 ID 将 `private/思维导图` 以 `folder` 模式移入 `Job` 根目录，查看 `Job/思维导图` 与来源回收站。`get_operation` 可在来源文件消失后继续查询。
+
+## 本轮验收反馈
+
+2026-12-09，`DELIVERED` → `CHANGES_REQUESTED` → `IN_PROGRESS`。用户希望笔记工具与跨库工具放进同一个 MCP。沿用此工作树，先为唯一配置入口、同令牌调整权限和连续执行单库与跨库操作补失败用例，再修改个人设置、授权接口和使用文档。
+
+红阶段，`go test ./internal/httpapi -run TestMCPUpdateScopesOnSameConnection -count=1` 返回 405；对 19083 旧实例运行 `node tests/account-mcp.mjs` 发现额外的「授权当前笔记库」入口；`cargo test --locked -p wenote-sync --test mcp_cross_vault -- --ignored` 返回 `unknown profile action`。三个用例均先失败。
+
+手机复验发现设置页把勾选框和库名分成两行。加入小屏位置断言后 `tests/account-mcp.mjs` 退出 1，再针对 MCP 范围选择区修复样式。
+
+### 本轮实现、自审与复测
+
+- 网页和已登录的客户端共用一个「新建连接」。生成的一段 `[mcp_servers.wenote]` 包含服务的 `/mcp` 和该助手的令牌。普通笔记、原生导图、跨库移动、导入导出及回执走同一接口。浏览器和原生客户端的 `window.weNoteMCP.request` 也能接收这个令牌。已发的本机授权在原库折叠管理，离线编辑与冲突处理可继续使用。
+- 调整权限使用账号会话和事务，只提交用户改动的库。保存表单期间由助手新建的库及之前的操作回执均保留。复查了授权失败后的事务回滚、非本人和 MCP 令牌管理授权被拒、移动目标已同步时收回来源写权限后仍保留原件。此轮沿用上一轮数据库格式与升级、回滚步骤。
+- `go test ./...`、`go test -race ./internal/store ./internal/httpapi -run MCP -count=1`、`go vet ./...`、`cargo test --locked --workspace`、`node --test --test-concurrency=1 tests/*.test.mjs`（81 项）、`git diff --check` 均退出 0。
+- 对 19083 实例设置 `WENOTE_TEST_ORIGIN`，运行 `node tests/account-mcp.mjs`、`node tests/client-mcp.mjs` 和 `cargo test --locked -p wenote-sync --test mcp_cross_vault -- --ignored` 均退出 0。验证原令牌从只读增至可写与建库、编辑周报、保持 `private` 打开建 `Betta`、关闭页面后移动 `Job/Betta` 并查回执、目标正文和导图读取，以及旧令牌离线与联网同步。
+- Android 16 模拟器浏览器通过界面选中 `Job`、编辑和建库权限，生成配置并显示「编辑权限」。最终小屏浏览器回归核对库名和复选框同排。`node dist/local/mcp-sdk-check.mjs` 验证标准客户端发现全部 16 项工具，`python3 dist/local/mcp-compat.py` 验证 `v1.8.0` 往返升级回滚，两者退出 0。
+- macOS 从本工作树用 `tauri build --ci --debug --bundles app` 和任务标识构建，`codesign --verify --deep --strict` 通过。手机本轮操作验证在 Android 浏览器完成，iOS、Android 原生界面未单独运行。本轮没有发布正式版。

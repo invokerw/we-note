@@ -49,11 +49,24 @@ fn desktop_keeps_private_open_during_mcp_transfer() -> Result<()> {
     sync(&job)?;
     let grant = api.profile(
         "createMcpConnection",
-        Some(
-            json!({"name":"native QA","can_create":true,"vaults":[{"vault_id":job,"write":true}]}),
-        ),
+        Some(json!({"name":"native QA","vaults":[{"vault_id":job}]})),
     )?;
     let mcp = Api::new(&origin, grant["token"].as_str().context("MCP token")?)?;
+    api.profile("updateMcpConnection", Some(json!({"id":grant["connection"]["id"],"can_create":true,"vaults":[{"vault_id":job,"write":true}]})))?;
+    let tools = mcp.profile(
+        "mcpRequest",
+        Some(json!({"jsonrpc":"2.0","id":1,"method":"tools/list"})),
+    )?;
+    assert_eq!(
+        tools["result"]["tools"].as_array().context("tools")?.len(),
+        16
+    );
+    assert!(mcp
+        .profile(
+            "mcpRequest",
+            Some(json!({"jsonrpc":"2.0", "method":"notifications/initialized"}))
+        )?
+        .is_null());
     let call = |name: &str, args: Value| -> Result<Value> {
         let rpc = mcp.json(Method::POST, "/mcp", Some(json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":name,"arguments":args}})), None)?;
         ensure!(rpc["result"]["isError"] == false, "tool error {rpc}");

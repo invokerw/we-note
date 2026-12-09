@@ -89,29 +89,94 @@ func (r *Repository) CreateMCPConnection(ctx context.Context, user string, in MC
 	if _, err = tx.ExecContext(ctx, `INSERT INTO mcp_connections(id,user_id,name,token_hash,can_create) VALUES(?,?,?,?,?)`, g.ID, user, g.Name, secretHash(token), g.CanCreate); err != nil {
 		return g, "", err
 	}
-	seen := map[string]bool{}
-	for _, v := range in.Vaults {
-		if seen[v.ID] {
-			return g, "", fileError(400, "INVALID_ARGUMENTS", "授权库重复")
-		}
-		seen[v.ID] = true
-		res, e := tx.ExecContext(ctx, `INSERT INTO mcp_vaults SELECT ?,vault_id,? FROM workspace_members WHERE user_id=? AND vault_id=? AND (?=0 OR role IN ('owner','editor'))`, g.ID, v.Write, user, v.ID, v.Write)
-		if e != nil {
-			return g, "", e
-		}
-		n, e := res.RowsAffected()
-		if e != nil {
-			return g, "", e
-		}
-		if n != 1 {
-			return g, "", mcpDenied()
-		}
+	if err = applyMCPVaultChanges(ctx, tx, user, g.ID, in.Vaults, nil); err != nil {
+		return g, "", err
 	}
 	if g.Vaults, err = grantVaults(ctx, tx, g.ID); err != nil {
 		return g, "", err
 	}
 	return g, token, tx.Commit()
 }
+
+type MCPConnectionChanges struct {
+	ID           string     `json:"id"`
+	Name         *string    `json:"name"`
+	CanCreate    *bool      `json:"can_create"`
+	Vaults       []MCPVault `json:"vaults"`
+	RemoveVaults []string   `json:"remove_vaults"`
+}
+
+// Apply only the scopes changed by this settings form. An assistant may have
+// created another vault on the same connection since the form was opened.
+func applyMCPVaultChanges(ctx context.Context, tx *sql.Tx, user, id string, scopes []MCPVault, removed []string) error {
+	seen := make(map[string]bool, len(scopes)+len(removed))
+	for _, vault := range removed {
+		if seen[vault] || vault == "" {
+			return mcpArg("需要有效且唯一的授权库")
+		}
+		seen[vault] = true
+		if _, err := tx.ExecContext(ctx, `DELETE FROM mcp_vaults WHERE connection=? AND vault=?`, id, vault); err != nil {
+			return err
+		}
+	}
+	for _, v := range scopes {
+		if seen[v.ID] || v.ID == "" {
+			return mcpArg("需要有效且唯一的授权库")
+		}
+		seen[v.ID] = true
+		res, err := tx.ExecContext(ctx, `INSERT INTO mcp_vaults(connection,vault,writable)
+			SELECT ?,vault_id,? FROM workspace_members WHERE user_id=? AND vault_id=? AND (?=0 OR role IN ('owner','editor'))
+			ON CONFLICT(connection,vault) DO UPDATE SET writable=excluded.writable`, id, v.Write, user, v.ID, v.Write)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return mcpDenied()
+		}
+	}
+	return nil
+}
+
+func (r *Repository) UpdateMCPConnection(ctx context.Context, user string, in MCPConnectionChanges) (g MCPConnection, err error) {
+	if in.ID == "" || len(in.Vaults)+len(in.RemoveVaults) > 1024 {
+		return g, mcpArg("需要有效的连接 ID 和库权限")
+	}
+	if in.Name != nil {
+		name := strings.TrimSpace(*in.Name)
+		if name == "" || len(name) > 240 {
+			return g, mcpArg("请填写有效的连接名称")
+		}
+		in.Name = &name
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return g, err
+	}
+	defer tx.Rollback()
+	err = tx.QueryRowContext(ctx, `UPDATE mcp_connections SET name=coalesce(?,name),can_create=coalesce(?,can_create)
+		WHERE id=? AND user_id=? RETURNING id,name,can_create`, in.Name, in.CanCreate, in.ID, user).Scan(&g.ID, &g.Name, &g.CanCreate)
+	if errors.Is(err, sql.ErrNoRows) {
+		return g, ErrNotFound
+	}
+	if err != nil {
+		return g, err
+	}
+	if err = applyMCPVaultChanges(ctx, tx, user, g.ID, in.Vaults, in.RemoveVaults); err != nil {
+		return g, err
+	}
+	if g.Vaults, err = grantVaults(ctx, tx, g.ID); err != nil {
+		return g, err
+	}
+	if len(g.Vaults) == 0 && !g.CanCreate {
+		return g, mcpArg("请授权至少一个库或建库权限")
+	}
+	return g, tx.Commit()
+}
+
 func (r *Repository) MCPConnections(ctx context.Context, user string) ([]MCPConnection, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {

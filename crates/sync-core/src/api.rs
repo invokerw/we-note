@@ -249,6 +249,8 @@ impl Api {
             "password" => (Method::POST, "/api/v1/auth/password/change"),
             "mcpConnections" => (Method::GET, "/api/v1/me/mcp-connections"),
             "createMcpConnection" => (Method::POST, "/api/v1/me/mcp-connections"),
+            "updateMcpConnection" => (Method::PATCH, "/api/v1/me/mcp-connections"),
+            "mcpRequest" => (Method::POST, "/mcp"),
             "revokeMcpConnection" => (Method::DELETE, "/api/v1/me/mcp-connections"),
             "assistantSettings" => (Method::GET, "/api/v1/me/assistant-settings"),
             "saveAssistantSettings" => (Method::PUT, "/api/v1/me/assistant-settings"),
@@ -263,7 +265,9 @@ impl Api {
             req = req.json(&data);
         }
         let response = checked(req.send()?)?;
-        if response.status().as_u16() == 204 {
+        if response.status().as_u16() == 204
+            || (action == "mcpRequest" && response.status().as_u16() == 202)
+        {
             return Ok(Value::Null);
         }
         Ok(response.json()?)

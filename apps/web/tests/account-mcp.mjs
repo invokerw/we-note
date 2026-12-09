@@ -59,14 +59,14 @@ try {
     await page.getByRole("button", { name: "MCP 连接", exact: true }).click();
   };
   await settings();
-  await page.getByRole("button", { name: "新建跨库连接" }).click();
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  assert.equal(
+    await button("授权当前笔记库").count(),
+    0,
+    "one online MCP setup",
+  );
+  await button("新建连接").click();
   await page.getByRole("checkbox", { name: "授权 Job", exact: true }).check();
-  await page
-    .getByRole("checkbox", { name: "允许编辑 Job", exact: true })
-    .check();
-  await page
-    .getByRole("checkbox", { name: "允许创建笔记库", exact: true })
-    .check();
   await page.getByRole("button", { name: "生成连接配置", exact: true }).click();
   await page
     .getByRole("button", { name: "复制 Codex 配置", exact: true })
@@ -74,6 +74,27 @@ try {
   const config = await page.evaluate(() => navigator.clipboard.readText());
   assert.ok(config.includes(`${origin}/mcp`));
   const [, token] = config.match(/Bearer (mcp_[a-zA-Z0-9_-]+)/);
+  assert.equal(config.match(/\[mcp_servers\./g).length, 1);
+  const discover = () =>
+    page.evaluate(async (t) => {
+      const reply = await window.weNoteMCP.request(
+        { jsonrpc: "2.0", id: 1, method: "tools/list" },
+        t,
+      );
+      return reply.result.tools.map((tool) => tool.name);
+    }, token);
+  assert.ok((await discover()).includes("search_notes"));
+  assert.ok(!(await discover()).includes("create_vault"));
+  await button("编辑权限").click();
+  assert.equal(
+    await page.getByLabel("授权 Job", { exact: true }).isChecked(),
+    true,
+  );
+  await page.getByLabel("允许编辑 Job", { exact: true }).check();
+  await page.getByLabel("允许创建笔记库", { exact: true }).check();
+  await button("保存权限").click();
+  await page.getByText("连接权限已更新", { exact: true }).waitFor();
+  assert.equal((await discover()).length, 16);
   async function call(name, args) {
     const { result } = await post(
       "/mcp",
@@ -92,6 +113,21 @@ try {
     (await call("list_vaults", {})).vaults.map((v) => v.vault_id),
     [job.id],
   );
+  const note = await call("create_note", {
+    vault_id: job.id,
+    path: "Betta/周报.md",
+    kind: "markdown",
+    text: "初稿",
+    operation_id: "draft",
+  });
+  await call("edit_note", {
+    vault_id: job.id,
+    file_id: note.file_id,
+    base_version_id: note.version_id,
+    base_path: note.path,
+    operation_id: "edit",
+    edit: { mode: "append", text: "完成" },
+  });
   const { vault_id: target } = await call("create_vault", {
     name: "Betta",
     operation_id: "make",
@@ -114,6 +150,14 @@ try {
     (await call("list_entries", { vault_id: target })).entries.some(
       (e) => e.path === "机器人profile.mind.json",
     ),
+  );
+  const moved = (
+    await call("search_notes", { vault_id: target, query: "周报" })
+  ).items[0];
+  assert.equal(
+    (await call("read_note", { vault_id: target, file_id: moved.file_id }))
+      .text,
+    "初稿完成",
   );
   const png =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWsUAAAAASUVORK5CYII=";
@@ -149,10 +193,21 @@ try {
     .getByRole("button", { name: "打开个人设置", exact: true })
     .click();
   await narrow.getByRole("button", { name: "MCP 连接", exact: true }).click();
-  await narrow
-    .getByRole("button", { name: "撤销跨库连接", exact: true })
-    .click();
-  await narrow.getByText("跨库连接已撤销", { exact: true }).waitFor();
+  await narrow.getByRole("button", { name: "编辑权限", exact: true }).click();
+  const aligned = await narrow
+    .getByLabel("授权 Job", { exact: true })
+    .evaluate((input) => {
+      const label = input.closest("label");
+      const box = input.parentElement.getBoundingClientRect();
+      const caption = label.lastElementChild.getBoundingClientRect();
+      return (
+        Math.abs((box.top + box.bottom - caption.top - caption.bottom) / 2) < 4
+      );
+    });
+  assert.ok(aligned, "mobile vault checkbox and label share a row");
+  await narrow.getByRole("button", { name: "取消", exact: true }).click();
+  await narrow.getByRole("button", { name: "撤销连接", exact: true }).click();
+  await narrow.getByText("连接已撤销", { exact: true }).waitFor();
   const revoked = await fetch(origin + "/mcp", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },

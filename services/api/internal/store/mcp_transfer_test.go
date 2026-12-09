@@ -73,7 +73,7 @@ func (f *transferFixture) stage(t *testing.T) {
 	}
 }
 func TestMCPResumeAfterTargetCommit(t *testing.T) {
-	for _, scenario := range []string{"restart", "source edit", "source addition", "target edit", "permission loss"} {
+	for _, scenario := range []string{"restart", "source edit", "source addition", "target edit", "permission loss", "connection made read-only"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx := context.Background()
 			f := newTransferFixture(t)
@@ -89,6 +89,12 @@ func TestMCPResumeAfterTargetCommit(t *testing.T) {
 				_, err = f.repo.WriteFile(ctx, f.user, f.source, "", "create_file", "", FileWrite{Path: "思维导图/后来.md", Content: []byte("new")})
 			case "target edit":
 				_, err = f.repo.WriteFile(ctx, f.user, f.target, targets[0].ID, "update_file_content", "", FileWrite{BaseVersion: *targets[0].CurrentVersionID, Content: []byte("edited destination")})
+			case "connection made read-only":
+				grant, e := f.repo.MCPConnection(ctx, f.token)
+				if e != nil {
+					t.Fatal(e)
+				}
+				_, err = f.repo.UpdateMCPConnection(ctx, f.user, MCPConnectionChanges{ID: grant.ID, Vaults: []MCPVault{{ID: f.source}}})
 			case "permission loss":
 				_, err = f.db.Exec(`UPDATE workspace_members SET role='viewer' WHERE user_id=? AND vault_id=?`, f.user, f.source)
 			}
@@ -104,7 +110,7 @@ func TestMCPResumeAfterTargetCommit(t *testing.T) {
 			defer db.Close()
 			f.repo = NewRepository(db, f.objects)
 			out, e := f.repo.RunMCP(ctx, f.token, "transfer_entries", f.input)
-			if scenario == "permission loss" {
+			if scenario == "permission loss" || scenario == "connection made read-only" {
 				if e == nil {
 					t.Fatal(out)
 				}

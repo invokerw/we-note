@@ -44,6 +44,8 @@ try {
   await page.goto(`${origin}/?vault=${vault}`);
   const btn = (name) => page.getByRole("button", { name, exact: true });
   await btn("打开个人设置").click();
+  // A device without a reachable server can still authorize its own cached vault.
+  await context.setOffline(true);
   await btn("MCP 连接").click();
   let secret = "";
   async function grant(write) {
@@ -102,6 +104,9 @@ try {
   secret = reader;
   await assert.rejects(() => rpc("tools/list", {}), /ACCESS_DENIED|连接已撤销/);
   secret = writer;
+  await context.setOffline(false);
+  await btn("新建连接").waitFor();
+  assert.equal(await btn("授权当前笔记库").count(), 0);
   let note = await call("create_note", create);
   assert.equal(note.sync_status, "synced");
   const id = note.file_id;
@@ -259,8 +264,10 @@ try {
   await call("delete_note", base(fresh));
   assert.ok(!(await files()).some((f) => f.path === note.path));
   await call("delete_note", base(updated));
+  await page.getByText("本库已有的本机授权", {exact:true}).click();
   await btn("撤销连接").click();
-  await page.waitForFunction(() => !window.weNoteMCP);
+  await page.getByText("本库已有的本机授权", {exact:true}).waitFor({state:"hidden"});
+  await assert.rejects(() => rpc("tools/list", {}), /ACCESS_DENIED|连接已撤销/);
   console.log(
     "MCP browser acceptance passed: discovery, grants, revocation, file and node CRUD, conflict, replay and offline sync",
   );

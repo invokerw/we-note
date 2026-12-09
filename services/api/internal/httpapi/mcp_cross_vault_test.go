@@ -233,3 +233,64 @@ func TestMCPExistingToolsUseExplicitVault(t *testing.T) {
 		t.Fatal(denied)
 	}
 }
+
+func TestMCPUpdateScopesOnSameConnection(t *testing.T) {
+	f := newMCPFixture(t)
+	const path = "/api/v1/me/mcp-connections"
+	listing := requestJSON(t, f.handler, "GET", path, f.session, nil)
+	var list struct{ Connections []store.MCPConnection }
+	decodeResponse(t, listing, &list)
+	id := list.Connections[0].ID
+	patch := func(session string, fields map[string]any, want int) {
+		t.Helper()
+		fields["id"] = id
+		res := requestJSON(t, f.handler, "PATCH", path, session, fields)
+		if res.Code != want {
+			t.Fatalf("patch: %d, want %d: %s", res.Code, want, res.Body.String())
+		}
+		if want == 200 {
+			var body struct {
+				Connection store.MCPConnection
+				Token      string
+			}
+			decodeResponse(t, res, &body)
+			if body.Connection.ID != id || body.Token != "" {
+				t.Fatal("expected original connection without a new token")
+			}
+		}
+	}
+	created := f.call(t, "create_vault", map[string]any{"name": "Betta", "operation_id": "new"})
+	betta := created["vault_id"]
+	// An earlier settings form may still be open when the assistant creates this vault.
+	patch(f.session, map[string]any{"name": "Codex", "can_create": false, "remove_vaults": []string{f.job}, "vaults": []any{map[string]any{"vault_id": f.private, "write": false}}}, 200)
+	if r := f.call(t, "list_entries", map[string]any{"vault_id": f.job}); r["code"] != "ACCESS_DENIED" {
+		t.Fatal(r)
+	}
+	if r := f.call(t, "create_vault", map[string]any{"name": "Other", "operation_id": "forbidden"}); r["code"] != "ACCESS_DENIED" {
+		t.Fatal(r)
+	}
+	if r := f.call(t, "get_operation", map[string]any{"operation_id": "new"}); r["vault_id"] != betta || betta == nil {
+		t.Fatal(r)
+	}
+	note := map[string]any{"vault_id": f.private, "kind": "markdown", "path": "memo.md", "text": "hello", "operation_id": "memo"}
+	if r := f.call(t, "create_note", note); r["code"] != "ACCESS_DENIED" {
+		t.Fatal(r)
+	}
+	other := registerUser(t, f.handler, "another@test.invalid", "another-test-pass")
+	otherSession := loginUser(t, f.handler, other.Email, "another-test-pass")
+	patch(otherSession, map[string]any{"can_create": true}, 404)
+	patch(f.token, map[string]any{"can_create": true}, 401)
+	otherVault, err := f.repo.CreateVault(context.Background(), other.ID, "other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	patch(f.session, map[string]any{"can_create": true, "vaults": []any{map[string]any{"vault_id": f.private, "write": true}, map[string]any{"vault_id": otherVault.ID, "write": true}}}, 403)
+	if r := f.call(t, "create_note", note); r["code"] != "ACCESS_DENIED" {
+		t.Fatal("partial update", r)
+	}
+	patch(f.session, map[string]any{"remove_vaults": []any{f.private, betta}}, 400)
+	patch(f.session, map[string]any{"vaults": []any{map[string]any{"vault_id": f.private, "write": true}}}, 200)
+	if r := f.call(t, "create_note", note); r["file_id"] == nil {
+		t.Fatal(r)
+	}
+}

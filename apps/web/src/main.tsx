@@ -17,8 +17,8 @@ import { AssistantPanel } from "./assistant/Panel";
 import { Button } from "antd";
 import { LibraryNameDialog } from "./LibraryNameDialog";
 import { EntryDialog, type EntryCommand } from "./EntryDialog";
-import { AccountConnections, type AccountMcpRequest } from './mcp/AccountConnections';
-import { useMcp, McpPanel } from './mcp/Connections';
+import { McpSettings, type AccountMcpRequest } from './mcp/AccountConnections';
+import { useMcp, webMcpRequest } from './mcp/Connections';
 import { webBackend } from './mcp/backend';
 import { CreateNoteWindow } from "./CreateNoteWindow";
 import { useNoteStars } from "./StarredNotes";
@@ -260,7 +260,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     return response.status === 204 ? {} : response.json();
   }, [token]);
   const accountMcp = useCallback<AccountMcpRequest>(async (action, body) => {
-    const method = {mcpConnections:'GET',createMcpConnection:'POST',revokeMcpConnection:'DELETE'}[action];
+    const method = {mcpConnections:'GET',createMcpConnection:'POST',updateMcpConnection:'PATCH',revokeMcpConnection:'DELETE'}[action];
     const response = await request(token, '/api/v1/me/mcp-connections', method, body);
     return response.status === 204 ? null : response.json();
   }, [token]);
@@ -289,6 +289,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   useBeforeUnload(hasUnsavedEdits);
   const credentialOwner = profile.email ? JSON.stringify([location.origin, profile.email]) : "";
   const connection = useMcp({
+    accountRequest: webMcpRequest,
     scope: profile.email && vault ? JSON.stringify([location.origin, profile.email, vault]) : '',
     // Vault IDs identify the same server files even while the profile is loading.
     webVault: vault, vault, desktop: false, backend: webBackend(token, vault),
@@ -712,7 +713,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         fromTemplate={() => templates.document(panes.folder || "")} paths={paths} io={entries} close={() => setCreateAnchor(null)}
         createAtPath={async (path, bytes) => { if (await leave()) await create(path, bytes); }}
         browse={folder => { setView("files"); panes.browse(folder); }} />}
-      {settingsOpen && <PersonalSettings vaultManager={<VaultManager current={vault} list={fetchVaults} create={newVault} remove={deleteVault}/>} journal={vault ? {preferences: journal, paths, writer:templateWriter} : undefined} mcp={<><McpPanel connection={connection}/><AccountConnections key={profile.email} request={accountMcp} origin={location.origin}/></>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={() => {clearBatchHistory(location.origin, profile.email); logout();}} preferences={preferences} updatePluginSetting={updatePluginSetting}
+      {settingsOpen && <PersonalSettings vaultManager={<VaultManager current={vault} list={fetchVaults} create={newVault} remove={deleteVault}/>} journal={vault ? {preferences: journal, paths, writer:templateWriter} : undefined} mcp={<McpSettings key={profile.email} local={connection} request={accountMcp} origin={location.origin}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={() => {clearBatchHistory(location.origin, profile.email); logout();}} preferences={preferences} updatePluginSetting={updatePluginSetting}
         exportPanel={vault ? <LibraryResources authorize={reading.exportWith} vaultName={vaults.find(v => v.id === vault)?.name || vault} base={base} token={token} onImported={list} viewFolder={async folder => { if (!await leave()) return; setNote(null); setView("files"); panes.browse(folder ? folder + "/" : null); closeSettings(); }}/> : <p>请先选择笔记库。</p>}
         audit={<Audit token={token}/>} manage={profile.admin && <a href="/gm" onClick={async e => { if (!dirty.current) return; e.preventDefault(); if (await leave()) location.assign("/gm"); }}>服务端管理</a>}
         shares={<Sharing client={shareClient} vaults={vaults}/>}/>}
