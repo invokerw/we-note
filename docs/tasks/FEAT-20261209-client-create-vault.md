@@ -1,6 +1,6 @@
 # 笔记库管理与目录快捷建库
 
-`FEAT-20261209-client-create-vault`，`feature`，2026-12-09。影响服务端、网页、桌面、Android 和 iOS。状态 `ACCEPTED`。用户已在任务分支确认验收完毕。任务分支验收，基线 `main@90aa56b66dacebe9c8dd08c11a211c6ab3f3cb87`，分支 `codex/feature-client-create-vault-20261209`，worktree `/Users/weifei/.codex/worktrees/client-create-vault-20261209/we-note`。
+`FEAT-20261209-client-create-vault`，`feature`，2026-12-09。影响服务端、网页、桌面、Android 和 iOS。状态 `MERGED`。用户已在任务分支验收，本次功能已合入本地 `main`。基线 `main@90aa56b66dacebe9c8dd08c11a211c6ab3f3cb87`，原验收分支 `codex/feature-client-create-vault-20261209`，原工作树 `/Users/weifei/.codex/worktrees/client-create-vault-20261209/we-note`。
 
 ## 用户需求
 
@@ -72,24 +72,24 @@
 | 需求复现 | 基线运行 `node apps/web/tests/desktop-storage.mjs`、`android-entry.mjs`、`ios-entry.mjs` 找不到下一次建库入口。服务端聚焦测试在 DELETE 得到 405。网页管理测试在设置中找不到「笔记库管理」。跨设备用例最初无法打开另一设备创建的笔记，文字入口断言最初读到「＋」。这些用例在修复前均退出 1。 |
 | 服务端与同步 | `cd services/api && go test ./...`、`cargo test --locked --workspace` 退出 0。所有者、编辑成员、未登录、重复删除、另一个库的笔记、既有分享会话和新访客、暂存导入与物理对象清理均有检查。 |
 | 网页和安装版入口 | `npm run build --prefix apps/web`、`npm run build:desktop --prefix apps/web`、在 `apps/web` 运行 `node --test --test-concurrency=1 tests/*.test.mjs`（78 项）退出 0。`WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 和 `node apps/web/tests/ios-entry.mjs` 退出 0。覆盖宽窄屏、浅深色、取消、创建失败、已创建后打开重试、未保存草稿、删除失败、当前与非当前库、最后一个库、重启恢复。 |
-| macOS | 任务分支 Tauri 构建的 macOS `.app` 通过 `codesign --verify --deep --strict`。原生窗口用临时账号从设置新建第二个库，取消后再次确认永久删除，回到原库。最终包启动后通过交付账号登录、从目录打开设置并核对「工作笔记」。[管理界面](../../dist/local/macos-vault-manager.png) |
-| Android | Tauri `android build --ci --apk --debug --target aarch64`，独立安装 ID `com.wenote.desktop.vaultqa`。`apksigner verify` 通过，BlueStacks `127.0.0.1:6610` 实装最终 APK，通过原生 WebView 点击目录快捷新建、检查当前库、取消、确认删除并重新打开原库的 `保留.md`，服务端再次列库仅剩原库。[管理界面](../../dist/local/android-vault-manager.png) |
-| iPhone | Tauri `ios build --ci --target aarch64-sim --debug`，签名校验通过。专用 iPhone 17 模拟器 `WeNote-Vault-18983`，已安装最终构建并用新账号执行 XCTest，确认目录快捷创建、设置取消和永久删除、原库仍在。`dist/local/iphone-tests/Final.xcresult` 中 1 项通过，0 失败。[管理界面](../../dist/local/iphone-vault-manager.png) |
+| macOS | 任务分支 Tauri 构建的 macOS `.app` 通过 `codesign --verify --deep --strict`。原生窗口用临时账号从设置新建第二个库，取消后再次确认永久删除，回到原库。最终包启动后通过交付账号登录、从目录打开设置并核对「工作笔记」。[管理界面](../../dist/accepted/FEAT-20261209-client-create-vault/evidence/macos-vault-manager.png) |
+| Android | Tauri `android build --ci --apk --debug --target aarch64`，独立安装 ID `com.wenote.desktop.vaultqa`。`apksigner verify` 通过，BlueStacks `127.0.0.1:6610` 实装最终 APK，通过原生 WebView 点击目录快捷新建、检查当前库、取消、确认删除并重新打开原库的 `保留.md`，服务端再次列库仅剩原库。[管理界面](../../dist/accepted/FEAT-20261209-client-create-vault/evidence/android-vault-manager.png) |
+| iPhone | Tauri `ios build --ci --target aarch64-sim --debug`，签名校验通过。专用 iPhone 17 模拟器 `WeNote-Vault-18983`，已安装最终构建并用新账号执行 XCTest，确认目录快捷创建、设置取消和永久删除、原库仍在。[XCTest 报告](../../dist/accepted/FEAT-20261209-client-create-vault/evidence/Final.xcresult) 中 1 项通过，0 失败。[管理界面](../../dist/accepted/FEAT-20261209-client-create-vault/evidence/iphone-vault-manager.png) |
 
 Windows、Linux 安装包和实体手机未在本轮实机运行。手机实测使用 Android 模拟器与 iPhone 模拟器。
 
-## 前一轮库管理验收
+## 前一轮库管理验收记录
 
-2026-12-09 `DELIVERED`。受测功能提交 `122374a`，分支 `codex/feature-client-create-vault-20261209`。本任务工作树、独立服务和本地构建产物保留供验收。
+2026-12-09 `DELIVERED`。受测功能提交 `122374a`，分支 `codex/feature-client-create-vault-20261209`。当时使用本任务的独立服务和本地构建产物验收。
 
-1. 打开[本机网页验收入口](http://127.0.0.1:18983/?vault=p5rk8fgw)，使用 `vault-review@example.invalid` 登录。交付前已验证账号可登录并看到「工作笔记」和 `验收说明.md`。密码随交付消息提供。
+1. 验收时打开 `http://127.0.0.1:18983/?vault=p5rk8fgw`，使用 `vault-review@example.invalid` 登录。交付前已验证账号可登录并看到「工作笔记」和 `验收说明.md`。密码随交付消息提供。
 2. 目录顶部库名旁点击「＋ 新建库」。手机先点笔记列表右上角的文件夹图标。输入新名称，确认后进入新库。
 3. 从头像进入「个人设置」→「笔记库管理」。在新库旁点「删除」，核对名称后先取消，再执行一次并点「永久删除」。当前库应切回「工作笔记」，`验收说明.md` 仍可打开。
-4. [macOS 应用](<../../target/debug/bundle/macos/WeNote Vault Manager.app>)已启动并通过交付账号打开管理页，双击也可启动。此测试包锁定专用服务，重开后可在个人设置里重新登录以同步。
-5. [Android ARM64 APK](../../dist/local/WeNote-vault-manager-arm64.apk) 是可与普通版本并排安装的调试包，已装入 BlueStacks。模拟器的 `adb reverse tcp:18983 tcp:18983` 已就绪，服务地址用 `http://127.0.0.1:18983`。APK SHA-256 为 `3501f3eaf85d6906b1f648667dbaebe9dad42e0e231656cc0fa950e0d7916a42`，已核对设备内 APK 摘要。
-6. [iPhone 模拟器应用](<../../apps/client/src-tauri/gen/apple/build/arm64-sim/WeNote.app>)已装入 `WeNote-Vault-18983`。可用 `xcrun simctl launch 2B4F9530-49CF-4A9D-82F4-92A7108CBE0F com.wenote.ios` 启动，同样连接上述服务。已校验模拟器内可执行文件和交付包一致。
+4. [macOS 应用](<../../dist/accepted/FEAT-20261209-client-create-vault/previous/WeNote Vault Manager.app>)在验收时已通过交付账号打开管理页。此测试包连接专用服务。
+5. [Android ARM64 APK](../../dist/accepted/FEAT-20261209-client-create-vault/previous/WeNote-vault-manager-arm64.apk) 是可与普通版本并排安装的调试包，已装入 BlueStacks。验收时模拟器通过 `adb reverse tcp:18983 tcp:18983` 转发，服务地址用 `http://127.0.0.1:18983`。APK SHA-256 为 `3501f3eaf85d6906b1f648667dbaebe9dad42e0e231656cc0fa950e0d7916a42`，已核对设备内 APK 摘要。
+6. [iPhone 模拟器应用](../../dist/accepted/FEAT-20261209-client-create-vault/previous/ios/WeNote.app)已装入 `WeNote-Vault-18983`。可用 `xcrun simctl launch 2B4F9530-49CF-4A9D-82F4-92A7108CBE0F com.wenote.ios` 启动，同样连接上述服务。已校验模拟器内可执行文件和交付包一致。
 
-专用服务由 `./scripts/local.py start --port 18983` 启动，`./scripts/local.py status` 显示 PID `25830`，`/healthz` 正常。数据位于 `services/api/data/`，日志位于 `dist/local/server.log`。验收通过后从此 worktree 运行 `./scripts/local.py stop`，解除测试设备端口映射。
+前一轮交付时通过 `./scripts/local.py start --port 18983` 启动专用服务，`./scripts/local.py status` 显示 PID `25830`，`/healthz` 正常。
 
 
 ## 本机清理与卸载实现及自审
@@ -109,23 +109,29 @@ Windows、Linux 安装包和实体手机未在本轮实机运行。手机实测�
 | 本机文件与账号 | `cargo test --locked --workspace` 通过。六个临时文件回归覆盖自选目录与跨账号隔离、hash 变化、符号链接、移动目录、同步中的拒绝与重试、应用私有草稿、目录、导出内容和首次同步中断。开发时观察到私有草稿、外部混合目录的重新下载以及首次下载中断的失败测试，修复后均通过。 |
 | 两台设备 | `cargo test --locked -p wenote-sync --test android_account -- --ignored` 在独立测试账号、两个真实同步目录和任务服务上通过。清理其中一台后同步任务持续跳过该库，另一台能读取同一文件。重新下载得到原字节，云端删库后只清除第一台副本，第二台文件仍在。 |
 | 前端 | 在 `apps/web` 执行 `node --test --test-concurrency=1 tests/*.test.mjs`，80 项通过。桌面交互测试覆盖只选已删除且无风险的副本、导出、返回检查、逐库确认、卸载默认保留和取消。曾复现 640 × 320 登录页滚动，已修复并通过横屏回归。既有日记模板测试在并发构建时偶发第二次点击超时，串行复核结果记录在交付节。 |
-| Android | 在 BlueStacks API 36 安装独立包 `com.wenote.desktop.cleanupqa`，完成快捷建库、取消云端删库、确认后从提示清理、手动移除在线库、重新下载、全设备清理与登录页返回。服务上仍能读取 `保留.md`。系统卸载对话框实显「保留应用数据」，勾选和未勾选各卸载重装一次，标记分别读回 2,097,216 个字符和 0 个字符。使用 `adb install -r` 覆盖安装后标记完整保留，从登录页执行清理后标记为 0。[清理界面](../../dist/local/android-local-cleanup.png) · [系统卸载页](../../dist/local/android-system-uninstall.png) |
-| iPhone | 在独立 iPhone 17 模拟器 `WeNote-Cleanup-18983` 安装任务包。XCTest 从设置查看云端可用库，清空前返回检查，再确认全设备清理。重开回到登录页，API 校验云端 `keep.md` 仍在。`dist/local/iphone-tests/CleanupDelivery.xcresult` 中 1 项通过，0 失败。 |
+| Android | 在 BlueStacks API 36 安装独立包 `com.wenote.desktop.cleanupqa`，完成快捷建库、取消云端删库、确认后从提示清理、手动移除在线库、重新下载、全设备清理与登录页返回。服务上仍能读取 `保留.md`。系统卸载对话框实显「保留应用数据」，勾选和未勾选各卸载重装一次，标记分别读回 2,097,216 个字符和 0 个字符。使用 `adb install -r` 覆盖安装后标记完整保留，从登录页执行清理后标记为 0。[清理界面](../../dist/accepted/FEAT-20261209-client-create-vault/evidence/android-local-cleanup.png) · [系统卸载页](../../dist/accepted/FEAT-20261209-client-create-vault/evidence/android-system-uninstall.png) |
+| iPhone | 在独立 iPhone 17 模拟器 `WeNote-Cleanup-18983` 安装任务包。XCTest 从设置查看云端可用库，清空前返回检查，再确认全设备清理。重开回到登录页，API 校验云端 `keep.md` 仍在。[XCTest 报告](../../dist/accepted/FEAT-20261209-client-create-vault/evidence/CleanupDelivery.xcresult) 中 1 项通过，0 失败。 |
 | macOS、Windows、Linux | Mac 验收包通过 `codesign --verify --deep --strict`。Mac 锁屏阻止原生窗口点验「确认卸载」和实际移入废纸篓。Windows x64 完成 Rust 交叉检查、Tauri 发布构建和 NSIS 真实安装包编译，未在 Windows 主机实际卸载。Linux 已通过共用核心用例，本机没有 Linux 桌面环境。实体手机及 iOS 系统设置中的卸载与保留重装未实测。 |
 
 设备本地清理无法回滚，清理前可用「先导出」保存仅在本机的副本。服务器更新保留原同步 API 和最低客户端策略，升级前备份数据库及对象存储。下次发布说明应列出本机副本清理、暂停与重新下载、各平台卸载入口。
 
-## 本轮任务分支验收
+## 本轮任务分支验收记录
 
-2026-12-09 交付受测功能提交 `3834130`。分支 `codex/feature-client-create-vault-20261209`，客户端与服务均来自本任务工作树。完整端到端命令 `WENOTE_API="$PWD/dist/local/wenote-api" node tests/e2e/desktop.mjs --browser` 最终串行退出 0。工作树、分支和服务保留供验收。
+2026-12-09 交付受测功能提交 `3834130`。分支 `codex/feature-client-create-vault-20261209`，客户端与服务均来自本任务工作树。完整端到端命令 `WENOTE_API="$PWD/dist/local/wenote-api" node tests/e2e/desktop.mjs --browser` 最终串行退出 0。
 
-1. 在[验收服务](http://127.0.0.1:18983/?vault=p5rk8fgw)使用 `vault-review@example.invalid` 登录。已验证可读取「工作笔记」中的 `验收说明.md`。密码随交付消息提供。客户端出现可选版本更新时可点「稍后再说」。
-2. 打开[Mac 验收应用](<../../target/debug/bundle/macos/WeNote Cleanup.app>)、[Android ARM64 APK](../../dist/local/WeNote-local-cleanup-arm64.apk)、[Windows x64 安装程序](../../dist/local/WeNote-local-cleanup-windows-x64.exe)或 [iPhone 模拟器应用](<../../apps/client/src-tauri/gen/apple/build/arm64-sim/WeNote.app>)。Mac 测试包锁定端口 18983。Android 独立包已安装且保留端口转发。Windows 安装程序未签名。iPhone 模拟器可运行 `xcrun simctl launch 55D1977E-9610-40C6-B80B-D982E45FCBB4 com.wenote.ios`，Android 可执行 `adb -s 127.0.0.1:6610 install -r dist/local/WeNote-local-cleanup-arm64.apk`。
+1. 在验收服务 `http://127.0.0.1:18983/?vault=p5rk8fgw` 使用 `vault-review@example.invalid` 登录。已验证可读取「工作笔记」中的 `验收说明.md`。密码随交付消息提供。客户端出现可选版本更新时可点「稍后再说」。
+2. 打开[Mac 验收应用](<../../dist/accepted/FEAT-20261209-client-create-vault/WeNote Cleanup.app>)、[Android ARM64 APK](../../dist/accepted/FEAT-20261209-client-create-vault/WeNote-local-cleanup-arm64.apk)、[Windows x64 安装程序](../../dist/accepted/FEAT-20261209-client-create-vault/WeNote-local-cleanup-windows-x64.exe)或 [iPhone 模拟器应用](../../dist/accepted/FEAT-20261209-client-create-vault/ios/WeNote.app)。Mac 测试包锁定端口 18983。验收时 Android 独立包通过端口转发连接服务。Windows 安装程序未签名。iPhone 模拟器可运行 `xcrun simctl launch 55D1977E-9610-40C6-B80B-D982E45FCBB4 com.wenote.ios`，在归档目录可用 `adb -s 127.0.0.1:6610 install -r WeNote-local-cleanup-arm64.apk` 安装 Android 包。
 3. 建一个临时库并完成同步，在个人设置的「笔记库管理」删除它。点结果提示里的「清理本机副本」，核对库名后先取消，再确认清理。对一个仍在线的库手动移除后，点「重新下载」应取回云端笔记。
 4. 从安装版个人设置或登录页点「清除本机所有个人数据」。确认前可以退回检查，只有另行勾选的自选目录会处理其中的已跟踪文件。Mac 的「卸载 WeNote」默认保留本机数据。Windows 的交互式卸载先在安装器勾选清除，再进入相同的本机预览。
 
-服务 `http://127.0.0.1:18983` 正常，PID `55532`，数据位于 `services/api/data/`，日志位于 `dist/local/server.log`。验收完成后可在此 worktree 运行 `./scripts/local.py stop`。Android 验收包 SHA-256 为 `f69d7d7a3bda167d0b340a123cd62d78662883662b20c3bbf562920e97dccd6d`，Windows 为 `4efaa7e9445235e469e4eea8187a6fb39fb0c28198000900edad7b95b281950c`。
+本轮交付时专用服务运行在 `http://127.0.0.1:18983`，PID 为 `55532`。Android 验收包 SHA-256 为 `f69d7d7a3bda167d0b340a123cd62d78662883662b20c3bbf562920e97dccd6d`，Windows 为 `4efaa7e9445235e469e4eea8187a6fb39fb0c28198000900edad7b95b281950c`。
 
 ## 验收与合入
 
 2026-12-09，用户确认「验收完毕」。本轮受测功能提交为 `3834130`，对应交付记录为 `658ae14`。各平台的实测范围见上方验证记录。
+
+2026-12-09 19:09（北京时间）完成合入归档。验收确认记录为 `0cc4b12`，本地 `main` 从 `df3b96e` 快进到 `9d7bdfc`。集成时保留了开发账本里两项任务各自的状态。已核对文档以外的仓库文件与受测提交 `3834130` 完全一致，并复跑服务端永久删库、Rust 本机清理和前端清理与卸载回归，全部通过。
+
+网页与安装版前端、macOS 应用、Android 与 Windows 安装包、iPhone 模拟器应用、截图、XCTest 报告及专用服务均已归档。各项文件与原件一致，已复核 macOS 与 iPhone 模拟器应用签名，以及 Android 与 Windows 安装包摘要。验收数据库和附件保存在归档的 `server/data/`，停服后复制，SQLite `quick_check` 通过。[本地验收归档](../../dist/accepted/FEAT-20261209-client-create-vault/)
+
+已停止端口 `18983` 的验收服务，解除 Android 验收端口映射并关停两台任务专用 iPhone 模拟器。原任务工作树及本地任务分支已清理。
