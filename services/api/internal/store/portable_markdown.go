@@ -28,7 +28,21 @@ var yamlHeader = regexp.MustCompile(`(?ms)\A---[ \t]*\r?\n.*?^(?:---|\.\.\.)[ \t
 // The same URL may also occur in code, titles and link labels. Re-serializing
 // the syntax tree would discard the author's formatting and line endings.
 func writePortableMarkdown(w io.Writer, source []byte, notePath string, assets map[string]string) (int64, error) {
-	if !bytes.Contains(source, []byte("/assets/")) {
+	prefix := strings.Repeat("../", strings.Count(notePath, "/"))
+	return rewriteMarkdownLinks(w, source, assets, func(asset, suffix string, auto bool) string {
+		parts := strings.Split(asset, "/")
+		for i, s := range parts {
+			parts[i] = url.PathEscape(s)
+		}
+		replacement := prefix + strings.Join(parts, "/") + suffix
+		if auto {
+			replacement = "[" + escapeLinkLabel.Replace(path.Base(asset)) + "](<" + replacement + ">)"
+		}
+		return replacement
+	})
+}
+func rewriteMarkdownLinks(w io.Writer, source []byte, assets map[string]string, replace func(string, string, bool) string) (int64, error) {
+	if len(assets) == 0 || !bytes.Contains(source, []byte("/assets/")) {
 		n, err := w.Write(source)
 		return int64(n), err
 	}
@@ -57,8 +71,7 @@ func writePortableMarkdown(w io.Writer, source []byte, notePath string, assets m
 		auto   bool
 	}
 	edits := map[int]edit{}
-	// All note entries live under notes/ and all attachments under assets/.
-	prefix := strings.Repeat("../", strings.Count(notePath, "/"))
+
 	add := func(dest []byte, auto bool) {
 		if len(dest) == 0 {
 			return
@@ -119,15 +132,7 @@ func writePortableMarkdown(w io.Writer, source []byte, notePath string, assets m
 			return 0, err
 		}
 		size += int64(n)
-		parts := strings.Split(e.asset, "/")
-		for i, s := range parts {
-			parts[i] = url.PathEscape(s)
-		}
-		replacement := prefix + strings.Join(parts, "/") + e.suffix
-		if e.auto {
-			label := escapeLinkLabel.Replace(path.Base(e.asset))
-			replacement = "[" + label + "](<" + replacement + ">)"
-		}
+		replacement := replace(e.asset, e.suffix, e.auto)
 		n, err = io.WriteString(w, replacement)
 		if err != nil {
 			return 0, err

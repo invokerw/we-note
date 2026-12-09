@@ -356,3 +356,29 @@ CREATE TABLE IF NOT EXISTS reading_reset_tokens (
  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL REFERENCES reading_passwords(user_id) ON DELETE CASCADE,
  hash TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL, delivered INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS mcp_connections (
+ id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, can_create INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mcp_vaults (
+ connection TEXT NOT NULL REFERENCES mcp_connections(id) ON DELETE CASCADE,
+ vault TEXT NOT NULL REFERENCES vaults(id) ON DELETE CASCADE, writable INTEGER NOT NULL,
+ PRIMARY KEY(connection,vault)
+);
+CREATE TABLE IF NOT EXISTS mcp_operations (
+ connection TEXT NOT NULL REFERENCES mcp_connections(id) ON DELETE CASCADE,
+ id TEXT NOT NULL, fingerprint TEXT NOT NULL, source TEXT NOT NULL, target TEXT NOT NULL,
+ plan TEXT NOT NULL, result TEXT NOT NULL, PRIMARY KEY(connection,id)
+);
+-- Keep the original bundle path of resources associated with a particular note version.
+CREATE TABLE IF NOT EXISTS mcp_resource_refs (
+ version TEXT NOT NULL REFERENCES file_versions(id) ON DELETE CASCADE,
+ reference TEXT NOT NULL, path TEXT NOT NULL, asset TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+ PRIMARY KEY(version,reference)
+);
+-- Only a verified server-side transfer may alias an original scoped URL to its copy.
+CREATE TABLE IF NOT EXISTS mcp_copied_resource_urls (
+ original_path TEXT NOT NULL, asset TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+ PRIMARY KEY(original_path,asset)
+);

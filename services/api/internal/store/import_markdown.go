@@ -19,10 +19,11 @@ func importMarkdown(src []byte, file, folder string, assets map[string]string, n
 	}
 	pc := parser.NewContext()
 	doc := exportMarkdown.Parser().Parse(text.NewReader(body), parser.WithContext(pc))
-	edits := map[*byte]struct {
+	type markdownEdit struct {
 		size  int
 		value string
-	}{}
+	}
+	edits := map[*byte]markdownEdit{}
 	add := func(dest []byte, wiki bool) {
 		if len(dest) == 0 {
 			return
@@ -73,10 +74,7 @@ func importMarkdown(src []byte, file, folder string, assets map[string]string, n
 				replacement = u.EscapedPath()
 			}
 		}
-		edits[&dest[0]] = struct {
-			size  int
-			value string
-		}{len(dest), replacement + suffix}
+		edits[&dest[0]] = markdownEdit{len(dest), replacement + suffix}
 	}
 	for _, ref := range pc.References() {
 		add(ref.Destination(), false)
@@ -90,7 +88,7 @@ func importMarkdown(src []byte, file, folder string, assets map[string]string, n
 				add(v.Destination, false)
 			case *ast.Text:
 				// Goldmark can split the brackets in a wiki link across adjacent text nodes.
-				if folder == "" || n.Parent().Kind() == ast.KindCodeSpan || n.Parent().Kind() == ast.KindLink || n.Parent().Kind() == ast.KindImage {
+				if n.Parent().Kind() == ast.KindCodeSpan || n.Parent().Kind() == ast.KindLink || n.Parent().Kind() == ast.KindImage {
 					break
 				}
 				if prev, ok := v.PreviousSibling().(*ast.Text); ok && prev.Segment.Stop == v.Segment.Start {
@@ -106,7 +104,39 @@ func importMarkdown(src []byte, file, folder string, assets map[string]string, n
 				}
 				segment := body[v.Segment.Start:end]
 				for _, m := range wikiPattern.FindAllSubmatchIndex(segment, -1) {
-					add(segment[m[2]:m[3]], true)
+					// Obsidian resolves an unqualified filename across the vault when it is unique.
+					if m[0] > 0 && segment[m[0]-1] == '!' && (m[0] < 2 || segment[m[0]-2] != '\\') {
+						name := string(segment[m[2]:m[3]])
+						key := path.Join(path.Dir(file), name)
+						if _, ok := assets[key]; !ok {
+							key = name
+							if _, ok = assets[key]; !ok && path.Base(name) == name {
+								var matches []string
+								for p := range assets {
+									if path.Base(p) == name {
+										matches = append(matches, p)
+									}
+								}
+								if len(matches) == 1 {
+									key = matches[0]
+								} else if len(matches) > 1 {
+									warnings[file+" → "+name] = true
+								}
+							}
+						}
+						if dest, ok := assets[key]; ok {
+							alias := ""
+							if label, found := strings.CutPrefix(string(segment[m[3]:m[1]-2]), "|"); found {
+								alias = escapeLinkLabel.Replace(label)
+							}
+							used[key] = true
+							edits[&segment[m[0]-1]] = markdownEdit{m[1] - m[0] + 1, "![" + alias + "](" + dest + ")"}
+							continue
+						}
+					}
+					if folder != "" {
+						add(segment[m[2]:m[3]], true)
+					}
 				}
 			}
 		}

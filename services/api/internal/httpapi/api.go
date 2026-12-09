@@ -31,6 +31,10 @@ func NewMuxWithClientVersionPolicy(repository *store.Repository, policy ClientVe
 	api := NewAPI(repository)
 	mux := http.NewServeMux()
 	mux.Handle("GET /healthz", HealthHandler{})
+	mux.HandleFunc("POST /mcp", api.mcp)
+	for _, method := range []string{"GET", "POST", "DELETE"} {
+		mux.HandleFunc(method+" /api/v1/me/mcp-connections", api.mcpGrants)
+	}
 	mux.HandleFunc("POST /api/v1/auth/register", api.register)
 	mux.HandleFunc("POST /api/v1/auth/login", api.login)
 	mux.HandleFunc("POST /api/v1/auth/refresh", api.refresh)
@@ -94,7 +98,7 @@ func NewMuxWithClientVersionPolicy(repository *store.Repository, policy ClientVe
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, 200, config)
 	})
-	for _, route := range []string{"assets", "search", "tags", "outline", "links/backlinks"} {
+	for _, route := range []string{"assets", "resource-urls", "search", "tags", "outline", "links/backlinks"} {
 		mux.HandleFunc("GET /api/v1/vaults/{vault_id}/"+route, api.knowledge)
 	}
 	api.readingRoutes(mux)

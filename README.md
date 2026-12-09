@@ -11,6 +11,25 @@ WeNote 是一款可自托管的跨设备笔记应用。你可以在网页上写 
 
 ## 通过 MCP 编辑笔记
 
+### 跨库连接
+
+进入「个人设置 → MCP 连接 → 新建跨库连接」，勾选要授权的库，并按需打开「可编辑与回收」和「允许创建笔记库」。点击「生成连接配置」后即可复制含地址与令牌的 Codex TOML 配置。每个助手有自己的令牌，可在同一页单独撤销。跨库连接的地址是当前 WeNote 服务器的 `/mcp`，关闭桌面窗口或切换当前库后仍可使用。
+
+| 工具 | 用法 |
+| --- | --- |
+| `list_vaults`、`create_vault` | 列出本连接能访问的库 ID 与有效权限。建库返回 `vault_id` 并为连接授权新库。 |
+| `list_entries` | 传 `vault_id` 和 `directory` 列出文件、目录与空目录。根目录用空字符串，`recursive: true` 查看所有后代。 |
+| `transfer_entries` | 指定 `source_vault_id`、`target_vault_id`、`paths` 和 `operation_id`。`mode: "folder"` 搬文件或整个目录，`mode: "contents"` 搬目录里的内容并留下来源目录。`target_directory` 默认是目标库根目录。 |
+| `get_operation` | 用同一连接的 `operation_id` 查询 `target_written`、`target_synced`、`source_trashed` 和 `conflicts`。`target_synced` 表示服务端已提交文件和同步版本，设备随后正常拉取。 |
+| `export_entries`、`import_bundle` | 导出所选 `paths` 或整库。将返回的 `bundle` 传给目标库的 `import_bundle`，可指定 `directory`。包内使用库内相对路径，`entries` 的类型是 `file`、`asset` 或 `directory`，文件与附件的 `data` 用 Base64 编码。单文件笔记最多 16 MiB，整包最多 32 MiB。 |
+| `import_mindmap` | 指定 `.mind.json` 路径与完整原生 `document`，可附带图片 `bundle`。返回节点和样式数量、被保留的原生字段、已关联图片、外部图片与缺失资源。GitMind 侧先将源图转换为 WeNote 原生树。 |
+
+例如桌面停在 `private` 时，先用 `create_vault` 创建 `Betta`，再向 `transfer_entries` 传入 `Job` 和 `Betta` 的 ID、`paths: ["Betta"]`、`mode: "contents"` 和新的操作 ID。目标同名、来源版本或目录成员发生变化时，回执会记录冲突并保留来源。网络超时后用原参数与原操作 ID 重试；处理完冲突后用新 ID 发起新操作。原生导图按原始字节迁移，导图和附件都核对哈希。Markdown 引用的库内附件链接会指向目标资源，导出时还原为相对链接。
+
+该连接还支持按 `vault_id` 搜索、阅读和编辑服务端已同步的 Markdown、TXT 和原生导图。
+
+### 本机和离线连接
+
 打开一个笔记库，进入「个人设置 → MCP 连接」。每个助手可以单独授权，默认只读。勾选编辑权限后可新建、搜索、改名、移动和删除 Markdown、TXT、原生 `.mind.json` 导图及已适配的插件格式。导图支持按节点 ID 查询、修改和移动，文件删除后可从回收站恢复。
 
 桌面端为每个连接显示本机 HTTP 地址和一次性展示的令牌。将地址填入外部 MCP 客户端的 Streamable HTTP 配置，将请求头 `Authorization` 设为 `Bearer <令牌>`。使用时保持客户端和对应笔记库打开。要停止某个助手的访问，在同一页点击该连接的「撤销连接」。

@@ -231,7 +231,33 @@ func (r *Repository) AssetForPublicPath(ctx context.Context, user, year, month, 
 
 func (r *Repository) AssetForScopedPath(ctx context.Context, user, owner, vault, year, month, day, digest string) (Asset, error) {
 	reference := r.PublicBase() + "/assets/" + strings.Join([]string{owner, vault, year, month, day, digest}, "/")
-	return r.assetForReference(ctx, r.db, user, vault, reference)
+	original, err := r.assetForReference(ctx, r.db, user, vault, reference)
+	if !errors.Is(err, ErrNotFound) {
+		return original, err
+	}
+	scoped, _ := r.assetPath(reference)
+	ids, err := stringList(ctx, r.db.DB, `SELECT DISTINCT c.asset FROM mcp_copied_resource_urls c JOIN assets a ON a.id=c.asset
+ JOIN workspace_members m ON m.vault_id=a.vault_id JOIN mcp_resource_refs ref ON ref.asset=a.id
+ JOIN files f ON f.current_version_id=ref.version AND f.is_deleted=0
+ WHERE c.original_path=? AND m.user_id=? AND a.is_deleted=0 ORDER BY c.asset`, scoped, user)
+	if err != nil {
+		return Asset{}, err
+	}
+	for _, id := range ids {
+		candidate, e := r.AssetForUser(ctx, user, "", id)
+		if e != nil {
+			return Asset{}, e
+		}
+		if e = r.CheckReadingAsset(ctx, candidate); e == nil {
+			return candidate, nil
+		} else {
+			var se *SyncError
+			if !errors.As(e, &se) || se.Status != 423 {
+				return Asset{}, e
+			}
+		}
+	}
+	return Asset{}, ErrNotFound
 }
 
 func (r *Repository) assetForReference(ctx context.Context, queryer interface {

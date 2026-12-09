@@ -30,6 +30,9 @@ func (a *API) knowledge(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		data = visible
+	case strings.HasSuffix(r.URL.Path, "/resource-urls"):
+		w.Header().Set("Cache-Control", "private, no-store")
+		data, err = a.repository.NoteResourceURLs(ctx, vault, query.Get("path"))
 	case strings.HasSuffix(r.URL.Path, "/search"):
 		data, err = a.repository.ReadingSearch(ctx, vault, query.Get("q"), query.Get("tag"))
 	case strings.HasSuffix(r.URL.Path, "/tags"):

@@ -462,6 +462,10 @@ export default function Editor({
             <PluginEditor key={restoredVersion}
               path={note.path}
               bytes={bytes}
+              images={{
+                links: async () => (await request(token, `/api/v1/vaults/${vault}/resource-urls?path=${encodeURIComponent(note.path)}`)).json(),
+                load: async url => URL.createObjectURL(await (await request(token, new URL(url).pathname)).blob()),
+              }}
               draft={pluginDraft} draftKey={JSON.stringify([vault,note.file_id])} saver={pluginSaver}
               save={saveBytes}
               output={browserExport}

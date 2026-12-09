@@ -19,6 +19,7 @@ import { AssistantPanel } from "./assistant/Panel";
 import { Button } from "antd";
 import { LibraryNameDialog } from "./LibraryNameDialog";
 import { NewVaultShortcut, VaultManager, type VaultActions } from "./VaultManager";
+import { AccountConnections, type AccountMcpRequest } from './mcp/AccountConnections';
 import { useMcp, McpPanel } from './mcp/Connections';
 import { nativeBackend } from './mcp/backend';
 import { DesktopUpdatePanel } from "./DesktopUpdatePanel";
@@ -262,6 +263,7 @@ function Workspace({
   const desktopUpdate = useDesktopUpdate();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const profileRequest = useCallback<ProfileRequest>(async (action, body) => local(binding.vault, "profile", {token: await binding.access(), operation: action, body}), [binding]);
+  const accountMcp = useCallback<AccountMcpRequest>(async (operation, body) => local(binding.vault, 'profile', {token: await binding.access(), operation, body}), [binding, local]);
   const profile = useAccountProfile(profileRequest);
   const account = binding.account || profile.email;
   const stars = useNoteStars(
@@ -936,6 +938,13 @@ function Workspace({
       key={path + localHandler}
       path={path}
       bytes={pluginBytes}
+      images={{
+        links: async () => local(vault, "catalog", {route: `/resource-urls?path=${encodeURIComponent(path)}`, token: await binding.access()}),
+        load: async url => {
+          const asset = await local<{type: string; data: string}>(vault, "image", {path, url, token: await binding.access()});
+          return `data:${asset.type};base64,${asset.data}`;
+        },
+      }}
       draft={pluginDraft} draftKey={JSON.stringify([vault,path])} saver={pluginSaver} save={savePlugin}
       output={output}
       dirty={setPluginDirty}
@@ -1123,7 +1132,7 @@ function Workspace({
       {namingBook && <LibraryNameDialog title="新建笔记库" label="笔记库名称" initialValue="" action={createdBook ? "重试打开" : "创建"}
         readOnly={!!createdBook} close={() => setNamingBook(false)} save={createAndOpenBook}/>}
       {settingsOpen && <PersonalSettings vaultManager={<>{vaultManager && <VaultManager current={vault} list={vaultManager.list} create={newBook} remove={(id, remaining) => {if(id===vault && dirty)throw Error("请先保存当前笔记");return vaultManager.remove(id, remaining, close);}}/>}<DeviceCleanupButtons account={binding.account !== "local"}/></>} journal={{preferences: journal, paths: files, writer:templateWriter}} shares={shareClient && <Sharing client={shareClient} vaults={books || [{id:vault, name:binding.name || vault}]}/>}
-        clientUpdate={desktopUpdate.info && <DesktopUpdatePanel/>} serverOrigin={binding.origin} requiresLogin={binding.requiresLogin} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
+        clientUpdate={desktopUpdate.info && <DesktopUpdatePanel/>} serverOrigin={binding.origin} requiresLogin={binding.requiresLogin} mcp={<><McpPanel connection={connection}/>{binding.origin && account && account !== "local" && !binding.requiresLogin && <AccountConnections key={credentialOwner} request={accountMcp} origin={binding.origin}/>}</>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
         settings={binding.syncSettings} name={binding.name || vault} allBooks={!!binding.owner || !!binding.android}
         devices={async remove => window.__TAURI__.core.invoke("devices", { origin: binding.origin, token: await binding.access(), remove })}
       /> : <Button onClick={async () => { if (await leave()) close(); }}>登录以同步笔记库</Button>} exportPanel={<Resources vaultName={binding.name || vault} client={client} unavailable={binding.account === "local"} viewFolder={async folder => {

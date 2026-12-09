@@ -14,7 +14,7 @@ import {
   type Topic,
 } from "./MindMenu";
 import "mind-elixir/style";
-import { readMindMap } from "./mindFile";
+import { readMindMap, resolveMindImages, type MindImages } from "./mindFile";
 import { appearanceView, trackNodeLooks, type AppearanceView } from "./mindAppearanceView";
 import { MindToolbar, type PanelTab } from "./MindToolbar";
 import { MindLayoutSettings, MindThemeSettings } from "./MindMapSettings";
@@ -23,11 +23,13 @@ import "./mindAppearance.css";
 
 type Props = FileActions & {
   source: string;
+  images?: MindImages;
   change?: (source: string) => void;
   select?: (id: string) => void;
 };
 export default function MindCanvas({
   source,
+  images,
   change,
   select,
   exportFile,
@@ -78,8 +80,8 @@ export default function MindCanvas({
     window.addEventListener("wenote-mind-settings-back", back);
     return () => window.removeEventListener("wenote-mind-settings-back", back);
   }, [tab]);
-  const callbacks = useRef({ change, select });
-  callbacks.current = { change, select };
+  const callbacks = useRef({ change, select, images });
+  callbacks.current = { change, select, images };
   const [error, report] = useState("");
   useFindMessage(error ? "正文不可用" : undefined);
   const [menu, setMenu] = useState<MindMenuTarget | null>(null);
@@ -121,10 +123,14 @@ export default function MindCanvas({
     const mount = document.createElement("div");
     mount.className = "mind-host";
     host.current!.replaceChildren(mount);
+    const imageURLs = new Map<string, string>();
     async function open() {
       const data = readMindMap(source);
+      if (callbacks.current.images) await resolveMindImages(data, callbacks.current.images, imageURLs).catch(() => {});
+      if (!active) return;
       const mind = new MindElixir({
         el: mount,
+        imageProxy: url => imageURLs.get(url) ?? url,
         theme: MindElixir.THEME,
         alignment: "nodes",
         editable,
@@ -212,7 +218,10 @@ export default function MindCanvas({
       disconnect?.();
       cleanupView?.();
       canvas.current = null;
-      void opened.then(() => instance?.destroy());
+      void opened.then(() => {
+        instance?.destroy();
+        for (const url of imageURLs.values()) if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+      });
     };
   }, [source, editable]);
   const mind = canvas.current;
