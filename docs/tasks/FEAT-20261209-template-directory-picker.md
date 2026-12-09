@@ -53,3 +53,5 @@
 3. 桌面 Chrome 1280 × 800 浅色检查了可点击区域，选中根目录后刷新回显。在 BlueStacks 的 Android Chrome 上用触控完成了嵌套目录选择、模板筛选、深色根目录选择和重开设置。桌面应用提供已签名的本地测试包，Windows 和 iOS 原生运行不在本轮实测范围。[桌面截图](../../dist/local/template-directory.png) · [Android 深色截图](../../dist/local/template-directory-android-dark.png)
 
 服务由 `./scripts/local.py start --port 18976` 启动。`./scripts/local.py status` 显示 PID `49589`，`curl -fsS http://localhost:18976/healthz` 返回 `{"status":"ok"}`。任务数据在 `services/api/data/`，日志在 `dist/local/server.log`。用户验收期间保留服务和 BlueStacks 端口映射。验收通过后在任务目录执行 `./scripts/local.py stop` 并移除模拟器的 `tcp:18976` 反向映射。
+
+2026-12-09 `DELIVERED`。任务分支受测提交 `9d592b9`，完整差异自审及 `git diff --cached --check` 通过。独立服务、worktree、验收账号和产物已就绪，等待用户验收。
