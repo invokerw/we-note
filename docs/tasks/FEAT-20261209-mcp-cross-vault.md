@@ -1,6 +1,6 @@
 # MCP 跨库访问与原生文件迁移
 
-2026-12-09，`FEAT-20261209-mcp-cross-vault`，`feature`，`IN_PROGRESS`。基线 `main@3f3f2e6`，任务分支 `codex/feature-mcp-cross-vault-20261209`，工作树 `/Users/weifei/.codex/worktrees/mcp-cross-vault-20261209/we-note`。影响服务端和各端个人设置，在任务分支验收。
+2026-12-09，`FEAT-20261209-mcp-cross-vault`，`feature`，`DELIVERED`。基线 `main@3f3f2e6`，任务分支 `codex/feature-mcp-cross-vault-20261209`，工作树 `/Users/weifei/.codex/worktrees/mcp-cross-vault-20261209/we-note`。影响服务端和各端个人设置，在任务分支验收。
 
 > 这次最值得补的是跨库访问、新建笔记库、跨库移动。桌面端停在 private 时，从同一个 MCP 连接创建 Betta，把 Job/Betta 的内容移到新库根目录，再查到目标已同步、来源已回收。
 
@@ -72,3 +72,9 @@
 - 对 19083 实例设置 `WENOTE_TEST_ORIGIN`，运行 `node tests/account-mcp.mjs`、`node tests/client-mcp.mjs` 和 `cargo test --locked -p wenote-sync --test mcp_cross_vault -- --ignored` 均退出 0。验证原令牌从只读增至可写与建库、编辑周报、保持 `private` 打开建 `Betta`、关闭页面后移动 `Job/Betta` 并查回执、目标正文和导图读取，以及旧令牌离线与联网同步。
 - Android 16 模拟器浏览器通过界面选中 `Job`、编辑和建库权限，生成配置并显示「编辑权限」。最终小屏浏览器回归核对库名和复选框同排。`node dist/local/mcp-sdk-check.mjs` 验证标准客户端发现全部 16 项工具，`python3 dist/local/mcp-compat.py` 验证 `v1.8.0` 往返升级回滚，两者退出 0。
 - macOS 从本工作树用 `tauri build --ci --debug --bundles app` 和任务标识构建，`codesign --verify --deep --strict` 通过。手机本轮操作验证在 Android 浏览器完成，iOS、Android 原生界面未单独运行。本轮没有发布正式版。
+
+### 本轮分支交付
+
+2026-12-09，`IN_PROGRESS` → `DELIVERED`，受测提交 `e5b27de`，原任务分支和工作树保留。登录 `http://127.0.0.1:19083/?vault=6gd0638q`，普通账号 `mcp-review@example.invalid`，密码随交付消息提供。已实际验证登录、`private` 和 `Job` 的样本及 `/healthz`。服务 PID `98929`，MCP 地址 `http://127.0.0.1:19083/mcp`，日志 `dist/local/server.log`，数据目录 `services/api/data/`，停止命令 `./scripts/local.py stop`。macOS 验收入口为 `target/debug/bundle/macos/WeNote Cross Vault.app`。
+
+复验时在「个人设置 → MCP 连接 → 新建连接」为 `Job` 生成配置。也可以先只授予读取，随后在「编辑权限」中开启 `Job` 的编辑与回收和「允许创建笔记库」，直接用同一令牌执行前述 `Betta` 移动用例。已使用旧版本机随机端口的助手可将原配置替换成此次生成的配置。Android 临时测试授权已通过手机界面撤销。
