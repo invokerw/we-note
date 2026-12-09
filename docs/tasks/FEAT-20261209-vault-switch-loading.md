@@ -3,10 +3,10 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FEAT-20261209-vault-switch-loading`，feature，2026-12-09 |
-| 状态 | `ACCEPTED`，用户已完成任务分支验收 |
+| 状态 | `MERGED`，已合入本地 `main` |
 | 基线 | `main` 的 `3f3f2e6` |
-| 分支 | `codex/feature-vault-switch-loading-20261209` |
-| 工作区 | `/Users/weifei/.codex/worktrees/vault-switch-loading-20261209/we-note` |
+| 原验收分支 | `codex/feature-vault-switch-loading-20261209` |
+| 原验收工作区 | `/Users/weifei/.codex/worktrees/vault-switch-loading-20261209/we-note` |
 | 平台 | 网页、桌面、Android、iOS。使用独立 Web 验收服务和从任务分支构建的客户端 |
 
 ## 用户需求
@@ -43,6 +43,7 @@
 | 2026-12-09 | `IN_PROGRESS` | 用户确认方案并要求开始开发 |
 | 2026-12-09 | `DELIVERED` | 功能提交 `a97b8d4`，网页和各端验收产物已就绪，保留任务环境供用户验收 |
 | 2026-12-09 | `ACCEPTED` | 用户确认“验收完毕”，验收分支提交为 `2a44e57`，功能提交为 `a97b8d4` |
+| 2026-12-09 | `MERGED` | 集成结果 `4b41612` 已快进合入本地 `main`，专用环境已清理 |
 
 ## 失败测试
 
@@ -67,9 +68,9 @@ Android 已下载库可以在账号同步期间打开。选择库只更新当前
 
 自审复查了旧库授权与迟到响应、未提交草稿、目标库失败后的重试和 Android 同步写回。修正了重试沿用前一次计时、切回已访问库时跳过普通目录初始化，以及提示的主题色。复测运行上述七个界面测试均退出 0。
 
-## 分支验收
+## 分支验收记录
 
-功能提交 `a97b8d4`。以下路径均相对于本任务工作区。
+功能提交 `a97b8d4`。以下记录使用交付时的路径，保留的文件可从本文末尾的本地归档打开。
 
 - 网页验收服务 `http://localhost:19482`。普通用户 `vault-switch-review@example.invalid` 已通过网页密码登录。账号中有「工作笔记」的 `会议纪要.md` 和「读书笔记」的 `阅读清单.md`。交付时进程 PID 为 `92109`，服务数据位于 `services/api/data`，日志位于 `dist/local/server.log`。在本工作区运行 `./scripts/local.py status` 可复核进程，`./scripts/local.py start --port 19482` 可重新启动，`./scripts/local.py stop` 可停止。
 - macOS 应用 `target/debug/bundle/macos/WeNote Vault Switch.app` 使用独立的应用标识 `com.wenote.desktop.vaultswitchqa`，预设验收服务，通过 `codesign --verify --deep --strict`。
@@ -77,3 +78,9 @@ Android 已下载库可以在账号同步期间打开。选择库只更新当前
 - iOS 模拟器应用 `apps/client/src-tauri/gen/apple/build/arm64-sim/WeNote.app` 已安装并在专用 iPhone 17 模拟器 `WeNote-VaultSwitch-19482`（iOS 27.2）启动。目录读取失败和重试另由打包入口测试覆盖。
 
 在网页选库器中交替打开两个库，核对库名和文件是否同时切换。要观察慢加载，在浏览器开发者工具的网络面板选择慢速连接后切库。要观察失败恢复，可在源库已打开后将网络设为离线，再选择目标库，恢复网络并点「重试」，或直接点「返回原库」。实际网页的慢加载截图位于 `dist/acceptance/vault-switch-loading.png`。
+
+## 合并和归档
+
+用户验收的提交为 `2a44e57`，其中的功能提交为 `a97b8d4`。原任务分支集成主线 `88ca4a0` 时保留了开发账本中两项并行任务的记录。网页、客户端和样式的切库改动与验收提交逐项一致。在独立临时实例重新构建网页、客户端和服务端，7 组切库相关回归及 2 组 MCP 入口回归全部通过。集成提交 `4b41612` 已快进合入本地 `main`。
+
+2026-12-09 22:00 CST 完成清理。验收服务已停止，任务工作树和本地分支已删除。Android 模拟设备上的独立验收包和端口转发，以及本任务专用的 iPhone 模拟器均已移除。网页、服务程序、三个客户端产物、截图、性能测量和复测日志已归档。已复核 macOS 签名，并在专用 iPhone 模拟器安装且启动了归档的模拟器应用。停服后归档的数据通过 SQLite `quick_check`。[本地验收归档](../../dist/accepted/FEAT-20261209-vault-switch-loading/)
