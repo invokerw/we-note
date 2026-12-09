@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { isPortablePath } from "../entryPaths";
 import { defaultJournalDirectory, defaultJournalFormats, journalDirectory, journalKinds, validateJournalFormats, type JournalFormats, type JournalKind } from "./files";
-import { builtins, defaultTemplateDirectory, emptyDefaults } from "./templates";
+import { defaultTemplates, defaultTemplateDirectory, emptyDefaults } from "./templates";
 
 type Values = Record<string, string | boolean>;
 type Settings = { visible: boolean; directory: string; templateDirectory: string; formats: JournalFormats; defaults: Record<JournalKind,string> };
@@ -34,7 +34,7 @@ function settingsOf(values: Values): Settings {
       try { validateJournalFormats({...formats, [kind]:format}, directory); formats[kind] = format; }
       catch { /* Keep the default for this period when an older client stored an invalid pattern. */ }
     }
-    if (typeof template === 'string' && (builtins.has(template) || (/\.md$/i.test(template) && isPortablePath(template)))) defaults[kind] = template;
+    if (typeof template === 'string' && (template === 'blank' || defaultTemplates.has(template) || (/\.md$/i.test(template) && isPortablePath(template)))) defaults[kind] = template;
   }
   return {visible:values.visible !== false, directory, templateDirectory:folder(values.templateDirectory,initial.templateDirectory), formats, defaults};
 }

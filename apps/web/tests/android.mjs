@@ -1,4 +1,4 @@
-import { choose as chooseOption } from "./choices.mjs";
+import { choose as chooseOption, labels } from "./choices.mjs";
 // Run against a disposable emulator with the debug APK installed.
 import { fileURLToPath } from "node:url";
 import { pack } from "../plugin-sdk/pack.mjs";
@@ -166,12 +166,15 @@ try {
   const directory = page.getByRole('combobox',{name:'日记目录'});
   await page.waitForFunction(() => document.querySelector('#journal-directory')?.value === '桌面日记');
   await button('月记').click();
-  await page.locator('.journal-template-actions .ant-select-content[title="月度复盘"]').waitFor();
+  const defaultBody = page.getByRole('combobox',{name:'默认正文模板'});
+  assert.deepEqual(await labels(defaultBody), ['空白']);
   await tap(button('写入默认模板'));
   await page.getByRole('status').filter({hasText:'我的模板 · 写入 3 个'}).waitFor();
   await tap(button('写入默认模板'));
   await page.getByRole('status').filter({hasText:'保留 3 个'}).waitFor();
-  await chooseOption(page.getByRole('combobox',{name:'默认正文模板'}),'我的模板/月度复盘.md');
+  assert.deepEqual(await labels(defaultBody), ['空白', ...['每日记录','月度复盘','年度回顾'].map(name=>`我的模板/${name}.md`).sort()]);
+  assert.deepEqual(await labels(defaultBody,true), ['我的模板/月度复盘.md']);
+  await chooseOption(defaultBody,'我的模板/月度复盘.md');
   await directory.fill('APK 日记');
   await button('保存日记设置').click();
   await page.getByRole('dialog',{name:'个人设置'}).getByText('已保存',{exact:true}).waitFor();

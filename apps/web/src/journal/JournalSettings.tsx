@@ -1,7 +1,7 @@
 import { AutoComplete, Button, Form, Input, Switch, type InputRef } from "antd";
 import { useMemo, useRef, useState } from "react";
 import Choice, { useChoicePopup } from "../Choice";
-import { templateOptions, writeDefaultTemplates, type TemplateWriter } from "./templates";
+import { isTemplateFile, selectedTemplate, templateOptions, writeDefaultTemplates, type TemplateWriter } from "./templates";
 import { foldersOf } from "../batchEntries";
 import { defaultJournalFormats, journalDirectory, journalKinds, journalPath, localDate, type JournalKind } from "./files";
 import type { JournalPreferences } from "./preferences";
@@ -64,6 +64,8 @@ export function JournalSettings({ preferences, paths, writer }: JournalSettingsP
   const folders = useMemo(() => vaultDirectories(paths).filter(Boolean), [paths]);
   const today = localDate(new Date());
   const period = {day: today, month: today.slice(0, 7), year: today.slice(0, 4)}[kind];
+  const template = selectedTemplate(defaults[kind], paths, preferences.templateDirectory);
+  const unavailable = template === 'blank' && isTemplateFile(defaults[kind], preferences.templateDirectory);
   const pattern = formats[kind];
   const options = presets[kind].map(value => ({value, label: journalPath("", period, {...formats, [kind]: value}).slice(0, -3)}));
   let preview = "";
@@ -77,7 +79,7 @@ export function JournalSettings({ preferences, paths, writer }: JournalSettingsP
   function save() {
     try {
       const value = journalDirectory(folder, paths);
-      preferences.setNaming(value, formats, defaults);
+      preferences.setNaming(value, formats, unavailable ? defaults : {...defaults, [kind]:template});
       setFolder(undefined); setDefaults({}); setFormats({});
       setError("");
       setSaved(true);
@@ -130,8 +132,8 @@ export function JournalSettings({ preferences, paths, writer }: JournalSettingsP
       <div><label htmlFor="journal-body-template">默认正文模板</label>
         <small>在笔记库中编辑模板，再从这里选择对应的 .md 文件。</small></div>
       <div className="journal-template-actions">
-      <Choice id="journal-body-template" aria-label="默认正文模板" value={defaults[kind]} disabled={!preferences.ready}
-        options={templateOptions(paths, preferences.templateDirectory, defaults[kind])}
+      <Choice id="journal-body-template" aria-label="默认正文模板" value={unavailable ? undefined : template} placeholder="请选择正文模板" disabled={!preferences.ready}
+        options={templateOptions(paths, preferences.templateDirectory)}
         onChange={value => { setDefaults(previous => ({...previous, [kind]: value})); edited(); }} />
       <Button htmlType="button" disabled={!preferences.ready || !writer} loading={writing} title={`写入到${preferences.templateDirectory || '笔记库根目录'}，保留同名文件`}
         onClick={async () => {

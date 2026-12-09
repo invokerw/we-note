@@ -42,32 +42,76 @@ async function save(page) {
   await page.getByRole('dialog',{name:'个人设置'}).getByText('已保存',{exact:true}).waitFor();
 }
 
+test('两个正文选择框只列出空白和当前模板目录中存在的文件', async t => {
+  const vault = await newVault();
+  const files = `vaults/${vault}/files`;
+  for (const path of ['模板/子目录/会议.MD', '模板/说明.txt', '模板旧/其他.md', '别处/样例.md']) {
+    await api(files, {path, content:Buffer.from('我的会议正文').toString('base64')});
+  }
+  const page = await device(t, vault, {defaults:{day:'day', month:'别处/样例.md'}});
+  await settings(page);
+  const defaults = combo(page,'默认正文模板');
+  assert.deepEqual(await labels(defaults), ['空白','模板/子目录/会议.MD']);
+  assert.deepEqual(await labels(defaults,true), ['空白']);
+  await button(page,'月记').click();
+  assert.deepEqual(await labels(defaults,true), ['空白']);
+  await button(page,'日记').click();
+  await button(page,'写入默认模板').click();
+  await page.getByRole('status').filter({hasText:'写入 3 个'}).waitFor();
+  assert.deepEqual(await labels(defaults,true), ['模板/每日记录.md']);
+  const expected = ['空白',...['模板/子目录/会议.MD','模板/每日记录.md','模板/月度复盘.md','模板/年度回顾.md'].sort()];
+  assert.deepEqual(await labels(defaults), expected);
+  await save(page);
+  await button(page,'关闭个人设置').click();
+  const sample = (await (await api(files)).json()).files.find(file => file.path === '模板/每日记录.md');
+  await api(`${files}/${sample.file_id}/content`, {base_version_id:sample.current_version_id, content:Buffer.from('我改过的每日记录').toString('base64')}, 'PUT');
+  await button(page,'今日').click();
+  const daily = page.getByRole('dialog',{name:'创建笔记'});
+  await daily.getByText('正文预览',{exact:true}).click();
+  assert.equal(await daily.locator('pre').innerText(),'我改过的每日记录');
+  await daily.getByRole('button',{name:'取消'}).click();
+  await button(page,'新建笔记').click(); await button(page,'从模板创建').click();
+  assert.deepEqual(await labels(combo(page,'正文模板')), expected);
+  await choose(combo(page,'正文模板'), '模板/子目录/会议.MD');
+  const dialog = page.getByRole('dialog',{name:'创建笔记'});
+  await dialog.getByText('正文预览',{exact:true}).click();
+  assert.equal(await dialog.locator('pre').innerText(),'我的会议正文');
+  await dialog.getByRole('button',{name:'取消'}).click();
+  await settings(page,'模板目录'); await choose(combo(page,'模板目录'),'别处');
+  await button(page,'日历与日记').click();
+  assert.deepEqual(await labels(defaults), ['空白','别处/样例.md']);
+  assert.deepEqual(await labels(defaults,true), ['空白']);
+});
+
 test('同一账号库的旧设置迁移到新设备；离线更改重连时只更新改过的字段', async t => {
   const vault = await newVault();
+  for (const name of ['每日记录','月度复盘','年度回顾']) {
+    await api(`vaults/${vault}/files`,{path:`笔记模板/${name}.md`,content:'YQ=='});
+  }
   const desktop = await device(t,vault,{directory:'跨端日记', templateDirectory:'笔记模板', defaults:{month:'month'}});
   await settings(desktop);
-  await choose(combo(desktop,'默认正文模板'), '每日记录');
+  await choose(combo(desktop,'默认正文模板'), '笔记模板/每日记录.md');
   await save(desktop);
   const second = await device(t,vault);
   await settings(second);
   const folder = combo(second,'日记目录');
   await second.waitForFunction(() => document.querySelector('#journal-directory')?.value === '跨端日记');
-  assert.deepEqual(await labels(combo(second,'默认正文模板'),true), ['每日记录']);
+  assert.deepEqual(await labels(combo(second,'默认正文模板'),true), ['笔记模板/每日记录.md']);
   await button(second,'月记').click();
-  assert.deepEqual(await labels(combo(second,'默认正文模板'),true), ['月度复盘']);
+  assert.deepEqual(await labels(combo(second,'默认正文模板'),true), ['笔记模板/月度复盘.md']);
   await second.context().setOffline(true);
   await folder.fill('手机离线日记');
   await save(second);
   await button(desktop,'年记').click();
-  await choose(combo(desktop,'默认正文模板'), '年度回顾');
+  await choose(combo(desktop,'默认正文模板'), '笔记模板/年度回顾.md');
   await Promise.all([
-    desktop.waitForResponse(r => r.url().endsWith('/journal-settings') && r.request().method() === 'PATCH' && r.request().postDataJSON().changes.yearTemplate === 'year' && r.ok()),
+    desktop.waitForResponse(r => r.url().endsWith('/journal-settings') && r.request().method() === 'PATCH' && r.request().postDataJSON().changes.yearTemplate === '笔记模板/年度回顾.md' && r.ok()),
     save(desktop),
   ]);
   await second.context().setOffline(false);
   await second.evaluate(() => window.dispatchEvent(new Event('online')));
   await button(second,'年记').click();
-  await second.locator('.journal-template-actions .ant-select-content[title="年度回顾"]').waitFor();
+  await second.locator('.journal-template-actions .ant-select-content[title="笔记模板/年度回顾.md"]').waitFor();
   await desktop.reload(); await settings(desktop);
   await desktop.waitForFunction(() => document.querySelector('#journal-directory')?.value === '手机离线日记');
   await button(desktop,'模板目录').click();
@@ -82,10 +126,10 @@ test('一个按钮在所选目录补齐三个模板，保留版本与未保存�
   const page = await device(t,vault);
   await settings(page,'模板目录'); await choose(combo(page,'模板目录'), '工作/模板');
   await button(page,'日历与日记').click(); await button(page,'年记').click();
-  await choose(combo(page,'默认正文模板'),'年度回顾');
+  await choose(combo(page,'默认正文模板'),prefix+'每日记录.md');
   await button(page,'写入默认模板').click();
   await page.getByRole('status').filter({hasText:'写入 2 个'}).waitFor();
-  await page.locator('.journal-template-actions .ant-select-content[title="年度回顾"]').waitFor();
+  await page.locator('.journal-template-actions .ant-select-content[title="工作/模板/每日记录.md"]').waitFor();
   try {
     await button(page,'写入默认模板').click();
     await page.getByRole('status').filter({hasText:'保留 3 个'}).waitFor();
@@ -110,6 +154,7 @@ test('一个按钮在所选目录补齐三个模板，保留版本与未保存�
 test('右键新建可以在点击的目录或文件所在目录从模板创建', async t => {
   const vault = await newVault();
   await api(`vaults/${vault}/files`,{path:'工作/素材.md',content:'YQ=='});
+  await api(`vaults/${vault}/files`,{path:'模板/年度回顾.md',content:Buffer.from('我的年度样例').toString('base64')});
   const page = await device(t,vault);
   const menu = name => page.getByRole('menuitem',{name,exact:true});
   for (const target of ['工作/', '工作/素材.md']) {
@@ -120,7 +165,7 @@ test('右键新建可以在点击的目录或文件所在目录从模板创建',
     assert.equal(await dialog.getByLabel('文档路径').inputValue(),'工作/未命名.md');
     if (target.endsWith('/')) await dialog.getByRole('button',{name:'取消'}).click();
     else {
-      await choose(combo(page,'正文模板'),'年度回顾');
+      await choose(combo(page,'正文模板'),'模板/年度回顾.md');
       await dialog.getByRole('button',{name:'创建笔记',exact:true}).click();
       await page.locator('.document-head h1').filter({hasText:'未命名.md'}).waitFor();
     }
@@ -144,6 +189,20 @@ async function checkNativeJournal({origin, email, password, owner, root, token, 
       !el.disabled && el.getClientRects().length && (el.getAttribute('aria-label') === name || el.textContent.trim() === name)), name);
     el.click();
   };
+  async function checkOptions(id, expected) {
+    const input = document.getElementById(id);
+    input.dispatchEvent(new MouseEvent('mousedown', {bubbles:true, button:0}));
+    input.click();
+    const items = await until(() => {
+      const list = document.getElementById(input.getAttribute('aria-controls'));
+      return input.getAttribute('aria-expanded') === 'true' && list?.querySelector('[role=option]') && Array.from(list.querySelectorAll('[role=option]'));
+    }, '展开正文模板');
+    const names = items.map(el => el.textContent.trim());
+    if (JSON.stringify(names) !== JSON.stringify(expected)) throw Error('模板选项 ' + names.join('、'));
+    items[0].click();
+    await until(() => input.getAttribute('aria-expanded') !== 'true', '收起正文模板');
+  }
+  const files = ['空白', ...['示例/每日记录.md','示例/月度复盘.md','示例/年度回顾.md'].sort()];
   let report;
   try {
     await until(() => document.querySelector('#origin')?.value === origin && document.querySelector('#login')?.inert === false, '登录页');
@@ -162,22 +221,27 @@ async function checkNativeJournal({origin, email, password, owner, root, token, 
     await until(() => document.querySelector('#journal-template-directory')?.closest('.ant-select')?.textContent.includes('示例'), '模板目录');
     await press('日历与日记');
     await until(() => document.querySelector('#journal-directory')?.value === '跨端', '读取跨端设置');
+    await checkOptions('journal-body-template',['空白']);
     await press('写入默认模板');
     const status = text => until(() => [...document.querySelectorAll('[role=status]')].some(el => el.textContent.includes(text)), text);
     await status('写入 3 个，保留 0 个'); await press('写入默认模板'); await status('写入 0 个，保留 3 个');
+    await checkOptions('journal-body-template',files);
     await press('显示日记快捷栏'); await press('关闭个人设置');
     const folder = await until(() => document.querySelector('.folder-row[data-library-path="工作/"] .folder-name'), '文件夹');
     const rect = folder.getBoundingClientRect();
     folder.dispatchEvent(new MouseEvent('contextmenu', {bubbles:true, cancelable:true, button:2, clientX:rect.left+8, clientY:rect.top+8}));
     await press('新建', '[role=menuitem]'); await press('从模板创建', '[role=menuitem]');
     await until(() => Array.from(document.querySelectorAll('dialog input')).some(el => el.value === '工作/未命名.md'), '目标文件夹');
+    await checkOptions('create-body-template',files);
     report = '原生验收通过';
   } catch(error) { report = '原生验收失败 ' + String(error).slice(0,90); }
   // Use the disposable account's API to report even if WebView network policy blocks localhost fetch.
   await invoke('account_vaults', {origin, token, create:report});
 }
 
-test('系统 WebView 中的日记同步、重复写入和右键目标目录', {skip:process.env.GITHUB_ACTIONS !== 'true' || process.env.GITHUB_WORKFLOW !== 'Desktop and web acceptance'}, async t => {
+const testNativeDesktop = process.env.WENOTE_TEST_NATIVE_DESKTOP === '1' ||
+  (process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_WORKFLOW === 'Desktop and web acceptance');
+test('系统 WebView 中的日记同步、模板文件选项和右键目标目录', {skip:!testNativeDesktop}, async t => {
   const {cp,mkdir,mkdtemp,readFile,rm,writeFile} = await import('node:fs/promises');
   const {join,relative,resolve,sep} = await import('node:path');
   const {execFileSync,spawn} = await import('node:child_process');
