@@ -27,9 +27,6 @@ android {
     }
     buildTypes {
         getByName("debug") {
-            if (providers.gradleProperty("wenoteIsolatedInstall").orNull == "true") {
-                applicationIdSuffix = ".acceptance"
-            }
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true

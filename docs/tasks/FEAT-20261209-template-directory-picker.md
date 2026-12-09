@@ -101,3 +101,5 @@ CI 尚未运行。自动审批拒绝推送到公开的 `invokerw/we-note`，理�
 独立 APK 首轮 CI 在两个 ABI 的包名检查退出 1，已完成编译和签名但未上传。将独立安装标记写入本次 runner 的 Gradle 项目属性，让 Tauri 启动的 Gradle 明确读取该值。CI 输出实际包名并继续严格核对与预期名称相等。原有构建默认使用正常包名。
 
 标准 Android 原生回归首轮在登录风格按钮的触控范围断言退出 1。原生 iPhone 首次启动也显示了默认公共服务的可选升级窗口，遮住登录表单。Android 的新登录场景在检查布局前选择本次临时测试服务，保留原有触控断言和服务器选择表单用例。
+
+第二次构建明确输出实际 ID 为 `com.wenote.desktop`。核对锁定的 Tauri CLI schema 和生成器，CLI 会按 `bundle.android.debugApplicationIdSuffix` 重写 Gradle。独立包改用该官方构建选项，恢复原 Gradle 文件。iPhone 原生测试已复现另一项冷启动问题，客户端能从缓存读回桌面设置，但没有存下刷新凭据，后续在线设置无法刷新。将验证关闭程序期间的跨端变更与重新登录凭据恢复。

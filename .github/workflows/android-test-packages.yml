@@ -46,10 +46,11 @@ jobs:
           rustup target add "$ANDROID_TARGET-linux-android"
           npm ci --prefix ../web
           npm ci
+          args=()
           if [[ "$WENOTE_ISOLATED_TEST_APK" == true ]]; then
-            printf '\nwenoteIsolatedInstall=true\n' >> src-tauri/gen/android/gradle.properties
+            args+=(--config '{"bundle":{"android":{"debugApplicationIdSuffix":".acceptance"}}}')
           fi
-          npm exec -- tauri android build --ci --apk --debug --target "$ANDROID_TARGET"
+          npm exec -- tauri android build --ci --apk --debug --target "$ANDROID_TARGET" "${args[@]}"
       - name: Verify APK signature and ABI
         run: |
           shopt -s nullglob
