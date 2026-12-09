@@ -40,7 +40,7 @@ let context,
   page,
   modelCalls = 0;
 const button = (name) => page.getByRole("button", { name, exact: true });
-async function restart(user, directory = profile) {
+async function restart(user, directory = profile, beforeNavigate) {
   await context?.close();
   context = await chromium.launchPersistentContext(directory, {
     channel: process.env.CHROME_PATH ? undefined : "chrome",
@@ -72,8 +72,13 @@ async function restart(user, directory = profile) {
       body: `data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`,
     });
   });
-  await page.goto(`${origin}/?vault=${user.id}`);
-  await button("展开笔记助手").waitFor();
+  await beforeNavigate?.(page);
+  const startupTimeout = 30_000;
+  await page.goto(`${origin}/?vault=${user.id}`, {
+    waitUntil: "domcontentloaded",
+    timeout: startupTimeout,
+  });
+  await button("展开笔记助手").waitFor({ timeout: startupTimeout });
 }
 async function settings() {
   await assistantUI(page).settings();
@@ -117,10 +122,28 @@ try {
   await page.getByLabel("服务地址", { exact: true }).fill(endpoint + "/other");
   assert.equal(await page.getByLabel("API Key").inputValue(), "");
   await button("取消").click();
-  await restart(alice, freshProfile);
-  await settings();
-  assert.equal(await page.getByLabel("服务地址", {exact:true}).inputValue(), endpoint);
-  assert.equal(await page.getByLabel("API Key").inputValue(), secret);
+  // Hold window.load until the fresh device has opened its restored settings.
+  const imageURL = `${origin}/slow-profile-image.png`;
+  const releaseImage = Promise.withResolvers();
+  try {
+    await restart(alice, freshProfile, async (freshPage) => {
+      await freshPage.route(imageURL, async (route) => {
+        await releaseImage.promise;
+        await route.fulfill({ status: 204 });
+      });
+      await freshPage.addInitScript((url) => {
+        document.addEventListener("DOMContentLoaded", () => {
+          new Image().src = url;
+        }, { once: true });
+      }, imageURL);
+    });
+    await settings();
+    assert.equal(await page.getByLabel("服务地址", { exact: true }).inputValue(), endpoint);
+    assert.equal(await page.getByLabel("API Key").inputValue(), secret);
+    assert.equal(await page.evaluate(() => document.readyState), "interactive");
+  } finally {
+    releaseImage.resolve();
+  }
   assert(
     !(
       await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))
