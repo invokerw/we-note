@@ -3,6 +3,7 @@ mod file_undo;
 #[cfg(target_os = "macos")]
 mod macos_quit;
 mod bars;
+mod cleanup;
 mod mcp;
 mod model;
 mod storage;
@@ -27,6 +28,7 @@ async fn client_upgrade(origin: String) -> Result<serde_json::Value, String> {
 }
 #[tauri::command]
 async fn login(
+    app: tauri::AppHandle,
     origin: String,
     email: String,
     password: String,
@@ -39,6 +41,9 @@ async fn login(
         let uid = session["user"]["id"].as_str().ok_or("missing account ID")?;
         let origin = reqwest::Url::parse(&origin).map_err(|e| e.to_string())?.origin().ascii_serialization();
         let owner = format!("{:x}", Sha256::digest(format!("{origin}\0{uid}")));
+        wenote_sync::cleanup::remember_account(
+            &storage::data_dir(&app)?, &owner, &email, &origin, &vaults["vaults"],
+        ).map_err(|e| e.to_string())?;
         Ok(serde_json::json!({"owner":owner,"token":token,"refresh":session["refresh_token"],"expires":session["expires_at"],"vaults":vaults["vaults"]}))
     })
     .await
@@ -82,9 +87,11 @@ async fn sync(
         root
     };
     tauri::async_runtime::spawn_blocking(move || {
+        let data = dir.parent().ok_or("缺少同步目录")?;
+        let _activity = wenote_sync::cleanup::activity(data).map_err(|e| e.to_string())?;
         let (root, dir) = if let Some(owner) = owner {
             wenote_sync::storage::prepare_sync(
-                dir.parent().ok_or("missing data directory")?,
+                data,
                 &owner,
                 &origin,
                 &vault,
@@ -321,6 +328,7 @@ async fn notebook(
     let data = storage::data_dir(&app)?;
     let downloads = app.path().download_dir();
     tauri::async_runtime::spawn_blocking(move || {
+        let _activity = wenote_sync::cleanup::activity(&data).map_err(|e| e.to_string())?;
         let book = match owner {
             Some(owner) => wenote_sync::storage::open_book(&data, &owner, &vault),
             None => wenote_sync::notebook::Notebook::open(&data, &vault),
@@ -574,6 +582,16 @@ pub fn run() {
             storage::account_storage_available,
             storage::macos_local_test_origin,
             storage::choose_storage,
+            cleanup::cleanup_platform,
+            cleanup::cleanup_account,
+            cleanup::cleanup_paused,
+            cleanup::cleanup_preview,
+            cleanup::cleanup_has_copy,
+            cleanup::cleanup_remove,
+            cleanup::cleanup_resume,
+            cleanup::cleanup_export,
+            cleanup::cleanup_reset,
+            cleanup::cleanup_finish_uninstall,
             storage::account_location,
             storage::account_vaults,
             #[cfg(any(target_os = "macos", windows))]

@@ -72,7 +72,13 @@ private object Binding {
             }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, raw.copyOfRange(0, 12)))
-        return JSONObject(String(cipher.doFinal(raw, 12, raw.size - 12), Charsets.UTF_8))
+        return try {
+            JSONObject(String(cipher.doFinal(raw, 12, raw.size - 12), Charsets.UTF_8))
+        } catch (_: javax.crypto.AEADBadTagException) {
+            // Android can retain files across uninstall while replacing the app's keystore key.
+            file(ctx).delete()
+            null
+        }
     }
 
     @Synchronized
@@ -96,6 +102,14 @@ private object Binding {
         val current = read(ctx) ?: error("请先登录")
         change(current)
         save(ctx, current)
+    }
+
+    @Synchronized
+    fun clear(ctx: Context) {
+        file(ctx).delete()
+        ctx.noBackupFilesDir.listFiles()?.filter { it.name.matches(Regex("reading-[0-9a-f]{64}(\\..+)?")) }?.forEach { check(it.delete()) }
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        for (name in listOf(alias, "wenote-reading-verifier")) if (store.containsAlias(name)) store.deleteEntry(name)
     }
 
     @Synchronized
@@ -128,6 +142,8 @@ private object Binding {
         val errors = result.getJSONObject("errors")
         val previous = current.optJSONArray("ready") ?: JSONArray().put(current.optString("vault"))
         val cached = (0 until previous.length()).map { previous.getString(it) }.toSet()
+        val paused = result.optJSONArray("paused") ?: JSONArray()
+        val removed = (0 until paused.length()).map { paused.getString(it) }.toSet()
         val ready = JSONArray()
         val devices = current.optJSONObject("devices") ?: JSONObject()
         val messages = mutableListOf<String>()
@@ -137,7 +153,7 @@ private object Binding {
             val book = books.getJSONObject(index)
             val id = book.getString("id")
             val report = reports.optJSONObject(id)
-            if (id in cached || report != null) ready.put(id)
+            if (id !in removed && (id in cached || report != null)) ready.put(id)
             if (report != null) {
                 devices.put(id, report.getString("device_id"))
                 uploaded += report.getInt("uploaded")
@@ -334,6 +350,37 @@ class MobilePlugin(private val host: Activity) : Plugin(host) {
             }
             null
         }
+
+    @Command
+    fun clearPersonalData(invoke: Invoke) = call(invoke) {
+        NativeSync.generation(true)
+        scheduler.cancel(jobId)
+        Binding.clear(host)
+        null
+    }
+
+    @Command
+    fun saveArchive(invoke: Invoke) {
+        val name = invoke.getArgs().getString("name")
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/x-tar").putExtra(Intent.EXTRA_TITLE, name)
+        startActivityForResult(invoke, intent, "archiveSelected")
+    }
+
+    @ActivityCallback
+    private fun archiveSelected(invoke: Invoke, result: ActivityResult) {
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) { invoke.resolve(JSObject().put("saved", false)); return }
+        call(invoke) {
+            val name = invoke.getArgs().getString("name")
+            require(Regex("WeNote-[A-Za-z0-9_-]+-[a-f0-9]{32}\\.tar").matches(name))
+            val dir = File(host.cacheDir, "wenote-exports").canonicalFile
+            val archive = File(dir, name).canonicalFile
+            require(archive.parentFile == dir)
+            requireNotNull(host.contentResolver.openOutputStream(uri, "wt")).use { output -> archive.inputStream().use { it.copyTo(output) } }
+            JSONObject().put("saved", true)
+        }
+    }
 
     @Command
     fun exportDocument(invoke: Invoke) {

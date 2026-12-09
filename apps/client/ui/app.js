@@ -1,3 +1,4 @@
+import {bindLocalCleanup, localCleanupOpen, noticeAfterVaultDelete} from "../../web/src/LocalCleanup";
 import { savedVaultQueue } from "./save-sync.js";
 import { accountVaults, invoke } from "./server-request.js";
 import { mountClientChoice } from "../../web/src/clientChoice";
@@ -12,6 +13,7 @@ const mobile = (action, payload = {}) =>
 let refreshToken = "",
   expires = 0;
 let sessionOrigin = "";
+let cleanupOwner = "";
 let accountEmail = "", restoredBinding = "";
 let token = "",
   busy = false;
@@ -95,6 +97,7 @@ async function initialize() {
   rememberServer(sessionOrigin);
   token = session.token;
   accountEmail = session.account || "";
+  cleanupOwner = session.owner || "";
   restoredBinding = session.generation || "";
   restoreAutomatic();
   cachedVaults = new Set(session.ready || (session.vault ? [session.vault] : []));
@@ -139,7 +142,7 @@ byId("login").onsubmit = async (event) => {
 
     if (android) {
       await mobile("startSession", {
-        origin, account: email.toLowerCase(), token: session.token,
+        origin, owner:session.owner, account: email.toLowerCase(), token: session.token,
         refresh: session.refresh, expires: Date.parse(session.expires), vaults: session.vaults,
       });
     } else {
@@ -148,6 +151,7 @@ byId("login").onsubmit = async (event) => {
     }
     token = session.token;
     accountEmail = email.toLowerCase();
+    cleanupOwner = session.owner || "";
     sessionOrigin = origin;
     restoreAutomatic();
     rememberServer(origin);
@@ -247,14 +251,14 @@ function sync(requested) {
 }
 async function syncAndroidAccount() {
   const current = vaultPicker.value;
-  const {vaults, reports, errors} = await invoke("sync_android_account", {origin: sessionOrigin, token: await access()});
-  const ready = vaults.filter(book => reports[book.id] || cachedVaults.has(book.id));
+  const {vaults, reports, errors, paused = []} = await invoke("sync_android_account", {origin: sessionOrigin, token: await access()});
+  const ready = vaults.filter(book => !paused.includes(book.id) && (reports[book.id] || cachedVaults.has(book.id)));
   const readyIds = new Set(ready.map(book => book.id));
   const messages = [];
   let uploaded = 0, downloaded = 0;
   for (const book of vaults) {
     const result = reports[book.id];
-    if (!result) { messages.push(`${book.name} · ${errors[book.id]}`); continue; }
+    if (!result) { if (errors[book.id]) messages.push(`${book.name} · ${errors[book.id]}`); continue; }
     uploaded += result.uploaded;
     downloaded += result.downloaded;
     devicesByVault[book.id] = result.device_id;
@@ -377,6 +381,7 @@ byId("logout").onclick = async () => {
   status("");
 };
 function syncInForeground() {
+  if (localCleanupOpen()) return;
   if (entry.hidden && token && navigator.onLine && !document.hidden && byId("auto").checked) void sync();
 }
 setInterval(syncInForeground, 15000);
@@ -451,6 +456,7 @@ function openEditor() {
             return book;
           },
           remove: async (id, remaining, closeEditor) => {
+            const deletedName = accountBooks().find(book => book.id === id)?.name || id;
             await actions.remove(id);
             await pendingSync;
             if (session !== saveSession) return;
@@ -474,6 +480,7 @@ function openEditor() {
               if (next && android) openEditor();
               else { restoreFolder(); await enterLibrary(); }
             } else window.dispatchEvent(new CustomEvent("account-vaults-updated", {detail:{books:ready}}));
+            void noticeAfterVaultDelete(id, deletedName);
           },
         } : undefined,
         refreshBooks: android ? async () => {
@@ -577,3 +584,64 @@ byId("devices").onclick = async () => {
     status(String(e));
   }
 };
+
+bindLocalCleanup(() => {
+  if (!token) return;
+  const active = saveSession;
+  return {
+    owner: cleanupOwner,
+    origin: sessionOrigin,
+    email: accountEmail,
+    access,
+    drain: async () => {
+      await pendingSync;
+    },
+    changed: async (removed, resumed, folder) => {
+      if (active !== saveSession) throw Error("账号已切换");
+      savedVaults.clear();
+      const selected = vaultPicker.value;
+      for (const id of removed) {
+        cachedVaults.delete(id);
+        delete devicesByVault[id];
+      }
+      if (removed.includes(localStorage.getItem("last-notebook")))
+        localStorage.removeItem("last-notebook");
+      if (android) {
+        const next =
+          accountBooks().find(
+            (b) => b.id === selected && cachedVaults.has(b.id),
+          ) || accountBooks().find((b) => cachedVaults.has(b.id));
+        await saveVaults({
+          ready: [...cachedVaults],
+          devices: devicesByVault,
+          ...(next
+            ? { vault: next.id, name: next.name }
+            : { clearSelection: true }),
+        });
+        readyVault = next?.id || "";
+        if (next) vaultPicker.value = next.id;
+      }
+      if (removed.includes(selected)) {
+        window.dispatchEvent(new Event("close-empty-notebooks"));
+        toggleSettings(true);
+        if (android && readyVault) openEditor();
+      }
+      if (resumed) {
+        vaultPicker.value = resumed;
+        if (!android && folder)
+          localStorage.setItem("folder:" + resumed, folder);
+        restoreFolder();
+        if (!(await sync())) throw Error("请检查本地目录并重试同步");
+      }
+      window.dispatchEvent(
+        new CustomEvent("account-vaults-updated", {
+          detail: {
+            books: accountBooks().filter(
+              (b) => !android || cachedVaults.has(b.id),
+            ),
+          },
+        }),
+      );
+    },
+  };
+});

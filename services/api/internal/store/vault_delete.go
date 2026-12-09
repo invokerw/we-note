@@ -46,6 +46,10 @@ func (r *Repository) DeleteVault(ctx context.Context, user, vault string) error 
 	if n == 0 {
 		return ErrNotFound
 	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO vault_deletions(vault_id,user_id)
+ SELECT ?1,user_id FROM workspace_members WHERE vault_id=?1 UNION SELECT ?1,?2`, vault, user); err != nil {
+		return err
+	}
 	if err = deleteVaultShares(ctx, tx, `SELECT id FROM shares WHERE vault_id=?1 OR target_vault=?1`, `SELECT id FROM share_links WHERE vault=?1`, `SELECT ?1`, vault); err != nil {
 		return err
 	}
@@ -107,4 +111,12 @@ func (r *Repository) cleanDeletedVault(ctx context.Context, id string) error {
 	}
 	_, err := r.db.ExecContext(ctx, `DELETE FROM deleted_vault_storage WHERE vault_id=?`, id)
 	return err
+}
+
+func (r *Repository) DeletedVaults(ctx context.Context, user string) ([]string, error) {
+	ids, err := stringList(ctx, r.db.DB, `SELECT vault_id FROM vault_deletions WHERE user_id=? ORDER BY vault_id`, user)
+	if ids == nil {
+		ids = []string{}
+	}
+	return ids, err
 }

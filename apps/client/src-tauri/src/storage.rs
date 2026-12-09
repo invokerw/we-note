@@ -52,7 +52,7 @@ pub fn account_storage_available() -> bool {
 }
 
 #[tauri::command]
-pub async fn choose_storage(window: tauri::Window) -> Result<Option<PathBuf>, String> {
+pub async fn choose_storage(window: tauri::WebviewWindow) -> Result<Option<PathBuf>, String> {
     #[cfg(target_os = "macos")]
     {
         let (tx, rx) = tokio::sync::oneshot::channel();
@@ -144,10 +144,19 @@ pub async fn account_location(
     let _activity = crate::updater::activity()?;
     let data = data_dir(&app)?;
     let local_test = is_local_test(&app);
-    tauri::async_runtime::spawn_blocking(move || match path {
-        _ if local_test => local_test_location(&data, &owner, path.as_deref()),
-        Some(path) => storage::bind(&data, &owner, &path, separate.unwrap_or(false)),
-        None => storage::resolve(&data, &owner),
+    #[cfg(target_os = "ios")]
+    let documents = app.path().document_dir().map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = match path {
+            _ if local_test => local_test_location(&data, &owner, path.as_deref()),
+            Some(path) => storage::bind(&data, &owner, &path, separate.unwrap_or(false)),
+            None => storage::resolve(&data, &owner),
+        }?;
+        #[cfg(target_os = "ios")]
+        if root.starts_with(documents.canonicalize()?) {
+            storage::mark_private(&data, &owner, &root)?;
+        }
+        Ok::<_, anyhow::Error>(root)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -159,6 +168,7 @@ pub async fn account_vaults(
     token: String,
     create: Option<String>,
     remove: Option<String>,
+    include_deleted: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     #[cfg(any(target_os = "macos", windows))]
     let _activity = crate::updater::activity()?;
@@ -173,6 +183,14 @@ pub async fn account_vaults(
                 reqwest::Method::POST,
                 "/api/v1/vaults",
                 Some(serde_json::json!({"name":name})),
+                None,
+            );
+        }
+        if include_deleted == Some(true) {
+            return api.json(
+                reqwest::Method::GET,
+                "/api/v1/vaults?include_deleted=1",
+                None,
                 None,
             );
         }

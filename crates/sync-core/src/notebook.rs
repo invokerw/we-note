@@ -41,6 +41,7 @@ impl Notebook {
     pub fn open(data: &Path, vault: &str) -> Result<Self> {
         identifier(vault)?;
         let state_dir = data.join(vault);
+        anyhow::ensure!(!crate::cleanup::paused(&state_dir)?, "此库的本机副本已暂停");
         let binding: State = serde_json::from_slice(
             &fs::read(state_dir.join("state.json")).context("请先同步一次以绑定本地目录")?,
         )?;

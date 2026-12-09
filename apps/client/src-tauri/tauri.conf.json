@@ -29,6 +29,7 @@
     }
   },
   "bundle": {
-    "active": false
+    "active": false,
+    "windows": { "nsis": { "installerHooks": "windows-uninstall.nsh" } }
   }
 }

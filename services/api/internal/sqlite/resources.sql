@@ -168,6 +168,18 @@ CREATE TABLE IF NOT EXISTS deleted_vault_storage (
 );
 CREATE TRIGGER IF NOT EXISTS reserve_deleted_vault_id BEFORE INSERT ON encrypted_vaults
  WHEN EXISTS(SELECT 1 FROM deleted_vault_storage WHERE vault_id=NEW.id) BEGIN SELECT RAISE(ABORT,'vault cleanup in progress'); END;
+-- Keep only the identifier and the accounts that could see the vault at deletion.
+CREATE TABLE IF NOT EXISTS vault_deletions (
+ vault_id TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ PRIMARY KEY(vault_id,user_id)
+);
+CREATE INDEX IF NOT EXISTS vault_deletions_user ON vault_deletions(user_id);
+INSERT OR IGNORE INTO vault_deletions(vault_id,user_id)
+ SELECT d.vault_id,d.owner FROM deleted_vault_storage d JOIN users u ON u.id=d.owner;
+CREATE TRIGGER IF NOT EXISTS retired_regular_vault_id BEFORE INSERT ON vaults
+ WHEN EXISTS(SELECT 1 FROM vault_deletions WHERE vault_id=NEW.id) BEGIN SELECT RAISE(ABORT,'retired vault id'); END;
+CREATE TRIGGER IF NOT EXISTS retired_encrypted_vault_id BEFORE INSERT ON encrypted_vaults
+ WHEN EXISTS(SELECT 1 FROM vault_deletions WHERE vault_id=NEW.id) BEGIN SELECT RAISE(ABORT,'retired vault id'); END;
 CREATE TABLE IF NOT EXISTS garbage_objects (
  vault_id TEXT NOT NULL, hash TEXT NOT NULL, bytes INTEGER NOT NULL,
  PRIMARY KEY(vault_id,hash)

@@ -1,0 +1,73 @@
+.local-cleanup {
+  box-sizing: border-box;
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: 85dvh;
+  overflow: auto;
+  color: var(--text, CanvasText);
+  background: var(--surface, Canvas);
+  border: 1px solid #8886;
+  border-radius: 12px;
+  padding: 1rem;
+}
+.local-cleanup::backdrop {
+  background: #0006;
+}
+.local-cleanup header,
+.local-cleanup footer,
+.copy-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+.local-cleanup h2 {
+  font-size: 1.2rem;
+  margin: 0;
+}
+.local-cleanup footer {
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+.local-cleanup p,
+.local-cleanup li {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.local-cleanup .copy-list {
+  list-style: none;
+  padding: 0;
+}
+.copy-list > li {
+  border-top: 1px solid #8884;
+  padding: 0.65rem 0;
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+}
+.copy-list small {
+  opacity: 0.8;
+}
+.copy-notice {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  width: max-content;
+  max-width: 90vw;
+  background: Canvas;
+  color: CanvasText;
+  padding: 0.65rem;
+  border: 1px solid #8886;
+  border-radius: 8px;
+}
+
+.device-cleanup-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.sync-entry:has(#login:not([hidden])) #local-data {
+  display: none;
+}

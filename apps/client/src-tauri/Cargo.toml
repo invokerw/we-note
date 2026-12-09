@@ -39,7 +39,8 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["NSOpen
 windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
-objc2-ui-kit = { version = "0.3", default-features = false, features = ["UIViewController", "UIView", "UIWindow", "UIInterface", "UITraitCollection"] }
+objc2 = "0.6"
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["UIViewController", "UIView", "UIWindow", "UIInterface", "UITraitCollection", "UIDocumentPickerViewController", "block2"] }
 
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
 tauri-plugin-updater = "2.14.1"
@@ -48,6 +49,7 @@ semver = "1"
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 security-framework = "3"
+objc2-foundation = { version="0.3", default-features=false, features= ["std", "NSArray", "NSBundle", "NSFileManager", "NSURL", "NSError", "NSString"] }
 
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.61"

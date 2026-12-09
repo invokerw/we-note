@@ -3,7 +3,7 @@ use reqwest::Method;
 use serde_json::json;
 use std::{fs, path::Path};
 use uuid::Uuid;
-use wenote_sync::{android_account::sync_account, Api};
+use wenote_sync::{android_account::sync_account, cleanup, Api};
 
 #[test]
 #[ignore = "requires WENOTE_TEST_ORIGIN"]
@@ -62,6 +62,32 @@ fn syncs_every_authorized_vault_and_recovers_partial_failures() -> Result<()> {
             *id
         );
     }
+    let owner = cleanup::account_for(download.path(), &origin, &email)?.unwrap();
+    let copy = cleanup::inventory(download.path(), Some(&owner))?
+        .into_iter()
+        .find(|c| c.vault == first)
+        .unwrap();
+    let local_note = copy.path.join("独立.md");
+    let other_note = data.path().join("notebooks").join(&first).join("独立.md");
+    cleanup::remove_copy(download.path(), Some(&owner), &copy.key, &copy.stamp)?;
+    assert!(!local_note.exists());
+    assert_eq!(sync(download.path())?.paused, vec![first.clone()]);
+    sync(data.path())?;
+    assert_eq!(fs::read_to_string(&other_note)?, first);
+    cleanup::resume_copy(download.path(), Some(&owner), &copy.key)?;
+    sync(download.path())?;
+    assert_eq!(fs::read_to_string(&local_note)?, first);
+    api.delete_vault(&first)?;
+    let remote = api.json(Method::GET, "/api/v1/vaults?include_deleted=1", None, None)?;
+    assert_eq!(remote["deleted"], json!([first]));
+    assert_eq!(fs::read_to_string(&other_note)?, first);
+    let old = cleanup::inventory(download.path(), Some(&owner))?
+        .into_iter()
+        .find(|c| c.vault == first)
+        .unwrap();
+    cleanup::remove_copy(download.path(), Some(&owner), &old.key, &old.stamp)?;
+    assert!(!local_note.exists());
+    assert_eq!(fs::read_to_string(&other_note)?, first);
     assert!(sync_account(&origin, &token, download.path(), || false).is_err());
     Ok(())
 }

@@ -426,6 +426,11 @@ function Workspace({
     return true;
   }
   useBeforeUnload(dirty);
+  useEffect(() => {
+    const check = (e: Event) => {if (dirty) {e.preventDefault();notify("请先保存正在编辑的笔记，再清理本机数据。");}};
+    window.addEventListener("wenote-before-cleanup",check);
+    return () => window.removeEventListener("wenote-before-cleanup",check);
+  },[dirty,notify]);
   const leaveOnClose = useEffectEvent(leave);
   useLayoutEffect(() => bindCloseEditor({ leave: leaveOnClose, notify }), []);
   async function prepareBrowse(target: string) {
@@ -1117,7 +1122,7 @@ function Workspace({
         browse={folder => { setView("笔记"); panes.browse(folder); }} />}
       {namingBook && <LibraryNameDialog title="新建笔记库" label="笔记库名称" initialValue="" action={createdBook ? "重试打开" : "创建"}
         readOnly={!!createdBook} close={() => setNamingBook(false)} save={createAndOpenBook}/>}
-      {settingsOpen && <PersonalSettings vaultManager={vaultManager && <VaultManager current={vault} list={vaultManager.list} create={newBook} remove={(id, remaining) => vaultManager.remove(id, remaining, close)}/>} journal={{preferences: journal, paths: files, writer:templateWriter}} shares={shareClient && <Sharing client={shareClient} vaults={books || [{id:vault, name:binding.name || vault}]}/>}
+      {settingsOpen && <PersonalSettings vaultManager={<>{vaultManager && <VaultManager current={vault} list={vaultManager.list} create={newBook} remove={(id, remaining) => {if(id===vault && dirty)throw Error("请先保存当前笔记");return vaultManager.remove(id, remaining, close);}}/>}<DeviceCleanupButtons account={binding.account !== "local"}/></>} journal={{preferences: journal, paths: files, writer:templateWriter}} shares={shareClient && <Sharing client={shareClient} vaults={books || [{id:vault, name:binding.name || vault}]}/>}
         clientUpdate={desktopUpdate.info && <DesktopUpdatePanel/>} serverOrigin={binding.origin} requiresLogin={binding.requiresLogin} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
         settings={binding.syncSettings} name={binding.name || vault} allBooks={!!binding.owner || !!binding.android}
         devices={async remove => window.__TAURI__.core.invoke("devices", { origin: binding.origin, token: await binding.access(), remove })}
@@ -1263,6 +1268,12 @@ function Workspace({
 void catalogVersion();
 const root = createRoot(document.getElementById("desktop-editor")!);
 type EmptyLibraryProps = {email:string; root:string; create:(name:string) => Promise<void>; logout:() => void};
+function DeviceCleanupButtons({account}:{account:boolean}) {
+  function open(mode:string){window.dispatchEvent(new CustomEvent("wenote-cleanup",{detail:{mode}}));}
+  return <div className="device-cleanup-buttons">{account && <Button onClick={()=>open("account")}>清理本机副本</Button>}
+    <Button onClick={()=>open("device")}>清除本机所有个人数据</Button>
+    {document.documentElement.dataset.cleanupOs === "macos" && <Button onClick={()=>open("uninstall")}>卸载 WeNote…</Button>}</div>;
+}
 function EmptyLibrary(props: EmptyLibraryProps) {
   const [name,setName] = useState("我的笔记");
   const [busy,setBusy] = useState(false);
@@ -1279,7 +1290,7 @@ function EmptyLibrary(props: EmptyLibraryProps) {
       <label>笔记库名称<input required maxLength={100} value={name} onChange={e => setName(e.target.value)}/></label>
       <button className="primary" disabled={busy || !name.trim()}>创建第一个笔记库</button>
       <output role="status">{error}</output>
-    </form></AppShell.Main></WorkspaceShell>;
+    </form><DeviceCleanupButtons account/></AppShell.Main></WorkspaceShell>;
 }
 window.addEventListener("empty-notebooks", event => {
   (document.querySelector("body > main") as HTMLElement).hidden = true;

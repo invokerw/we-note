@@ -418,7 +418,8 @@ var shortIDEncoding = base32.NewEncoding(shortIDAlphabet).WithPadding(base32.NoP
 const vaultIDAvailable = `NOT EXISTS(SELECT 1 FROM vaults WHERE id=?1)
  AND NOT EXISTS(SELECT 1 FROM encrypted_vaults WHERE id=?1)
  AND NOT EXISTS(SELECT 1 FROM cleanup_vaults WHERE vault_id=?1)
- AND NOT EXISTS(SELECT 1 FROM deleted_vault_storage WHERE vault_id=?1)`
+ AND NOT EXISTS(SELECT 1 FROM deleted_vault_storage WHERE vault_id=?1)
+ AND NOT EXISTS(SELECT 1 FROM vault_deletions WHERE vault_id=?1)`
 
 type rowQueryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row

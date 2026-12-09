@@ -1,3 +1,4 @@
+import { mountLocalCleanup } from "../../web/src/LocalCleanup";
 import { listenForDesktopClose } from "../../web/src/desktopClose";
 import { startDesktopUpdates } from "../../web/src/desktopUpdate";
 import { mountClientUpgrade } from "../../web/src/UpgradeDialog";
@@ -10,6 +11,7 @@ const invoke = window.__TAURI__.core.invoke;
 const optional = (command) => invoke(command).catch(() => false);
 
 async function start() {
+  if (await mountLocalCleanup()) return;
   const testOrigin = await invoke("macos_local_test_origin");
   const origin = document.getElementById("origin");
   const switchServer = document.getElementById("switch-server");

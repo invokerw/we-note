@@ -1,4 +1,6 @@
-use anyhow::{Context, Result};
+#[cfg(not(windows))]
+use anyhow::Context;
+use anyhow::Result;
 use wenote_sync::reading::VerifierStore;
 pub struct SystemStore<'a> {
     #[cfg(target_os = "android")]
@@ -125,5 +127,68 @@ impl VerifierStore for SystemStore<'_> {
             .write_all(STANDARD.encode(v).as_bytes())?;
         anyhow::ensure!(c.wait()?.success(), "密钥存储不可用");
         Ok(())
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+impl SystemStore<'_> {
+    pub fn clear(&self) -> Result<()> {
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        {
+            use security_framework::item::{ItemClass, ItemSearchOptions};
+            match ItemSearchOptions::new()
+                .class(ItemClass::generic_password())
+                .service(&self.service)
+                .delete()
+            {
+                Ok(()) => Ok(()),
+                Err(e) if e.code() == -25300 => Ok(()),
+                Err(e) => Err(e.into()),
+            }
+        }
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::Foundation::ERROR_NOT_FOUND;
+            use windows_sys::Win32::Security::Credentials::*;
+            let filter: Vec<_> = format!("{SERVICE}/*\0").encode_utf16().collect();
+            let mut count = 0;
+            let mut entries = std::ptr::null_mut();
+            unsafe {
+                if CredEnumerateW(filter.as_ptr(), 0, &mut count, &mut entries) == 0 {
+                    let e = std::io::Error::last_os_error();
+                    if e.raw_os_error() == Some(ERROR_NOT_FOUND as i32) {
+                        return Ok(());
+                    }
+                    return Err(e.into());
+                }
+                let mut result = Ok(());
+                for c in std::slice::from_raw_parts(entries, count as usize) {
+                    let c = &**c;
+                    if CredDeleteW(c.TargetName, c.Type, 0) == 0 {
+                        result = Err(std::io::Error::last_os_error().into());
+                        break;
+                    }
+                }
+                CredFree(entries.cast());
+                result
+            }
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "ios", windows)))]
+        {
+            match std::process::Command::new("secret-tool")
+                .args(["clear", "service", SERVICE])
+                .output()
+            {
+                Ok(r)
+                    if r.status.success()
+                        || (r.status.code() == Some(1) && r.stderr.is_empty()) =>
+                {
+                    Ok(())
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Ok(_) => anyhow::bail!("系统密钥环不可用"),
+                Err(e) => Err(e.into()),
+            }
+        }
     }
 }

@@ -1,3 +1,4 @@
+import {bindLocalCleanup, localCleanupOpen, noticeAfterVaultDelete} from "../../web/src/LocalCleanup";
 import { bindUpdateSync, installingDesktopUpdate, siteBlocked } from "../../web/src/desktopUpdate";
 import { savedVaultQueue } from "./save-sync.js";
 import { accountVaults, invoke } from "./server-request.js";
@@ -148,6 +149,7 @@ function openEditor(id) {
         vaultManager: testOrigin && !session ? undefined : {
           ...actions,
           remove: async (id, remaining, closeEditor) => {
+            const deletedName = library.vaults.find(book => book.id === id)?.name || id;
             await actions.remove(id);
             await syncing;
             if (who !== account) return;
@@ -165,6 +167,7 @@ function openEditor(id) {
               if (available().length || !library.vaults.length) openEditor();
               else await syncAll({onlyMissing: true});
             } else window.dispatchEvent(new CustomEvent("account-vaults-updated", {detail: {owner, books: available()}}));
+            void noticeAfterVaultDelete(id, deletedName);
           },
         },
         requiresLogin: !!testOrigin && !session,
@@ -264,7 +267,7 @@ async function syncAll({
         );
       }
       const todo = library.vaults.filter(
-        (v) => saved ? saved.has(v.id) : !onlyMissing || !library.finished.includes(v.id),
+        (v) => !library.paused?.includes(v.id) && (saved ? saved.has(v.id) : !onlyMissing || !library.finished.includes(v.id)),
       );
       for (const [index, vault] of todo.entries()) {
         if (account !== who) return false;
@@ -357,6 +360,9 @@ async function bind(path, separate) {
 }
 async function enter(restoring) {
   const who = account;
+  const paused = await invoke("cleanup_paused", {owner: who.owner}).catch(() => null);
+  if (account !== who) return;
+  if (Array.isArray(paused)) {library.paused = paused; library.ready = library.ready.filter(id => !paused.includes(id));}
   if (restoring && testOrigin && !available().length) {
     await logout();
     return;
@@ -414,6 +420,52 @@ async function logout() {
 }
 export async function start(localTestOrigin) {
   testOrigin = localTestOrigin;
+  bindLocalCleanup(() => {
+    if (!account) return;
+    const who = account;
+    return {
+      ...who,
+      access: () => access(who.owner),
+      drain: async () => {
+        await syncing;
+      },
+      changed: async (removed, resumed) => {
+        if (who !== account) throw Error("账号已切换");
+        savedVaults.clear();
+        library.paused = [
+          ...new Set([...(library.paused || []), ...removed]),
+        ].filter((id) => id !== resumed);
+        library.ready = library.ready.filter((id) => !removed.includes(id));
+        library.finished = library.finished.filter(
+          (id) => !removed.includes(id),
+        );
+        removed.forEach((id) => {
+          failures.delete(id);
+          if (library.devices) delete library.devices[id];
+        });
+        const close = removed.includes(library.last);
+        if (close) {
+          delete library.last;
+          editor = false;
+          window.dispatchEvent(new Event("close-empty-notebooks"));
+        }
+        persist();
+        if (resumed) {
+          const ok = await syncAll({ open: false, onlyMissing: true });
+          if (!ok) throw Error(failures.get(resumed) || "请重试同步");
+        }
+        if (!editor) {
+          dashboard();
+          openEditor();
+        } else
+          window.dispatchEvent(
+            new CustomEvent("account-vaults-updated", {
+              detail: { owner: who.owner, books: available() },
+            }),
+          );
+      },
+    };
+  });
   bindUpdateSync(async () => { await syncing; });
   mobile = await invoke("is_mobile").catch(() => false);
   el("login").onsubmit = async (event) => {
@@ -496,11 +548,11 @@ export async function start(localTestOrigin) {
   };
   window.addEventListener("online", () => {
     online();
-    if (editor && library.auto !== false) void syncAll({ open: false });
+    if (!localCleanupOpen() && editor && library.auto !== false) void syncAll({ open: false });
   });
   window.addEventListener("offline", online);
   setInterval(() => {
-    if (editor && library.auto !== false && navigator.onLine && !document.hidden)
+    if (!localCleanupOpen() && editor && library.auto !== false && navigator.onLine && !document.hidden)
       void syncAll({ open: false });
   }, 15000);
   online();

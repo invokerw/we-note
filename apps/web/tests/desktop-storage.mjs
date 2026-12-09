@@ -73,6 +73,19 @@ try {
                 refresh_token: "next",
                 expires_at: new Date(Date.now() + 3600000).toISOString(),
               };
+            case "cleanup_platform": return {os:"macos",uninstall:false};
+            case "cleanup_account": return {owner:who, cloud:{vaults:books[who],deleted:["retired","changed"]}};
+            case "cleanup_paused": return [];
+            case "cleanup_has_copy": return false;
+            case "cleanup_preview": return {stamp:"device",accounts:["bob@test.invalid"],copies:[
+              {name:"已删除的旧库",vault:"retired",key:"copy",stamp:"seen",risks:[],bytes:2048,external:true,path:"/notes/old",account:"Bob",owner:"bob",paused:!!window.copyPaused},
+              {name:"有草稿的库",vault:"changed",key:"draft",stamp:"dirty",risks:["未同步 · 草稿.md"],bytes:123,external:true,path:"/notes/edits",account:"Bob",owner:"bob"}]};
+            case "cleanup_finish_uninstall":
+              document.querySelector("dialog.local-cleanup")?.close();
+              return;
+            case "cleanup_reset": return;
+            case "cleanup_export": return "已导出到所选目录";
+            case "cleanup_remove": window.copyPaused=true;return {removed:["copy"],errors:[]};
             case "choose_storage":
               if (!sessionStorage.getItem("picked")) {
                 sessionStorage.setItem("picked", "yes");
@@ -445,6 +458,20 @@ try {
   assert.deepEqual(await choiceLabels(select, true), ["我的笔记"]);
   await button("打开个人设置").click();
   await button("笔记库管理").click();
+  await dialog.getByRole("button", {name:"清理本机副本",exact:true}).click();
+  const cleanup = page.getByRole("dialog", {name:"清理本机副本",exact:true});
+  assert.ok(await cleanup.getByLabel("已删除的旧库").isChecked());
+  assert.equal(await cleanup.getByLabel("有草稿的库").isChecked(),false);
+  await cleanup.getByText("1 项本机变更或保留文件").click();await cleanup.getByText("未同步 · 草稿.md").waitFor();
+  await cleanup.getByRole("button",{name:"先导出"}).last().click();await cleanup.getByRole("status").filter({hasText:"已导出"}).waitFor();
+  await cleanup.getByRole("button",{name:"删除本机副本",exact:true}).click();
+  await cleanup.getByRole("button",{name:"返回检查"}).click();
+  assert.equal(await page.evaluate(()=>!!window.copyPaused),false);
+  await cleanup.getByRole("button",{name:"删除本机副本",exact:true}).click();
+  await cleanup.getByRole("button",{name:"确认删除本机副本"}).click();
+  await cleanup.getByRole("status").filter({hasText:"已清理 1"}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.log.find(([cmd])=>cmd==="cleanup_remove")[1]),{owner:"bob",items:[{key:"copy",stamp:"seen"}]});
+  await cleanup.getByRole("button",{name:"关闭",exact:true}).click();
   const secondary = button("删除 桌面新库");
   await secondary.click();
   const deletion = page.getByRole("dialog", {name:"永久删除"});
@@ -465,6 +492,17 @@ try {
   await button("创建第一个笔记库").click();
   await select.waitFor();
   assert.deepEqual(await choiceLabels(select), ["我的笔记"]);
+  // Native uninstallation uses the same review while leaving the user's decision explicit.
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("wenote-cleanup", {detail:{mode:"uninstall"}})));
+  const uninstall = page.getByRole("dialog", {name:"卸载 WeNote", exact:true});
+  const wipe = uninstall.getByRole("checkbox", {name:"同时清除本机所有个人数据"});
+  assert.equal(await wipe.isChecked(), false);
+  await uninstall.getByRole("button", {name:"卸载 WeNote", exact:true}).click();
+  await uninstall.getByRole("button", {name:"返回检查"}).click();
+  assert.equal(await wipe.isChecked(), false);
+  await uninstall.getByRole("button", {name:"卸载 WeNote",exact:true}).click();
+  await uninstall.getByRole("button", {name:"确认卸载"}).click();
+  assert.deepEqual(await page.evaluate(() => window.log.filter(([cmd]) => ["cleanup_reset","cleanup_finish_uninstall"].includes(cmd))), [["cleanup_finish_uninstall",{confirmed:true}]]);
   console.log(
     "PASS desktop setup, retry, automatic editor, vault switching, restore, relogin and empty second account",
   );

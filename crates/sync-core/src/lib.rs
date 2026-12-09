@@ -1,4 +1,5 @@
 pub mod android_account;
+pub mod cleanup;
 pub mod storage;
 
 mod api;
@@ -643,12 +644,21 @@ pub(crate) fn synchronize_granted(
         bail!("同步状态目录与笔记目录必须相互独立")
     };
     let _guards = locks::begin_sync(&state_dir)?;
+    anyhow::ensure!(!cleanup::paused(&state_dir)?, "已暂停此库，请从本机副本列表重新下载");
+    let saved_state = disk::current(&state_dir.join("state.json"))?;
+    if saved_state.is_none() {
+        if let Some(bytes) = disk::current(&state_dir.join("fresh-copy"))? {
+            let expected: PathBuf = serde_json::from_slice(&bytes)?;
+            anyhow::ensure!(root == expected, "请使用新的重新下载目录：{}", expected.display());
+        }
+        cleanup::register(&state_dir, &root, origin)?;
+    }
     let api = Api::with_grants(origin, token, grants)?;
     {
         let _guard = locks::content(&state_dir)?;
         notebook::Notebook::recover_batch(&root, &state_dir)?;
     }
-    let state: State = match disk::current(&state_dir.join("state.json"))? {
+    let state: State = match saved_state {
         Some(bytes) => serde_json::from_slice(&bytes)?,
         None => State {
             origin: origin.into(),

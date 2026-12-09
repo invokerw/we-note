@@ -96,11 +96,15 @@ pub fn private_location(data: &Path, owner: &str) -> Result<PathBuf> {
     if binding.try_exists()? {
         let saved: Location = serde_json::from_slice(&fs::read(binding)?)?;
         ensure!(saved.root == root, "已绑定的位置超出测试笔记目录");
-        return Ok(validate_location(owner, saved)?.root);
+        let root = validate_location(owner, saved)?.root;
+        mark_private(data, owner, &root)?;
+        return Ok(root);
     }
     private_directory(&notebooks)?;
     private_directory(&root)?;
-    bind(data, owner, &root, false)
+    let root = bind(data, owner, &root, false)?;
+    mark_private(data, owner, &root)?;
+    Ok(root)
 }
 pub fn states(data: &Path, owner: &str) -> Result<PathBuf> {
     Ok(account(data, owner)?.join(location(data, owner)?.id.to_string()))
@@ -247,7 +251,10 @@ fn copy_contents(from: &Path, to: &Path, skip_held_lock: bool) -> Result<()> {
     for entry in fs::read_dir(from)? {
         let entry = entry?;
         if skip_held_lock
-            && matches!(entry.file_name().to_str(), Some("lock" | "sync.lock" | "content.lock"))
+            && matches!(
+                entry.file_name().to_str(),
+                Some("lock" | "sync.lock" | "content.lock")
+            )
         {
             continue;
         }
@@ -275,6 +282,10 @@ pub fn prepare_sync(
     let states = states(data, owner)?;
     let _guard = lock(&states)?;
     let state_dir = states.join(vault);
+    ensure!(
+        !crate::cleanup::paused(&state_dir)?,
+        "已暂停此库，请从本机副本列表重新下载"
+    );
     let path = state_dir.join("state.json");
     if let Some(bytes) = disk::current(&path)? {
         let mut state: State = serde_json::from_slice(&bytes)?;
@@ -357,6 +368,7 @@ pub fn prepare_sync(
         }
         fs::remove_file(journal)?;
     }
+    crate::cleanup::register(&state_dir, &root, origin)?;
     Ok((root, state_dir))
 }
 
@@ -371,6 +383,9 @@ fn child_path_for_stage(root: &Path, name: &std::ffi::OsStr) -> Result<PathBuf> 
 // Returning to a different managed location should not resurrect stale drafts
 // from a legacy copy which was already migrated and subsequently edited.
 fn legacy_state(data: &Path, owner: &str, states: &Path, vault: &str) -> Result<Option<Vec<u8>>> {
+    if states.join(vault).join("fresh-copy").try_exists()? {
+        return Ok(None);
+    }
     let old = disk::current(&data.join(vault).join("state.json"))?;
     if old.is_some() {
         for item in fs::read_dir(account(data, owner)?)? {
@@ -384,4 +399,86 @@ fn legacy_state(data: &Path, owner: &str, states: &Path, vault: &str) -> Result<
         }
     }
     Ok(old)
+}
+
+pub(crate) fn verify_copy(
+    data: &Path,
+    owner: &str,
+    vault: &str,
+    state_dir: &Path,
+    root: &Path,
+) -> Result<()> {
+    let parent = root.parent().context("笔记目录缺少所属账号")?;
+    let m = manifest(parent)?;
+    ensure!(
+        m.owner == owner
+            && state_dir == account(data, owner)?.join(m.id.to_string()).join(vault)
+            && root.file_name().and_then(|s| s.to_str()) == m.books.get(vault).map(String::as_str)
+            && parent.canonicalize()? == parent,
+        "存储位置已变更，请重新预览"
+    );
+    Ok(())
+}
+
+pub(crate) fn fresh_folder(
+    data: &Path,
+    owner: &str,
+    vault: &str,
+    state_dir: &Path,
+    old: &Path,
+) -> Result<PathBuf> {
+    let _lock = lock(&data.join("accounts"))?;
+    verify_copy(data, owner, vault, state_dir, old)?;
+    let parent = old.parent().context("无法打开存储位置")?;
+    let mut m = manifest(parent)?;
+    let base = m.books.get(vault).context("目录已解除绑定")?.clone();
+    for n in 2.. {
+        let name = format!("{base} ({n})");
+        let folder = parent.join(&name);
+        match fs::create_dir(&folder) {
+            Ok(()) => {
+                disk::atomic(&state_dir.join("fresh-copy"), &serde_json::to_vec(&folder)?)?;
+                m.books.insert(vault.into(), name);
+                if let Err(e) = disk::atomic(&parent.join(MARKER), &serde_json::to_vec(&m)?) {
+                    let _ = fs::remove_dir(&folder);
+                    return Err(e);
+                }
+                return Ok(folder);
+            }
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    unreachable!()
+}
+
+/// Record application-chosen storage in the app's own metadata. User-selected folders never inherit this setting.
+pub fn mark_private(data: &Path, owner: &str, root: &Path) -> Result<()> {
+    let saved = location(data, owner)?;
+    ensure!(saved.root == root, "存储位置已变化");
+    disk::atomic(
+        &account(data, owner)?
+            .join(saved.id.to_string())
+            .join("private-root.json"),
+        &serde_json::to_vec(root)?,
+    )
+}
+pub(crate) fn forget_copy(
+    data: &Path,
+    owner: &str,
+    vault: &str,
+    state_dir: &Path,
+    root: &Path,
+) -> Result<()> {
+    let _guard = lock(&data.join("accounts"))?;
+    verify_copy(data, owner, vault, state_dir, root)?;
+    let parent = root.parent().context("缺少所属目录")?;
+    let mut m = manifest(parent)?;
+    m.books.remove(vault);
+    if m.books.is_empty() {
+        fs::remove_file(parent.join(MARKER))?;
+    } else {
+        disk::atomic(&parent.join(MARKER), &serde_json::to_vec(&m)?)?;
+    }
+    Ok(())
 }

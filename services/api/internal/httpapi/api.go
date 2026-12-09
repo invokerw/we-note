@@ -251,7 +251,16 @@ func (a *API) listVaults(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "could not list vaults")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"vaults": vaults})
+	result := map[string]any{"vaults": vaults, "account": map[string]string{"id": user.ID, "email": user.Email}}
+	if r.URL.Query().Get("include_deleted") == "1" {
+		ids, err := a.repository.DeletedVaults(r.Context(), user.ID)
+		if err != nil {
+			writeError(w, 500, "INTERNAL_ERROR", "could not load deletion records")
+			return
+		}
+		result["deleted"] = ids
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (a *API) createVault(w http.ResponseWriter, r *http.Request) {

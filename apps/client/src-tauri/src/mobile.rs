@@ -35,10 +35,13 @@ pub async fn sync_android_account(
     token: String,
 ) -> Result<AccountReport, String> {
     let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    tauri::async_runtime::spawn_blocking(move || sync_account(&origin, &token, &data, || true))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| format!("{e:#}"))
+    let job = JOB.load(Ordering::SeqCst);
+    tauri::async_runtime::spawn_blocking(move || {
+        sync_account(&origin, &token, &data, || JOB.load(Ordering::SeqCst) == job)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| format!("{e:#}"))
 }
 
 pub fn plugin() -> TauriPlugin<Wry> {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -116,6 +117,21 @@ func TestOwnerPermanentlyDeletesOneVault(t *testing.T) {
 	}
 	if err = repo.RunCleanup(ctx); err != nil {
 		t.Fatal(err)
+	}
+	outsider := registerUser(t, mux, "outsider@test.invalid", "test-outsider-password")
+	stranger := loginUser(t, mux, outsider.Email, "test-outsider-password")
+	for _, tc := range []struct {
+		token   string
+		visible bool
+	}{{auth, true}, {other, true}, {stranger, false}} {
+		res := requestJSON(t, mux, "GET", "/api/v1/vaults?include_deleted=1", tc.token, nil)
+		var ids struct {
+			Deleted []string `json:"deleted"`
+		}
+		decodeResponse(t, res, &ids)
+		if res.Code != 200 || ids.Deleted == nil || slices.Contains(ids.Deleted, gone) != tc.visible || slices.Contains(ids.Deleted, keep) {
+			t.Fatalf("unexpected deletion history after storage cleanup: %s", res.Body.String())
+		}
 	}
 	if _, err = os.Stat(staged); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("deleted import staging: %v", err)
