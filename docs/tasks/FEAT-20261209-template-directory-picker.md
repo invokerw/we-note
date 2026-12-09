@@ -22,7 +22,7 @@
 - [x] 「日历与日记」在默认正文模板旁提供一个「写入默认模板」按钮。无论当前选中日、月或年，一次点击都把 `每日记录.md`、`月度复盘.md`、`年度回顾.md` 写入当前笔记库已选的模板目录，支持根目录和子目录。
 - [x] 文件正文使用三个内置样例的 Markdown 源文，保留变量和函数。写入后可在当前设置直接选择文件，也能在普通笔记编辑器修改，用于随后新建的笔记。
 - [x] 重复写入只补缺失文件，保留已有文件的正文和版本。提示写入或保留的数量，写入中断后可重试。保留当前日记设置和表单中尚未保存的选择。
-- [ ] Web 和安装版共用 Ant Design 按钮、模板目录设置和既有的仅新建接口，验证安装版离线写入。
+- [x] Web 和安装版共用 Ant Design 按钮、模板目录设置和既有的仅新建接口，验证安装版离线写入。
 
 ### 12 月 9 日追加反馈：设置同步与右键新建
 
@@ -30,9 +30,9 @@
 >
 > 还有桌面端右键新建没有从模版创建的按钮也加上。注意检查所有客户端与网页效果。手机端需要使用ci构建出ipa与apk验证。不能使用手机端网页
 
-- [ ] 修复同账号同库在桌面修改、手机重开后显示出厂值的问题。日记目录、各周期命名和模板、模板目录、快捷栏可见性可在各端读取。旧版已修改的设置可迁移，新的空设备优先读取云端，切库和切账号隔离。
-- [ ] 离线可用缓存、保存修改，恢复连接后继续同步。不同设备修改不同字段可合并。服务端按用户和库鉴权，在原有库升级后验证读写和回滚。
-- [ ] 网页和桌面文件夹、文件及目录空白处的「右键 → 新建 → 从模板创建」复用创建窗口，以右键位置确定目录。安装版的触控操作菜单使用同一入口。
+- [x] 修复同账号同库在桌面修改、手机重开后显示出厂值的问题。日记目录、各周期命名和模板、模板目录、快捷栏可见性可在各端读取。旧版已修改的设置可迁移，新的空设备优先读取云端，切库和切账号隔离。
+- [x] 离线可用缓存、保存修改，恢复连接后继续同步。不同设备修改不同字段可合并。服务端按用户和库鉴权，在原有库升级后验证读写和回滚。
+- [x] 网页和桌面文件夹、文件及目录空白处的「右键 → 新建 → 从模板创建」复用创建窗口，以右键位置确定目录。安装版的触控操作菜单使用同一入口。
 - [ ] 验收桌面网页、桌面客户端和原生手机应用。从同一份代码通过 CI 生成 Android APK 和 iPhone IPA 并核对产物，在 BlueStacks 安装 APK，在可用 iOS 设备或 iPhone 模拟器运行相同提交的原生客户端。分别注明真机、模拟器和 CI 验证范围。
 
 ## 兼容性与升级
@@ -111,3 +111,18 @@ macOS CI 两次在重复写入前等不到按钮，聚焦回归为读取未保�
 为核对三个桌面系统的实际系统 WebView，桌面 CI 在临时目录复制安装版的生产资源，追加一个仅用于此轮测试的操作脚本，按平台启动真正的 Rust/Tauri 程序。通过业务接口创建独立笔记库，检查目录、写入两个计数、快捷栏回传和右键目标目录。验收包和发布包都不包含该脚本。
 
 首轮桌面原生检查发现 macOS 默认构建覆盖选择的服务地址，Windows 绝对盘符路径可能被识别为 URL。临时应用显式使用普通客户端配置及同盘相对资源路径。网页测试相邻验证两次写入后再通过 API 检查三个文件，以便记录同一连续操作阶段。
+
+## 原生安装包与交叉验收
+
+- 受测业务代码 `54a7670`，手机构建来源为公开验收分支提交 `6362b74`。CI 严格核对 Android 独立 ID、ABI、签名和 iPhoneOS 包体。普通 ARM64、x86_64 的独立安装包及 IPA 留在 `dist/local/ci-6362b74/`。
+- [Android 双 ABI 构建](https://github.com/invokerw/we-note/actions/runs/48244603122) 成功。[已安装 APK 的冷启动回归](https://github.com/invokerw/we-note/actions/runs/48243423910) 在临时账号 / 笔记库中验证桌面设置、重复写入和手机更改写回，完整 Android 回归成功。将 CI ARM64 原件装入 BlueStacks 后，与设备内 APK 的 SHA-256 同为 `199dbd50837a2c1ef3583af138f7062a987db5565d98a83c86c65f89680f5028`。APK 重开后读到停用期间修改的月记格式、Mac 上关闭的快捷栏、离线在「收件箱」写入三个文件与重复保留、离线改目录联网写回、触控从模板创建到 `工作/会议/未命名.md` 全部通过。[Android 设置截图](../../dist/local/journal-android-settings.png) · [Android 菜单](../../dist/local/journal-android-menu.png)
+- [iPhone IPA](https://github.com/invokerw/we-note/actions/runs/48244602143) 将 `com.wenote.ios` 的 `iPhoneOS` ARM64 包打包成功。本机解包再次核对，SHA-256 为 `4b1bbe82094b3bb2b99aa2672466af9a0727429a0851b122de0676da12dcdb63`。IPA 未签名，本机可用移动设备为模拟器。
+- [CI 原生模拟器包](https://github.com/invokerw/we-note/actions/runs/48244602734) 在新建的 iPhone 17 上通过 XCTest 的登录、在线双向设置、三个同名模板保留、菜单目标目录及重启缓存测试。[iPhone 设置](../../dist/local/journal-iphone-settings.png) · [iPhone 菜单](../../dist/local/journal-iphone-menu.png)。另一个独立 XCTest 专门在 iPhone 应用关闭期间更改月记格式，原 CI 包未通过。系统明确报告 WebKit 钥匙串无授权。候选模拟器工作流改用 Xcode 标准签名，在相同测试设备以同一代码构建的 `dist/local/ios-standard/WeNote.app` 中，XCTest 已验证冷启动会获取新格式，手机开关两次更改都已同步回服务端。公开该额外工作流需要对 `.github/workflows/ios-test-packages.yml` 的明确授权，候选修复提交 `a661893`。
+- macOS 原生应用密码登录验收账号后，可见云端月模板 `工作/例行/月度复盘.md`、重复写入保留三个文件。点击快捷栏开关后，Android、iPhone 的实际安装版均读回正确值。[macOS 截图](../../dist/local/journal-macos-settings.png)。[桌面安装 CI](https://github.com/invokerw/we-note/actions/runs/48244462532) 在 macOS ARM、Intel 和 Windows 完成安装与重启回归。
+- `./scripts/local.py status` 返回 `http://localhost:18976`、PID `64504`。账号 `template-directory-review@example.invalid` 可登录验收库 `5n7k06f1`。本轮开发和验收分支保留至用户确认。
+
+### 桌面与网页实测
+
+- [Windows 原生窗口与网页](https://github.com/invokerw/we-note/actions/runs/48248717655/job/148113512742) 和 [Linux 原生窗口与网页](https://github.com/invokerw/we-note/actions/runs/48248717655/job/148113513063) 在公开验收提交 `d3df1f2` 上完成整套 CI。系统 WebView 均运行了独立账号登录、读取桌面设置、两次点击默认模板、设置回传及右键目标目录检查。
+- 在本机用相同的原生验收脚本单独构建临时 macOS 应用，`node --test --test-name-pattern='系统 WebView' dist/local/journal-native-local.mjs` 退出 0，1 项通过，0 项跳过。结果保存在 `dist/local/journal-native-desktop-e2e.log`。本机 `WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 退出 0。另以真实鼠标右键点击列表的根目录空白和 `工作/` 空白，目标分别为 `未命名.md` 和 `工作/未命名.md`。
+- macOS CI 首次在选文件模板后寻找「主持人」时超时。相同完整用例在本机通过，额外以 4 倍 CPU 降速和 400ms 源文件延迟复查，也能从错误模板切回正确模板、填写「主持人」、创建并读回笔记。已发起同提交的 macOS 单任务重跑。
