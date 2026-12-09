@@ -85,7 +85,7 @@ test('一个按钮在所选目录补齐三个模板，保留版本与未保存�
   await choose(combo(page,'默认正文模板'),'年度回顾');
   await button(page,'写入默认模板').click();
   await page.getByRole('status').filter({hasText:'写入 2 个'}).waitFor();
-  assert.deepEqual(await labels(combo(page,'默认正文模板'),true),['年度回顾']);
+  await page.locator('.journal-template-actions .ant-select-content[title="年度回顾"]').waitFor();
   const paths = (await (await api(files)).json()).files;
   assert.deepEqual(paths.map(f => f.path).sort(), ['每日记录','月度复盘','年度回顾'].map(n => prefix+n+'.md').sort());
   assert.equal(paths.find(f=>f.file_id === existing.file_id).current_version_id,existing.version_id);
@@ -117,6 +117,110 @@ test('右键新建可以在点击的目录或文件所在目录从模板创建',
       await choose(combo(page,'正文模板'),'年度回顾');
       await dialog.getByRole('button',{name:'创建笔记',exact:true}).click();
       await page.locator('.document-head h1').filter({hasText:'未命名.md'}).waitFor();
+    }
+  }
+});
+
+// Run the built UI and its actual Tauri commands in a disposable native desktop window.
+// The extra script lives only in a temporary copy of the desktop assets on the CI runner.
+async function checkNativeJournal({origin, email, password, owner, root, token, platform}) {
+  const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
+  async function until(check, description) {
+    for (let i = 0; i < 160; i++) {
+      const result = check();
+      if (result) return result;
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+    throw Error(description);
+  }
+  const press = async (name, selector = 'button') => {
+    const el = await until(() => Array.from(document.querySelectorAll(selector)).find(el =>
+      !el.disabled && el.getClientRects().length && (el.getAttribute('aria-label') === name || el.textContent.trim() === name)), name);
+    el.click();
+  };
+  let report;
+  try {
+    await until(() => document.querySelector('#origin')?.value === origin && document.querySelector('#login')?.inert === false, '登录页');
+    if (await invoke('account_storage_available')) await invoke('account_location', {owner, path:root, separate:false});
+    document.querySelector('#email').value = email;
+    document.querySelector('#password').value = password;
+    document.querySelector('#login').requestSubmit();
+    if (platform === 'linux') {
+      await until(() => !document.querySelector('#settings').hidden, '本地同步设置');
+      document.querySelector('#root').value = root;
+      document.querySelector('#settings').requestSubmit();
+      await until(() => localStorage.getItem('last-notebook'), '首次同步');
+      await press('打开本地编辑器');
+    }
+    await press('打开个人设置'); await press('模板目录');
+    await until(() => document.querySelector('#journal-template-directory')?.closest('.ant-select')?.textContent.includes('示例'), '模板目录');
+    await press('日历与日记');
+    await until(() => document.querySelector('#journal-directory')?.value === '跨端', '读取跨端设置');
+    await press('写入默认模板');
+    const status = text => until(() => [...document.querySelectorAll('[role=status]')].some(el => el.textContent.includes(text)), text);
+    await status('写入 3 个，保留 0 个'); await press('写入默认模板'); await status('写入 0 个，保留 3 个');
+    await press('显示日记快捷栏'); await press('关闭个人设置');
+    const folder = await until(() => document.querySelector('.folder-row[data-library-path="工作/"] .folder-name'), '文件夹');
+    const rect = folder.getBoundingClientRect();
+    folder.dispatchEvent(new MouseEvent('contextmenu', {bubbles:true, cancelable:true, button:2, clientX:rect.left+8, clientY:rect.top+8}));
+    await press('新建', '[role=menuitem]'); await press('从模板创建', '[role=menuitem]');
+    await until(() => Array.from(document.querySelectorAll('dialog input')).some(el => el.value === '工作/未命名.md'), '目标文件夹');
+    report = '原生验收通过';
+  } catch(error) { report = '原生验收失败 ' + String(error).slice(0,90); }
+  // Use the disposable account's API to report even if WebView network policy blocks localhost fetch.
+  await invoke('account_vaults', {origin, token, create:report});
+}
+
+test('系统 WebView 中的日记同步、重复写入和右键目标目录', {skip:process.env.GITHUB_ACTIONS !== 'true' || process.env.GITHUB_WORKFLOW !== 'Desktop and web acceptance'}, async t => {
+  const {cp,mkdir,mkdtemp,readFile,rm,writeFile} = await import('node:fs/promises');
+  const {tmpdir} = await import('node:os');
+  const {join,resolve} = await import('node:path');
+  const {execFileSync,spawn} = await import('node:child_process');
+  const {createHash} = await import('node:crypto');
+  const {setTimeout:delay} = await import('node:timers/promises');
+  const temp = await mkdtemp(join(tmpdir(),'wenote-native-journal-'));
+  t.after(() => rm(temp,{force:true,recursive:true,maxRetries:5,retryDelay:200}));
+  const root=join(temp,'notes'),dist=join(temp,'frontend'); await mkdir(root);
+  const creds={email:`native-${randomUUID()}@example.invalid`,password:randomUUID()};
+  await api('auth/register',creds);
+  const user=await (await api('auth/login',creds)).json();
+  async function fixture(path, method='GET', body) {
+    const response=await fetch(origin+'/api/v1/'+path,{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+user.access_token},body:JSON.stringify(body)});
+    assert.ok(response.ok,`${method} ${path}: ${response.status}`); return response.json();
+  }
+  const book=await fixture('vaults','POST',{name:'原生客户端'});
+  const base=`vaults/${book.id}`;
+  await fixture(base+'/journal-settings','PATCH',{changes:{templateDirectory:'示例',directory:'跨端',visible:true}});
+  await fixture(base+'/files','POST',{path:'工作/目录测试.md',content:'YQ=='});
+  await cp(resolve('apps/client/dist'),dist,{recursive:true});
+  const owner=createHash('sha256').update(origin+'\0'+user.user.id).digest('hex');
+  const args={origin,...creds,owner,root,token:user.access_token,platform:process.platform};
+  await writeFile(join(dist,'journal-test.js'),`localStorage.setItem('origin',${JSON.stringify(origin)});\nwindow.addEventListener('load',()=>(${checkNativeJournal.toString()})(${JSON.stringify(args)}));`);
+  const index=join(dist,'index.html');
+  await writeFile(index,(await readFile(index,'utf8')).replace('<head>','<head><script src="./journal-test.js"></script>'));
+  const env={...process.env,TAURI_CONFIG:JSON.stringify({identifier:'com.wenote.journal.qa'+randomUUID().replaceAll('-',''),build:{frontendDist:dist}})};
+  execFileSync('cargo',['build','--locked','-p','wenote-desktop','--bin','wenote-desktop'],{env,stdio:'inherit'});
+  const binary=resolve(process.env.CARGO_TARGET_DIR || 'target','debug',process.platform==='win32'?'wenote-desktop.exe':'wenote-desktop');
+  const linux=process.platform==='linux';
+  const app=spawn(linux?'xvfb-run':binary,linux?['-a',binary]:[],{env:{...env,WEBVIEW2_USER_DATA_FOLDER:join(temp,'webview')},stdio:'inherit',detached:linux});
+  let launchError;app.on('error',error=>{ launchError=error; });
+  try {
+    for (let i=0;i<150;i++) {
+      if(launchError) throw launchError;
+      assert.equal(app.exitCode,null,'原生程序提前退出');
+      const {vaults}=await fixture('vaults');
+      const result=vaults.find(v=>v.name.startsWith('原生验收'));
+      if(result) {
+        assert.equal(result.name,'原生验收通过');
+        assert.equal((await fixture(base+'/journal-settings')).visible,false);
+        return;
+      }
+      await delay(600);
+    }
+    assert.fail('未收到原生客户端的验收结果');
+  } finally {
+    if(app.pid && app.exitCode===null) {
+      if(linux) process.kill(-app.pid,'SIGTERM'); else app.kill();
     }
   }
 });
