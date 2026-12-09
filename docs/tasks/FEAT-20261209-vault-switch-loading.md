@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 | `FEAT-20261209-vault-switch-loading`，feature，2026-12-09 |
-| 状态 | `DELIVERED`，等待用户在任务分支验收 |
+| 状态 | `ACCEPTED`，用户已完成任务分支验收 |
 | 基线 | `main` 的 `3f3f2e6` |
 | 分支 | `codex/feature-vault-switch-loading-20261209` |
 | 工作区 | `/Users/weifei/.codex/worktrees/vault-switch-loading-20261209/we-note` |
@@ -42,6 +42,7 @@
 | 2026-12-09 | `PLANNED` | 建立独立工作区，登记用户期望及验收条件 |
 | 2026-12-09 | `IN_PROGRESS` | 用户确认方案并要求开始开发 |
 | 2026-12-09 | `DELIVERED` | 功能提交 `a97b8d4`，网页和各端验收产物已就绪，保留任务环境供用户验收 |
+| 2026-12-09 | `ACCEPTED` | 用户确认“验收完毕”，验收分支提交为 `2a44e57`，功能提交为 `a97b8d4` |
 
 ## 失败测试
 
