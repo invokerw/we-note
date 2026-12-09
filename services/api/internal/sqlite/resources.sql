@@ -156,6 +156,12 @@ CREATE TABLE IF NOT EXISTS cleanup_vaults (
 );
 CREATE TRIGGER IF NOT EXISTS reserve_encrypted_vault_id BEFORE INSERT ON encrypted_vaults
  WHEN EXISTS(SELECT 1 FROM cleanup_vaults WHERE vault_id=NEW.id) BEGIN SELECT RAISE(ABORT,'vault cleanup in progress'); END;
+-- Keep the storage namespace reserved until permanent removal finishes, including across restarts.
+CREATE TABLE IF NOT EXISTS deleted_vault_storage (
+ vault_id TEXT PRIMARY KEY, owner TEXT NOT NULL, staged TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS reserve_deleted_vault_id BEFORE INSERT ON encrypted_vaults
+ WHEN EXISTS(SELECT 1 FROM deleted_vault_storage WHERE vault_id=NEW.id) BEGIN SELECT RAISE(ABORT,'vault cleanup in progress'); END;
 CREATE TABLE IF NOT EXISTS garbage_objects (
  vault_id TEXT NOT NULL, hash TEXT NOT NULL, bytes INTEGER NOT NULL,
  PRIMARY KEY(vault_id,hash)

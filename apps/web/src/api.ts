@@ -1,7 +1,7 @@
 import { readingHeader } from "./readingSession";
 import { multipart, multipartThreshold } from "./multipart";
 import { CLIENT_VERSION, CLIENT_VERSION_HEADER } from "./clientVersion";
-export type Vault = { id: string; name: string };
+export type Vault = { id: string; name: string; can_delete?: boolean };
 export type Note = {
   file_id: string;
   path: string;

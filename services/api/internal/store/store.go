@@ -270,7 +270,7 @@ func (r *Repository) CreateVault(ctx context.Context, ownerUserID, name string) 
 		r.owners.Delete(id)
 		return model.Vault{}, fmt.Errorf("commit vault transaction: %w", err)
 	}
-	return model.Vault{ID: id, OwnerUserID: ownerUserID, Name: name, CreatedAt: createdAt}, nil
+	return model.Vault{ID: id, OwnerUserID: ownerUserID, CanDelete: true, Name: name, CreatedAt: createdAt}, nil
 }
 
 func (r *Repository) ListVaults(ctx context.Context, userID string) ([]model.Vault, error) {
@@ -290,6 +290,7 @@ func (r *Repository) ListVaults(ctx context.Context, userID string) ([]model.Vau
 		if err != nil {
 			return nil, err
 		}
+		vault.CanDelete = vault.OwnerUserID == userID
 		vaults = append(vaults, vault)
 	}
 	if err := rows.Err(); err != nil {
@@ -311,6 +312,7 @@ func (r *Repository) VaultForUser(ctx context.Context, userID, vaultID string) (
 	if err != nil {
 		return model.Vault{}, err
 	}
+	vault.CanDelete = vault.OwnerUserID == userID
 	return vault, nil
 }
 
@@ -412,10 +414,11 @@ const shortIDAlphabet = "0123456789abcdefghjkmnpqrstvwxyz"
 
 var shortIDEncoding = base32.NewEncoding(shortIDAlphabet).WithPadding(base32.NoPadding)
 
-// ?1 is the candidate. Check both vault types and pending account cleanup in the inserting statement.
+// ?1 is the candidate. Check both vault types and pending storage cleanup in the inserting statement.
 const vaultIDAvailable = `NOT EXISTS(SELECT 1 FROM vaults WHERE id=?1)
  AND NOT EXISTS(SELECT 1 FROM encrypted_vaults WHERE id=?1)
- AND NOT EXISTS(SELECT 1 FROM cleanup_vaults WHERE vault_id=?1)`
+ AND NOT EXISTS(SELECT 1 FROM cleanup_vaults WHERE vault_id=?1)
+ AND NOT EXISTS(SELECT 1 FROM deleted_vault_storage WHERE vault_id=?1)`
 
 type rowQueryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row

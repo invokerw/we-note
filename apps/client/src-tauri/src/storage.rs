@@ -158,11 +158,16 @@ pub async fn account_vaults(
     origin: String,
     token: String,
     create: Option<String>,
+    remove: Option<String>,
 ) -> Result<serde_json::Value, String> {
     #[cfg(any(target_os = "macos", windows))]
     let _activity = crate::updater::activity()?;
     tauri::async_runtime::spawn_blocking(move || {
         let api = Api::new(&origin, &token)?;
+        if let Some(id) = remove {
+            anyhow::ensure!(create.is_none(), "请选择一项笔记库操作");
+            return api.delete_vault(&id);
+        }
         if let Some(name) = create {
             return api.json(
                 reqwest::Method::POST,

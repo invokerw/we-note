@@ -20,7 +20,7 @@ func (r *Repository) ApplyBackup(ctx context.Context, actor, id string) (string,
 		return "", err
 	}
 	var pending bool
-	if err := r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM account_cleanup UNION ALL SELECT 1 FROM garbage_objects)`).Scan(&pending); err != nil {
+	if err := r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM account_cleanup UNION ALL SELECT 1 FROM deleted_vault_storage UNION ALL SELECT 1 FROM garbage_objects)`).Scan(&pending); err != nil {
 		return "", err
 	}
 	if pending {
@@ -162,6 +162,7 @@ func keepRecoveryCatalog(ctx context.Context, conn *sql.Conn, filename, owner, a
 		`DELETE FROM recovered.system_settings WHERE key GLOB 'storage_*' OR key GLOB 'backup_*' OR key='public_url'`,
 		`UPDATE recovered.users SET status='disabled',disabled_at=CURRENT_TIMESTAMP,disabled_reason='从未完成的清理任务恢复，请管理员核实' WHERE status='purging'`,
 		`DELETE FROM recovered.account_cleanup`,
+		`DELETE FROM recovered.deleted_vault_storage`,
 		`DELETE FROM recovered.garbage_objects`,
 		`DELETE FROM recovered.vault_published_files`,
 		`UPDATE recovered.vault_publications SET dirty=1`,

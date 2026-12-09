@@ -14,6 +14,7 @@ type User struct {
 type Vault struct {
 	ID                   string    `json:"id"`
 	OwnerUserID          string    `json:"owner_user_id"`
+	CanDelete            bool      `json:"can_delete,omitempty"`
 	Name                 string    `json:"name"`
 	CurrentRevision      int64     `json:"current_revision"`
 	MinAvailableRevision int64     `json:"min_available_revision"`

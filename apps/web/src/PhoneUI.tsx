@@ -40,7 +40,7 @@ export function useAndroidBack(enabled: boolean, back: () => void) {
         document.querySelectorAll<HTMLDialogElement>("dialog[open]"),
       ).at(-1);
       const workspaceDialog = Array.from(
-        (modal || document).querySelectorAll<HTMLElement>(".reading-password-dialog, .sync-conflicts-dialog"),
+        (modal || document).querySelectorAll<HTMLElement>(".reading-password-dialog, .sync-conflicts-dialog, .library-name-dialog"),
       ).filter(element => element.getClientRects().length).at(-1);
       if (workspaceDialog) {
         workspaceDialog.querySelector<HTMLButtonElement>(".ant-modal-close")?.click();

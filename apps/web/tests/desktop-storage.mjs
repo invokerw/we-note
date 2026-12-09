@@ -90,12 +90,18 @@ try {
             }
             case "account_vaults":
               if (args.create) {
-                const v = { id: "three", name: args.create };
+                const v = { id: books[who].length ? `added-${books[who].length}` : "three", name: args.create, can_delete:true };
                 books[who].push(v);
                 return v;
               }
+              if (args.remove) {
+                if (window.rejectDelete) throw Error("删除请求失败");
+                books[who] = books[who].filter(book => book.id !== args.remove);
+                return null;
+              }
               return { vaults: books[who] };
             case "sync":
+              if (window.failNewSync && args.vault === "added-1") throw Error("测试网络中断");
               if (window.holdUpload && args.vault === "one") {
                 window.holdUpload = false;
                 await new Promise(resolve => { window.releaseUpload = resolve; });
@@ -271,6 +277,16 @@ try {
   await page.getByRole("button", {name:"分享", exact:true}).click();
   await share.getByRole("button", {name:"分享已保存版本"}).waitFor();
   await share.getByRole("button", {name:"取消"}).click();
+  const createBook = page.getByRole("button", {name:"新建笔记库", exact:true});
+  assert.equal((await createBook.innerText()).trim(), "新建库");
+  const naming = page.getByRole("dialog", {name:"新建笔记库"});
+  await createBook.click();
+  await naming.getByLabel("笔记库名称").fill("保留旧草稿");
+  await naming.getByRole("button", {name:"创建", exact:true}).click();
+  await page.locator(".action-dialog").getByRole("button", {name:"取消"}).click();
+  await naming.waitFor({state:"hidden"});
+  assert.match(await editor.innerText(), /保留这次编辑/);
+  assert.equal(await page.evaluate(() => window.log.filter(([cmd, args]) => cmd === "account_vaults" && args.create).length), 0);
   await chooseOption(select, "生活");
   const confirm = page.locator(".action-dialog");
   await confirm.getByRole("button", {name: "取消"}).click();
@@ -410,6 +426,45 @@ try {
   await page.evaluate(() => window.aliceSaved("three"));
   await page.clock.fastForward(1000);
   assert.equal((await syncCalls()).length, beforeStaleSave, "a late save from Alice must not sync Bob's vault");
+  await page.setViewportSize({width:860, height:800});
+  await button("打开目录").click();
+  await createBook.click();
+  assert.ok(await naming.getByRole("button", {name:"创建", exact:true}).isDisabled());
+  await naming.getByLabel("笔记库名称").fill("  桌面新库  ");
+  await page.evaluate(() => {window.failNewSync = true;});
+  await naming.getByRole("button", {name:"创建", exact:true}).dblclick();
+  await naming.getByRole("alert").filter({hasText:/已创建/}).waitFor();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mac-library:bob")).last), "three");
+  await page.evaluate(() => {window.failNewSync = false;});
+  await naming.getByRole("button", {name:"重试打开"}).click();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("mac-library:bob")).last === "added-1");
+  await page.setViewportSize({width:1280, height:800});
+  assert.deepEqual(await choiceLabels(select), ["我的笔记", "桌面新库"]);
+  assert.equal(await page.evaluate(() => window.log.filter(([cmd, args]) => cmd === "account_vaults" && args.create === "桌面新库").length), 1);
+  await chooseOption(select, "我的笔记");
+  assert.deepEqual(await choiceLabels(select, true), ["我的笔记"]);
+  await button("打开个人设置").click();
+  await button("笔记库管理").click();
+  const secondary = button("删除 桌面新库");
+  await secondary.click();
+  const deletion = page.getByRole("dialog", {name:"永久删除"});
+  await deletion.getByText(/桌面新库/).waitFor();
+  await deletion.getByRole("button", {name:"取消"}).click();
+  await page.evaluate(() => {window.rejectDelete = true;});
+  await secondary.click();
+  await deletion.getByRole("button", {name:"永久删除"}).click();
+  await dialog.getByRole("alert").filter({hasText:/删除请求失败/}).waitFor();
+  await page.evaluate(() => {window.rejectDelete = false;});
+  await secondary.click();
+  await deletion.getByRole("button", {name:"永久删除"}).click();
+  await secondary.waitFor({state:"hidden"});
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mac-library:bob")).last), "three");
+  await button("删除 我的笔记").click();
+  await deletion.getByRole("button", {name:"永久删除"}).click();
+  await button("创建第一个笔记库").waitFor();
+  await button("创建第一个笔记库").click();
+  await select.waitFor();
+  assert.deepEqual(await choiceLabels(select), ["我的笔记"]);
   console.log(
     "PASS desktop setup, retry, automatic editor, vault switching, restore, relogin and empty second account",
   );

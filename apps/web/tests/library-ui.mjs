@@ -100,7 +100,9 @@ test('手机回收站条目操作从底部打开', async t => {
 });
 test('新建库和上传路径使用库内表单', async t => {
   const page = await open(t);
-  await button(page, '新建笔记库').click();
+  const shortcut = button(page, '新建笔记库');
+  assert.equal((await shortcut.innerText()).trim(), '新建库');
+  await shortcut.click();
   const vaultDialog = page.getByRole('dialog', { name: '新建笔记库' });
   await vaultDialog.getByLabel('笔记库名称').fill('取消建库');
   await button(vaultDialog, '取消').click();
@@ -207,6 +209,58 @@ test('库选择和设置内选择支持键盘分层返回', async t => {
   await page.keyboard.press('Escape');
   await page.getByRole('listbox').waitFor({state:'hidden'});
   assert.ok(await page.getByRole('dialog', {name:'个人设置'}).isVisible());
+});
+
+test('个人设置中建库、取消与确认永久删除', async t => {
+  const page = await open(t);
+  const settings = page.getByRole('dialog', {name:'个人设置'});
+  async function manage() {
+    await button(page,'打开个人设置').click();
+    await button(settings,'笔记库管理').click();
+  }
+  await manage();
+  await button(settings,'新建笔记库').click();
+  const naming = page.getByRole('dialog',{name:'新建笔记库'});
+  await naming.getByLabel('笔记库名称').fill('临时资料库');
+  await button(naming,'创建').click();
+  await naming.waitFor({state:'hidden'});
+  await settings.waitFor({state:'hidden'});
+  await manage();
+  const remove = button(settings,'删除 临时资料库');
+  await remove.click();
+  const confirm = page.getByRole('dialog',{name:'永久删除'});
+  await confirm.getByText(/临时资料库/).waitFor();
+  await button(confirm,'取消').click();
+  assert.ok((await api('vaults')).vaults.some(v=>v.name==='临时资料库'));
+  await remove.click();
+  await button(confirm,'永久删除').click();
+  await button(page,'示例.md').waitFor();
+  assert.ok(!(await api('vaults')).vaults.some(v=>v.name==='临时资料库'));
+});
+
+test('删除当前库时可以进入另一台设备刚创建的库', async t => {
+  const credentials = {email: `${randomUUID()}@example.invalid`, password:'library-ui-review'};
+  await api('auth/register','POST',credentials);
+  const access = (await api('auth/login','POST',credentials)).access_token;
+  async function create(route, body) {
+    const result = await fetch(`${origin}/api/v1/${route}`, {method:'POST', headers:{
+      Authorization:`Bearer ${access}`, 'Content-Type':'application/json', 'Idempotency-Key':randomUUID(),
+    }, body:JSON.stringify(body)});
+    assert.ok(result.ok, await result.clone().text());
+    return result.json();
+  }
+  const first = await create('vaults',{name:'原库'});
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.addInitScript(value => sessionStorage.setItem('wenote-session',value),access);
+  await page.goto(`${origin}/?vault=${first.id}`);
+  await button(page,'打开个人设置').click();
+  const second = await create('vaults',{name:'远端新增'});
+  await create(`vaults/${second.id}/files`,{path:'另一台设备.md',content:Buffer.from('from another device').toString('base64')});
+  await button(page,'笔记库管理').click();
+  await button(page,'删除 原库').click();
+  await button(page.getByRole('dialog',{name:'永久删除'}),'永久删除').click();
+  await button(page,'另一台设备.md').waitFor({timeout:4000});
 });
 
 test('从正文重命名使用同一个文件表单，取消与提交都可用', async t => {

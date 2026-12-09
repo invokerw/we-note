@@ -45,6 +45,7 @@ func NewMuxWithClientVersionPolicy(repository *store.Repository, policy ClientVe
 	mux.HandleFunc("GET /api/v1/vaults", api.listVaults)
 	mux.HandleFunc("POST /api/v1/vaults", api.createVault)
 	mux.HandleFunc("GET /api/v1/vaults/{vault_id}", api.getVault)
+	mux.HandleFunc("DELETE /api/v1/vaults/{vault_id}", api.deleteVault)
 	mux.HandleFunc("GET /api/v1/vaults/{vault_id}/files", api.listFiles)
 	mux.HandleFunc("GET /api/v1/vaults/{vault_id}/files/{file_id}", api.getFile)
 	mux.HandleFunc("GET /api/v1/vaults/{vault_id}/files/{file_id}/content", api.fileContent(false))
@@ -271,6 +272,18 @@ func (a *API) createVault(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, vault)
+}
+
+func (a *API) deleteVault(w http.ResponseWriter, r *http.Request) {
+	user, ok := a.authenticatedUser(w, r)
+	if !ok {
+		return
+	}
+	if err := a.repository.DeleteVault(r.Context(), user.ID, r.PathValue("vault_id")); err != nil {
+		resourceError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *API) getVault(w http.ResponseWriter, r *http.Request) {

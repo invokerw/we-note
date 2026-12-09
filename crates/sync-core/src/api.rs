@@ -277,6 +277,10 @@ impl Api {
             None,
         )
     }
+    pub fn delete_vault(&self, id: &str) -> Result<Value> {
+        super::identifier(id)?;
+        self.json(Method::DELETE, &format!("/api/v1/vaults/{id}"), None, None)
+    }
     pub fn vaults(&self) -> Result<Value> {
         self.json(Method::GET, "/api/v1/vaults", None, None)
     }

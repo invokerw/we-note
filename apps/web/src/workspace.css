@@ -343,3 +343,16 @@
 .device-sync-settings code { display: block; margin-bottom: 10px; overflow-wrap: anywhere; }
 
 .desktop-update-panel .update-notes { margin: 0; white-space: pre-wrap; max-height: 180px; overflow: auto; }
+
+.layout .client-vault-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.client-vault-row > .wenote-choice, .client-vault-row > .local-vault { flex: 1; min-width: 0; }
+.client-vault-row > .local-vault { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.client-vault-row > button { flex-shrink: 0; }
+.android-phone .client-vault-row { align-self: stretch; margin: 8px 16px; }
+.android-phone .client-vault-row :is(.wenote-choice,button) { min-height: 48px; }
+.vault-manager ul { list-style: none; margin: 12px 0; padding: 0; }
+.vault-manager li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.vault-manager li > span { min-width: 0; overflow-wrap: anywhere; }
+.vault-manager small { margin-inline-start: 8px; color: var(--muted); }
+.vault-manager p[role="alert"] { overflow-wrap: anywhere; }
+@media (max-width: 720px) { .vault-manager button { min-height: 44px; min-width: 44px; } }

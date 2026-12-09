@@ -45,9 +45,13 @@ try {
             if (args.action === "feedbackTimeout") { window.timeoutRequest = args.payload; return {milliseconds: args.payload.duration + 2000}; }
             let session = JSON.parse(sessionStorage.getItem("native-session"));
             if (args.action === "startSession") session = {...args.payload, background: false};
-            if (args.action === "updateVaults") Object.assign(session, args.payload);
+            if (args.action === "updateVaults") {
+              Object.assign(session, args.payload);
+              if (args.payload.clearSelection) { delete session.vault; delete session.name; }
+            }
             if (args.action === "enable" || args.action === "disable") session.background = args.action === "enable";
             if (args.action === "signOut") {
+              window.remoteBooks = undefined;
               sessionStorage.removeItem("native-session");
               return session;
             }
@@ -58,7 +62,18 @@ try {
             token: "access", refresh: "refresh", expires: new Date(expires).toISOString(),
             vaults: args.email.startsWith("empty") ? [] : args.email.startsWith("multi") ? books : books.slice(0, 1),
           };
-          case "account_vaults": return args.create ? { id: "new", name: args.create } : { vaults: JSON.parse(sessionStorage.getItem("native-session")).vaults };
+          case "account_vaults": {
+            const cached = JSON.parse(sessionStorage.getItem("native-session")).vaults;
+            if (args.remove) {
+              window.remoteBooks = (window.remoteBooks || cached).filter(item => item.id !== args.remove);
+              return null;
+            }
+            if (!args.create) return {vaults: (window.remoteBooks || cached).map(item => ({...item, can_delete:true}))};
+            if (window.rejectCreate) throw Error("服务器暂时不可用");
+            const book = {id: cached.length ? "second" : "new", name: args.create, can_delete:true};
+            window.remoteBooks = [...cached, book];
+            return book;
+          }
           case "sync_android_account": {
             const session = JSON.parse(sessionStorage.getItem("native-session"));
             const vaults = window.remoteBooks || session.vaults || [{id:session.vault, name:session.name}];
@@ -322,6 +337,56 @@ try {
   await signedOut();
   await login("empty");
   await page.getByLabel("笔记库名称").fill("日记");
+  await button("创建第一个笔记库").click();
+  await workspace.waitFor();
+  await workspace.click();
+  const createBook = button("新建笔记库");
+  const naming = page.getByRole("dialog", {name:"新建笔记库"});
+  await createBook.click();
+  await page.evaluate(() => window.androidBack());
+  await naming.waitFor({state:"hidden"});
+  await createBook.click();
+  await naming.getByLabel("笔记库名称").fill("旅行笔记");
+  await page.evaluate(() => {window.rejectCreate = true;});
+  await naming.getByRole("button", {name:"创建", exact:true}).click();
+  await naming.getByRole("alert").filter({hasText:/服务器暂时不可用/}).waitFor();
+  assert.equal(await page.evaluate(() => window.readingVault), "new");
+  await page.evaluate(() => {window.rejectCreate = false;});
+  await naming.getByRole("button", {name:"创建", exact:true}).click();
+  await page.waitForFunction(() => window.readingVault === "second");
+  const stored = await page.evaluate(() => JSON.parse(sessionStorage.getItem("native-session")));
+  assert.deepEqual(stored.ready, ["new", "second"]);
+  assert.equal(stored.vault, "second");
+  await page.reload();
+  await page.waitForFunction(() => window.readingVault === "second");
+  await workspace.click();
+  await chooseOption(page.getByRole("combobox", {name:"切换笔记库"}), "日记");
+  await page.waitForFunction(() => window.readingVault === "new");
+  await button("打开个人设置").click();
+  await button("笔记库管理").click();
+  const deleteBook = button("删除 日记");
+  await deleteBook.click();
+  const deletion = page.getByRole("dialog", {name:"永久删除"});
+  await page.evaluate(() => window.androidBack());
+  await deletion.waitFor({state:"hidden"});
+  await deleteBook.click();
+  await deletion.getByRole("button", {name:"永久删除"}).click();
+  await page.waitForFunction(() => window.readingVault === "second");
+  await workspace.waitFor();
+  assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem("native-session")).ready), ["second"]);
+  // A second device created a vault after the local account catalog was last synced.
+  await page.evaluate(() => window.remoteBooks.push({id:"remote", name:"远端新增"}));
+  await button("打开个人设置").click();
+  await button("笔记库管理").click();
+  await button("删除 旅行笔记").click();
+  await deletion.getByRole("button", {name:"永久删除"}).click();
+  await page.waitForFunction(() => window.readingVault === "remote");
+  await button("打开个人设置").click();
+  await button("笔记库管理").click();
+  await button("删除 远端新增").click();
+  await deletion.getByRole("button", {name:"永久删除"}).click();
+  await button("创建第一个笔记库").waitFor();
+  await page.reload();
   await button("创建第一个笔记库").click();
   await workspace.waitFor();
   await settings();

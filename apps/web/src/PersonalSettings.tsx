@@ -138,6 +138,7 @@ export default function PersonalSettings(props: {
   mcp?: ReactNode;
   audit?: ReactNode;
   shares?: ReactNode;
+  vaultManager?: ReactNode;
   exportPanel: ReactNode;
   journal?: { preferences: JournalPreferences; paths: string[] };
   sync?: ReactNode;
@@ -181,6 +182,7 @@ export default function PersonalSettings(props: {
   }
   const categories = [
     "账户与安全",
+    ...(props.vaultManager ? ["笔记库管理"] : []),
     "外观",
     ...(props.journal ? ["日历与日记"] : []),
     "编辑与插件",
@@ -397,6 +399,7 @@ export default function PersonalSettings(props: {
             )}
             {section === "MCP 连接" && props.mcp}
             {section === "导出/导入" && props.exportPanel}
+            {section === "笔记库管理" && props.vaultManager}
             {section === "我的分享" && props.shares}
             {section === "设备与同步" && props.sync}
             {section === "客户端更新" && props.clientUpdate}

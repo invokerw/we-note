@@ -32,6 +32,7 @@ import { useEffect, useRef, useState } from "react";
 import { catalogVersion } from "./assistant/clientVersion";
 import { createRoot } from "react-dom/client";
 import { handlerKey } from "./plugins/registry";
+import { NewVaultShortcut, VaultManager } from "./VaultManager";
 import PersonalSettings, { SettingsButton, useAccountProfile, type ProfileRequest } from "./PersonalSettings";
 import { browserExport, decodeText, utf8 } from "./plugins/archive";
 import {
@@ -302,12 +303,12 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     pluginDraft.current=null;discardOnLeave.current = note?.file_id ?? null;
     return true;
   }
+  const fetchVaults = useCallback(async (): Promise<Vault[]> => (await (await request(token, "/api/v1/vaults")).json()).vaults, [token]);
   async function listVaults() {
-    const v = (await (await request(token, "/api/v1/vaults")).json())
-      .vaults as Vault[];
+    const v = await fetchVaults();
     setVaults(v);
     if (!v.length) panes.setPane("nav");
-    setVault((x) => x || v.find(item => item.id === initialLocation.current.get("vault"))?.id || v[0]?.id || "");
+    setVault((x) => v.find(item => item.id === x)?.id || v.find(item => item.id === initialLocation.current.get("vault"))?.id || v[0]?.id || "");
   }
   const activeVault=useRef(vault);activeVault.current=vault;
   const listRequest=useRef(0),initialSelection=useRef("");
@@ -490,9 +491,20 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     if (!await leave()) return;
     const response = await request(token, "/api/v1/vaults", "POST", { name });
     const vault = await response.json();
-    await listVaults();
+    setVaults(items => [...items.filter(item => item.id !== vault.id), vault]);
+    setSettingsOpen(false);
     setVault(vault.id);
     panes.setPane("doc");
+  }
+  async function deleteVault(id: string, remaining: Vault[]) {
+    await request(token, "/api/v1/vaults/" + encodeURIComponent(id), "DELETE");
+    setVaults(remaining);
+    if (id === vault) {
+      setSettingsOpen(false);
+      const next = remaining[0];
+      setVault(next?.id || "");
+      panes.setPane(next && phone ? "list" : "doc");
+    }
   }
   const searchContent = useCallback(async (query: string) => {
     if (!vault) return [];
@@ -634,13 +646,11 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         open={openPath}
         libraryTitle="笔记库"
         vault={
-          <div className="vault">
+          <div className="vault client-vault-row">
             <Choice aria-label="笔记库" value={vault}
               options={vaults.map(v => ({ value: v.id, label: v.name }))}
               onChange={async value => { if (await leave()) { setVault(value); panes.setPane("doc"); } }} />
-            <button aria-label="新建笔记库" onClick={newVault}>
-              ＋
-            </button>
+            <NewVaultShortcut onClick={newVault}/>
           </div>
         }
         create={setCreateAnchor}
@@ -685,7 +695,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         fromTemplate={() => templates.document(panes.folder || "")} paths={paths} io={entries} close={() => setCreateAnchor(null)}
         createAtPath={async (path, bytes) => { if (await leave()) await create(path, bytes); }}
         browse={folder => { setView("files"); panes.browse(folder); }} />}
-      {settingsOpen && <PersonalSettings journal={vault ? {preferences: journal, paths} : undefined} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={() => {clearBatchHistory(location.origin, profile.email); logout();}} preferences={preferences} updatePluginSetting={updatePluginSetting}
+      {settingsOpen && <PersonalSettings vaultManager={<VaultManager current={vault} list={fetchVaults} create={newVault} remove={deleteVault}/>} journal={vault ? {preferences: journal, paths} : undefined} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={() => {clearBatchHistory(location.origin, profile.email); logout();}} preferences={preferences} updatePluginSetting={updatePluginSetting}
         exportPanel={vault ? <LibraryResources authorize={reading.exportWith} vaultName={vaults.find(v => v.id === vault)?.name || vault} base={base} token={token} onImported={list} viewFolder={async folder => { if (!await leave()) return; setNote(null); setView("files"); panes.browse(folder ? folder + "/" : null); closeSettings(); }}/> : <p>请先选择笔记库。</p>}
         audit={<Audit token={token}/>} manage={profile.admin && <a href="/gm" onClick={async e => { if (!dirty.current) return; e.preventDefault(); if (await leave()) location.assign("/gm"); }}>服务端管理</a>}
         shares={<Sharing client={shareClient} vaults={vaults}/>}/>}

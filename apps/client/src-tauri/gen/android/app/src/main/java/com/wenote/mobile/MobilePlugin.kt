@@ -291,7 +291,10 @@ class MobilePlugin(private val host: Activity) : Plugin(host) {
                 session.put("vaults", args.getJSONArray("vaults"))
                 if (args.has("ready")) session.put("ready", args.getJSONArray("ready"))
                 if (args.has("devices")) session.put("devices", args.getJSONObject("devices"))
-                if (args.has("vault")) {
+                if (args.optBoolean("clearSelection")) {
+                    session.remove("vault")
+                    session.remove("name")
+                } else if (args.has("vault")) {
                     for (key in listOf("vault", "name", "directory")) session.put(key, args.getString(key))
                 }
             }

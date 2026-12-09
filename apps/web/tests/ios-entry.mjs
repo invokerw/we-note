@@ -88,6 +88,11 @@ try {
             case "choose_storage":
               return "/var/mobile/Documents";
             case "account_vaults":
+              if (args.create) {
+                const book = {id:"three", name:args.create};
+                books.push(book);
+                return book;
+              }
               return { vaults: books };
             case "sync":
               return { device_id: "ios-device" };
@@ -161,6 +166,13 @@ try {
   await dialog.waitFor({ state: "hidden" });
   await page.getByRole("button", { name: "打开笔记库目录" }).waitFor();
   assert.equal(await page.evaluate(() => window.__binding.vault), "two");
+  await page.getByRole("button", {name:"打开笔记库目录"}).click();
+  await page.getByRole("button", {name:"新建笔记库"}).click();
+  const naming = page.getByRole("dialog", {name:"新建笔记库"});
+  await naming.getByLabel("笔记库名称").fill("手机资料库");
+  await naming.getByRole("button", {name:"创建", exact:true}).click();
+  await page.waitForFunction(() => window.__binding.vault === "three");
+  assert.deepEqual(await page.evaluate(() => window.__binding.books.map(b => b.name)), ["工作笔记", "读书笔记", "手机资料库"]);
   console.log("iOS entry, mobile layout, switching notebooks and sync settings passed.");
 } finally {
   await browser.close();

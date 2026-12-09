@@ -21,7 +21,7 @@ func (r *Repository) CleanupInBackground() {
 }
 func (r *Repository) RunCleanup(ctx context.Context) error {
 	var due bool
-	err := r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM portable_imports WHERE staged<>'' AND created<unixepoch()-86400 UNION ALL SELECT 1 FROM account_cleanup UNION ALL SELECT 1 FROM garbage_objects UNION ALL SELECT 1 FROM retired_object_keys WHERE storage_key LIKE '%/assets/%' UNION ALL SELECT 1 FROM image_lifetimes UNION ALL SELECT 1 FROM trash_items t JOIN vaults v ON t.vault_id=v.id JOIN users u ON u.id=v.owner_user_id WHERE u.status IN ('active','disabled') AND t.deleted<=unixepoch()-86400*`+retentionDays+`)`).Scan(&due)
+	err := r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM portable_imports WHERE staged<>'' AND created<unixepoch()-86400 UNION ALL SELECT 1 FROM account_cleanup UNION ALL SELECT 1 FROM deleted_vault_storage UNION ALL SELECT 1 FROM garbage_objects UNION ALL SELECT 1 FROM retired_object_keys WHERE storage_key LIKE '%/assets/%' UNION ALL SELECT 1 FROM image_lifetimes UNION ALL SELECT 1 FROM trash_items t JOIN vaults v ON t.vault_id=v.id JOIN users u ON u.id=v.owner_user_id WHERE u.status IN ('active','disabled') AND t.deleted<=unixepoch()-86400*`+retentionDays+`)`).Scan(&due)
 	if err != nil || !due {
 		return err
 	}
@@ -40,7 +40,7 @@ func (r *Repository) RunCleanup(ctx context.Context) error {
 			failures = append(failures, err, writeErr)
 		}
 	}
-	failures = append(failures, r.expireImports(ctx), r.expireTrash(ctx), r.collectImages(ctx), r.drainGarbage(ctx), r.removeRetiredImageKeys(ctx))
+	failures = append(failures, r.cleanDeletedVaults(ctx), r.expireImports(ctx), r.expireTrash(ctx), r.collectImages(ctx), r.drainGarbage(ctx), r.removeRetiredImageKeys(ctx))
 	return errors.Join(failures...)
 }
 
@@ -73,15 +73,11 @@ func (r *Repository) purgeAccount(ctx context.Context, id string) error {
 	const vaults = `SELECT id FROM vaults WHERE owner_user_id=?1`
 	const shares = `SELECT id FROM shares WHERE sender=?1 OR recipient=?1 OR vault_id IN (` + vaults + `) OR target_vault IN (` + vaults + `)`
 	const links = `SELECT id FROM share_links WHERE owner=?1 OR vault IN (` + vaults + `)`
+	if err = deleteVaultShares(ctx, tx, shares, links, vaults, id); err != nil {
+		return err
+	}
 	for _, stmt := range []string{
 		`INSERT OR IGNORE INTO cleanup_vaults SELECT id,owner FROM (` + vaultOwners + `) WHERE owner=?1`,
-		`DELETE FROM share_copy_versions WHERE share_id IN (` + shares + `)`,
-		`DELETE FROM share_publications WHERE share_id IN (` + shares + `)`,
-		`DELETE FROM share_asset_copies WHERE share_id IN (` + shares + `)`,
-		`DELETE FROM shares WHERE id IN (` + shares + `)`,
-		`DELETE FROM share_link_sessions WHERE link IN (` + links + `)`,
-		`DELETE FROM share_link_imports WHERE target IN (` + vaults + `) OR link IN (` + links + `)`,
-		`DELETE FROM share_links WHERE id IN (` + links + `)`,
 		`INSERT OR IGNORE INTO garbage_objects SELECT vault_id,hash,size FROM export_jobs WHERE user_id=?1 AND status='completed' AND vault_id NOT IN (` + vaults + `)`,
 		`DELETE FROM export_jobs WHERE vault_id IN (` + vaults + `) OR user_id=?1`,
 		`DELETE FROM assets WHERE vault_id IN (` + vaults + `)`,

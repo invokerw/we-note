@@ -17,6 +17,8 @@ import Choice from "./Choice";
 import { clearCredential, type AssistantSettingsStore } from "./assistant/credentials";
 import { AssistantPanel } from "./assistant/Panel";
 import { Button } from "antd";
+import { LibraryNameDialog } from "./LibraryNameDialog";
+import { NewVaultShortcut, VaultManager, type VaultActions } from "./VaultManager";
 import { useMcp, McpPanel } from './mcp/Connections';
 import { nativeBackend } from './mcp/backend';
 import { DesktopUpdatePanel } from "./DesktopUpdatePanel";
@@ -98,7 +100,8 @@ type Binding = {
   owner?: string;
   books?: Book[];
   refreshBooks?: () => Promise<Book[]>;
-  switchBook?: (id: string, closeEditor: () => void, books: Book[]) => void;
+  switchBook?: (id: string, closeEditor: () => void) => void | Promise<void>;
+  vaultManager?: Omit<VaultActions, "remove"> & {remove: (id: string, remaining: Book[], closeEditor: () => void) => Promise<void>};
   syncSettings?: SyncSettings;
   logout?: () => void;
   name?: string;
@@ -202,6 +205,20 @@ function Workspace({
   );
   const [books, setBooks] = useState(binding.books);
   const [switchError, setSwitchError] = useState("");
+  const [namingBook, setNamingBook] = useState(false);
+  const [createdBook, setCreatedBook] = useState<Book>();
+  const vaultManager = binding.vaultManager;
+  function newBook() {
+    setCreatedBook(undefined);
+    setNamingBook(true);
+  }
+  async function createAndOpenBook(name: string) {
+    if (!vaultManager || !binding.switchBook || (dirty && !await confirmDiscardEdits())) return;
+    const book = createdBook || await vaultManager.create(name);
+    setCreatedBook(book);
+    try { await binding.switchBook(book.id, close); }
+    catch (e) { throw Error(`「${book.name}」已创建，打开失败。${String(e)}`); }
+  }
   useEffect(() => {
     function update(event: Event) {
       const detail = (event as CustomEvent<Pick<Binding, "owner" | "books">>).detail;
@@ -213,7 +230,7 @@ function Workspace({
   async function switchBook(id: string) {
     if (!books || !await leave()) return;
     setSwitchError("");
-    try { await binding.switchBook?.(id, close, books); }
+    try { await binding.switchBook?.(id, close); }
     catch (error) { setSwitchError(String(error)); }
   }
   const recentKey = binding.owner ? `mac-note:${binding.owner}:${binding.vault}` : undefined;
@@ -1023,13 +1040,14 @@ function Workspace({
         busy={busy}
         open={(p) => run(() => open(p))}
         libraryTitle="本地笔记库"
-        vault={books && (!phone || books.length > 1) ? <>
+        vault={<><div className="client-vault-row">{books && (!phone || books.length > 1) ?
           <Choice aria-label="切换笔记库" value={vault} disabled={busy} showSearch={false}
             className={binding.android || binding.mobile ? "mobile-book-select" : undefined}
             getPopupContainer={binding.android || binding.mobile ? trigger => trigger.parentElement! : undefined}
             options={books.map(book => ({value: book.id, label: book.name}))} onChange={switchBook} />
-          {switchError && <p role="alert">{switchError}</p>}
-        </> : <strong className="local-vault">{binding.name || "本地笔记库"}</strong>}
+          : <strong className="local-vault">{binding.name || "本地笔记库"}</strong>}
+          {vaultManager && <NewVaultShortcut disabled={busy} onClick={newBook}/>}
+        </div>{switchError && <p role="alert">{switchError}</p>}</>}
         create={setCreateAnchor}
         avatar={<SettingsButton avatar={profile.avatar} open={() => {originalHandler.current = handlerKey(path);setSettingsOpen(true);}}/>}
         allNotes={async () => {if (!await leave()) return false; setView("笔记");choose("");setPluginBytes(null);setPluginDirty(false);setSaved(text);return true;}}
@@ -1087,7 +1105,9 @@ function Workspace({
           await load();
         }}
         browse={folder => { setView("笔记"); panes.browse(folder); }} />}
-      {settingsOpen && <PersonalSettings journal={{preferences: journal, paths: files}} shares={shareClient && <Sharing client={shareClient} vaults={books || [{id:vault, name:binding.name || vault}]}/>}
+      {namingBook && <LibraryNameDialog title="新建笔记库" label="笔记库名称" initialValue="" action={createdBook ? "重试打开" : "创建"}
+        readOnly={!!createdBook} close={() => setNamingBook(false)} save={createAndOpenBook}/>}
+      {settingsOpen && <PersonalSettings vaultManager={vaultManager && <VaultManager current={vault} list={vaultManager.list} create={newBook} remove={(id, remaining) => vaultManager.remove(id, remaining, close)}/>} journal={{preferences: journal, paths: files}} shares={shareClient && <Sharing client={shareClient} vaults={books || [{id:vault, name:binding.name || vault}]}/>}
         clientUpdate={desktopUpdate.info && <DesktopUpdatePanel/>} serverOrigin={binding.origin} requiresLogin={binding.requiresLogin} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
         settings={binding.syncSettings} name={binding.name || vault} allBooks={!!binding.owner || !!binding.android}
         devices={async remove => window.__TAURI__.core.invoke("devices", { origin: binding.origin, token: await binding.access(), remove })}

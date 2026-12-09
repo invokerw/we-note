@@ -11,3 +11,15 @@ export async function invoke(command, args) {
     throw error;
   }
 }
+
+export function accountVaults(origin, access) {
+  async function request(action) {
+    if (!navigator.onLine) throw Error("当前离线，请联网后管理笔记库");
+    return invoke("account_vaults", {origin, token: await access(), ...action});
+  }
+  return {
+    list: async () => (await request({})).vaults,
+    create: name => request({create: name}),
+    remove: id => request({remove: id}),
+  };
+}

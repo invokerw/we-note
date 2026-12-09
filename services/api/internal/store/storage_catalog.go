@@ -162,7 +162,7 @@ func (r *Repository) editCatalog(ctx context.Context, actor string, revision int
 				return err
 			}
 			var pending bool
-			if err = r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM account_cleanup UNION ALL SELECT 1 FROM garbage_objects)`).Scan(&pending); err != nil {
+			if err = r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM account_cleanup UNION ALL SELECT 1 FROM deleted_vault_storage UNION ALL SELECT 1 FROM garbage_objects)`).Scan(&pending); err != nil {
 				return err
 			}
 			if pending {

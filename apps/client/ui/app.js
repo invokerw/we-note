@@ -1,5 +1,5 @@
 import { savedVaultQueue } from "./save-sync.js";
-import { invoke } from "./server-request.js";
+import { accountVaults, invoke } from "./server-request.js";
 import { mountClientChoice } from "../../web/src/clientChoice";
 import { askAction } from "../../web/src/actionDialog";
 import { rememberServer } from "./server-picker.js";
@@ -177,24 +177,17 @@ async function enterLibrary() {
   status("");
   const vault = vaultPicker;
   toggleSettings(true, android);
-  if (!android) {
-    if (!vault.options.length) status("请先在网页创建笔记库，再返回这里同步。");
-    return;
-  }
   if (!vault.options.length) {
     window.dispatchEvent(new CustomEvent("empty-notebooks", {
       detail: {
         email: accountEmail,
-        root: "此设备的应用存储空间",
+        root: android ? "此设备的应用存储空间" : "创建后选择本地笔记目录",
         logout: () => byId("logout").click(),
         create: async (name) => {
-          const book = await invoke("account_vaults", {
-            origin: sessionOrigin,
-            token: await access(),
-            create: name,
-          });
+          const book = await accountVaults(sessionOrigin, access).create(name);
           vault.setOptions(bookOptions([book]));
           window.dispatchEvent(new Event("close-empty-notebooks"));
+          if (!android) { restoreFolder(); toggleSettings(true); return; }
           try {
             await saveVaults();
           } catch (error) {
@@ -206,6 +199,7 @@ async function enterLibrary() {
     }));
     return;
   }
+  if (!android) return;
   if (vault.options.length > 1) {
     const previous = localStorage.getItem(preferredVaultKey());
     if (vault.options.some(option => option.value === previous)) vault.value = previous;
@@ -413,6 +407,10 @@ async function access() {
 }
 function openEditor() {
   const session = saveSession;
+  const actions = accountVaults(sessionOrigin, async () => {
+    if (session !== saveSession) throw Error("账号已切换");
+    return access();
+  });
   if (android && (!token || !readyVault || readyVault !== vaultPicker.value)) return;
   const vault = token
     ? vaultPicker.value
@@ -444,6 +442,40 @@ function openEditor() {
         restoredBinding: token && !accountEmail ? restoredBinding : "",
         android,
         books: token ? accountBooks().filter(book => !android || cachedVaults.has(book.id)) : undefined,
+        vaultManager: token ? {
+          list: actions.list,
+          create: async name => {
+            const book = await actions.create(name);
+            if (session !== saveSession) throw Error("账号已切换");
+            if (!android) vaultPicker.setOptions(bookOptions([...accountBooks(), book]), vaultPicker.value);
+            return book;
+          },
+          remove: async (id, remaining, closeEditor) => {
+            await actions.remove(id);
+            await pendingSync;
+            if (session !== saveSession) return;
+            cachedVaults.delete(id);
+            delete devicesByVault[id];
+            const ready = remaining.filter(book => !android || cachedVaults.has(book.id));
+            const next = ready.find(book => book.id === vaultPicker.value) || ready[0];
+            vaultPicker.setOptions(bookOptions(remaining), next?.id || remaining[0]?.id || "");
+            if (android) {
+              readyVault = next?.id || "";
+              localStorage.setItem(preferredVaultKey(), readyVault);
+              await saveVaults({ready: [...cachedVaults], devices: devicesByVault,
+                ...(next ? {vault:next.id, name:next.name} : {clearSelection:true})})
+                .catch(error => status(`笔记库已删除，本机同步状态保存失败：${error}`));
+            } else if (localStorage.getItem("last-notebook") === id) {
+              localStorage.removeItem("last-notebook");
+              byId("open-editor").hidden = true;
+            }
+            if (vault === id) {
+              closeEditor();
+              if (next && android) openEditor();
+              else { restoreFolder(); await enterLibrary(); }
+            } else window.dispatchEvent(new CustomEvent("account-vaults-updated", {detail:{books:ready}}));
+          },
+        } : undefined,
         refreshBooks: android ? async () => {
           const {vaults} = await invoke("account_vaults", {origin: sessionOrigin, token: await access()});
           const known = accountBooks();
@@ -469,6 +501,7 @@ function openEditor() {
 }
 async function switchAndroidBook(id) {
   await pendingSync;
+  if (token && !cachedVaults.has(id)) await sync();
   if (!token || !cachedVaults.has(id)) throw Error("笔记库尚未同步到此设备");
   const book = accountBooks().find(book => book.id === id);
   if (!book) throw Error("笔记库已不可用");

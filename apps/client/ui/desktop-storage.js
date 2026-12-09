@@ -1,6 +1,6 @@
 import { bindUpdateSync, installingDesktopUpdate, siteBlocked } from "../../web/src/desktopUpdate";
 import { savedVaultQueue } from "./save-sync.js";
-import { invoke } from "./server-request.js";
+import { accountVaults, invoke } from "./server-request.js";
 import { askAction } from "../../web/src/actionDialog";
 import { rememberServer } from "./server-picker.js";
 import { encryptRefresh, decryptRefresh } from "./session.js";
@@ -92,6 +92,8 @@ function dashboard() {
   status([...failures.values()].join("\n"));
 }
 function openEditor(id) {
+  const who = account;
+  const actions = accountVaults(who.origin, () => access(who.owner));
   const books = available();
   const current =
     books.find((v) => v.id === id) ||
@@ -99,7 +101,6 @@ function openEditor(id) {
     books[0];
   if (!current) {
     if (library.vaults.length) return;
-    const who = account;
     window.dispatchEvent(
       new CustomEvent("empty-notebooks", {
         detail: {
@@ -107,11 +108,7 @@ function openEditor(id) {
           root: displayStoragePath(library.root),
           logout,
           create: async (name) => {
-            const created = await invoke("account_vaults", {
-              origin: who.origin,
-              token: await access(who.owner),
-              create: name,
-            });
+            const created = await actions.create(name);
             if (account !== who) return;
             library.vaults = [created];
             persist();
@@ -123,7 +120,6 @@ function openEditor(id) {
     );
     return;
   }
-  const who = account;
   const owner = who.owner;
   library.last = current.id;
   persist();
@@ -138,7 +134,39 @@ function openEditor(id) {
         owner,
         mobile,
         books,
-        switchBook: openEditor,
+        switchBook: async id => {
+          if (!library.ready.includes(id)) {
+            // An in-flight refresh may have listed the account before this book was created.
+            await syncing;
+            if (who !== account) throw Error("账号已切换");
+            if (!library.ready.includes(id)) await syncAll({open: false, onlyMissing: true});
+          }
+          if (who !== account || !available().some(book => book.id === id))
+            throw Error(failures.get(id) || "笔记库尚未同步到此设备");
+          openEditor(id);
+        },
+        vaultManager: testOrigin && !session ? undefined : {
+          ...actions,
+          remove: async (id, remaining, closeEditor) => {
+            await actions.remove(id);
+            await syncing;
+            if (who !== account) return;
+            library.vaults = remaining;
+            library.ready = library.ready.filter(key => key !== id);
+            library.finished = library.finished.filter(key => key !== id);
+            if (library.devices) delete library.devices[id];
+            failures.delete(id);
+            const wasOpen = library.last === id;
+            if (wasOpen) delete library.last;
+            persist();
+            if (wasOpen) {
+              editor = false;
+              closeEditor();
+              if (available().length || !library.vaults.length) openEditor();
+              else await syncAll({onlyMissing: true});
+            } else window.dispatchEvent(new CustomEvent("account-vaults-updated", {detail: {owner, books: available()}}));
+          },
+        },
         requiresLogin: !!testOrigin && !session,
         access: () => access(owner),
         logout,
