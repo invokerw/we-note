@@ -1,6 +1,6 @@
 # 笔记库管理与目录快捷建库
 
-`FEAT-20261209-client-create-vault`，`feature`，2026-12-09。影响服务端、网页、桌面、Android 和 iOS。状态 `IN_PROGRESS`。用户确认本机清理与卸载设计，已开始实现。任务分支验收，基线 `main@90aa56b66dacebe9c8dd08c11a211c6ab3f3cb87`，分支 `codex/feature-client-create-vault-20261209`，worktree `/Users/weifei/.codex/worktrees/client-create-vault-20261209/we-note`。
+`FEAT-20261209-client-create-vault`，`feature`，2026-12-09。影响服务端、网页、桌面、Android 和 iOS。状态 `DELIVERED`。本机清理与卸载选择已在任务分支提交，等待用户验收。任务分支验收，基线 `main@90aa56b66dacebe9c8dd08c11a211c6ab3f3cb87`，分支 `codex/feature-client-create-vault-20261209`，worktree `/Users/weifei/.codex/worktrees/client-create-vault-20261209/we-note`。
 
 ## 用户需求
 
@@ -34,7 +34,8 @@
 - [x] 在「个人设置」和未登录时也能找到的本机设置入口提供「清除本机所有个人数据」。确认页列出当前系统用户在 WeNote 登录过的账号、应用内笔记与附件、草稿、登录凭据、设置和缓存。自选同步目录逐库展示路径、单独勾选，只处理 WeNote 可识别的文件。手动导出的文件、目录中的其他文件以及云端库均保留。
 - [x] Windows 交互式卸载复用清理预览，默认保留数据。macOS 提供「卸载 WeNote」入口并在移除应用前询问，直接拖进废纸篓时可先用应用内清理。Linux 的 `.deb` 通过包管理器卸载时支持无人值守，用户可先从应用内清理。升级、覆盖安装和普通静默卸载均保留个人数据。
 - [x] Android 10 及以上在系统支持的卸载界面启用「保留应用数据」选项。iPhone 在系统储存空间中沿用「卸载 App」保留文稿与数据、「删除 App」移除应用及其相关数据。两端均可在应用内预览并单独清理本机副本。
-- [ ] 验收使用独立的测试账号和临时文件夹，覆盖跨设备删除、未上传的笔记、同名新库、同步目录混有其他文件、取消、清理失败重试及清理后重启。对照验证云端和其他设备上的笔记，分别验证可交互卸载、保留数据重装、清除数据重装及正常升级。
+- [x] 用独立账号和临时文件夹验证跨设备删除、未上传笔记、同名库、混合目录、取消、失败重试和重启。Android 已验证交互式卸载、保留和清空后重装，以及覆盖安装保留本机数据。
+- [ ] 待相应设备实机验收 macOS 与 Windows 交互式卸载、Linux 包管理器卸载及 iOS 系统储存空间中的卸载和删除。
 
 ## 兼容性与交付计划
 
@@ -108,8 +109,19 @@ Windows、Linux 安装包和实体手机未在本轮实机运行。手机实测�
 | 本机文件与账号 | `cargo test --locked --workspace` 通过。六个临时文件回归覆盖自选目录与跨账号隔离、hash 变化、符号链接、移动目录、同步中的拒绝与重试、应用私有草稿、目录、导出内容和首次同步中断。开发时观察到私有草稿、外部混合目录的重新下载以及首次下载中断的失败测试，修复后均通过。 |
 | 两台设备 | `cargo test --locked -p wenote-sync --test android_account -- --ignored` 在独立测试账号、两个真实同步目录和任务服务上通过。清理其中一台后同步任务持续跳过该库，另一台能读取同一文件。重新下载得到原字节，云端删库后只清除第一台副本，第二台文件仍在。 |
 | 前端 | 在 `apps/web` 执行 `node --test --test-concurrency=1 tests/*.test.mjs`，80 项通过。桌面交互测试覆盖只选已删除且无风险的副本、导出、返回检查、逐库确认、卸载默认保留和取消。曾复现 640 × 320 登录页滚动，已修复并通过横屏回归。既有日记模板测试在并发构建时偶发第二次点击超时，串行复核结果记录在交付节。 |
-| Android | 在 BlueStacks API 36 安装独立包 `com.wenote.desktop.cleanupqa`，完成快捷建库、取消云端删库、确认后从提示清理、手动移除在线库、重新下载、全设备清理与登录页返回。服务上仍能读取 `保留.md`。系统卸载对话框实显「保留应用数据」，勾选和未勾选各卸载重装一次，标记分别读回 2,097,216 个字符和 0 个字符。[清理界面](../../dist/local/android-local-cleanup.png) · [系统卸载页](../../dist/local/android-system-uninstall.png) |
+| Android | 在 BlueStacks API 36 安装独立包 `com.wenote.desktop.cleanupqa`，完成快捷建库、取消云端删库、确认后从提示清理、手动移除在线库、重新下载、全设备清理与登录页返回。服务上仍能读取 `保留.md`。系统卸载对话框实显「保留应用数据」，勾选和未勾选各卸载重装一次，标记分别读回 2,097,216 个字符和 0 个字符。使用 `adb install -r` 覆盖安装后标记完整保留，从登录页执行清理后标记为 0。[清理界面](../../dist/local/android-local-cleanup.png) · [系统卸载页](../../dist/local/android-system-uninstall.png) |
 | iPhone | 在独立 iPhone 17 模拟器 `WeNote-Cleanup-18983` 安装任务包。XCTest 从设置查看云端可用库，清空前返回检查，再确认全设备清理。重开回到登录页，API 校验云端 `keep.md` 仍在。`dist/local/iphone-tests/CleanupDelivery.xcresult` 中 1 项通过，0 失败。 |
 | macOS、Windows、Linux | Mac 验收包通过 `codesign --verify --deep --strict`。Mac 锁屏阻止原生窗口点验「确认卸载」和实际移入废纸篓。Windows x64 完成 Rust 交叉检查、Tauri 发布构建和 NSIS 真实安装包编译，未在 Windows 主机实际卸载。Linux 已通过共用核心用例，本机没有 Linux 桌面环境。实体手机及 iOS 系统设置中的卸载与保留重装未实测。 |
 
 设备本地清理无法回滚，清理前可用「先导出」保存仅在本机的副本。服务器更新保留原同步 API 和最低客户端策略，升级前备份数据库及对象存储。下次发布说明应列出本机副本清理、暂停与重新下载、各平台卸载入口。
+
+## 本轮任务分支验收
+
+2026-12-09 交付受测功能提交 `3834130`。分支 `codex/feature-client-create-vault-20261209`，客户端与服务均来自本任务工作树。完整端到端命令 `WENOTE_API="$PWD/dist/local/wenote-api" node tests/e2e/desktop.mjs --browser` 最终串行退出 0。工作树、分支和服务保留供验收。
+
+1. 在[验收服务](http://127.0.0.1:18983/?vault=p5rk8fgw)使用 `vault-review@example.invalid` 登录。已验证可读取「工作笔记」中的 `验收说明.md`。密码随交付消息提供。客户端出现可选版本更新时可点「稍后再说」。
+2. 打开[Mac 验收应用](<../../target/debug/bundle/macos/WeNote Cleanup.app>)、[Android ARM64 APK](../../dist/local/WeNote-local-cleanup-arm64.apk)、[Windows x64 安装程序](../../dist/local/WeNote-local-cleanup-windows-x64.exe)或 [iPhone 模拟器应用](<../../apps/client/src-tauri/gen/apple/build/arm64-sim/WeNote.app>)。Mac 测试包锁定端口 18983。Android 独立包已安装且保留端口转发。Windows 安装程序未签名。iPhone 模拟器可运行 `xcrun simctl launch 55D1977E-9610-40C6-B80B-D982E45FCBB4 com.wenote.ios`，Android 可执行 `adb -s 127.0.0.1:6610 install -r dist/local/WeNote-local-cleanup-arm64.apk`。
+3. 建一个临时库并完成同步，在个人设置的「笔记库管理」删除它。点结果提示里的「清理本机副本」，核对库名后先取消，再确认清理。对一个仍在线的库手动移除后，点「重新下载」应取回云端笔记。
+4. 从安装版个人设置或登录页点「清除本机所有个人数据」。确认前可以退回检查，只有另行勾选的自选目录会处理其中的已跟踪文件。Mac 的「卸载 WeNote」默认保留本机数据。Windows 的交互式卸载先在安装器勾选清除，再进入相同的本机预览。
+
+服务 `http://127.0.0.1:18983` 正常，PID `55532`，数据位于 `services/api/data/`，日志位于 `dist/local/server.log`。验收完成后可在此 worktree 运行 `./scripts/local.py stop`。Android 验收包 SHA-256 为 `f69d7d7a3bda167d0b340a123cd62d78662883662b20c3bbf562920e97dccd6d`，Windows 为 `4efaa7e9445235e469e4eea8187a6fb39fb0c28198000900edad7b95b281950c`。
