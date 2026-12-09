@@ -34,7 +34,7 @@
 - [x] 离线可用缓存、保存修改，恢复连接后继续同步。不同设备修改不同字段可合并。服务端按用户和库鉴权，在原有库升级后验证读写和回滚。
 - [x] 网页和桌面文件夹、文件及目录空白处的「右键 → 新建 → 从模板创建」复用创建窗口，以右键位置确定目录。安装版的触控操作菜单使用同一入口。
 - [x] 验收桌面网页、桌面客户端和原生手机应用。从同一份代码通过 CI 生成 Android APK 和 iPhone IPA 并核对产物，在 BlueStacks 安装 APK，在可用 iOS 设备或 iPhone 模拟器运行相同提交的原生客户端。分别注明真机、模拟器和 CI 验证范围。
-- [x] 在具备 Xcode 模拟器签名的 CI 原生包上复查 iPhone 应用关闭期间的新设置。标准签名的本机原生包已通过相同测试。
+- [x] 在具备 Xcode 模拟器签名的 CI 原生包上复查 iPhone 应用关闭期间的新设置。标准签名的 CI 原件已通过此测试。
 
 ### 追加反馈：只选择空白或模板文件
 
@@ -143,3 +143,15 @@ macOS CI 两次在重复写入前等不到按钮，聚焦回归为读取未保�
 红阶段在旧网页运行 `node --test --test-name-pattern='两个正文选择框' apps/web/tests/journal-settings-sync.mjs`，退出 1，实际列表多出三个内置项。公开工作流修正提交 `262e7e1` 的 [iOS 模拟器 CI](https://github.com/invokerw/we-note/actions/runs/48255014984) 通过。新装该 CI 原件后 `Run11.xcresult` 的原生冷启动与双向设置 XCTest 通过。在同一原件加入选项检查后，`Run12.xcresult` 准确复现旧程序仍有「每日记录」。
 
 绿阶段两个入口共用目录过滤，旧样例标识只解析为当前目录实际存在的文件。目录外文件不读取，已选文件暂时不可见时保留阅读密码与缺失文件的恢复路径。自审核对文件列表刷新、保存其他设置时的缺失文件引用、根目录、子目录、大小写扩展名以及旧值处理。已删除复制内置样例的旧分支。`journal-settings-sync.mjs` 网页 4 个场景通过，另用 `WENOTE_TEST_NATIVE_DESKTOP=1` 从真实 macOS 窗口验证写入前后的选项与右键目标。`journal-templates.mjs`、78 项 Web 单测、两种生产前端构建和 macOS 包签名检查均通过。`WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 在打包完成后顺序执行退出 0。修改生成的 `每日记录.md` 后日记预览读取了修改后的正文。
+
+### 仅列模板文件的验收进度
+
+任务提交 `31bc73b`。验收库的 `工作/例行` 目录下有周报和写入的三个样例。网页设置和右键创建窗口实际打开后，都只有「空白」和四个 Markdown 文件。macOS 系统 WebView 另在独立空库验证了目录为空、写入、重复写入和右键目标目录。[设置下拉](../../dist/local/journal-files-web-options.png) · [创建下拉](../../dist/local/journal-files-web-create-options.png)
+
+用户授权的模拟器签名工作流已推到公开验收提交 `262e7e1`。在专用 iPhone 17 中新装 [CI 原件](https://github.com/invokerw/we-note/actions/runs/48255014984)，安装后校验可执行文件一致，`Run11.xcresult` 的冷启动和双向设置同步通过。给同一个包增加新选项断言后，`Run12.xcresult` 如预期发现多出「每日记录」。BlueStacks 上已安装的旧 CI APK 也复现三个多余选项，设备内包 SHA-256 与 `6362b74` 的 CI 原件一致。[iPhone 冷启动记录](../../dist/local/journal-files-iphone-ci-coldstart.log) · [APK 基线记录](../../dist/local/journal-files-android-before.log)
+
+同一提交的 [iPhone 真机 IPA 构建](https://github.com/invokerw/we-note/actions/runs/48257264698) 成功。下载后核对归档完整、应用 ID 为 `com.wenote.ios`、平台 `iPhoneOS`、架构 `arm64`。这是未签名的真机包，SHA-256 为 `a51e7c5f4ac454952abfe226e94a69d622c9a37e9ab4ed3d89c4a17ec2e790a0`。界面和同步实测使用上述专用 iPhone 模拟器。[IPA 文件](../../dist/local/ci-262e7e1/iphone/WeNote-iphone-unsigned.ipa)
+
+在本机从 `31bc73b` 单独打出原生 iOS 模拟器应用并校验了签名和设备内可执行文件。覆盖原 CI 模拟器安装时出现旧容器存储位置需重新选择的提示。清除该专用模拟器的测试应用后，`RunLocalFilesFresh.xcresult` 以全新安装通过两处实际选择、重复写入、冷启动和双向设置同步。两份截图显示「空白」和 `工作/例行` 中的四个 `.md`。此次新界面实测的构建来源是本地 Xcode。[原生日记设置](../../dist/local/journal-files-iphone-local-settings.png) · [原生创建窗口](../../dist/local/journal-files-iphone-local-create.png)
+
+公开验收分支目前停留在 `262e7e1`。自动审批拒绝发布 `apps/web/src/journal/TemplateDialog.tsx` 的新差异，原因是原授权文件清单未包含该创建窗口，追加授权仅涵盖 iOS 工作流。新下拉框的跨平台 CI 验收需先取得该文件的公开授权。源码和验收环境保留在原任务分支。[待公开的单文件差异](../../dist/local/journal-create-dialog.patch)
