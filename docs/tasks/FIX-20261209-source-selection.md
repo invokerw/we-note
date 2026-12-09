@@ -3,10 +3,10 @@
 | 字段 | 内容 |
 | --- | --- |
 | 任务 ID / 类型 | `FIX-20261209-source-selection` / `bugfix` |
-| 登记时间 / 状态 | 2026-12-09 / `ACCEPTED` |
+| 登记时间 / 状态 | 2026-12-09 / `MERGED` |
 | 基线 | `main@977b36fe21f61620036cb1e7ac88498b177ddc0a` |
-| 分支 | `codex/bugfix-source-selection-20261209` |
-| worktree | `/Users/weifei/.codex/worktrees/source-selection-20261209/we-note` |
+| 验收分支（已删除） | `codex/bugfix-source-selection-20261209` |
+| 验收 worktree（已清理） | `/Users/weifei/.codex/worktrees/source-selection-20261209/we-note` |
 | 影响端 / 验收 | Web、桌面、Android、iOS 共用的源码编辑器，在任务分支验收 |
 
 ## 用户需求与复现
@@ -60,10 +60,18 @@
 
 将源码当前行的底色改为半透明主题强调色，让 CodeMirror 下方的选区透出。选区色随 Markdown 配色以及焦点调整。打开查找时捕获选区的字段和 UTF-16 偏移，复用现有分块匹配索引定位第一次命中。自审中发现同词标记会覆盖查找配色，在查找栏打开期间让查找标记负责着色，深色循环前后实测命中均为 `#8d4c0d`，描边为 `#ffd28a`。首次扫描完成或查询改变后清除起始位置，避免将旧编辑器或选区带入后续查找。
 
-## 验收入口与操作
+## 验收时的入口与操作
 
 - 从本 worktree 执行 `./scripts/local.py start --port 19049`，验收入口为 `http://127.0.0.1:19049`。PID `35595`，数据目录为 `services/api/data/`，日志为 `dist/local/server.log`。`./scripts/local.py status` 和 `/healthz` 已确认实例健康。验收结束后的停止命令为 `./scripts/local.py stop`。
 - 普通账号 `selection-review@example.invalid` 已在实际网页登录。密码随交付消息提供。打开「编辑器验收」库中的 `当前行选区.md`，已预设分屏模式。
 - 选中第三行的 `[x]`，按 ⌘/Ctrl+F 得到 `2/2`。点「查找全部」，两行都有底色，第三行有描边。按 Enter 后描边移到第二行，按 Esc 后可以直接替换第二行的选区。
 - Web 产物为 `apps/web/dist/`，桌面前端为 `apps/client/dist/`。在 `apps/client` 执行 `npm exec -- tauri build --ci --debug --bundles app --config '{"productName":"WeNote Selection","identifier":"com.wenote.desktop.localtest.selection","plugins":{"wenote-local-test":{"port":19049}}}' -- --locked`。本机验收包 `target/debug/bundle/macos/WeNote Selection.app` 使用独立标识并连接同一实例。
 - 页面实测使用桌面 Chrome 和 390 × 844 窄屏。安装版的验证覆盖 macOS 构建、签名和桌面前端回归。Android 与 iOS 的覆盖范围为共享前端，未做真机操作。实测截图位于 `dist/acceptance/深色选区.png`、`dist/acceptance/深色查找当前行.png` 和 `dist/acceptance/窄屏查找.png`。
+
+## 合入与归档
+
+2026-12-09 17:57（北京时间）`MERGED`。本地 `main` 从 `977b36f` 快进至 `a278b5d`。`git merge-base --is-ancestor` 已确认受测修复 `e6740c6` 和验收记录 `a278b5d` 均在主线历史中。除账本与任务记录外，主线文件与受测提交逐文件一致。
+
+Web 与桌面前端、macOS 验收包、截图及独立服务已归档。前端、应用、服务可执行文件和截图均与原件一致，macOS 应用通过 `codesign --verify --deep --strict`。[本地验收归档](../../dist/accepted/FIX-20261209-source-selection/)
+
+已停止任务服务并确认端口 `19049` 释放。归档的数据库与附件和停服后的原件逐文件一致，SQLite `PRAGMA quick_check` 返回 `ok`。已移除验收 worktree 和对应的本地分支。
