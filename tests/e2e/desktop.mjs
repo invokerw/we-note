@@ -83,6 +83,7 @@ try {
       [process.execPath, ["apps/web/tests/library-ui.mjs"]],
       [process.execPath, ["apps/web/tests/journal-calendar.mjs"]],
       [process.execPath, ["apps/web/tests/journal-templates.mjs"]],
+      [process.execPath, ["apps/web/tests/journal-settings-sync.mjs"]],
       [process.execPath, ["apps/web/tests/server-picker.mjs"]],
       [process.execPath, ["apps/web/tests/desktop-storage.mjs"]],
       [process.execPath, ["apps/web/tests/macos-local-test.mjs"]],

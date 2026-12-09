@@ -1,5 +1,11 @@
 name: Android 测试包
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      isolated_install:
+        description: Install alongside the existing WeNote app with separate data
+        type: boolean
+        default: false
 permissions:
   contents: read
 
@@ -22,6 +28,7 @@ jobs:
     env:
       ANDROID_TARGET: ${{ matrix.target }}
       ANDROID_ABI: ${{ matrix.abi }}
+      WENOTE_ISOLATED_TEST_APK: ${{ inputs.isolated_install }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -47,6 +54,10 @@ jobs:
           [[ ${#packages[@]} == 1 ]]
           tools="$ANDROID_HOME/build-tools/37.0.0"
           "$tools/apksigner" verify "${packages[0]}"
+          expected=com.wenote.desktop
+          if [[ "$WENOTE_ISOLATED_TEST_APK" == true ]]; then expected+=.acceptance; fi
+          "$tools/aapt" dump badging "${packages[0]}" > "$RUNNER_TEMP/apk-badging.txt"
+          grep -F "package: name='$expected'" "$RUNNER_TEMP/apk-badging.txt"
           abis=$(unzip -Z1 "${packages[0]}" | awk -F/ '$1 == "lib" && $3 ~ /\.so$/ { print $2 }' | sort -u)
           [[ "$abis" == "$ANDROID_ABI" ]]
           cp "${packages[0]}" "$RUNNER_TEMP/WeNote-android-$ANDROID_ABI-debug.apk"

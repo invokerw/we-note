@@ -1,5 +1,4 @@
-import { JournalSettings } from "./journal/JournalSettings";
-import type { JournalPreferences } from "./journal/preferences";
+import { JournalSettings, TemplateDirectorySettings, type JournalSettingsProps } from "./journal/JournalSettings";
 import { askAction } from "./actionDialog";
 import {
   useEffect,
@@ -139,7 +138,7 @@ export default function PersonalSettings(props: {
   audit?: ReactNode;
   shares?: ReactNode;
   exportPanel: ReactNode;
-  journal?: { preferences: JournalPreferences; paths: string[] };
+  journal?: JournalSettingsProps;
   sync?: ReactNode;
   clientUpdate?: ReactNode;
   serverOrigin?: string;
@@ -182,7 +181,7 @@ export default function PersonalSettings(props: {
   const categories = [
     "账户与安全",
     "外观",
-    ...(props.journal ? ["日历与日记"] : []),
+    ...(props.journal ? ["日历与日记", "模板目录"] : []),
     "编辑与插件",
     "导出/导入",
     ...(props.mcp ? ["MCP 连接"] : []),
@@ -389,6 +388,7 @@ export default function PersonalSettings(props: {
             )}
             {section === "外观" && <AppearanceSettings />}
             {section === "日历与日记" && props.journal && <JournalSettings {...props.journal} />}
+            {section === "模板目录" && props.journal && <TemplateDirectorySettings {...props.journal} />}
             {section === "编辑与插件" && (
               <Manager
                 preferences={props.preferences}

@@ -232,6 +232,15 @@ try {
   await workspace.waitFor();
   await page.waitForFunction(() => window.syncs.length === 1);
   await button("打开个人设置").click();
+  await button("模板目录").click();
+  const templateDirectory = page.getByRole("combobox", {name:"模板目录"});
+  await templateDirectory.click();
+  await page.getByRole("option", {name:"归档", exact:true}).waitFor();
+  await page.evaluate(() => window.androidBack());
+  await page.getByRole("listbox").waitFor({state:"hidden"});
+  await chooseOption(templateDirectory, "归档");
+  await page.getByRole("listbox").waitFor({state:"hidden"});
+  await page.evaluate(() => window.androidBack());
   await button("编辑与插件").click();
   await button("Markdown 设置").click();
   await page.getByRole("combobox", {name:"正文字号"}).click();

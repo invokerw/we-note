@@ -1,4 +1,5 @@
-import { isPortablePath } from '../entryPaths.ts';
+import { entryPathOccupied, isPortablePath } from '../entryPaths.ts';
+import { normalized } from '../batchEntries.ts';
 import type { JournalKind } from './files.ts';
 
 export const defaultTemplateDirectory = '模板';
@@ -36,4 +37,33 @@ export function documentPath(input: string) {
   if (!isPortablePath(name) || !isPortablePath(path) || /^\.md$/i.test(path.split('/').at(-1)!))
     throw Error('请输入有效的库内 Markdown 路径');
   return path;
+}
+
+export type TemplateWriter = {
+  authorize: (folder: string) => Promise<void>;
+  list: () => Promise<string[]>;
+  write: (path: string, bytes: Uint8Array) => Promise<void>;
+};
+
+export async function writeDefaultTemplates(directory: string, io: TemplateWriter) {
+  const folder = directory ? directory + '/' : '';
+  await io.authorize(folder);
+  let paths = await io.list();
+  let created = 0, kept = 0;
+  try {
+    for (const kind of ['day', 'month', 'year']) {
+      const {label, body} = builtins.get(kind)!;
+      const path = documentPath(folder + label + '.md');
+      const exists = (entries: string[]) => entries.some(entry => normalized(entry) === normalized(path));
+      if (exists(paths)) { kept++; continue; }
+      if (entryPathOccupied(path, paths)) throw Error(`无法写入 ${path}，文件与目录重名`);
+      try { await io.write(path, new TextEncoder().encode(body)); created++; }
+      catch (error) {
+        paths = await io.list();
+        if (!exists(paths)) throw Error(`${path} · ${error instanceof Error ? error.message : String(error)}`);
+        kept++; // Another device may have created the file first.
+      }
+    }
+  } finally { if (created) await io.list(); }
+  return {created, kept};
 }
