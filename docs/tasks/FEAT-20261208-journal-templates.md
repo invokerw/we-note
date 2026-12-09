@@ -1,6 +1,6 @@
 # 日记和普通文档从模板创建
 
-2026-12-08，`feature`，Web、桌面、Android 和 iOS 共享工作区。状态 `DELIVERED`，受测代码 `fda8fcf`。在 `codex/feature-journal-templates-20261208` 分支验收，worktree 为 `/Users/weifei/code/we-note/.worktrees/journal-templates`，基线及已确认的[设计文档](../日记模板设计.md)来源为 `main@f638175`。
+2026-12-08，`feature`，Web、桌面、Android 和 iOS 共享工作区。状态 `ACCEPTED`，受测代码 `fda8fcf`。在 `codex/feature-journal-templates-20261208` 分支验收，worktree 为 `/Users/weifei/code/we-note/.worktrees/journal-templates`，基线及已确认的[设计文档](../日记模板设计.md)来源为 `main@f638175`。
 
 > 设计一下日记的模板功能，我的需求是可以依据模板创建文档。可以提供一些函数或者变量动态创建一些内容？
 >
@@ -86,3 +86,5 @@ BlueStacks Desktop 16.0.3 的 `Baklava64` 实例使用 Android 16（API 36），
 [Android 验收包](../../dist/local/bluestacks/WeNote-templates-arm64.apk) · [离线重开日记截图](../../dist/local/bluestacks/apk-diary-reopened.png) · [重开会议文档截图](../../dist/local/bluestacks/apk-meeting-reopened.png) · [变量菜单截图](../../dist/local/bluestacks/apk-variables.png)
 
 2026-12-09 `DELIVERED`。本轮按 BlueStacks 上的安装版和移动网页实测结果更新验收记录与开发工作流。`node --test --test-concurrency=1 tests/*.test.mjs` 在 `apps/web` 退出 0，78 项通过。受测功能提交 `fda8fcf`。模拟器保留登录状态和任务端口映射，可直接打开 WeNote 验收。
+
+2026-12-09 `ACCEPTED`。用户在 BlueStacks 手机复测交付后确认「验收完毕」。验收分支提交为 `2c2caef`，包含功能提交 `fda8fcf`。
