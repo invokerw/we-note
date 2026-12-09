@@ -1,6 +1,6 @@
 # MCP 跨库访问与原生文件迁移
 
-2026-12-09，`FEAT-20261209-mcp-cross-vault`，`feature`，`IN_PROGRESS`。基线 `main@3f3f2e6`，任务分支 `codex/feature-mcp-cross-vault-20261209`，工作树 `/Users/weifei/.codex/worktrees/mcp-cross-vault-20261209/we-note`。影响服务端和各端个人设置，在任务分支验收。
+2026-12-09，`FEAT-20261209-mcp-cross-vault`，`feature`，`DELIVERED`。基线 `main@3f3f2e6`，任务分支 `codex/feature-mcp-cross-vault-20261209`，工作树 `/Users/weifei/.codex/worktrees/mcp-cross-vault-20261209/we-note`。影响服务端和各端个人设置，在任务分支验收。
 
 > 这次最值得补的是跨库访问、新建笔记库、跨库移动。桌面端停在 private 时，从同一个 MCP 连接创建 Betta，把 Job/Betta 的内容移到新库根目录，再查到目标已同步、来源已回收。
 
@@ -30,3 +30,25 @@
 - 跨库移动把来源文件 ID、版本、哈希和目录成员持久化。校验目标文件与附件、写同步日志、记录目标回执同事务提交，清理来源是另一个事务。清理前重新检查两侧，冲突时整批保留来源。整目录按标准回收站分组，关窗、服务重启和客户端超时后均可查询回执。
 - 原生 `.mind.json` 按原始字节传输。包的资源引用随文件版本保存。普通编辑继承仍存在的关联，导图编辑器按目标库权限取图。已验证的跨库副本保留原生图的旧图片地址。外部图片保持引用，服务端不下载。Markdown 仅改写数据中的链接目标，保留代码示例和换行。
 - 自审增加了目标附件回读、读取受保护回执前复查、相同目录拦截、导图图片实际显示、Obsidian 嵌入与代码示例区分，以及单库和服务端编辑工具的协议一致性测试。
+
+## 分支交付
+
+2026-12-09，`IN_PROGRESS` → `DELIVERED`。受测提交 `eab7233`，分支 `codex/feature-mcp-cross-vault-20261209`。
+
+| 验证范围 | 结果 |
+| --- | --- |
+| 服务与存储 | 在 `services/api` 运行 `go test ./...`、`go test -race ./internal/store ./internal/httpapi -run MCP -count=1`、`go vet ./...` 均退出 0。HTTP 与真实 SQLite 用例覆盖双端权限、阅读保护、同名冲突、写入后重启、来源或目标变化、并发重试、整目录和仅移动内容、空目录及回收站。 |
+| 原件和附件 | 验证 `机器人profile.mind.json` 和图片的 SHA-256，删除来源库后仅可访问目标库的成员仍可读取图片。一次导入 856 个节点，检查节点样式、主题、方向、关系线、外链和缺图报告。Obsidian 的相对链接、图片嵌入、代码示例和空目录完成导入导出往返。 |
+| MCP 客户端 | 使用官方 TypeScript SDK 的 Streamable HTTP 客户端握手、发现 16 个工具、连续建库、迁移和查回执。用 `codex mcp get` 的临时参数验证生成配置的地址和请求头字段。 |
+| 网页与手机 | `npm run build --prefix apps/web` 通过，在 `apps/web` 运行 `node --test --test-concurrency=1 tests/*.test.mjs` 通过 81 项。`tests/account-mcp.mjs` 和 `tests/client-mcp.mjs` 对真实服务验证配置复制、关闭窗口后迁移、渲染随包图片、撤销、原有单库和离线编辑。BlueStacks 的 Android 16 浏览器通过屏上控件选择 Job 的编辑和建库权限，生成 Codex 配置并撤销。 |
+| 桌面 | `cargo test --locked --workspace` 通过。设置 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19083` 后运行 `cargo test --locked -p wenote-sync --test mcp_cross_vault -- --ignored` 通过。保持真实 `Notebook` 对象打开，分别同步来源和目标到本地目录，确认目标原件逐字节一致、源文件消失。已构建桌面前端也通过原生测试桥调用真实服务，在 `private` 里授权、建库、移动和撤销。macOS 调试包构建与签名校验通过。Mac 当时锁屏，原生窗口点按待人工验收。移动端本轮验证 Android 浏览器，未运行 iOS 原生客户端。 |
+| 升级与回滚 | 使用本地标签 `v1.8.0` 编译的旧程序与任务服务交替打开同一个临时 SQLite 和对象目录。旧版写来源文件，新版迁移，旧版读取目标清单、原件和回收站，再升级后按原 ID 查询并重试得到同一结果。原版本门槛回归覆盖低于配置下限时的 HTTP 426 和 `CLIENT_UPGRADE_REQUIRED`。 |
+
+服务地址 `http://127.0.0.1:19083`，MCP 地址 `http://127.0.0.1:19083/mcp`，交付时 PID `88736`，`/healthz` 返回 `ok`。从本任务工作树启动，数据在 `services/api/data/`，日志在 `dist/local/server.log`。在此工作树运行 `./scripts/local.py stop` 可停止实例。macOS 验收应用为 `target/debug/bundle/macos/WeNote Cross Vault.app`，直接双击启动，应用标识 `com.wenote.desktop.localtest.crossvault`。
+
+### 复验步骤
+
+1. 登录 `http://127.0.0.1:19083/?vault=6gd0638q`。普通账号 `mcp-review@example.invalid` 已重新登录验证，密码随交付消息提供。账号中已准备 `private`、`Job` 和 `Job/Betta` 下的原生导图、Markdown 与一个空目录。
+2. 保持 `private` 打开。在「个人设置 → MCP 连接 → 新建跨库连接」勾选 `Job`、该库的「可编辑与回收」和「允许创建笔记库」，生成并复制配置，在助手中连接。
+3. 让助手“创建 Betta 库，只把 Job/Betta 的内容移到 Betta 根目录，然后报告操作 ID、同步和回收状态”。在新库能看到 `机器人profile.mind.json`、`说明.md` 和 `留空`，来源的 `Betta` 目录仍在，`应当保留.md` 在目录外。
+4. 另测整体搬移时，为 `private` 和 `Job` 同时授权编辑，用新操作 ID 将 `private/思维导图` 以 `folder` 模式移入 `Job` 根目录，查看 `Job/思维导图` 与来源回收站。`get_operation` 可在来源文件消失后继续查询。
