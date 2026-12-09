@@ -86,6 +86,13 @@ test('一个按钮在所选目录补齐三个模板，保留版本与未保存�
   await button(page,'写入默认模板').click();
   await page.getByRole('status').filter({hasText:'写入 2 个'}).waitFor();
   await page.locator('.journal-template-actions .ant-select-content[title="年度回顾"]').waitFor();
+  try {
+    await button(page,'写入默认模板').click();
+    await page.getByRole('status').filter({hasText:'保留 3 个'}).waitFor();
+  } catch (error) {
+    console.error('重复写入时的设置窗口', await page.locator('dialog[open]').allTextContents());
+    throw error;
+  }
   const paths = (await (await api(files)).json()).files;
   assert.deepEqual(paths.map(f => f.path).sort(), ['每日记录','月度复盘','年度回顾'].map(n => prefix+n+'.md').sort());
   assert.equal(paths.find(f=>f.file_id === existing.file_id).current_version_id,existing.version_id);
@@ -93,7 +100,6 @@ test('一个按钮在所选目录补齐三个模板，保留版本与未保存�
     const item = paths.find(f=>f.path===prefix+name+'.md');
     assert.ok((await (await api(`${files}/${item.file_id}/content`)).text()).includes(`{{ journalIndex("${token}") }}`));
   }
-  await button(page,'写入默认模板').click(); await page.getByRole('status').filter({hasText:'保留 3 个'}).waitFor();
   await choose(combo(page,'默认正文模板'), prefix+'年度回顾.md'); await save(page);
   await button(page,'模板目录').click(); await choose(combo(page,'模板目录'),'笔记库根目录');
   await button(page,'日历与日记').click(); await button(page,'写入默认模板').click();
@@ -173,12 +179,12 @@ async function checkNativeJournal({origin, email, password, owner, root, token, 
 
 test('系统 WebView 中的日记同步、重复写入和右键目标目录', {skip:process.env.GITHUB_ACTIONS !== 'true' || process.env.GITHUB_WORKFLOW !== 'Desktop and web acceptance'}, async t => {
   const {cp,mkdir,mkdtemp,readFile,rm,writeFile} = await import('node:fs/promises');
-  const {tmpdir} = await import('node:os');
-  const {join,resolve} = await import('node:path');
+  const {join,relative,resolve,sep} = await import('node:path');
   const {execFileSync,spawn} = await import('node:child_process');
   const {createHash} = await import('node:crypto');
   const {setTimeout:delay} = await import('node:timers/promises');
-  const temp = await mkdtemp(join(tmpdir(),'wenote-native-journal-'));
+  await mkdir(resolve('dist'),{recursive:true});
+  const temp = await mkdtemp(join(resolve('dist'),'native-journal-'));
   t.after(() => rm(temp,{force:true,recursive:true,maxRetries:5,retryDelay:200}));
   const root=join(temp,'notes'),dist=join(temp,'frontend'); await mkdir(root);
   const creds={email:`native-${randomUUID()}@example.invalid`,password:randomUUID()};
@@ -198,7 +204,7 @@ test('系统 WebView 中的日记同步、重复写入和右键目标目录', {s
   await writeFile(join(dist,'journal-test.js'),`localStorage.setItem('origin',${JSON.stringify(origin)});\nwindow.addEventListener('load',()=>(${checkNativeJournal.toString()})(${JSON.stringify(args)}));`);
   const index=join(dist,'index.html');
   await writeFile(index,(await readFile(index,'utf8')).replace('<head>','<head><script src="./journal-test.js"></script>'));
-  const env={...process.env,TAURI_CONFIG:JSON.stringify({identifier:'com.wenote.journal.qa'+randomUUID().replaceAll('-',''),build:{frontendDist:dist}})};
+  const env={...process.env,TAURI_CONFIG:JSON.stringify({identifier:'com.wenote.journal.qa'+randomUUID().replaceAll('-',''),plugins:{'wenote-local-test':false},build:{frontendDist:relative(resolve('apps/client/src-tauri'),dist).split(sep).join('/')}})};
   execFileSync('cargo',['build','--locked','-p','wenote-desktop','--bin','wenote-desktop'],{env,stdio:'inherit'});
   const binary=resolve(process.env.CARGO_TARGET_DIR || 'target','debug',process.platform==='win32'?'wenote-desktop.exe':'wenote-desktop');
   const linux=process.platform==='linux';
