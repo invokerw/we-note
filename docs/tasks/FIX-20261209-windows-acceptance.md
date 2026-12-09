@@ -4,10 +4,10 @@
 | --- | --- |
 | 任务 ID | `FIX-20261209-windows-acceptance` |
 | 类型和影响端 | `bugfix`，Web 与桌面浏览器验收 |
-| 登记日期和状态 | 2026-12-09，`ACCEPTED` |
+| 登记日期和状态 | 2026-12-09，`MERGED` |
 | 基线 | `main`，`56d16a8819c8f7bbdd9ceaf0ae1df40284be2701` |
 | 验收分支 | `codex/bugfix-windows-acceptance-20261209` |
-| 任务工作区 | 在本地用 `git worktree list` 定位上述分支 |
+| 任务工作区 | 已随验收归档清理 |
 
 ## 问题
 
@@ -48,10 +48,13 @@
 | --- | --- | --- |
 | 2026-12-09 | `DELIVERED` | 任务分支已推送，可在上述 Windows 作业展开 `Run node tests/e2e/desktop.mjs --browser` 核对输出。等待用户验收后合入 `main`。 |
 | 2026-12-09 | `ACCEPTED` | 用户确认交付提交 `cdb12c4` 验收通过。该提交的 Windows、macOS 和 Ubuntu 均在首轮通过完整验收。[三平台作业](https://github.com/invokerw/we-note/actions/runs/48219737118) |
+| 2026-12-09 11:45（上海时间） | `MERGED` | `main` 已快进至 `3db3c86`。交付提交 `cdb12c4` 的祖先检查通过，客户端、测试和 CI 配置的差异为空。 |
+
+验收服务已停止，本地任务分支与 worktree 已清理。回归失败与通过日志、完整验收输出已归档在主工作区 `dist/acceptance/FIX-20261209-windows-acceptance-cdb12c4/`。
 
 ## 本地复验
 
-在本任务 worktree 运行下面的命令。聚焦脚本自行创建两个测试账号和临时 Chrome 配置目录。完整验收使用单独的临时服务、随机端口和临时数据库。
+在包含本修复的工作区运行下面的命令。聚焦脚本自行创建两个测试账号和临时 Chrome 配置目录。完整验收使用单独的临时服务、随机端口和临时数据库。
 
 ```sh
 test_port=18881
@@ -61,4 +64,4 @@ npm run build:desktop --prefix apps/web
 WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser
 ```
 
-示例端口可按需调整。用 `python3 scripts/local.py status` 查看服务，日志在 `dist/local/server.log`，数据在 `services/api/data/`。验收后可在任务 worktree 运行 `python3 scripts/local.py stop`。
+示例端口可按需调整。用 `python3 scripts/local.py status` 查看服务，日志在 `dist/local/server.log`，数据在 `services/api/data/`。复验结束后可在同一工作区运行 `python3 scripts/local.py stop`。
