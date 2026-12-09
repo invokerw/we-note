@@ -1,6 +1,6 @@
 # MCP 跨库访问与原生文件迁移
 
-2026-12-09，`FEAT-20261209-mcp-cross-vault`，`feature`，`ACCEPTED`。基线 `main@3f3f2e6`，任务分支 `codex/feature-mcp-cross-vault-20261209`，工作树 `/Users/weifei/.codex/worktrees/mcp-cross-vault-20261209/we-note`。影响服务端和各端个人设置，在任务分支验收。
+2026-12-09，`FEAT-20261209-mcp-cross-vault`，`feature`，`MERGED`。基线 `main@3f3f2e6`，任务分支 `codex/feature-mcp-cross-vault-20261209`，工作树 `/Users/weifei/.codex/worktrees/mcp-cross-vault-20261209/we-note`。影响服务端和各端个人设置，在任务分支验收。
 
 > 这次最值得补的是跨库访问、新建笔记库、跨库移动。桌面端停在 private 时，从同一个 MCP 连接创建 Betta，把 Job/Betta 的内容移到新库根目录，再查到目标已同步、来源已回收。
 
@@ -82,3 +82,9 @@
 ## 用户验收
 
 2026-12-09，用户确认「验收完成」。`DELIVERED` → `ACCEPTED`。受测功能提交 `e5b27de`，交付记录 `3ada9c1`。已确认用同一个 WeNote MCP 连接处理笔记和跨库操作。
+
+### 合并与归档
+
+2026-12-09，`ACCEPTED` → `MERGED`。本地 `main` 快进至验收确认提交 `55ee15e`，功能文件与受测提交 `e5b27de` 一致。在 `main` 的 `services/api` 运行 `go test -race ./internal/store ./internal/httpapi -run MCP -count=1`，两个包均通过。
+
+macOS 应用、网页构建和服务程序已逐项核对，macOS 签名验证通过。停服后归档了验收数据库、对象文件和验证日志，SQLite `quick_check` 返回 `ok`。验收端口 `19083` 已关闭，已移除 Android 对应的端口转发、原任务工作树和本地任务分支。[本地验收归档](../../dist/accepted/FEAT-20261209-mcp-cross-vault/)
