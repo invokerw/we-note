@@ -1,6 +1,6 @@
 # 笔记库管理与目录快捷建库
 
-`FEAT-20261209-client-create-vault`，`feature`，2026-12-09。影响服务端、网页、桌面、Android 和 iOS。状态 `IN_PROGRESS`。任务分支验收，基线 `main@90aa56b66dacebe9c8dd08c11a211c6ab3f3cb87`，分支 `codex/feature-client-create-vault-20261209`，worktree `/Users/weifei/.codex/worktrees/client-create-vault-20261209/we-note`。
+`FEAT-20261209-client-create-vault`，`feature`，2026-12-09。影响服务端、网页、桌面、Android 和 iOS。状态 `DELIVERED`。任务分支验收，基线 `main@90aa56b66dacebe9c8dd08c11a211c6ab3f3cb87`，分支 `codex/feature-client-create-vault-20261209`，worktree `/Users/weifei/.codex/worktrees/client-create-vault-20261209/we-note`。
 
 ## 用户需求
 
@@ -42,7 +42,7 @@
 
 - 网页、macOS / Windows 桌面、iOS 与 Android 的目录均显示带加号和「新建库」文字的按钮，辅助功能名称为「新建笔记库」。网页和安装版复用同一个命名表单和管理界面。快捷入口保护未保存的草稿，已建库后同步失败可重试打开。
 - 确认弹窗写出要删除的库名、服务端笔记与附件及分享链接的影响，取消为默认焦点。服务器在同一事务中校验所有者并删除库和关联数据。列表、内容和分享会话立即失效，已有设备上的本地文件保留。服务端进程按分钟处理对象目录与暂存的导入文件，失败后重试，清理结束前保留库 ID。
-- 自审发现删除后立即抢占维护锁会让紧接的请求偶发 503，改为由现有清理定时任务处理。第二个跨设备用例复现了本机目录过期时误进首库引导，已改为从管理页从服务端读到的列表选取下一个库，Android 在需要时先同步它。
+- 自审发现删除后立即抢占维护锁会让紧接的请求偶发 503，改为由现有清理定时任务处理。第二个跨设备用例复现了本机目录过期时误进首库引导，已改为从管理页读取的服务端列表选取下一个库，Android 在需要时先同步它。
 - 两个 Xcode 自动写入的构建字段已从提交差异移除。`git diff --check`、两个改动 Rust 文件的 `rustfmt --edition 2021 --check` 通过。额外的 `cargo fmt --all -- --check` 指出基线另有 5 个未修改的 Rust 文件存在格式差异。
 
 ### 验证记录
@@ -57,3 +57,16 @@
 | iPhone | Tauri `ios build --ci --target aarch64-sim --debug`，签名校验通过。专用 iPhone 17 模拟器 `WeNote-Vault-18983`，已安装最终构建并用新账号执行 XCTest，确认目录快捷创建、设置取消和永久删除、原库仍在。`dist/local/iphone-tests/Final.xcresult` 中 1 项通过，0 失败。[管理界面](../../dist/local/iphone-vault-manager.png) |
 
 Windows、Linux 安装包和实体手机未在本轮实机运行。手机实测使用 Android 模拟器与 iPhone 模拟器。
+
+## 任务分支验收
+
+2026-12-09 `DELIVERED`。受测功能提交 `122374a`，分支 `codex/feature-client-create-vault-20261209`。本任务工作树、独立服务和本地构建产物保留供验收。
+
+1. 打开[本机网页验收入口](http://127.0.0.1:18983/?vault=p5rk8fgw)，使用 `vault-review@example.invalid` 登录。交付前已验证账号可登录并看到「工作笔记」和 `验收说明.md`。密码随交付消息提供。
+2. 目录顶部库名旁点击「＋ 新建库」。手机先点笔记列表右上角的文件夹图标。输入新名称，确认后进入新库。
+3. 从头像进入「个人设置」→「笔记库管理」。在新库旁点「删除」，核对名称后先取消，再执行一次并点「永久删除」。当前库应切回「工作笔记」，`验收说明.md` 仍可打开。
+4. [macOS 应用](<../../target/debug/bundle/macos/WeNote Vault Manager.app>)已启动并通过交付账号打开管理页，双击也可启动。此测试包锁定专用服务，重开后可在个人设置里重新登录以同步。
+5. [Android ARM64 APK](../../dist/local/WeNote-vault-manager-arm64.apk) 是可与普通版本并排安装的调试包，已装入 BlueStacks。模拟器的 `adb reverse tcp:18983 tcp:18983` 已就绪，服务地址用 `http://127.0.0.1:18983`。APK SHA-256 为 `3501f3eaf85d6906b1f648667dbaebe9dad42e0e231656cc0fa950e0d7916a42`，已核对设备内 APK 摘要。
+6. [iPhone 模拟器应用](<../../apps/client/src-tauri/gen/apple/build/arm64-sim/WeNote.app>)已装入 `WeNote-Vault-18983`。可用 `xcrun simctl launch 2B4F9530-49CF-4A9D-82F4-92A7108CBE0F com.wenote.ios` 启动，同样连接上述服务。已校验模拟器内可执行文件和交付包一致。
+
+专用服务由 `./scripts/local.py start --port 18983` 启动，`./scripts/local.py status` 显示 PID `25830`，`/healthz` 正常。数据位于 `services/api/data/`，日志位于 `dist/local/server.log`。验收通过后从此 worktree 运行 `./scripts/local.py stop`，解除测试设备端口映射。
