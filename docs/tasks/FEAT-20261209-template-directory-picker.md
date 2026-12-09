@@ -155,3 +155,7 @@ macOS CI 两次在重复写入前等不到按钮，聚焦回归为读取未保�
 在本机从 `31bc73b` 单独打出原生 iOS 模拟器应用并校验了签名和设备内可执行文件。覆盖原 CI 模拟器安装时出现旧容器存储位置需重新选择的提示。清除该专用模拟器的测试应用后，`RunLocalFilesFresh.xcresult` 以全新安装通过两处实际选择、重复写入、冷启动和双向设置同步。两份截图显示「空白」和 `工作/例行` 中的四个 `.md`。此次新界面实测的构建来源是本地 Xcode。[原生日记设置](../../dist/local/journal-files-iphone-local-settings.png) · [原生创建窗口](../../dist/local/journal-files-iphone-local-create.png)
 
 公开验收分支目前停留在 `262e7e1`。自动审批拒绝发布 `apps/web/src/journal/TemplateDialog.tsx` 的新差异，原因是原授权文件清单未包含该创建窗口，追加授权仅涵盖 iOS 工作流。新下拉框的跨平台 CI 验收需先取得该文件的公开授权。源码和验收环境保留在原任务分支。[待公开的单文件差异](../../dist/local/journal-create-dialog.patch)
+
+## 用户验收与合并
+
+2026-12-09 `ACCEPTED`。用户确认当前版本验收完毕并要求直接合回本地 `main`。确认的功能提交为 `31bc73b`，验收记录为 `1621b42`。最新下拉框已验证桌面网页、macOS 和本地构建的 iPhone 模拟器应用。对应版本的公开 APK、IPA、Windows 与 Linux CI 沿用上节记录的未验证状态，本次按用户确认完成本地合并。
