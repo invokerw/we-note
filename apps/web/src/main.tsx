@@ -4,7 +4,8 @@ import { TemplateDialog, useTemplateCreation } from "./journal/useTemplateCreati
 import { useJournalPreferences } from "./journal/preferences";
 import { clearBatchHistory, notifyEntryChange } from "./libraryEntries";
 import { useNoteShare, webShareClient } from "./NoteShare";
-import { ReadingGate, useReadingPassword } from "./ReadingPassword";
+import { useVaultSwitch } from "./VaultSwitch";
+import { ReadingGate, useReadingPassword, type ReadingState } from "./ReadingPassword";
 import { askAction } from "./actionDialog";
 import { confirmDiscardEdits, useBeforeUnload } from "./unsavedChanges";
 import Choice from "./Choice";
@@ -227,6 +228,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     [origin, setOrigin] = useState(location.origin),
     [preferences, setPreferences] =
       useState<UserPreferences>(loadLocalPreferences);
+  const switching = useVaultSwitch(JSON.stringify([token, vault]));
   const initialLocation = useRef(new URLSearchParams(location.search));
   const [editorRevision, setEditorRevision] = useState(0);
   const originalHandler = useRef("");
@@ -300,8 +302,12 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   async function leave() {
     if (!dirty.current) return true;
     if (!(await confirmDiscardEdits())) return false;
-    pluginDraft.current=null;discardOnLeave.current = note?.file_id ?? null;
+    discardEdits();
     return true;
+  }
+  function discardEdits() {
+    pluginDraft.current = null;
+    discardOnLeave.current = note?.file_id ?? null;
   }
   const fetchVaults = useCallback(async (): Promise<Vault[]> => (await (await request(token, "/api/v1/vaults")).json()).vaults, [token]);
   async function listVaults() {
@@ -312,6 +318,32 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   }
   const activeVault=useRef(vault);activeVault.current=vault;
   const listRequest=useRef(0),initialSelection=useRef("");
+  const preparedDirectory = useRef<string | null>(null);
+  function firstNote(items: Note[]) {
+    return items.find(file => entryPath(file.path, file.current_content_hash) === file.path) ?? null;
+  }
+  async function switchBook(book: Vault) {
+    await switching.start(book.name, async ({signal}) => {
+      // The current editor keeps its grants until the destination is ready.
+      const read = async (resource: string) => (await request(token, `/api/v1/vaults/${book.id}/${resource}`,
+        "GET", undefined, {"X-WeNote-Reading":""}, signal)).json();
+      const [directory, policy]: [{files: Note[]}, ReadingState] = await Promise.all([read("files"), read("reading-password")]);
+      signal.throwIfAborted();
+      if (dirty.current) discardEdits();
+      ++listRequest.current;
+      activeVault.current = book.id;
+      initialSelection.current = book.id;
+      preparedDirectory.current = book.id;
+      initialLocation.current = new URLSearchParams();
+      reading.enter(book.id, policy);
+      setVault(book.id);
+      setFiles(directory.files);
+      setNote(firstNote(directory.files));
+      setView("files");
+      panes.browse(null);
+      msg("");
+    });
+  }
   async function readFiles(): Promise<Note[]> {
     return (await (await request(token, base + "/files")).json()).files;
   }
@@ -333,7 +365,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     if(activeVault.current!==vault || revision!==listRequest.current)return;
     const first=initialSelection.current!==vault;
     initialSelection.current=vault;
-    setNote(n=>n ? next.find(f=>f.file_id===n.file_id) ?? (state.rules.some((r:{path:string;open:boolean})=>!r.open && containsEntry(r.path,n.path)) ? n : null) : first ? next.find(f=>entryPath(f.path,f.current_content_hash)===f.path) ?? null : null);
+    setNote(n=>n ? next.find(f=>f.file_id===n.file_id) ?? (state.rules.some((r:{path:string;open:boolean})=>!r.open && containsEntry(r.path,n.path)) ? n : null) : first ? firstNote(next) : null);
 
   }
   useEffect(() => {
@@ -379,6 +411,10 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     } else void write().catch(e => msg(String(e)));
   }
   useEffect(() => {
+    if (preparedDirectory.current === vault) {
+      preparedDirectory.current = null;
+      return;
+    }
     panes.browse(null);
     setFiles([]);
     setNote(null);
@@ -488,13 +524,12 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   }
   const newVault = () => setNameDialog("vault");
   async function createVault(name: string) {
-    if (!await leave()) return;
+    if (dirty.current && !await confirmDiscardEdits()) return;
     const response = await request(token, "/api/v1/vaults", "POST", { name });
     const vault = await response.json();
     setVaults(items => [...items.filter(item => item.id !== vault.id), vault]);
     setSettingsOpen(false);
-    setVault(vault.id);
-    panes.setPane("doc");
+    void switchBook(vault);
   }
   async function deleteVault(id: string, remaining: Vault[]) {
     await request(token, "/api/v1/vaults/" + encodeURIComponent(id), "DELETE");
@@ -638,7 +673,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   const shareClient = useMemo(() => webShareClient(token, vault), [token, vault]);
   const sharing = useNoteShare(shareClient, entries, reading, msg);
   return (
-    <WorkspaceShell className={phone ? "layout android-phone" : "layout"} data-pane={panes.pane} data-columns={panes.columns}>
+    <WorkspaceShell switchFeedback={switching.feedback} className={phone ? "layout android-phone" : "layout"} data-pane={panes.pane} data-columns={panes.columns}>
       <LibraryPanes
         key={vault}
         share={sharing.open}
@@ -659,7 +694,10 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
           <div className="vault client-vault-row">
             <Choice aria-label="笔记库" value={vault}
               options={vaults.map(v => ({ value: v.id, label: v.name }))}
-              onChange={async value => { if (await leave()) { setVault(value); panes.setPane("doc"); } }} />
+              onChange={async value => {
+                const book = vaults.find(item => item.id === value);
+                if (book && book.id !== vault && (!dirty.current || await confirmDiscardEdits())) await switchBook(book);
+              }} />
             <NewVaultShortcut onClick={newVault}/>
           </div>
         }

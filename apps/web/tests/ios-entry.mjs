@@ -97,6 +97,9 @@ try {
             case "sync":
               return { device_id: "ios-device" };
             case "notebook":
+              if (args.operation.action === "library" && args.vault === "two" && window.holdDirectory) {
+                await new Promise((resolve, reject) => { window.failDirectory = () => reject(Error("无法读取本地目录")); });
+              }
               if (args.operation.action === "reading_state")
                 return { owner: true, configured: false, verified: true, email: "", version: 0, rules: [] };
 
@@ -145,8 +148,14 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "打开笔记库目录" }).click();
   const picker = page.locator(".ant-select").filter({ has: page.getByRole("combobox", { name: "切换笔记库" }) });
+  await page.evaluate(() => { window.holdDirectory = true; });
   await picker.click();
   await page.getByRole("option", { name: "读书笔记" }).click();
+  await page.getByRole("status").filter({hasText:"正在打开「读书笔记」"}).waitFor();
+  assert.equal(await page.evaluate(() => window.__binding.vault), "one");
+  await page.evaluate(() => { window.holdDirectory = false; window.failDirectory(); });
+  await page.getByRole("alert").filter({hasText:"无法读取本地目录"}).waitFor();
+  await page.getByRole("button", {name:"重试",exact:true}).click();
   await page.waitForFunction(() => window.__binding.vault === "two");
   await page.getByRole("button", { name: "打开个人设置" }).click();
   const dialog = page.getByRole("dialog", { name: "个人设置" });

@@ -250,7 +250,6 @@ function sync(requested) {
   return pendingSync;
 }
 async function syncAndroidAccount() {
-  const current = vaultPicker.value;
   const {vaults, reports, errors, paused = []} = await invoke("sync_android_account", {origin: sessionOrigin, token: await access()});
   const ready = vaults.filter(book => !paused.includes(book.id) && (reports[book.id] || cachedVaults.has(book.id)));
   const readyIds = new Set(ready.map(book => book.id));
@@ -266,12 +265,14 @@ async function syncAndroidAccount() {
     window.dispatchEvent(new CustomEvent("notebook-synced", {detail: book.id}));
   }
   // A refresh must not switch an open editor, even if its access has just changed.
+  const current = vaultPicker.value;
   const selected = opening && !readyIds.has(current) && ready.length ? ready[0].id : current;
   const selectedBook = ready.find(book => book.id === selected);
-  const selection = selectedBook ? {vault: selected, name: selectedBook.name} : {};
+  // Once the editor is open, only explicit navigation owns the saved selection.
+  const selection = opening && selectedBook ? {vault: selected, name: selectedBook.name} : {};
   await saveVaults({...selection, vaults, ready: [...readyIds], devices: devicesByVault});
   cachedVaults = readyIds;
-  vaultPicker.setOptions(bookOptions(vaults), selected);
+  vaultPicker.setOptions(bookOptions(vaults), opening ? selected : vaultPicker.value);
   if (selection.vault) {
     readyVault = selected;
     localStorage.setItem(preferredVaultKey(), selected);
@@ -282,7 +283,7 @@ async function syncAndroidAccount() {
   status(report);
   byId("diagnostic").textContent = report;
   localStorage.setItem(reportKey(), report);
-  return Object.keys(errors).length === 0 && !!selection.vault;
+  return Object.keys(errors).length === 0 && !!selectedBook;
 }
 async function synchronize(vault = vaultPicker.value) {
   if (
@@ -410,7 +411,7 @@ async function access() {
   }
   return renewal;
 }
-function openEditor() {
+function openEditor(initial) {
   const session = saveSession;
   const actions = accountVaults(sessionOrigin, async () => {
     if (session !== saveSession) throw Error("账号已切换");
@@ -424,6 +425,7 @@ function openEditor() {
     new CustomEvent("open-notebook", {
       detail: {
         vault,
+        initial,
         name: (token && vaultPicker.label) || localStorage.getItem("vault-name:" + vault) || vault,
         onSaved: (id) => { if (session === saveSession) savedVaults.saved(id); },
         synchronize: sync,
@@ -506,16 +508,25 @@ function openEditor() {
     }),
   );
 }
-async function switchAndroidBook(id) {
-  await pendingSync;
-  if (token && !cachedVaults.has(id)) await sync();
-  if (!token || !cachedVaults.has(id)) throw Error("笔记库尚未同步到此设备");
+async function switchAndroidBook(id, _closeEditor, attempt) {
+  const session = saveSession;
+  if (!cachedVaults.has(id)) {
+    attempt.setSyncing(true);
+    await pendingSync;
+    attempt.signal.throwIfAborted();
+    if (token && session === saveSession && !cachedVaults.has(id)) await sync();
+  }
+  if (!token || session !== saveSession || !cachedVaults.has(id)) throw Error("笔记库尚未同步到此设备");
+  const initial = await attempt.prepare();
+  attempt.signal.throwIfAborted();
   const book = accountBooks().find(book => book.id === id);
-  if (!book) throw Error("笔记库已不可用");
-  await saveVaults({vault: id, name: book.name});
+  if (!book || session !== saveSession || !cachedVaults.has(id)) throw Error("笔记库已不可用");
+  await mobile("updateVaults", {origin:sessionOrigin, vault:id, name:book.name});
+  attempt.signal.throwIfAborted();
+  if (session !== saveSession) throw Error("账号已切换");
   vaultPicker.value = readyVault = id;
   localStorage.setItem(preferredVaultKey(), id);
-  openEditor();
+  openEditor(initial);
 }
 byId("open-editor").onclick = () => {
   void initialized

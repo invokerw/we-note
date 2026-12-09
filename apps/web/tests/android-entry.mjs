@@ -478,7 +478,13 @@ try {
   assert.equal(await syncCount(), 0, "a restored receipt can be confirmed offline");
   await page.evaluate(() => sessionStorage.removeItem("test-offline"));
   await workspace.click();
+  await page.evaluate(() => { window.holdSync = true; window.tickSync(); });
+  await page.waitForFunction(() => typeof window.releaseSync === "function");
   await chooseOption(page.getByRole("combobox", {name:"切换笔记库"}), "读书笔记");
+  await page.waitForFunction(() => window.readingVault === "two", null, {timeout:2500});
+  await page.evaluate(() => { window.holdSync = false; window.releaseSync(); });
+  await page.waitForFunction(() => !document.querySelector("#sync-submit").disabled);
+  assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem("native-session")).vault), "two");
   await workspace.waitFor();
   assert.equal(await page.evaluate(() => window.readingVault), "two");
   await page.evaluate(() => {

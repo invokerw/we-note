@@ -304,7 +304,7 @@ class MobilePlugin(private val host: Activity) : Plugin(host) {
             val args = invoke.getArgs()
             Binding.update(host) { session ->
                 require(session.getString("origin") == args.getString("origin"))
-                session.put("vaults", args.getJSONArray("vaults"))
+                if (args.has("vaults")) session.put("vaults", args.getJSONArray("vaults"))
                 if (args.has("ready")) session.put("ready", args.getJSONArray("ready"))
                 if (args.has("devices")) session.put("devices", args.getJSONObject("devices"))
                 if (args.optBoolean("clearSelection")) {

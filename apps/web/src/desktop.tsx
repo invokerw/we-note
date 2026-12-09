@@ -7,7 +7,8 @@ import { clearBatchHistory, notifyEntryChange } from "./libraryEntries";
 import type { BatchResult, Versions } from "./batchEntries";
 import { useNoteShare, type ShareClient } from "./NoteShare";
 import { Sharing } from "./Sharing";
-import { ReadingGate, useReadingPassword } from "./ReadingPassword";
+import { useVaultSwitch, type SwitchAttempt } from "./VaultSwitch";
+import { ReadingGate, useReadingPassword, type ReadingState } from "./ReadingPassword";
 import { readingGrants, readingHeader } from "./readingSession";
 import { readNativePage } from "./assistant/nativePage";
 import { askAction } from "./actionDialog";
@@ -89,7 +90,11 @@ async function timeoutPreference(duration: number, actionable: boolean) {
 type TrashedFile = { external: boolean; batch: string; path: string };
 type Book = {id: string; name: string};
 
+type BookSnapshot = {entries: Record<string, string>; policy: ReadingState};
+type BookSwitch = SwitchAttempt & {prepare: () => Promise<BookSnapshot>};
+
 type Binding = {
+  initial?: BookSnapshot;
   android?: boolean;
   mobile?: boolean;
   vault: string;
@@ -100,7 +105,7 @@ type Binding = {
   owner?: string;
   books?: Book[];
   refreshBooks?: () => Promise<Book[]>;
-  switchBook?: (id: string, closeEditor: () => void) => void | Promise<void>;
+  switchBook?: (id: string, closeEditor: () => void, attempt: BookSwitch) => void | Promise<void>;
   vaultManager?: Omit<VaultActions, "remove"> & {remove: (id: string, remaining: Book[], closeEditor: () => void) => Promise<void>};
   syncSettings?: SyncSettings;
   logout?: () => void;
@@ -204,7 +209,7 @@ function Workspace({
     [binding.owner, origin, binding.onSaved],
   );
   const [books, setBooks] = useState(binding.books);
-  const [switchError, setSwitchError] = useState("");
+  const switching = useVaultSwitch(binding.vault);
   const [namingBook, setNamingBook] = useState(false);
   const [createdBook, setCreatedBook] = useState<Book>();
   const vaultManager = binding.vaultManager;
@@ -216,7 +221,7 @@ function Workspace({
     if (!vaultManager || !binding.switchBook || (dirty && !await confirmDiscardEdits())) return;
     const book = createdBook || await vaultManager.create(name);
     setCreatedBook(book);
-    try { await binding.switchBook(book.id, close); }
+    try { await openBook(book, true); }
     catch (e) { throw Error(`「${book.name}」已创建，打开失败。${String(e)}`); }
   }
   useEffect(() => {
@@ -227,14 +232,26 @@ function Workspace({
     window.addEventListener("account-vaults-updated", update);
     return () => window.removeEventListener("account-vaults-updated", update);
   }, [binding]);
+  async function openBook(book: Book, errorInForm = false) {
+    await switching.start(book.name, async attempt => {
+      await binding.switchBook?.(book.id, close, {...attempt, prepare: async () => {
+        attempt.setSyncing(false);
+        attempt.signal.throwIfAborted();
+        const policy = await local<ReadingState>(book.id, "reading_state", {token:await session(), readingGrant:""});
+        attempt.signal.throwIfAborted();
+        // Reading the policy first also updates the native directory filter.
+        const entries = await local<Record<string, string>>(book.id, "library", {readingGrant:""});
+        attempt.signal.throwIfAborted();
+        return {entries, policy};
+      }});
+    }, errorInForm);
+  }
   async function switchBook(id: string) {
-    if (!books || !await leave()) return;
-    setSwitchError("");
-    try { await binding.switchBook?.(id, close); }
-    catch (error) { setSwitchError(String(error)); }
+    const book = books?.find(item => item.id === id);
+    if (book && id !== binding.vault && (!dirty || await confirmDiscardEdits())) await openBook(book);
   }
   const recentKey = binding.owner ? `mac-note:${binding.owner}:${binding.vault}` : undefined;
-  const [revisions, list] = useState<Record<string, string>>({}),
+  const [revisions, list] = useState<Record<string, string>>(binding.initial?.entries ?? {}),
     [path, choose] = useState(""),
     [text, setText] = useState(""),
     [saved, setSaved] = useState(""),
@@ -320,7 +337,7 @@ function Workspace({
     if(!dirty || !containsEntry(target,path))return true;
     if(!await askAction('当前编辑有尚未保存的修改。','保存并继续',false,'返回编辑'))return false;
     if(pluginDirty){if(!pluginSaver.current)throw Error('请先保存当前文件');await pluginSaver.current();}else await save();return true;
-  });
+  }, binding.initial?.policy);
   const files=useMemo(()=>reading.ready ? reading.paths(diskFiles) : [],[diskFiles,reading.ready,reading.state]);
   const gate=reading.blocker(path),folderGate=panes.folder && reading.blocker(panes.folder);
   const policyRef=useRef(reading);policyRef.current=reading;
@@ -525,16 +542,21 @@ function Workspace({
     const id = await local<string | null>(vault, "file_id", { path });
     return id ? client.json("/links/backlinks?file_id=" + encodeURIComponent(id)) : [];
   }, [client, path, vault]);
+  const [restoring, setRestoring] = useState("");
   async function load() {
     list(await local<Record<string, string>>(vault, "library"));
   }
   useEffect(() => {
     let mounted = true;
-    local<Record<string,string>>(vault,"library").then(async entries => {
+    const directory = binding.initial ? Promise.resolve(binding.initial.entries) : local<Record<string,string>>(vault,"library");
+    directory.then(async entries => {
       if (!mounted) return;
       list(entries);
       const recent = recentKey && localStorage.getItem(recentKey);
-      if (recent && Object.hasOwn(entries, recent)) await open(recent, true);
+      if (recent && Object.hasOwn(entries, recent)) {
+        setRestoring(recent);
+        try { await open(recent, true); } finally { if (mounted) setRestoring(""); }
+      }
     }).catch(e => {if (mounted) notify(String(e));});
     function synced(event: Event) {
       if ((event as CustomEvent<string>).detail !== vault) return;
@@ -1011,7 +1033,7 @@ function Workspace({
     </>
   );
   return (
-    <WorkspaceShell
+    <WorkspaceShell switchFeedback={switching.feedback}
       className={"layout local-layout" + (phone ? " android-phone" : "")}
       data-pane={panes.pane}
       data-columns={panes.columns}
@@ -1061,7 +1083,7 @@ function Workspace({
             options={books.map(book => ({value: book.id, label: book.name}))} onChange={switchBook} />
           : <strong className="local-vault">{binding.name || "本地笔记库"}</strong>}
           {vaultManager && <NewVaultShortcut disabled={busy} onClick={newBook}/>}
-        </div>{switchError && <p role="alert">{switchError}</p>}</>}
+        </div></>}
         create={setCreateAnchor}
         fromTemplate={templates.document}
         avatar={<SettingsButton avatar={profile.avatar} open={() => {originalHandler.current = handlerKey(path);setSettingsOpen(true);}}/>}
@@ -1161,7 +1183,8 @@ function Workspace({
             io={{image:entries.image}} action={trashAction} canPurge busy={busy}/> : <article className="trash-blank"/>
         ) : (
           <FindDocument key={JSON.stringify([vault,path,localHandler])} enabled={!!path} className={path ? "document" : "blank-document"}>
-            {!path && (
+            {!path && restoring && <p role="status">正在读取「{restoring}」…</p>}
+            {!path && !restoring && (
               <>
                 <h1>本地笔记库</h1>
                 <p>

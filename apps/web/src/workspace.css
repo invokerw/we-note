@@ -356,3 +356,33 @@
 .vault-manager small { margin-inline-start: 8px; color: var(--muted); }
 .vault-manager p[role="alert"] { overflow-wrap: anywhere; }
 @media (max-width: 720px) { .vault-manager button { min-height: 44px; min-width: 44px; } }
+
+/* Keep the workspace in place and block input while its replacement is prepared. */
+dialog.vault-switch {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  max-width: min(24rem, calc(100vw - 2rem));
+  color: var(--ink);
+  background: transparent;
+  overflow: visible;
+}
+.vault-switch::backdrop { background: transparent; }
+.vault-switch:has(.vault-switch-card)::backdrop { background: rgb(23 32 50 / 16%); }
+.vault-switch-card {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 4px 24px rgb(0 0 0 / 14%);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.vault-switch-card p { margin: 0.5rem 0 0; }
+.vault-switch-actions { display: flex; gap: 0.5rem; }

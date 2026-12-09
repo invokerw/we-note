@@ -92,7 +92,7 @@ function dashboard() {
   el("diagnostic").textContent = library.report || "尚无同步记录";
   status([...failures.values()].join("\n"));
 }
-function openEditor(id) {
+function openEditor(id, initial) {
   const who = account;
   const actions = accountVaults(who.origin, () => access(who.owner));
   const books = available();
@@ -129,14 +129,16 @@ function openEditor(id) {
     new CustomEvent("open-notebook", {
       detail: {
         vault: current.id,
+        initial,
         name: current.name,
         account: account.email,
         origin: account.origin,
         owner,
         mobile,
         books,
-        switchBook: async id => {
+        switchBook: async (id, _closeEditor, attempt) => {
           if (!library.ready.includes(id)) {
+            attempt.setSyncing(true);
             // An in-flight refresh may have listed the account before this book was created.
             await syncing;
             if (who !== account) throw Error("账号已切换");
@@ -144,7 +146,10 @@ function openEditor(id) {
           }
           if (who !== account || !available().some(book => book.id === id))
             throw Error(failures.get(id) || "笔记库尚未同步到此设备");
-          openEditor(id);
+          const initial = await attempt.prepare();
+          attempt.signal.throwIfAborted();
+          if (who !== account || !available().some(book => book.id === id)) throw Error("笔记库已不可用");
+          openEditor(id, initial);
         },
         vaultManager: testOrigin && !session ? undefined : {
           ...actions,

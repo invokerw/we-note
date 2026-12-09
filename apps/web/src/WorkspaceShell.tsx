@@ -18,12 +18,13 @@ export function WorkspaceTheme({ children }: { children: ReactNode }) {
   );
 }
 
-export function WorkspaceShell(props: HTMLAttributes<HTMLDivElement>) {
+export function WorkspaceShell({switchFeedback, ...props}: HTMLAttributes<HTMLDivElement> & {switchFeedback?: ReactNode}) {
   const scheme = useColorScheme();
   return (
     <MantineProvider forceColorScheme={scheme}>
       <WorkspaceTheme>
-        <AppShell padding={0} transitionDuration={0} {...props} />
+        <AppShell padding={0} transitionDuration={0} {...props} inert={switchFeedback ? true : props.inert} />
+        {switchFeedback}
       </WorkspaceTheme>
     </MantineProvider>
   );

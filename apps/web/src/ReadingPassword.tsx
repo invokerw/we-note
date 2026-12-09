@@ -60,11 +60,10 @@ export function useReadingPassword(
   io: ReadingTransport,
   update: () => Promise<void>,
   beforeProtect: (path: string) => Promise<boolean>,
+  initialState?: ReadingState,
 ) {
-  const [snapshot, setState] = useState<{
-    scope: string;
-    state: ReadingState;
-  }>();
+  const prepared = useRef(initialState ? {scope, state: initialState} : undefined);
+  const [snapshot, setState] = useState(prepared.current);
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [notice, setNotice] = useState("");
@@ -112,7 +111,10 @@ export function useReadingPassword(
     setNotice("");
     setError("");
     if (!scope) return;
-    void refresh();
+    if (prepared.current?.scope === scope) {
+      previous.current = JSON.stringify(prepared.current.state);
+      prepared.current = undefined;
+    } else void refresh();
     const check = () => {
       if (document.visibilityState !== "hidden") void refresh();
     };
@@ -322,6 +324,13 @@ export function useReadingPassword(
   return {
     state,
     rules,
+    enter(nextScope: string, nextState: ReadingState) {
+      ++sequence.current;
+      ++navigation.current;
+      readingGrants.clear();
+      prepared.current = {scope: nextScope, state: nextState};
+      setState(prepared.current);
+    },
     ready: !scope || snapshot?.scope === scope,
     error,
     refresh,
