@@ -27,7 +27,7 @@ android {
     }
     buildTypes {
         getByName("debug") {
-            if (providers.environmentVariable("WENOTE_ISOLATED_TEST_APK").orNull == "true") {
+            if (providers.gradleProperty("wenoteIsolatedInstall").orNull == "true") {
                 applicationIdSuffix = ".acceptance"
             }
             manifestPlaceholders["usesCleartextTraffic"] = "true"

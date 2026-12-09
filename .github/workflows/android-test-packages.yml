@@ -46,6 +46,9 @@ jobs:
           rustup target add "$ANDROID_TARGET-linux-android"
           npm ci --prefix ../web
           npm ci
+          if [[ "$WENOTE_ISOLATED_TEST_APK" == true ]]; then
+            printf '\nwenoteIsolatedInstall=true\n' >> src-tauri/gen/android/gradle.properties
+          fi
           npm exec -- tauri android build --ci --apk --debug --target "$ANDROID_TARGET"
       - name: Verify APK signature and ABI
         run: |
@@ -57,7 +60,9 @@ jobs:
           expected=com.wenote.desktop
           if [[ "$WENOTE_ISOLATED_TEST_APK" == true ]]; then expected+=.acceptance; fi
           "$tools/aapt" dump badging "${packages[0]}" > "$RUNNER_TEMP/apk-badging.txt"
-          grep -F "package: name='$expected'" "$RUNNER_TEMP/apk-badging.txt"
+          actual=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" "$RUNNER_TEMP/apk-badging.txt")
+          echo "APK application ID: $actual; expected $expected"
+          [[ "$actual" == "$expected" ]]
           abis=$(unzip -Z1 "${packages[0]}" | awk -F/ '$1 == "lib" && $3 ~ /\.so$/ { print $2 }' | sort -u)
           [[ "$abis" == "$ANDROID_ABI" ]]
           cp "${packages[0]}" "$RUNNER_TEMP/WeNote-android-$ANDROID_ABI-debug.apk"

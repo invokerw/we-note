@@ -29,7 +29,7 @@ const device = devices.find((d) => d.serial() === serial);
 assert.ok(device);
 const port = "tcp:" + new URL(origin).port;
 let cdp;
-async function launch() {
+async function launch({ selectTestServer = false } = {}) {
   adb("shell", "am", "start", "-W", "-n", pkg + "/.MainActivity");
   const socketName =
     "webview_devtools_remote_" + adb("shell", "pidof", pkg).trim();
@@ -59,6 +59,14 @@ async function launch() {
   ).page();
   cdp = await page.context().newCDPSession(page);
   page.setDefaultTimeout(20000);
+  if (selectTestServer) {
+    // Check the installed login layout against the disposable service's version policy.
+    // An optional upgrade from a public server can otherwise cover the form mid-test.
+    await page.evaluate(service => localStorage.setItem("origin", service), origin);
+    await page.reload();
+    await page.waitForFunction(service => document.querySelector("#origin")?.value === service &&
+      document.querySelector("#login")?.inert === false, origin);
+  }
   return page;
 }
 let token = "";
@@ -113,7 +121,7 @@ try {
   // CI emulators expose a hardware keyboard. Exercise the phone IME as well.
   adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1");
   adb("reverse", port, port);
-  let page = await launch();
+  let page = await launch({ selectTestServer: true });
   console.log("Android login page loaded");
   await checkDensityChange(page, adb);
   await checkLoginLayout(page);
@@ -595,7 +603,7 @@ try {
   await page.evaluate(() => localStorage.clear());
   adb("reverse", "--remove", port);
   adb("shell", "am", "force-stop", pkg);
-  page = await launch();
+  page = await launch({ selectTestServer: true });
   await button("登录").waitFor();
   assert.equal(await button("打开笔记").isVisible(), false);
   assert.equal(await button(conflict.path).isVisible(), false);

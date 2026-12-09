@@ -95,3 +95,9 @@
 为 CI 的已安装 Android 应用补充冷启动读取、重复写入模板、保存后从服务端读回断言，`node --check apps/web/tests/android.mjs` 退出 0。实际运行需 `android.yml` 的原生模拟器。手机端正式验收使用 CI APK、iPhoneOS IPA 和同源码 iPhone 模拟器构建。本机当前仅有 iOS 模拟器可用，IPA 工作流产物为未签名 iPhoneOS 包。
 
 CI 尚未运行。自动审批拒绝推送到公开的 `invokerw/we-note`，理由是需要用户明确同意公开本轮尚未发布的文件。CI 快照只包含源代码、构建和测试，排除本地任务文档、账号数据、截图和日志。原生 macOS 窗口验收时 Orca 返回 `screen_locked`，解锁后可继续实点。验收环境保持运行，当前不标记为已交付。
+
+2026-12-09 用户已明确允许推送。已将 26 个源码、构建和测试文件推至 `codex/test-journal-clients-20261209@6fed1b7`。任务文档和测试数据留在本机。GitHub 已启动 [桌面和网页](https://github.com/invokerw/we-note/actions/runs/48241425506)、[桌面安装](https://github.com/invokerw/we-note/actions/runs/48241425622)、[Android 安装回归](https://github.com/invokerw/we-note/actions/runs/48241505616)、[独立 APK](https://github.com/invokerw/we-note/actions/runs/48241503146)、[iPhone IPA](https://github.com/invokerw/we-note/actions/runs/48241505882) 和 [iPhone 模拟器包](https://github.com/invokerw/we-note/actions/runs/48241508192)。已启动本次独立的 iPhone 17 模拟器和 macOS 客户端。
+
+独立 APK 首轮 CI 在两个 ABI 的包名检查退出 1，已完成编译和签名但未上传。将独立安装标记写入本次 runner 的 Gradle 项目属性，让 Tauri 启动的 Gradle 明确读取该值。CI 输出实际包名并继续严格核对与预期名称相等。原有构建默认使用正常包名。
+
+标准 Android 原生回归首轮在登录风格按钮的触控范围断言退出 1。原生 iPhone 首次启动也显示了默认公共服务的可选升级窗口，遮住登录表单。Android 的新登录场景在检查布局前选择本次临时测试服务，保留原有触控断言和服务器选择表单用例。
