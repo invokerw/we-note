@@ -267,15 +267,16 @@ try {
   await button('今月').click();
   await doc('2027-01.md').waitFor();
   // Keep an existing custom folder from clients that predate the naming preferences.
-  await page.evaluate(([email,vault]) => localStorage.setItem(`wenote-journal-folder:${JSON.stringify([location.origin,email,vault])}`,'旧版日记'), [credentials.email,other.id]);
-  await page.reload();
+  const legacyVault = await api('vaults', {name:'旧版设置测试'});
+  await page.evaluate(([email,vault]) => localStorage.setItem(`wenote-journal-folder:${JSON.stringify([location.origin,email,vault])}`,'旧版日记'), [credentials.email,legacyVault.id]);
+  await page.goto(`${origin}/?vault=${legacyVault.id}`);
   await button('今日').click();
   await respondToCreation('旧版日记/2027-01-01.md', false);
-  assert.ok(!(await api(`vaults/${other.id}/files`)).files.some(f => f.path.startsWith('旧版日记/')));
+  assert.ok(!(await api(`vaults/${legacyVault.id}/files`)).files.some(f => f.path.startsWith('旧版日记/')));
   await page.evaluate(([email,vault]) => {
     localStorage.setItem('wenote-journal-shortcuts-visible','false');
     localStorage.setItem(`wenote-journal-settings:${JSON.stringify([location.origin,email,vault])}`,'{');
-  },[credentials.email,other.id]);
+  },[credentials.email,legacyVault.id]);
   await page.reload();
   await button('打开个人设置').click(); await button('日历与日记').click();
   assert.equal(await visibility.getAttribute('aria-checked'),'false');

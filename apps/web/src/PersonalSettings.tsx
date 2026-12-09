@@ -1,5 +1,4 @@
-import { JournalSettings, TemplateDirectorySettings } from "./journal/JournalSettings";
-import type { JournalPreferences } from "./journal/preferences";
+import { JournalSettings, TemplateDirectorySettings, type JournalSettingsProps } from "./journal/JournalSettings";
 import { askAction } from "./actionDialog";
 import {
   useEffect,
@@ -139,7 +138,7 @@ export default function PersonalSettings(props: {
   audit?: ReactNode;
   shares?: ReactNode;
   exportPanel: ReactNode;
-  journal?: { preferences: JournalPreferences; paths: string[] };
+  journal?: JournalSettingsProps;
   sync?: ReactNode;
   clientUpdate?: ReactNode;
   serverOrigin?: string;

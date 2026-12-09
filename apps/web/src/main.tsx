@@ -581,7 +581,17 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
       if (target) select(target);
     },
   };
-  const journal = useJournalPreferences(profile.email && vault ? batchScope : undefined);
+  const journal = useJournalPreferences(profile.email && vault ? batchScope : undefined,
+    async patch => (await request(token, base + '/journal-settings', patch ? 'PATCH' : 'GET', patch)).json(), settingsOpen);
+  const templateWriter = reading.ready ? {
+    authorize: reading.authorizePath, write: entries.write,
+    list: async () => {
+      const fresh = await readFiles();
+      if (activeVault.current !== vault) throw Error('已离开当前笔记库');
+      setFiles(fresh);
+      return [...fresh.map(f => entryPath(f.path, f.current_content_hash)), ...reading.rules.map(rule => rule.path)];
+    },
+  } : undefined;
   const templates = useTemplateCreation(batchScope);
   async function openJournal(target: string, period: string) {
     if (!journal.ready || !reading.ready) return false;
@@ -644,6 +654,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
           </div>
         }
         create={setCreateAnchor}
+        fromTemplate={templates.document}
         avatar={<SettingsButton avatar={profile.avatar} open={openSettings}/>}
         searchContent={searchContent}
         historyKey={vault}
@@ -685,7 +696,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         fromTemplate={() => templates.document(panes.folder || "")} paths={paths} io={entries} close={() => setCreateAnchor(null)}
         createAtPath={async (path, bytes) => { if (await leave()) await create(path, bytes); }}
         browse={folder => { setView("files"); panes.browse(folder); }} />}
-      {settingsOpen && <PersonalSettings journal={vault ? {preferences: journal, paths} : undefined} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={() => {clearBatchHistory(location.origin, profile.email); logout();}} preferences={preferences} updatePluginSetting={updatePluginSetting}
+      {settingsOpen && <PersonalSettings journal={vault ? {preferences: journal, paths, writer:templateWriter} : undefined} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={() => {clearBatchHistory(location.origin, profile.email); logout();}} preferences={preferences} updatePluginSetting={updatePluginSetting}
         exportPanel={vault ? <LibraryResources authorize={reading.exportWith} vaultName={vaults.find(v => v.id === vault)?.name || vault} base={base} token={token} onImported={list} viewFolder={async folder => { if (!await leave()) return; setNote(null); setView("files"); panes.browse(folder ? folder + "/" : null); closeSettings(); }}/> : <p>请先选择笔记库。</p>}
         audit={<Audit token={token}/>} manage={profile.admin && <a href="/gm" onClick={async e => { if (!dirty.current) return; e.preventDefault(); if (await leave()) location.assign("/gm"); }}>服务端管理</a>}
         shares={<Sharing client={shareClient} vaults={vaults}/>}/>}

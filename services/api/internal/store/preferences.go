@@ -2,13 +2,34 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 )
 
 const maxPluginSettingsSize = 64 << 10
+
+// Legacy values fill missing fields. Explicit edits take precedence. SQLite merges both
+// in one statement so simultaneous devices can update different preferences safely.
+func (r *Repository) JournalSettings(ctx context.Context, user, vault string, seed, changes json.RawMessage) (json.RawMessage, error) {
+	var row *sql.Row
+	if seed == nil && changes == nil {
+		row = r.db.QueryRowContext(ctx, `SELECT settings_json FROM user_journal_settings WHERE user_id=? AND vault_id=?`, user, vault)
+	} else {
+		row = r.db.QueryRowContext(ctx, `INSERT INTO user_journal_settings(user_id,vault_id,settings_json) VALUES(?,?,json_patch(?,?))
+			ON CONFLICT(user_id,vault_id) DO UPDATE SET settings_json=json_patch(json_patch(?,settings_json),?) RETURNING settings_json`,
+			user, vault, string(seed), string(changes), string(seed), string(changes))
+	}
+	var raw string
+	err := row.Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return json.RawMessage(`{}`), nil
+	}
+	return json.RawMessage(raw), err
+}
 
 func (r *Repository) PluginSettings(ctx context.Context, userID string) (map[string]json.RawMessage, error) {
 	rows, err := r.db.QueryContext(ctx, `

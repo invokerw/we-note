@@ -463,6 +463,7 @@ export function FolderTree({ paths, active, select, reading, includeRoot = true 
   </ul>;
 }
 export function LibraryPanes({
+  fromTemplate,
   paths,
   dates,
   sizes,
@@ -496,6 +497,7 @@ export function LibraryPanes({
   panes: Panes;
   vault?: ReactNode;
   create: (anchor: HTMLElement) => void;
+  fromTemplate: (folder: string) => void;
   trash: { active: boolean; open: () => void; disabled?: boolean; list: ReactNode };
   avatar: ReactNode;
   journal?: { preferences: JournalPreferences; open: (path: string, period: string) => Promise<boolean> };
@@ -773,6 +775,7 @@ export function LibraryPanes({
   );
   return (
     <EntryMenus
+      fromTemplate={fromTemplate}
       selection={selection}
       share={share}
       paths={paths}

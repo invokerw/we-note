@@ -186,6 +186,10 @@ enum LocalAction {
         token: String,
         id: String,
     },
+    JournalSettings {
+        token: String,
+        patch: Option<serde_json::Value>,
+    },
     Profile {
         token: String,
         operation: String,
@@ -372,6 +376,10 @@ async fn notebook(
             RevokeNoteLink { token, id } => {
                 Api::new(book.origin(), &token).and_then(|api| api.revoke_note_link(&id))
             }
+            JournalSettings { token, patch } => Api::new(book.origin(), &token).and_then(|api| {
+                let method = if patch.is_some() { reqwest::Method::PATCH } else { reqwest::Method::GET };
+                api.json(method, &format!("/api/v1/vaults/{vault}/journal-settings"), patch, None)
+            }),
             Profile {
                 token,
                 operation,

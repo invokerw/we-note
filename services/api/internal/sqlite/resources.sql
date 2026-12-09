@@ -75,6 +75,12 @@ CREATE TABLE IF NOT EXISTS user_plugin_settings (
  PRIMARY KEY(user_id, plugin_id)
 );
 CREATE INDEX IF NOT EXISTS idx_user_plugin_settings_user ON user_plugin_settings(user_id);
+CREATE TABLE IF NOT EXISTS user_journal_settings (
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ vault_id TEXT NOT NULL REFERENCES vaults(id) ON DELETE CASCADE,
+ settings_json TEXT NOT NULL,
+ PRIMARY KEY (user_id, vault_id)
+);
 CREATE TABLE IF NOT EXISTS audit_events (
  id INTEGER PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), action TEXT NOT NULL, object_id TEXT NOT NULL,
  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))

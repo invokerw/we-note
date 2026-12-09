@@ -1,7 +1,7 @@
 import { AutoComplete, Button, Form, Input, Switch, type InputRef } from "antd";
 import { useMemo, useRef, useState } from "react";
 import Choice, { useChoicePopup } from "../Choice";
-import { templateOptions } from "./templates";
+import { templateOptions, writeDefaultTemplates, type TemplateWriter } from "./templates";
 import { foldersOf } from "../batchEntries";
 import { defaultJournalFormats, journalDirectory, journalKinds, journalPath, localDate, type JournalKind } from "./files";
 import type { JournalPreferences } from "./preferences";
@@ -40,13 +40,20 @@ export function TemplateDirectorySettings({ preferences, paths }: SettingsProps)
         options={options} disabled={!preferences.ready} onChange={selectDirectory} />
     </div>
     {error && <p role="alert">{error}</p>}
+    {preferences.syncError && <small role="status">{preferences.syncError}</small>}
   </div>;
 }
 
-export function JournalSettings({ preferences, paths }: SettingsProps) {
-  const [folder, setFolder] = useState(preferences.directory);
-  const [defaults, setDefaults] = useState(preferences.defaults);
-  const [formats, setFormats] = useState(preferences.formats);
+export type JournalSettingsProps = SettingsProps & { writer?: TemplateWriter };
+export function JournalSettings({ preferences, paths, writer }: JournalSettingsProps) {
+  const [draftFolder, setFolder] = useState<string>();
+  const [draftDefaults, setDefaults] = useState<Partial<typeof preferences.defaults>>({});
+  const [draftFormats, setFormats] = useState<Partial<typeof preferences.formats>>({});
+  const folder = draftFolder ?? preferences.directory;
+  const defaults = {...preferences.defaults, ...draftDefaults};
+  const formats = {...preferences.formats, ...draftFormats};
+  const [writing, setWriting] = useState(false);
+  const [written, setWritten] = useState('');
   const [kind, setKind] = useState<JournalKind>("day");
   const [custom, setCustom] = useState(false);
   const input = useRef<InputRef>(null);
@@ -71,7 +78,7 @@ export function JournalSettings({ preferences, paths }: SettingsProps) {
     try {
       const value = journalDirectory(folder, paths);
       preferences.setNaming(value, formats, defaults);
-      setFolder(value);
+      setFolder(undefined); setDefaults({}); setFormats({});
       setError("");
       setSaved(true);
       popup.onOpenChange(false);
@@ -80,7 +87,7 @@ export function JournalSettings({ preferences, paths }: SettingsProps) {
   return <Form className="journal-settings" onFinish={save}>
     <div className="settings-switch-row">
       <label htmlFor="journal-shortcuts">显示日记快捷栏</label>
-      <Switch id="journal-shortcuts" aria-label="显示日记快捷栏" checked={preferences.visible} onChange={value => {
+      <Switch id="journal-shortcuts" disabled={!preferences.ready} aria-label="显示日记快捷栏" checked={preferences.visible} onChange={value => {
         try { preferences.setVisible(value); setVisibilityError(""); }
         catch (e) { setVisibilityError(e instanceof Error ? e.message : String(e)); }
       }} />
@@ -120,12 +127,26 @@ export function JournalSettings({ preferences, paths }: SettingsProps) {
         onChange={value => { setFolder(value); edited(); }} />
     </div>
     <div className="journal-setting-row">
-      <label htmlFor="journal-body-template">默认正文模板</label>
+      <div><label htmlFor="journal-body-template">默认正文模板</label>
+        <small>在笔记库中编辑模板，再从这里选择对应的 .md 文件。</small></div>
+      <div className="journal-template-actions">
       <Choice id="journal-body-template" aria-label="默认正文模板" value={defaults[kind]} disabled={!preferences.ready}
         options={templateOptions(paths, preferences.templateDirectory, defaults[kind])}
-        onChange={value => { setDefaults({...defaults, [kind]: value}); edited(); }} />
+        onChange={value => { setDefaults(previous => ({...previous, [kind]: value})); edited(); }} />
+      <Button htmlType="button" disabled={!preferences.ready || !writer} loading={writing} title={`写入到${preferences.templateDirectory || '笔记库根目录'}，保留同名文件`}
+        onClick={async () => {
+          if (writing || !writer) return;
+          setWriting(true); setWritten(''); setError('');
+          try {
+            const {created, kept} = await writeDefaultTemplates(preferences.templateDirectory, writer);
+            setWritten(`${preferences.templateDirectory || '笔记库根目录'} · 写入 ${created} 个，保留 ${kept} 个`);
+          } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+          finally { setWriting(false); }
+        }}>写入默认模板</Button>
+      {written && <small role="status">{written}</small>}</div>
     </div>
     {error && <p role="alert">{error}</p>}
+    {preferences.syncError && <small role="status">{preferences.syncError}</small>}
     <div className="journal-settings-actions">
       <Button type="primary" htmlType="submit" disabled={!preferences.ready}>保存日记设置</Button>
       {saved && <span role="status">已保存</span>}
