@@ -72,7 +72,7 @@
 | `node apps/web/tests/android-entry.mjs`、`node apps/web/tests/macos-local-test.mjs` | 在任务安装版前端验证 Android 返回回调逐层关闭下拉与设置、从本地库选择文件夹，以及 macOS 测试入口的离线模板、重开和重新登录。两项均使用模拟的原生接口。 |
 | `node --test --test-concurrency=1 tests/*.test.mjs`（`apps/web/`） | 78 项通过。 |
 | `npm run build --prefix apps/web` | 类型检查、Web 生产构建通过，产物 `apps/web/dist/`。 |
-| `npm exec -- tauri build --ci --debug --bundles app --config '{"productName":"WeNote Template Directory","identifier":"com.wenote.desktop.localtest.templatedirectory","plugins":{"wenote-local-test":{"port":18976}}}' -- --locked`（`apps/client/`） | 构建安装版前端 `apps/client/dist/` 和独立 [macOS 验收应用](<../../target/debug/bundle/macos/WeNote Template Directory.app>)。`codesign --verify --deep --strict 'target/debug/bundle/macos/WeNote Template Directory.app'` 通过。 |
+| `npm exec -- tauri build --ci --debug --bundles app --config '{"productName":"WeNote Template Directory","identifier":"com.wenote.desktop.localtest.templatedirectory","plugins":{"wenote-local-test":{"port":18976}}}' -- --locked`（`apps/client/`） | 构建安装版前端 `apps/client/dist/` 和独立 [macOS 验收应用](<../../dist/accepted/FEAT-20261209-template-directory-picker/WeNote Template Directory.app>)。`codesign --verify --deep --strict 'target/debug/bundle/macos/WeNote Template Directory.app'` 通过。 |
 | `git diff --exit-code v1.8.0 -- services/api/internal crates/sync-core/src`、`go test -mod=readonly ./internal/httpapi -run 'TestClientVersionGate\|TestNewClientVersionPolicy'`（Go 命令位于 `services/api/`） | 存储与同步实现与发布版一致，服务端最低版本门槛和升级提示策略回归通过。 |
 
 自审检查了 Web 和本地笔记库传入的目录来源、两个页面独立保存的字段、旧设置读取、弹层挂载和失败时的回显。目录枚举复用 `foldersOf`，写入时读取当前库最新的设置，保留另一页已保存的字段。
@@ -81,7 +81,7 @@
 
 1. 登录 [模板目录验收笔记库](http://localhost:18976/?vault=5n7k06f1)。普通账号 `template-directory-review@example.invalid` 已在 Chrome 和 BlueStacks 上用密码登录，密码随交付消息提供。
 2. 打开「个人设置 → 模板目录」，可选择 `工作/会议`、`工作/例行`、空文件夹 `收件箱` 或笔记库根目录。选择 `工作/会议` 后，在「新建 → 从模板创建」可选 `工作/会议/例会纪要.md`，预览会显示「议题」输入框。切到根目录后，库内其他文件夹的 Markdown 也可选。
-3. 桌面 Chrome 1280 × 800 浅色检查了可点击区域，选中根目录后刷新回显。在 BlueStacks 的 Android Chrome 上用触控完成了嵌套目录选择、模板筛选、深色根目录选择和重开设置。桌面应用提供已签名的本地测试包，Windows 和 iOS 原生运行不在本轮实测范围。[桌面截图](../../dist/local/template-directory.png) · [Android 深色截图](../../dist/local/template-directory-android-dark.png)
+3. 桌面 Chrome 1280 × 800 浅色检查了可点击区域，选中根目录后刷新回显。在 BlueStacks 的 Android Chrome 上用触控完成了嵌套目录选择、模板筛选、深色根目录选择和重开设置。桌面应用提供已签名的本地测试包，Windows 和 iOS 原生运行不在本轮实测范围。[桌面截图](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/template-directory.png) · [Android 深色截图](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/template-directory-android-dark.png)
 
 服务由 `./scripts/local.py start --port 18976` 启动。`./scripts/local.py status` 显示 PID `49589`，`curl -fsS http://localhost:18976/healthz` 返回 `{"status":"ok"}`。任务数据在 `services/api/data/`，日志在 `dist/local/server.log`。用户验收期间保留服务和 BlueStacks 端口映射。验收通过后在任务目录执行 `./scripts/local.py stop` 并移除模拟器的 `tcp:18976` 反向映射。
 
@@ -99,7 +99,7 @@
 
 ## 本轮交付进度
 
-2026-12-09 `IN_PROGRESS`。功能受测提交为 `54a7670`。从原分支运行 `WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 退出 0，包含真实服务、全套桌面浏览器回归及安装版前端模拟原生接口的回归。`codesign --verify --deep --strict` 验证最终 macOS 应用通过。使用普通验收账号经网页密码登录，在 `工作/例行` 写入三个模板、分别绑定日月年默认值，再从服务器读回 `跨端日记` 及三个路径。根目录、重名保留和旧设置迁移见聚焦回归。模板编辑与右键窗口已核对。[设置截图](../../dist/local/journal-write-settings.png) · [右键截图](../../dist/local/journal-context-menu.png)
+2026-12-09 `IN_PROGRESS`。功能受测提交为 `54a7670`。从原分支运行 `WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 退出 0，包含真实服务、全套桌面浏览器回归及安装版前端模拟原生接口的回归。`codesign --verify --deep --strict` 验证最终 macOS 应用通过。使用普通验收账号经网页密码登录，在 `工作/例行` 写入三个模板、分别绑定日月年默认值，再从服务器读回 `跨端日记` 及三个路径。根目录、重名保留和旧设置迁移见聚焦回归。模板编辑与右键窗口已核对。[设置截图](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/journal-write-settings.png) · [右键截图](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/journal-context-menu.png)
 
 为 CI 的已安装 Android 应用补充冷启动读取、重复写入模板、保存后从服务端读回断言，`node --check apps/web/tests/android.mjs` 退出 0。实际运行需 `android.yml` 的原生模拟器。手机端正式验收使用 CI APK、iPhoneOS IPA 和同源码 iPhone 模拟器构建。本机当前仅有 iOS 模拟器可用，IPA 工作流产物为未签名 iPhoneOS 包。
 
@@ -124,10 +124,10 @@ macOS CI 两次在重复写入前等不到按钮，聚焦回归为读取未保�
 ## 原生安装包与交叉验收
 
 - 受测业务代码 `54a7670`，手机构建来源为公开验收分支提交 `6362b74`。CI 严格核对 Android 独立 ID、ABI、签名和 iPhoneOS 包体。普通 ARM64、x86_64 的独立安装包及 IPA 留在 `dist/local/ci-6362b74/`。
-- [Android 双 ABI 构建](https://github.com/invokerw/we-note/actions/runs/48244603122) 成功。[已安装 APK 的冷启动回归](https://github.com/invokerw/we-note/actions/runs/48243423910) 在临时账号 / 笔记库中验证桌面设置、重复写入和手机更改写回，完整 Android 回归成功。将 CI ARM64 原件装入 BlueStacks 后，与设备内 APK 的 SHA-256 同为 `199dbd50837a2c1ef3583af138f7062a987db5565d98a83c86c65f89680f5028`。APK 重开后读到停用期间修改的月记格式、Mac 上关闭的快捷栏、离线在「收件箱」写入三个文件与重复保留、离线改目录联网写回、触控从模板创建到 `工作/会议/未命名.md` 全部通过。[Android 设置截图](../../dist/local/journal-android-settings.png) · [Android 菜单](../../dist/local/journal-android-menu.png)
+- [Android 双 ABI 构建](https://github.com/invokerw/we-note/actions/runs/48244603122) 成功。[已安装 APK 的冷启动回归](https://github.com/invokerw/we-note/actions/runs/48243423910) 在临时账号 / 笔记库中验证桌面设置、重复写入和手机更改写回，完整 Android 回归成功。将 CI ARM64 原件装入 BlueStacks 后，与设备内 APK 的 SHA-256 同为 `199dbd50837a2c1ef3583af138f7062a987db5565d98a83c86c65f89680f5028`。APK 重开后读到停用期间修改的月记格式、Mac 上关闭的快捷栏、离线在「收件箱」写入三个文件与重复保留、离线改目录联网写回、触控从模板创建到 `工作/会议/未命名.md` 全部通过。[Android 设置截图](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/journal-android-settings.png) · [Android 菜单](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/journal-android-menu.png)
 - [iPhone IPA](https://github.com/invokerw/we-note/actions/runs/48244602143) 将 `com.wenote.ios` 的 `iPhoneOS` ARM64 包打包成功。本机解包再次核对，SHA-256 为 `4b1bbe82094b3bb2b99aa2672466af9a0727429a0851b122de0676da12dcdb63`。IPA 未签名，本机可用移动设备为模拟器。
-- [CI 原生模拟器包](https://github.com/invokerw/we-note/actions/runs/48244602734) 在新建的 iPhone 17 上通过 XCTest 的登录、在线双向设置、三个同名模板保留、菜单目标目录及重启缓存测试。[iPhone 设置](../../dist/local/journal-iphone-settings.png) · [iPhone 菜单](../../dist/local/journal-iphone-menu.png)。另一个独立 XCTest 专门在 iPhone 应用关闭期间更改月记格式，原 CI 包未通过。系统明确报告 WebKit 钥匙串无授权。候选模拟器工作流改用 Xcode 标准签名，在相同测试设备以同一代码构建的 `dist/local/ios-standard/WeNote.app` 中，XCTest 已验证冷启动会获取新格式，手机开关两次更改都已同步回服务端。公开该额外工作流需要对 `.github/workflows/ios-test-packages.yml` 的明确授权，候选修复提交 `a661893`。
-- macOS 原生应用密码登录验收账号后，可见云端月模板 `工作/例行/月度复盘.md`、重复写入保留三个文件。点击快捷栏开关后，Android、iPhone 的实际安装版均读回正确值。[macOS 截图](../../dist/local/journal-macos-settings.png)。[桌面安装 CI](https://github.com/invokerw/we-note/actions/runs/48244462532) 在 macOS ARM、Intel 和 Windows 完成安装与重启回归。
+- [CI 原生模拟器包](https://github.com/invokerw/we-note/actions/runs/48244602734) 在新建的 iPhone 17 上通过 XCTest 的登录、在线双向设置、三个同名模板保留、菜单目标目录及重启缓存测试。[iPhone 设置](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/journal-iphone-settings.png) · [iPhone 菜单](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/journal-iphone-menu.png)。另一个独立 XCTest 专门在 iPhone 应用关闭期间更改月记格式，原 CI 包未通过。系统明确报告 WebKit 钥匙串无授权。候选模拟器工作流改用 Xcode 标准签名，在相同测试设备以同一代码构建的 `dist/local/ios-standard/WeNote.app` 中，XCTest 已验证冷启动会获取新格式，手机开关两次更改都已同步回服务端。公开该额外工作流需要对 `.github/workflows/ios-test-packages.yml` 的明确授权，候选修复提交 `a661893`。
+- macOS 原生应用密码登录验收账号后，可见云端月模板 `工作/例行/月度复盘.md`、重复写入保留三个文件。点击快捷栏开关后，Android、iPhone 的实际安装版均读回正确值。[macOS 截图](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/journal-macos-settings.png)。[桌面安装 CI](https://github.com/invokerw/we-note/actions/runs/48244462532) 在 macOS ARM、Intel 和 Windows 完成安装与重启回归。
 - `./scripts/local.py status` 返回 `http://localhost:18976`、PID `64504`。账号 `template-directory-review@example.invalid` 可登录验收库 `5n7k06f1`。本轮开发和验收分支保留至用户确认。
 
 ### 桌面与网页实测
@@ -146,16 +146,20 @@ macOS CI 两次在重复写入前等不到按钮，聚焦回归为读取未保�
 
 ### 仅列模板文件的验收进度
 
-任务提交 `31bc73b`。验收库的 `工作/例行` 目录下有周报和写入的三个样例。网页设置和右键创建窗口实际打开后，都只有「空白」和四个 Markdown 文件。macOS 系统 WebView 另在独立空库验证了目录为空、写入、重复写入和右键目标目录。[设置下拉](../../dist/local/journal-files-web-options.png) · [创建下拉](../../dist/local/journal-files-web-create-options.png)
+任务提交 `31bc73b`。验收库的 `工作/例行` 目录下有周报和写入的三个样例。网页设置和右键创建窗口实际打开后，都只有「空白」和四个 Markdown 文件。macOS 系统 WebView 另在独立空库验证了目录为空、写入、重复写入和右键目标目录。[设置下拉](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/journal-files-web-options.png) · [创建下拉](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/journal-files-web-create-options.png)
 
-用户授权的模拟器签名工作流已推到公开验收提交 `262e7e1`。在专用 iPhone 17 中新装 [CI 原件](https://github.com/invokerw/we-note/actions/runs/48255014984)，安装后校验可执行文件一致，`Run11.xcresult` 的冷启动和双向设置同步通过。给同一个包增加新选项断言后，`Run12.xcresult` 如预期发现多出「每日记录」。BlueStacks 上已安装的旧 CI APK 也复现三个多余选项，设备内包 SHA-256 与 `6362b74` 的 CI 原件一致。[iPhone 冷启动记录](../../dist/local/journal-files-iphone-ci-coldstart.log) · [APK 基线记录](../../dist/local/journal-files-android-before.log)
+用户授权的模拟器签名工作流已推到公开验收提交 `262e7e1`。在专用 iPhone 17 中新装 [CI 原件](https://github.com/invokerw/we-note/actions/runs/48255014984)，安装后校验可执行文件一致，`Run11.xcresult` 的冷启动和双向设置同步通过。给同一个包增加新选项断言后，`Run12.xcresult` 如预期发现多出「每日记录」。BlueStacks 上已安装的旧 CI APK 也复现三个多余选项，设备内包 SHA-256 与 `6362b74` 的 CI 原件一致。[iPhone 冷启动记录](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/journal-files-iphone-ci-coldstart.log) · [APK 基线记录](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/journal-files-android-before.log)
 
-同一提交的 [iPhone 真机 IPA 构建](https://github.com/invokerw/we-note/actions/runs/48257264698) 成功。下载后核对归档完整、应用 ID 为 `com.wenote.ios`、平台 `iPhoneOS`、架构 `arm64`。这是未签名的真机包，SHA-256 为 `a51e7c5f4ac454952abfe226e94a69d622c9a37e9ab4ed3d89c4a17ec2e790a0`。界面和同步实测使用上述专用 iPhone 模拟器。[IPA 文件](../../dist/local/ci-262e7e1/iphone/WeNote-iphone-unsigned.ipa)
+同一提交的 [iPhone 真机 IPA 构建](https://github.com/invokerw/we-note/actions/runs/48257264698) 成功。下载后核对归档完整、应用 ID 为 `com.wenote.ios`、平台 `iPhoneOS`、架构 `arm64`。这是未签名的真机包，SHA-256 为 `a51e7c5f4ac454952abfe226e94a69d622c9a37e9ab4ed3d89c4a17ec2e790a0`。界面和同步实测使用上述专用 iPhone 模拟器。[IPA 文件](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/ci-262e7e1/iphone/WeNote-iphone-unsigned.ipa)
 
-在本机从 `31bc73b` 单独打出原生 iOS 模拟器应用并校验了签名和设备内可执行文件。覆盖原 CI 模拟器安装时出现旧容器存储位置需重新选择的提示。清除该专用模拟器的测试应用后，`RunLocalFilesFresh.xcresult` 以全新安装通过两处实际选择、重复写入、冷启动和双向设置同步。两份截图显示「空白」和 `工作/例行` 中的四个 `.md`。此次新界面实测的构建来源是本地 Xcode。[原生日记设置](../../dist/local/journal-files-iphone-local-settings.png) · [原生创建窗口](../../dist/local/journal-files-iphone-local-create.png)
+在本机从 `31bc73b` 单独打出原生 iOS 模拟器应用并校验了签名和设备内可执行文件。覆盖原 CI 模拟器安装时出现旧容器存储位置需重新选择的提示。清除该专用模拟器的测试应用后，`RunLocalFilesFresh.xcresult` 以全新安装通过两处实际选择、重复写入、冷启动和双向设置同步。两份截图显示「空白」和 `工作/例行` 中的四个 `.md`。此次新界面实测的构建来源是本地 Xcode。[原生日记设置](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/journal-files-iphone-local-settings.png) · [原生创建窗口](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/journal-files-iphone-local-create.png)
 
-公开验收分支目前停留在 `262e7e1`。自动审批拒绝发布 `apps/web/src/journal/TemplateDialog.tsx` 的新差异，原因是原授权文件清单未包含该创建窗口，追加授权仅涵盖 iOS 工作流。新下拉框的跨平台 CI 验收需先取得该文件的公开授权。源码和验收环境保留在原任务分支。[待公开的单文件差异](../../dist/local/journal-create-dialog.patch)
+公开验收分支目前停留在 `262e7e1`。自动审批拒绝发布 `apps/web/src/journal/TemplateDialog.tsx` 的新差异，原因是原授权文件清单未包含该创建窗口，追加授权仅涵盖 iOS 工作流。新下拉框的跨平台 CI 验收需先取得该文件的公开授权。源码和验收环境保留在原任务分支。[待公开的单文件差异](../../dist/accepted/FEAT-20261209-template-directory-picker/evidence/journal-create-dialog.patch)
 
 ## 用户验收与合并
 
 2026-12-09 `ACCEPTED`。用户确认当前版本验收完毕并要求直接合回本地 `main`。确认的功能提交为 `31bc73b`，验收记录为 `1621b42`。最新下拉框已验证桌面网页、macOS 和本地构建的 iPhone 模拟器应用。对应版本的公开 APK、IPA、Windows 与 Linux CI 沿用上节记录的未验证状态，本次按用户确认完成本地合并。
+
+2026-12-09 16:45（北京时间）`MERGED`。本地 `main` 从 `90aa56b` 快进至 `fd1c20a`。已验证 `31bc73b`、`1621b42` 和 `fd1c20a` 都在 `main` 历史中，程序、测试及工作流与受测功能提交一致。合并前的浏览器回归通过 4 项，`TestJournalSettingsSync` 服务端回归退出 0。
+
+网页、macOS 应用、本地 iPhone 模拟器应用、原 CI 安装包、测试记录和验收数据保存在主工作区的[本地归档](../../dist/accepted/FEAT-20261209-template-directory-picker/)。归档安装包与原件校验值一致，两个 Apple 应用签名和 SQLite 完整性快检通过。18976 端口的服务已停止，Android 验收端口映射已解除，专用 iPhone 模拟器已关闭，本地任务分支与 worktree 已清理。
