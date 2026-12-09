@@ -2,6 +2,7 @@ import { FindBinding, useFindMessage } from "../find/binding";
 import { textareaSurface } from "../find/textareaFind";
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { MindImages } from "./mindFile";
 import { TextFile } from "../markdown/textFile";
 import { decodeText, utf8, type ExportFile } from "./archive";
 import { Popup } from "../LibraryUI";
@@ -12,6 +13,7 @@ export type PluginDraft = {key:string; text:string; base:string};
 export function PluginEditor({
   path,
   bytes,
+  images,
   save,
   saveHost,
   saver,
@@ -24,6 +26,7 @@ export function PluginEditor({
 }: {
   path: string;
   bytes: Uint8Array;
+  images?: MindImages;
   save: (bytes: Uint8Array) => Promise<void>;
   draft?: {current:PluginDraft | null};
   draftKey?:string;
@@ -182,7 +185,7 @@ export function PluginEditor({
           <p role="alert">{error}</p>
         ) : ready ? (
           isMind ? (
-            <Suspense fallback="正在载入导图…"><MindCanvas source={originalMindText.current} change={edit}
+            <Suspense fallback="正在载入导图…"><MindCanvas source={originalMindText.current} images={images} change={edit}
               exportFile={caps.includes("export") ? exportCurrent : undefined} /></Suspense>
           ) : (
             <textarea ref={textarea}

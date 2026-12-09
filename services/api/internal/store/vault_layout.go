@@ -359,5 +359,8 @@ func (r *Repository) writeVersionObject(ctx context.Context, tx *sql.Tx, vault, 
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO vault_published_files VALUES(?,?,?)`, vault, rel, hash)
-	return err
+	if err != nil {
+		return err
+	}
+	return r.inheritMCPResources(ctx, tx, vault, version, hash, size)
 }

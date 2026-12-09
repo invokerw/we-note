@@ -1,4 +1,6 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { tools } from "../src/mcp/tools.ts";
 import assert from "node:assert/strict";
 import { changeText, changeMap, nodes } from "../src/mcp/content.ts";
 
@@ -96,4 +98,11 @@ test("malformed notes and tags produce the documented format error", () => {
         ),
       /INVALID_MINDMAP/,
     );
+});
+
+test("account and local connections advertise identical text and node edit operations", () => {
+  const server = JSON.parse(readFileSync(new URL("../../../services/api/internal/httpapi/mcp_note_schemas.json", import.meta.url), "utf8"));
+  const schema = name => tools.find(tool => tool.name === name).inputSchema.properties;
+  assert.deepEqual(server.edit, schema("edit_note").edit);
+  assert.deepEqual(server.operations, schema("edit_mindmap").operations);
 });

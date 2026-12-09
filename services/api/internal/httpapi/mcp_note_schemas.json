@@ -1,0 +1,189 @@
+{
+  "edit": {
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "replace_text"
+          },
+          "old_text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "new_text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "old_text",
+          "new_text"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "append"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "mode",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "replace_all"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    ]
+  },
+  "operations": {
+    "minItems": 1,
+    "maxItems": 500,
+    "type": "array",
+    "items": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "add_node"
+            },
+            "parent_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "before_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "topic": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ref": {
+              "type": "string",
+              "pattern": "^\\$[\\w-]+$"
+            }
+          },
+          "required": [
+            "op",
+            "parent_id",
+            "topic"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "update_node"
+            },
+            "node_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "topic": {
+              "type": "string",
+              "minLength": 1
+            },
+            "note": {
+              "type": "string"
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "op",
+            "node_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "move_node"
+            },
+            "node_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "parent_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "before_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "required": [
+            "op",
+            "node_id",
+            "parent_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "delete_node"
+            },
+            "node_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "subtree": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "op",
+            "node_id"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

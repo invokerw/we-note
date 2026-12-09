@@ -9,6 +9,20 @@ import { changeMap, nodes } from "./content";
 
 type Packet = { generation: string; sequence: number; message: unknown };
 type Api = { request(message: unknown, token: string): Promise<unknown> };
+export async function webMcpRequest(message: unknown, token: string) {
+  const response = await fetch("/mcp", {
+    method: "POST",
+    credentials: "omit",
+    redirect: "error",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(message),
+  });
+  if (!response.ok) {
+    const details = await response.json().catch(() => ({}));
+    throw Error(details.error?.message ?? `HTTP ${response.status}`);
+  }
+  return response.status === 202 ? null : response.json();
+}
 type BrowserTool = {
   name: string;
   description: string;
@@ -38,6 +52,7 @@ type Props = {
   dirty: (path: string) => boolean;
   dirtyPath: string;
   webVault?: string;
+  accountRequest?: Api["request"];
   changed: (path: string, previous?: string, deleted?: boolean) => void;
 };
 function stored(key: string): Grant[] {
@@ -85,7 +100,7 @@ export function useMcp(props: Props) {
       }
     >(),
   );
-  const grants = useMemo(() => stored(key), [key, revision]);
+  const grants = useMemo(() => props.scope ? stored(key) : [], [props.scope, key, revision]);
   useEffect(() => {
     const change = (e: StorageEvent) => {
       if (e.key === key) reload((n) => n + 1);
@@ -110,7 +125,7 @@ export function useMcp(props: Props) {
         host.stop();
         hosts.current.delete(id);
       }
-    if (!props.scope || !grants.length) return;
+    if (!props.accountRequest && (!props.scope || !grants.length)) return;
     function start(auth: Grant) {
       let live = true;
       const generation = crypto.randomUUID();
@@ -250,6 +265,10 @@ export function useMcp(props: Props) {
     const gateway: Api = {
       async request(message, token) {
         if (typeof token !== "string") throw Error("ACCESS_DENIED");
+        if (token.startsWith("mcp_")) {
+          if (!props.accountRequest || current.current.accountRequest !== props.accountRequest) throw Error("ACCESS_DENIED");
+          return props.accountRequest(message, token);
+        }
         const hash = await digest(token);
         const match = grants.find((g) => !g.internal && g.hash === hash);
         const host = match && hosts.current.get(match.id);
@@ -261,7 +280,7 @@ export function useMcp(props: Props) {
     return () => {
       if (window.weNoteMCP === gateway) delete window.weNoteMCP;
     };
-  }, [key, grants, props.scope, props.vault, props.desktop]);
+  }, [key, grants, props.scope, props.vault, props.desktop, props.accountRequest]);
   async function change(update: (grants: Grant[]) => Grant[]) {
     await navigator.locks.request(key, () => {
       if (!props.scope || current.current.scope !== props.scope)
@@ -391,10 +410,12 @@ export function useMcp(props: Props) {
     assistantReceipts,
   };
 }
-export function McpPanel({
+export function LocalMcpPanel({
   connection,
+  existingOnly = false,
 }: {
   connection: ReturnType<typeof useMcp>;
+  existingOnly?: boolean;
 }) {
   const [adding, setAdding] = useState(false),
     [name, setName] = useState("本机助手"),
@@ -416,7 +437,7 @@ export function McpPanel({
   if (!connection.available) return <p>请先打开笔记库。</p>;
   return (
     <section>
-      <h3>MCP 连接</h3>
+      {!existingOnly && <p>本机连接可在此笔记库中离线使用。</p>}
       {connection.grants.map((grant) => (
         <fieldset key={grant.id}>
           <legend>{grant.name}</legend>
@@ -456,7 +477,7 @@ export function McpPanel({
           </button>
         </fieldset>
       ))}
-      {adding || !connection.grants.length ? (
+      {!existingOnly && (adding || !connection.grants.length ? (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -502,7 +523,7 @@ export function McpPanel({
         </form>
       ) : (
         <button onClick={() => setAdding(true)}>添加连接</button>
-      )}
+      ))}
       {connection.grants.length > 0 &&
         connection.library() &&
         !connection.library()!.context.backend.native && (

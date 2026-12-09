@@ -254,16 +254,9 @@ func (r *Repository) CreateVault(ctx context.Context, ownerUserID, name string) 
 		return model.Vault{}, fmt.Errorf("begin vault transaction: %w", err)
 	}
 	defer tx.Rollback()
-	id, err := insertWithShortID(ctx, tx, `
-		INSERT INTO vaults(id, owner_user_id, name, created_at)
-		SELECT ?1, ?2, ?3, ?4 WHERE `+vaultIDAvailable, ownerUserID, name, formatTime(createdAt))
+	id, err := insertVault(ctx, tx, ownerUserID, name, createdAt)
 	if err != nil {
-		return model.Vault{}, fmt.Errorf("create vault: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO workspace_members(vault_id, user_id, role, created_at)
-		VALUES (?, ?, 'owner', ?)`, id, ownerUserID, formatTime(createdAt)); err != nil {
-		return model.Vault{}, fmt.Errorf("create vault owner membership: %w", err)
+		return model.Vault{}, err
 	}
 	r.owners.Store(id, ownerUserID)
 	if err := tx.Commit(); err != nil {
@@ -271,6 +264,21 @@ func (r *Repository) CreateVault(ctx context.Context, ownerUserID, name string) 
 		return model.Vault{}, fmt.Errorf("commit vault transaction: %w", err)
 	}
 	return model.Vault{ID: id, OwnerUserID: ownerUserID, CanDelete: true, Name: name, CreatedAt: createdAt}, nil
+}
+
+func insertVault(ctx context.Context, tx *sql.Tx, ownerUserID, name string, createdAt time.Time) (string, error) {
+	id, err := insertWithShortID(ctx, tx, `
+		INSERT INTO vaults(id, owner_user_id, name, created_at)
+		SELECT ?1, ?2, ?3, ?4 WHERE `+vaultIDAvailable, ownerUserID, name, formatTime(createdAt))
+	if err != nil {
+		return "", fmt.Errorf("create vault: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO workspace_members(vault_id, user_id, role, created_at)
+		VALUES (?, ?, 'owner', ?)`, id, ownerUserID, formatTime(createdAt)); err != nil {
+		return "", fmt.Errorf("create vault owner membership: %w", err)
+	}
+	return id, nil
 }
 
 func (r *Repository) ListVaults(ctx context.Context, userID string) ([]model.Vault, error) {

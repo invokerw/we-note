@@ -129,6 +129,7 @@
 .settings-detail h3 { margin: 0 0 15px; }
 .settings-detail .library-avatar { margin: 0; background: #f4f6fa; }
 .settings-detail label { display: block; margin: 10px 0; }
+.settings-detail .mcp-settings .ant-checkbox-wrapper { display: inline-flex; align-items: center; margin: 0; min-height: 40px; }
 .settings-detail input:not([type=checkbox]):not([type=radio]), .settings-detail select { display: block; max-width: 100%; }
 .settings-detail fieldset { margin: 12px 0; padding: 6px 0; border: 0; }
 .settings-detail article { padding: 0; min-width: 0; }

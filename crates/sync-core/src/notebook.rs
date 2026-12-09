@@ -725,7 +725,7 @@ impl Notebook {
         let name = route.split('?').next().unwrap_or("");
         if !matches!(
             name,
-            "/assets" | "/search" | "/tags" | "/imports" | "/exports" | "/links/backlinks"
+            "/assets" | "/resource-urls" | "/search" | "/tags" | "/imports" | "/exports" | "/links/backlinks"
         ) || (scope.is_some() && route != "/exports")
         {
             bail!("未知的笔记库操作")
