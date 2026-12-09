@@ -3,7 +3,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 任务 ID / 类型 | `FIX-20261209-source-selection` / `bugfix` |
-| 登记时间 / 状态 | 2026-12-09 / `DELIVERED` |
+| 登记时间 / 状态 | 2026-12-09 / `ACCEPTED` |
 | 基线 | `main@977b36fe21f61620036cb1e7ac88498b177ddc0a` |
 | 分支 | `codex/bugfix-source-selection-20261209` |
 | worktree | `/Users/weifei/.codex/worktrees/source-selection-20261209/we-note` |
@@ -37,6 +37,7 @@
 - 2026-12-09 `PLANNED`，从本地 main 登记已复现的问题、基线与验收条件。
 - 2026-12-09 `IN_PROGRESS`，用户要求修复，进入失败测试阶段。
 - 2026-12-09 `DELIVERED`，受测修复提交 `e6740c6`。本机验收实例与 macOS 验收包已就绪，保留原分支和 worktree，等待用户验收。
+- 2026-12-09 `ACCEPTED`，用户确认「验收完毕」。受测修复为 `e6740c6`，交付记录为 `9acc758`。合并前在任务实例重新运行 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19049 node apps/web/tests/note-find.mjs`，退出状态为 0。
 
 ## TDD、完整差异自审与复测
 
