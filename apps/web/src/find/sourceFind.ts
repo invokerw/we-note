@@ -52,7 +52,10 @@ export const sourceFindExtension = [
 export function sourceSurface(view: EditorView): FindSurface {
   return {
     fields: () => [{ key: "text", text: view.state.doc.toString() }],
-    selection: () => view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to),
+    selection() {
+      const { from, to } = view.state.selection.main;
+      return { key: "text", from, text: view.state.sliceDoc(from, to) };
+    },
     paint: (paint, reveal) => paintSource(view, paint, "text", reveal),
     finish(hit) {
       view.dispatch({ selection: { anchor: hit.from, head: hit.to } });

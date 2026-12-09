@@ -51,6 +51,10 @@
   color: var(--find-ink);
   outline: 1px solid var(--find-outline);
 }
+/* While finding, the find marks own the highlights for repeated source text. */
+.note-find-bar ~ .note-workspace .source .cm-selectionMatch {
+  background-color: transparent;
+}
 .note-find-rects {
   position: fixed;
   overflow: hidden;

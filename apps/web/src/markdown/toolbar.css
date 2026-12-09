@@ -100,7 +100,6 @@ dialog.markdown-theme-panel {
 .document-mode[data-markdown-theme] .source .cm-cursor { border-left-color: var(--md-cursor); }
 .document-mode[data-markdown-theme] .split-preview { background: var(--md-bg); }
 .document-mode[data-markdown-theme] .source .cm-gutters { color: var(--md-comment); background: var(--md-code-bg); }
-.document-mode[data-markdown-theme] .source :is(.cm-activeLine,.cm-activeLineGutter) { background: color-mix(in srgb, var(--md-bg) 90%, var(--md-accent)); }
 @media (pointer: coarse), (max-width: 720px) {
   .markdown-toolbar { padding: 0 4px; gap: 0; }
   .markdown-toolbar .ant-btn, .markdown-theme-panel button, .markdown-theme-actions button { min-width: 48px; min-height: 48px; }

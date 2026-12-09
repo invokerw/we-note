@@ -94,6 +94,11 @@ export class Matches {
     for (const hit of this.inChunk(field, chunk)) if (hit.index === index) return hit;
   }
 
+  indexAt(key: string, from: number) {
+    const hit = this.within(key, from, from + 1).next().value;
+    return hit?.from === from ? hit.index : undefined;
+  }
+
   afterEdit(old: Matches, active: Hit) {
     const field = this.fields.get(active.key);
     if (field) {
@@ -118,6 +123,6 @@ export interface FindSurface {
   fields(): Iterable<Field>;
   paint(state: Paint | null, reveal: boolean): void;
   finish(hit: Hit): void;
-  selection?(): string;
+  selection?(): string | (Field & { from: number });
   message?: string;
 }

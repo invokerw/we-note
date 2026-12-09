@@ -2,6 +2,41 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { chromium } from "playwright-core";
+import { PNG } from "playwright-core/lib/utilsBundle";
+
+// Sample the painted selection. Its DOM rectangle exists even when an opaque line hides it.
+async function checkHighlightColors(page, marker, text = marker) {
+  await marker.waitFor();
+  const box = await marker.boundingBox();
+  const x = Math.ceil(box.x), y = Math.ceil(box.y);
+  const width = Math.floor(box.x + box.width) - x, height = Math.floor(box.y + box.height) - y;
+  // The extra 60px extend past the short task label into the unselected part of the line.
+  const image = PNG.sync.read(await page.screenshot({ clip: { x, y, width: width + 60, height }, scale: "css" }));
+  const pixel = (col, row) => image.data.readUIntBE(4 * (row * image.width + col), 3);
+  const colors = new Map();
+  for (let row = 0; row < height; row++) {
+    for (let col = 0; col < width; col++) {
+      const rgb = pixel(col, row);
+      colors.set(rgb, (colors.get(rgb) ?? 0) + 1);
+    }
+  }
+  const [selected] = [...colors].sort((a, b) => b[1] - a[1])[0];
+  const rowColor = pixel(image.width - 1, Math.floor(height / 2));
+  const rgb = (color) => [color >> 16, (color >> 8) & 255, color & 255];
+  const ink = await text.evaluate(el => getComputedStyle(el).color.match(/\d+/g).map(Number));
+  function luminance(channels) {
+    const [r, g, b] = channels.map(n => n / 255)
+      .map(n => n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4);
+    return r * 0.2126 + g * 0.7152 + b * 0.0722;
+  }
+  function contrast(a, b) {
+    const [low, high] = [luminance(a), luminance(b)].sort((a, b) => a - b);
+    return (high + 0.05) / (low + 0.05);
+  }
+  assert.ok(contrast(rgb(selected), rgb(rowColor)) >= 1.4,
+    `selection #${selected.toString(16)} on row #${rowColor.toString(16)}`);
+  assert.ok(contrast(ink, rgb(selected)) >= 4.5, `text ${ink} on selection #${selected.toString(16)}`);
+}
 
 const origin = process.env.WENOTE_TEST_ORIGIN;
 if (!origin) throw Error("Set WENOTE_TEST_ORIGIN to a disposable instance");
@@ -56,6 +91,7 @@ try {
   const rawMap = JSON.stringify(mind);
   for (const [path, text] of [
     ["示例.md", "预算、预**算**、[预算](https://example.org)"],
+    ["待办.md", "# 测试\n- [x] ij\n- [x] aa"],
     ["画布.mind.json", rawMap],
     ["原文.txt", "\uFEFFa.b A.B axb 🙂\r\n" + "正文\r\n".repeat(200) + "末尾 a.b"],
     ["代码.md", "段落预算\n\n```js\nconst 预算 = 预算;\n```"],
@@ -78,6 +114,62 @@ try {
   await page.goto(origin);
   await page.evaluate((t) => sessionStorage.setItem("wenote-session", t), token);
   await page.reload();
+  await button("待办.md").click();
+  await mode("分屏编辑");
+  const source = page.getByRole("textbox", { name: "笔记源码" });
+  const lastLine = source.locator(".cm-line").nth(2);
+  const selection = page.locator(".source .cm-selectionBackground").last();
+  await lastLine.click();
+  await source.press("End");
+  for (let i = 0; i < 3; i++) await source.press("ArrowLeft");
+  for (let i = 0; i < 3; i++) await source.press("Shift+ArrowLeft");
+  assert.equal(await page.evaluate(() => getSelection().toString()), "[x]");
+  for (const theme of ["简洁", "纸张", "开发者"]) {
+    if (theme !== "简洁") {
+      await button("主题").click();
+      await button(theme).click();
+      await button("应用").click();
+    }
+    for (const scheme of ["dark", "light"]) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForFunction(value => document.documentElement.dataset.colorScheme === value, scheme);
+      await source.focus();
+      await checkHighlightColors(page, selection, lastLine);
+      await button("编辑模式").focus();
+      await checkHighlightColors(page, selection, lastLine);
+    }
+  }
+  await source.press("ControlOrMeta+f");
+  await bar.getByText(/^[12]\/2$/).waitFor();
+  assert.equal(await bar.getByRole("status").innerText(), "2/2", "start find at the selected occurrence");
+  await lastLine.locator(".note-find-current").waitFor();
+  await markAll();
+  await source.locator(".cm-line").nth(1).locator(".note-find-hit").waitFor();
+  await query.press("Enter");
+  await count("1/2");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.waitForFunction(() => document.documentElement.dataset.colorScheme === "dark");
+  await checkHighlightColors(page, source.locator(".note-find-current"));
+  await query.press("Shift+Enter");
+  await count("2/2");
+  await query.fill("-");
+  await count("1/2");
+  await query.fill("[x]");
+  await count("1/2");
+  await query.press("Enter");
+  await count("2/2");
+  await query.press("Escape");
+  await bar.waitFor({ state: "hidden" });
+  assert.equal(await page.evaluate(() => getSelection().toString()), "[x]");
+  await checkHighlightColors(page, selection, lastLine);
+  await source.press("Space");
+  assert.equal(await lastLine.innerText(), "-   aa");
+  await source.press("ControlOrMeta+z");
+  assert.equal(await lastLine.innerText(), "- [x] aa");
+  await button("主题").click();
+  await button("简洁").click();
+  await button("应用").click();
+  await page.emulateMedia({ colorScheme: null });
   await button("示例.md").click();
   await mode("预览");
   await button("更多操作").click();
