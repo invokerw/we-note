@@ -15,6 +15,7 @@ import {
   entryName,
   isFolder,
   containsEntry,
+  parentFolder,
   type EntryIO,
 } from "./libraryEntries";
 import { EntryDialog, type EntryCommand } from "./EntryDialog";
@@ -28,6 +29,7 @@ type Menu = {
 };
 const creationItems = [
   "Markdown",
+  "从模板创建",
   "思维导图",
   "上传文件",
   "上传文件夹",
@@ -71,6 +73,7 @@ function MenuPanel({
   );
 }
 export function EntryMenus({
+  fromTemplate,
   io,
   reading,
   share,
@@ -83,6 +86,7 @@ export function EntryMenus({
 }: {
   selection:ReturnType<typeof useEntrySelection>;
   io?: EntryIO;
+  fromTemplate: (folder: string) => void;
   reading?: Reading;
   share?: (path: string) => void;
   stars: NoteStars;
@@ -173,6 +177,11 @@ export function EntryMenus({
   }, [menu, phone]);
   function action(label: string) {
     if (!menu || !io) return;
+    if (label === "从模板创建") {
+      close(true);
+      fromTemplate(isFolder(menu.path) ? menu.path : parentFolder(menu.path));
+      return;
+    }
     setCommand({
       label,
       source: menu.path,

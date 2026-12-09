@@ -46,6 +46,8 @@ func NewMuxWithClientVersionPolicy(repository *store.Repository, policy ClientVe
 	mux.HandleFunc("POST /api/v1/vaults", api.createVault)
 	mux.HandleFunc("GET /api/v1/vaults/{vault_id}", api.getVault)
 	mux.HandleFunc("DELETE /api/v1/vaults/{vault_id}", api.deleteVault)
+	mux.HandleFunc("GET /api/v1/vaults/{vault_id}/journal-settings", api.journalSettings)
+	mux.HandleFunc("PATCH /api/v1/vaults/{vault_id}/journal-settings", api.journalSettings)
 	mux.HandleFunc("GET /api/v1/vaults/{vault_id}/files", api.listFiles)
 	mux.HandleFunc("GET /api/v1/vaults/{vault_id}/files/{file_id}", api.getFile)
 	mux.HandleFunc("GET /api/v1/vaults/{vault_id}/files/{file_id}/content", api.fileContent(false))

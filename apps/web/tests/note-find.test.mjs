@@ -21,6 +21,9 @@ test("literal offsets, document limits, cancellation and edits", async () => {
       [...boundary.within("body")].map((h) => h.from),
       [32767, 32769],
     );
+    assert.equal(boundary.indexAt("body", 32769), 1);
+    assert.equal(boundary.indexAt("body", 32768), undefined);
+    assert.equal(boundary.indexAt("other", 32767), undefined);
     assert.equal((await scan(prefix + "🙂🙂", "🙂")).at(1).from, 32769);
     assert.equal((await scan("a.a axa A.A", "a.a")).total, 2);
     assert.equal(

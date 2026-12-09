@@ -1,7 +1,7 @@
 import { AutoComplete, Button, Form, Input, Switch, type InputRef } from "antd";
 import { useMemo, useRef, useState } from "react";
 import Choice, { useChoicePopup } from "../Choice";
-import { templateOptions } from "./templates";
+import { isTemplateFile, selectedTemplate, templateOptions, writeDefaultTemplates, type TemplateWriter } from "./templates";
 import { foldersOf } from "../batchEntries";
 import { defaultJournalFormats, journalDirectory, journalKinds, journalPath, localDate, type JournalKind } from "./files";
 import type { JournalPreferences } from "./preferences";
@@ -13,11 +13,47 @@ const presets: Record<JournalKind, string[]> = {
   year: [defaultJournalFormats.year, "YYYY年", "YYYY/年度总结"],
 };
 
-export function JournalSettings({ preferences, paths }: {preferences: JournalPreferences; paths: string[]}) {
-  const [folder, setFolder] = useState(preferences.directory);
-  const [templateDirectory, setTemplateDirectory] = useState(preferences.templateDirectory);
-  const [defaults, setDefaults] = useState(preferences.defaults);
-  const [formats, setFormats] = useState(preferences.formats);
+type SettingsProps = {preferences: JournalPreferences; paths: string[]};
+
+function vaultDirectories(paths: string[], savedDirectory = "") {
+  const folders = foldersOf(paths);
+  if (savedDirectory) folders.add(`${savedDirectory}/`);
+  return [...folders].sort().map(path => path.slice(0, -1));
+}
+
+export function TemplateDirectorySettings({ preferences, paths }: SettingsProps) {
+  const [error, setError] = useState("");
+  const options = useMemo(() => vaultDirectories(paths, preferences.templateDirectory)
+    .map(value => ({value, label: value || "笔记库根目录"})), [paths, preferences.templateDirectory]);
+
+  function selectDirectory(value: string) {
+    try {
+      preferences.setTemplateDirectory(value, paths);
+      setError("");
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+  }
+  return <div className="journal-settings">
+    <div className="journal-setting-row">
+      <div><label htmlFor="journal-template-directory">模板目录</label>
+        <small id="template-directory-help">此目录及子目录中的 Markdown 文件可用作模板。</small></div>
+      <Choice id="journal-template-directory" aria-describedby="template-directory-help" value={preferences.templateDirectory}
+        options={options} disabled={!preferences.ready} onChange={selectDirectory} />
+    </div>
+    {error && <p role="alert">{error}</p>}
+    {preferences.syncError && <small role="status">{preferences.syncError}</small>}
+  </div>;
+}
+
+export type JournalSettingsProps = SettingsProps & { writer?: TemplateWriter };
+export function JournalSettings({ preferences, paths, writer }: JournalSettingsProps) {
+  const [draftFolder, setFolder] = useState<string>();
+  const [draftDefaults, setDefaults] = useState<Partial<typeof preferences.defaults>>({});
+  const [draftFormats, setFormats] = useState<Partial<typeof preferences.formats>>({});
+  const folder = draftFolder ?? preferences.directory;
+  const defaults = {...preferences.defaults, ...draftDefaults};
+  const formats = {...preferences.formats, ...draftFormats};
+  const [writing, setWriting] = useState(false);
+  const [written, setWritten] = useState('');
   const [kind, setKind] = useState<JournalKind>("day");
   const [custom, setCustom] = useState(false);
   const input = useRef<InputRef>(null);
@@ -25,9 +61,11 @@ export function JournalSettings({ preferences, paths }: {preferences: JournalPre
   const [saved, setSaved] = useState(false);
   const [visibilityError, setVisibilityError] = useState("");
   const popup = useChoicePopup();
-  const folders = useMemo(() => [...foldersOf(paths)].filter(Boolean).sort().map(path => path.slice(0, -1)), [paths]);
+  const folders = useMemo(() => vaultDirectories(paths).filter(Boolean), [paths]);
   const today = localDate(new Date());
   const period = {day: today, month: today.slice(0, 7), year: today.slice(0, 4)}[kind];
+  const template = selectedTemplate(defaults[kind], paths, preferences.templateDirectory);
+  const unavailable = template === 'blank' && isTemplateFile(defaults[kind], preferences.templateDirectory);
   const pattern = formats[kind];
   const options = presets[kind].map(value => ({value, label: journalPath("", period, {...formats, [kind]: value}).slice(0, -3)}));
   let preview = "";
@@ -41,10 +79,8 @@ export function JournalSettings({ preferences, paths }: {preferences: JournalPre
   function save() {
     try {
       const value = journalDirectory(folder, paths);
-      const directory = journalDirectory(templateDirectory, paths);
-      preferences.setNaming(value, formats, directory, defaults);
-      setTemplateDirectory(directory);
-      setFolder(value);
+      preferences.setNaming(value, formats, unavailable ? defaults : {...defaults, [kind]:template});
+      setFolder(undefined); setDefaults({}); setFormats({});
       setError("");
       setSaved(true);
       popup.onOpenChange(false);
@@ -53,7 +89,7 @@ export function JournalSettings({ preferences, paths }: {preferences: JournalPre
   return <Form className="journal-settings" onFinish={save}>
     <div className="settings-switch-row">
       <label htmlFor="journal-shortcuts">显示日记快捷栏</label>
-      <Switch id="journal-shortcuts" aria-label="显示日记快捷栏" checked={preferences.visible} onChange={value => {
+      <Switch id="journal-shortcuts" disabled={!preferences.ready} aria-label="显示日记快捷栏" checked={preferences.visible} onChange={value => {
         try { preferences.setVisible(value); setVisibilityError(""); }
         catch (e) { setVisibilityError(e instanceof Error ? e.message : String(e)); }
       }} />
@@ -93,17 +129,26 @@ export function JournalSettings({ preferences, paths }: {preferences: JournalPre
         onChange={value => { setFolder(value); edited(); }} />
     </div>
     <div className="journal-setting-row">
-      <label htmlFor="journal-body-template">默认正文模板</label>
-      <Choice id="journal-body-template" aria-label="默认正文模板" value={defaults[kind]} disabled={!preferences.ready}
-        options={templateOptions(paths, templateDirectory.trim().replace(/\/$/, ""), defaults[kind])}
-        onChange={value => { setDefaults({...defaults, [kind]: value}); edited(); }} />
-    </div>
-    <div className="journal-setting-row">
-      <div><label htmlFor="journal-template-directory">模板目录</label><small>此目录及子目录中的 Markdown 文件可用作模板。</small></div>
-      <Input id="journal-template-directory" value={templateDirectory} disabled={!preferences.ready} placeholder="笔记库根目录"
-        onChange={e => { setTemplateDirectory(e.target.value); edited(); }} />
+      <div><label htmlFor="journal-body-template">默认正文模板</label>
+        <small>在笔记库中编辑模板，再从这里选择对应的 .md 文件。</small></div>
+      <div className="journal-template-actions">
+      <Choice id="journal-body-template" aria-label="默认正文模板" value={unavailable ? undefined : template} placeholder="请选择正文模板" disabled={!preferences.ready}
+        options={templateOptions(paths, preferences.templateDirectory)}
+        onChange={value => { setDefaults(previous => ({...previous, [kind]: value})); edited(); }} />
+      <Button htmlType="button" disabled={!preferences.ready || !writer} loading={writing} title={`写入到${preferences.templateDirectory || '笔记库根目录'}，保留同名文件`}
+        onClick={async () => {
+          if (writing || !writer) return;
+          setWriting(true); setWritten(''); setError('');
+          try {
+            const {created, kept} = await writeDefaultTemplates(preferences.templateDirectory, writer);
+            setWritten(`${preferences.templateDirectory || '笔记库根目录'} · 写入 ${created} 个，保留 ${kept} 个`);
+          } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+          finally { setWriting(false); }
+        }}>写入默认模板</Button>
+      {written && <small role="status">{written}</small>}</div>
     </div>
     {error && <p role="alert">{error}</p>}
+    {preferences.syncError && <small role="status">{preferences.syncError}</small>}
     <div className="journal-settings-actions">
       <Button type="primary" htmlType="submit" disabled={!preferences.ready}>保存日记设置</Button>
       {saved && <span role="status">已保存</span>}

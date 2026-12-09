@@ -67,6 +67,13 @@ try {
         case "account_vaults": return {vaults};
         case "sync": return {device_id:"test-device"};
         case "notebook":
+          if (args.operation.action === 'journal_settings') {
+            const key = 'test-remote-journal:' + args.vault;
+            const {seed, changes} = args.operation.patch || {};
+            const merged = {...seed, ...JSON.parse(localStorage.getItem(key) || '{}'), ...changes};
+            if (args.operation.patch) localStorage.setItem(key, JSON.stringify(merged));
+            return merged;
+          }
           if (args.operation.action === "library") return {"测试笔记.md":"hash", [localTemplate]:"template-hash",
             ...Object.fromEntries(Object.keys(contents).map(path => [path, "local-hash"]))};
           if (args.operation.action === "save_bytes") {

@@ -527,9 +527,26 @@ body:has(.auth.auth-style-night) {
   padding: 0.8rem 0;
 }
 .source .cm-editor {
+  --source-selection: color-mix(in srgb, var(--md-accent, var(--accent)) var(--source-selection-weight, 31%), transparent);
   font:
     15px/1.75 ui-monospace,
     monospace;
+}
+.source .cm-editor.cm-focused {
+  --source-selection-weight: var(--source-focused-weight, 43%);
+}
+/* CodeMirror draws its selection behind the text and the active line. */
+.source .cm-activeLine,
+.source .cm-activeLineGutter {
+  background-color: color-mix(in srgb, var(--md-accent, var(--accent)) var(--source-line-weight, 10%), transparent);
+}
+.source .cm-selectionLayer .cm-selectionBackground,
+.source .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+  background-color: var(--source-selection);
+}
+.source .cm-line::selection,
+.source .cm-line ::selection {
+  background-color: var(--source-selection);
 }
 .source .cm-tooltip-autocomplete {
   min-width: 14rem;
@@ -1645,10 +1662,6 @@ body:has(.auth.auth-style-night) {
   color: #6d7b91;
   border-right-color: #e6ebf1;
 }
-.split-editor .cm-activeLine,
-.split-editor .cm-activeLineGutter {
-  background: #eaf1fa;
-}
 .layout[data-columns="1"] :is(.metadata, .backlinks) {
   display: none;
 }
@@ -2440,9 +2453,9 @@ body:has(.auth.auth-style-night) {
   color: #91a1b8;
   border-right-color: #334154;
 }
-[data-color-scheme="dark"] .split-editor .cm-activeLine,
-[data-color-scheme="dark"] .split-editor .cm-activeLineGutter {
-  background: #21324a;
+[data-color-scheme="dark"] .source {
+  --source-line-weight: 18%;
+  --source-focused-weight: 35%;
 }
 [data-color-scheme="dark"] .metadata-panel {
   background: #151e2a;
@@ -2536,8 +2549,8 @@ body:has(.auth.auth-style-night) {
   color: var(--md-comment);
   border-right-color: var(--md-line);
 }
-[data-color-scheme="dark"] .document-mode[data-markdown-theme] .cm-activeLine,
-[data-color-scheme="dark"] .document-mode[data-markdown-theme] .cm-activeLineGutter {
+[data-color-scheme="dark"] .mode-crepe[data-markdown-theme] .cm-activeLine,
+[data-color-scheme="dark"] .mode-crepe[data-markdown-theme] .cm-activeLineGutter {
   background: color-mix(in srgb, var(--md-bg) 82%, var(--md-accent));
 }
 [data-color-scheme="dark"] .document-mode[data-markdown-theme] .reading pre:has(.diagram) {

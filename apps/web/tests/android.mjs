@@ -1,4 +1,4 @@
-import { choose as chooseOption } from "./choices.mjs";
+import { choose as chooseOption, labels } from "./choices.mjs";
 // Run against a disposable emulator with the debug APK installed.
 import { fileURLToPath } from "node:url";
 import { pack } from "../plugin-sdk/pack.mjs";
@@ -29,7 +29,7 @@ const device = devices.find((d) => d.serial() === serial);
 assert.ok(device);
 const port = "tcp:" + new URL(origin).port;
 let cdp;
-async function launch() {
+async function launch({ selectTestServer = false } = {}) {
   adb("shell", "am", "start", "-W", "-n", pkg + "/.MainActivity");
   const socketName =
     "webview_devtools_remote_" + adb("shell", "pidof", pkg).trim();
@@ -59,6 +59,14 @@ async function launch() {
   ).page();
   cdp = await page.context().newCDPSession(page);
   page.setDefaultTimeout(20000);
+  if (selectTestServer) {
+    // Check the installed login layout against the disposable service's version policy.
+    // An optional upgrade from a public server can otherwise cover the form mid-test.
+    await page.evaluate(service => localStorage.setItem("origin", service), origin);
+    await page.reload();
+    await page.waitForFunction(service => document.querySelector("#origin")?.value === service &&
+      document.querySelector("#login")?.inert === false, origin);
+  }
   return page;
 }
 let token = "";
@@ -113,7 +121,7 @@ try {
   // CI emulators expose a hardware keyboard. Exercise the phone IME as well.
   adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1");
   adb("reverse", port, port);
-  let page = await launch();
+  let page = await launch({ selectTestServer: true });
   console.log("Android login page loaded");
   await checkDensityChange(page, adb);
   await checkLoginLayout(page);
@@ -137,6 +145,8 @@ try {
   await button("打开笔记库目录").waitFor();
   execFileSync("python3", [fileURLToPath(new URL("./android-assistant-header.py", import.meta.url))], { stdio: "inherit" });
   const second = await (await api("/api/v1/vaults", "POST", { name: "读书笔记" })).json();
+  const journalSettings = `/api/v1/vaults/${second.id}/journal-settings`;
+  await api(journalSettings, 'PATCH', {changes:{directory:'桌面日记', templateDirectory:'我的模板', monthTemplate:'month'}});
   await api(`/api/v1/vaults/${second.id}/files`, "POST", {
     path: "读书摘录.md", content: Buffer.from("第二个笔记库").toString("base64"),
   });
@@ -151,6 +161,33 @@ try {
   adb("shell", "am", "force-stop", pkg);
   page = await launch();
   await button("读书摘录.md").waitFor();
+  await button('打开个人设置').click();
+  await button('日历与日记').click();
+  const directory = page.getByRole('combobox',{name:'日记目录'});
+  await page.waitForFunction(() => document.querySelector('#journal-directory')?.value === '桌面日记');
+  await button('月记').click();
+  const defaultBody = page.getByRole('combobox',{name:'默认正文模板'});
+  assert.deepEqual(await labels(defaultBody), ['空白']);
+  await tap(button('写入默认模板'));
+  await page.getByRole('status').filter({hasText:'我的模板 · 写入 3 个'}).waitFor();
+  await tap(button('写入默认模板'));
+  await page.getByRole('status').filter({hasText:'保留 3 个'}).waitFor();
+  assert.deepEqual(await labels(defaultBody), ['空白', ...['每日记录','月度复盘','年度回顾'].map(name=>`我的模板/${name}.md`).sort()]);
+  assert.deepEqual(await labels(defaultBody,true), ['我的模板/月度复盘.md']);
+  await chooseOption(defaultBody,'我的模板/月度复盘.md');
+  await directory.fill('APK 日记');
+  await button('保存日记设置').click();
+  await page.getByRole('dialog',{name:'个人设置'}).getByText('已保存',{exact:true}).waitFor();
+  let current;
+  for (let attempt = 0; attempt < 30; attempt++) {
+    current = await (await api(journalSettings)).json();
+    if (current.directory === 'APK 日记' && current.monthTemplate === '我的模板/月度复盘.md') break;
+    await delay(150);
+  }
+  assert.equal(current.directory, 'APK 日记');
+  assert.equal(current.monthTemplate, '我的模板/月度复盘.md');
+  await button('关闭个人设置').click();
+  console.log('Installed APK read desktop journal settings on cold restart, wrote three templates and synced a changed default');
   await switchBook("Android 验收");
   await button("原稿.md").waitFor();
   assert.equal(await button("读书摘录.md").count(), 0);
@@ -569,7 +606,7 @@ try {
   await page.evaluate(() => localStorage.clear());
   adb("reverse", "--remove", port);
   adb("shell", "am", "force-stop", pkg);
-  page = await launch();
+  page = await launch({ selectTestServer: true });
   await button("登录").waitFor();
   assert.equal(await button("打开笔记").isVisible(), false);
   assert.equal(await button(conflict.path).isVisible(), false);

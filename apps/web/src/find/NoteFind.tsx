@@ -55,6 +55,7 @@ export function FindDocument({
   const [shown, show] = useState(false),
     [term, setTerm] = useState(""),
     [all, setAll] = useState(false);
+  const openingSelection = useRef<{ surface: FindSurface; key: string; from: number } | null>(null);
   const [revision, revise] = useState(0),
     [index, setIndex] = useState(0);
   const [result, setResult] = useState<{ matches: Matches; surface: FindSurface; revision: number }>();
@@ -83,6 +84,7 @@ export function FindDocument({
   const last = useRef<{ state: Paint; surface: FindSurface } | null>(null);
   useEffect(() => {
     if (!shown || !term || !surface || surface.message) {
+      openingSelection.current = null;
       setResult(undefined);
       return;
     }
@@ -91,9 +93,13 @@ export function FindDocument({
       if (!found || controller.signal.aborted) return;
       const previous = last.current;
       const sameContent = previous?.surface === surface && previous.state.matches.term === term;
-      setIndex(
-        sameContent && found.total ? found.afterEdit(previous.state.matches, previous.state.current) : 0,
-      );
+      const start = openingSelection.current;
+      openingSelection.current = null;
+      if (sameContent && found.total) {
+        setIndex(found.afterEdit(previous.state.matches, previous.state.current));
+      } else {
+        setIndex(start?.surface === surface ? found.indexAt(start.key, start.from) ?? 0 : 0);
+      }
       setResult({ matches: found, surface, revision });
     });
     return () => controller.abort();
@@ -132,12 +138,14 @@ export function FindDocument({
       ? (article.current?.querySelector('button[aria-label="更多操作"]') ?? null)
       : (document.activeElement as HTMLElement);
     const selection = window.getSelection();
-    const text =
+    const selected =
       surface.selection?.() ??
       (selection?.anchorNode &&
       article.current?.querySelector(".note-workspace")?.contains(selection.anchorNode)
         ? selection.toString()
         : "");
+    const text = typeof selected === "string" ? selected : selected.text;
+    openingSelection.current = typeof selected === "string" ? null : { surface, key: selected.key, from: selected.from };
     setTerm(text && !/[\r\n]/.test(text) ? text : "");
     show(true);
   }
@@ -264,6 +272,7 @@ export function FindDocument({
           prefix={<SearchOutlined />}
           value={term}
           onChange={(e) => {
+            openingSelection.current = null;
             setTerm(e.target.value);
             if (!e.target.value) setAll(false);
           }}

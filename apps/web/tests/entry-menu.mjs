@@ -159,7 +159,7 @@ try {
       .getByRole("menu", { name: "新建", exact: true })
       .getByRole("menuitem")
       .allTextContents(),
-    ["Markdown", "思维导图", "上传文件", "上传文件夹", "新建文件夹"],
+    ["Markdown", "从模板创建", "思维导图", "上传文件", "上传文件夹", "新建文件夹"],
   );
   await item("新建文件夹").click();
   await dialog.getByLabel("名称").fill("嵌套目录");
@@ -196,7 +196,7 @@ try {
       .getByRole("menu", { name: "新建", exact: true })
       .getByRole("menuitem")
       .allTextContents(),
-    ["Markdown", "思维导图", "上传文件", "上传文件夹", "新建文件夹"],
+    ["Markdown", "从模板创建", "思维导图", "上传文件", "上传文件夹", "新建文件夹"],
   );
   await item("上传文件").click();
   await dialog

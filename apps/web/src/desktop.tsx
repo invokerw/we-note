@@ -745,7 +745,16 @@ function Workspace({
       else window.print();
     },
   };
-  const journal = useJournalPreferences(JSON.stringify([origin, binding.owner || principal || "local", vault]));
+  const journal = useJournalPreferences(JSON.stringify([origin, binding.owner || principal || "local", vault]),
+    principal && principal !== 'local' && !binding.requiresLogin ? async patch => local(vault, 'journal_settings', {token:await binding.access(), patch}) : undefined, settingsOpen);
+  const templateWriter = reading.ready ? {
+    authorize: reading.authorizePath, write: entries.write,
+    list: async () => {
+      const fresh = await local<Versions>(vault, 'library');
+      list(fresh);
+      return [...Object.entries(fresh).map(([path,hash]) => entryPath(path,hash)), ...reading.rules.map(rule => rule.path)];
+    },
+  } : undefined;
   const templates = useTemplateCreation(batchScope);
   async function openJournal(target: string, period: string) {
     if (busy || installingDesktopUpdate() || !reading.ready) return false;
@@ -1049,6 +1058,7 @@ function Workspace({
           {vaultManager && <NewVaultShortcut disabled={busy} onClick={newBook}/>}
         </div>{switchError && <p role="alert">{switchError}</p>}</>}
         create={setCreateAnchor}
+        fromTemplate={templates.document}
         avatar={<SettingsButton avatar={profile.avatar} open={() => {originalHandler.current = handlerKey(path);setSettingsOpen(true);}}/>}
         allNotes={async () => {if (!await leave()) return false; setView("笔记");choose("");setPluginBytes(null);setPluginDirty(false);setSaved(text);return true;}}
         searchContent={searchContent}
@@ -1107,7 +1117,7 @@ function Workspace({
         browse={folder => { setView("笔记"); panes.browse(folder); }} />}
       {namingBook && <LibraryNameDialog title="新建笔记库" label="笔记库名称" initialValue="" action={createdBook ? "重试打开" : "创建"}
         readOnly={!!createdBook} close={() => setNamingBook(false)} save={createAndOpenBook}/>}
-      {settingsOpen && <PersonalSettings vaultManager={vaultManager && <VaultManager current={vault} list={vaultManager.list} create={newBook} remove={(id, remaining) => vaultManager.remove(id, remaining, close)}/>} journal={{preferences: journal, paths: files}} shares={shareClient && <Sharing client={shareClient} vaults={books || [{id:vault, name:binding.name || vault}]}/>}
+      {settingsOpen && <PersonalSettings vaultManager={vaultManager && <VaultManager current={vault} list={vaultManager.list} create={newBook} remove={(id, remaining) => vaultManager.remove(id, remaining, close)}/>} journal={{preferences: journal, paths: files, writer:templateWriter}} shares={shareClient && <Sharing client={shareClient} vaults={books || [{id:vault, name:binding.name || vault}]}/>}
         clientUpdate={desktopUpdate.info && <DesktopUpdatePanel/>} serverOrigin={binding.origin} requiresLogin={binding.requiresLogin} mcp={<McpPanel connection={connection}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
         settings={binding.syncSettings} name={binding.name || vault} allBooks={!!binding.owner || !!binding.android}
         devices={async remove => window.__TAURI__.core.invoke("devices", { origin: binding.origin, token: await binding.access(), remove })}
