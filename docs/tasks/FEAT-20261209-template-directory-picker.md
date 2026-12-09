@@ -33,7 +33,8 @@
 - [x] 修复同账号同库在桌面修改、手机重开后显示出厂值的问题。日记目录、各周期命名和模板、模板目录、快捷栏可见性可在各端读取。旧版已修改的设置可迁移，新的空设备优先读取云端，切库和切账号隔离。
 - [x] 离线可用缓存、保存修改，恢复连接后继续同步。不同设备修改不同字段可合并。服务端按用户和库鉴权，在原有库升级后验证读写和回滚。
 - [x] 网页和桌面文件夹、文件及目录空白处的「右键 → 新建 → 从模板创建」复用创建窗口，以右键位置确定目录。安装版的触控操作菜单使用同一入口。
-- [ ] 验收桌面网页、桌面客户端和原生手机应用。从同一份代码通过 CI 生成 Android APK 和 iPhone IPA 并核对产物，在 BlueStacks 安装 APK，在可用 iOS 设备或 iPhone 模拟器运行相同提交的原生客户端。分别注明真机、模拟器和 CI 验证范围。
+- [x] 验收桌面网页、桌面客户端和原生手机应用。从同一份代码通过 CI 生成 Android APK 和 iPhone IPA 并核对产物，在 BlueStacks 安装 APK，在可用 iOS 设备或 iPhone 模拟器运行相同提交的原生客户端。分别注明真机、模拟器和 CI 验证范围。
+- [ ] 在具备 Xcode 模拟器签名的 CI 原生包上复查 iPhone 应用关闭期间的新设置。标准签名的本机原生包已通过相同测试。
 
 ## 兼容性与升级
 
@@ -126,3 +127,5 @@ macOS CI 两次在重复写入前等不到按钮，聚焦回归为读取未保�
 - [Windows 原生窗口与网页](https://github.com/invokerw/we-note/actions/runs/48248717655/job/148113512742) 和 [Linux 原生窗口与网页](https://github.com/invokerw/we-note/actions/runs/48248717655/job/148113513063) 在公开验收提交 `d3df1f2` 上完成整套 CI。系统 WebView 均运行了独立账号登录、读取桌面设置、两次点击默认模板、设置回传及右键目标目录检查。
 - 在本机用相同的原生验收脚本单独构建临时 macOS 应用，`node --test --test-name-pattern='系统 WebView' dist/local/journal-native-local.mjs` 退出 0，1 项通过，0 项跳过。结果保存在 `dist/local/journal-native-desktop-e2e.log`。本机 `WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 退出 0。另以真实鼠标右键点击列表的根目录空白和 `工作/` 空白，目标分别为 `未命名.md` 和 `工作/未命名.md`。
 - macOS CI 首次在选文件模板后寻找「主持人」时超时。相同完整用例在本机通过，额外以 4 倍 CPU 降速和 400ms 源文件延迟复查，也能从错误模板切回正确模板、填写「主持人」、创建并读回笔记。已发起同提交的 macOS 单任务重跑。
+
+[macOS 单任务复测](https://github.com/invokerw/we-note/actions/runs/48248717655/job/148120387739) 退出 0。模板切换与输入字段、新旧设置和离线合并、两次写入、右键目录、真实系统 WebView 均已执行且通过。[三平台整套桌面与网页 CI](https://github.com/invokerw/we-note/actions/runs/48248717655) 的最终结果为 `success`，提交 `d3df1f2`。以 Git 核对两次 CI 提交 `6362b74..d3df1f2`，唯一差异为桌面回归测试，客户端与服务端运行代码一致。验收账号经密码登录重新核对，笔记库内已绑定三个可编辑模板，月记格式恢复为 `YYYY-MM`。安卓、iOS 设备验收均使用原生客户端。尚待公开授权的项目仅为在修正签名的 iOS CI 包上重新验证关闭应用期间的变更。
