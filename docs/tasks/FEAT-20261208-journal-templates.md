@@ -1,6 +1,6 @@
 # 日记和普通文档从模板创建
 
-2026-12-08，`feature`，Web、桌面、Android 和 iOS 共享工作区。状态 `ACCEPTED`，受测代码 `fda8fcf`。在 `codex/feature-journal-templates-20261208` 分支验收，worktree 为 `/Users/weifei/code/we-note/.worktrees/journal-templates`，基线及已确认的[设计文档](../日记模板设计.md)来源为 `main@f638175`。
+2026-12-08，`feature`，Web、桌面、Android 和 iOS 共享工作区。状态 `MERGED`，受测代码 `fda8fcf`。在 `codex/feature-journal-templates-20261208` 分支验收，原 worktree 为 `/Users/weifei/code/we-note/.worktrees/journal-templates`，基线及已确认的[设计文档](../日记模板设计.md)来源为 `main@f638175`。
 
 > 设计一下日记的模板功能，我的需求是可以依据模板创建文档。可以提供一些函数或者变量动态创建一些内容？
 >
@@ -83,8 +83,14 @@ BlueStacks Desktop 16.0.3 的 `Baklava64` 实例使用 Android 16（API 36），
 3. 同样在离线状态下，用「晚间复盘」补写 12 月 8 日，核对星期二和 12 月 7 日的链接。再次强制停止并冷启动安装版，从日历及文件夹分别重开两篇。设备显示已填内容。此时服务端查询两条路径均不存在，见 `apk-before-sync.txt`。
 4. 恢复 `adb reverse tcp:18973 tcp:18973`，在「个人设置 → 设备与同步」同步。服务端读回两份正确的 Markdown，各有一个版本，见 `apk-after-sync.txt`。在安装版复制独立模板，点「插入变量或函数 → 节日」并保存，`apk-template-content.txt` 记录了同步后的 `{{ festival }}`。
 
-[Android 验收包](../../dist/local/bluestacks/WeNote-templates-arm64.apk) · [离线重开日记截图](../../dist/local/bluestacks/apk-diary-reopened.png) · [重开会议文档截图](../../dist/local/bluestacks/apk-meeting-reopened.png) · [变量菜单截图](../../dist/local/bluestacks/apk-variables.png)
-
-2026-12-09 `DELIVERED`。本轮按 BlueStacks 上的安装版和移动网页实测结果更新验收记录与开发工作流。`node --test --test-concurrency=1 tests/*.test.mjs` 在 `apps/web` 退出 0，78 项通过。受测功能提交 `fda8fcf`。模拟器保留登录状态和任务端口映射，可直接打开 WeNote 验收。
+2026-12-09 `DELIVERED`。本轮按 BlueStacks 上的安装版和移动网页实测结果更新验收记录与开发工作流。`node --test --test-concurrency=1 tests/*.test.mjs` 在 `apps/web` 退出 0，78 项通过。受测功能提交 `fda8fcf`。交付时模拟器已登录，并已恢复任务端口映射。
 
 2026-12-09 `ACCEPTED`。用户在 BlueStacks 手机复测交付后确认「验收完毕」。验收分支提交为 `2c2caef`，包含功能提交 `fda8fcf`。
+
+## 验收归档
+
+2026-12-09 `MERGED`。本地 `main` 从 `f638175` 快进到 `8fb0762`，包含验收提交 `2c2caef`。收尾复跑 78 项 Web 单测全部通过。任务服务已停止，端口 `18973` 已释放。已移除 BlueStacks 的对应端口转发、任务 worktree 和本地任务分支。
+
+主工作区的 `dist/accepted/FEAT-20261208-journal-templates/` 保留 Android、macOS、Web 和安装版前端产物。归档 APK 的 SHA-256 与 BlueStacks 实测安装包一致，macOS 应用签名校验通过。`evidence/` 保留测试日志和截图，`server/data/` 与停服后的验收数据逐文件一致，SQLite 完整性快检通过。
+
+[Android 验收包](../../dist/accepted/FEAT-20261208-journal-templates/WeNote-templates-arm64.apk) · [macOS 验收应用](<../../dist/accepted/FEAT-20261208-journal-templates/WeNote Journal Templates.app>) · [离线重开日记截图](../../dist/accepted/FEAT-20261208-journal-templates/evidence/bluestacks/apk-diary-reopened.png) · [重开会议文档截图](../../dist/accepted/FEAT-20261208-journal-templates/evidence/bluestacks/apk-meeting-reopened.png) · [变量菜单截图](../../dist/accepted/FEAT-20261208-journal-templates/evidence/bluestacks/apk-variables.png) · [恢复联网后的同步结果](../../dist/accepted/FEAT-20261208-journal-templates/evidence/bluestacks/apk-after-sync.txt)
