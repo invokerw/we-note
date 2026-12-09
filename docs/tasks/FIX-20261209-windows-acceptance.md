@@ -4,7 +4,7 @@
 | --- | --- |
 | 任务 ID | `FIX-20261209-windows-acceptance` |
 | 类型和影响端 | `bugfix`，Web 与桌面浏览器验收 |
-| 登记日期和状态 | 2026-12-09，`DELIVERED` |
+| 登记日期和状态 | 2026-12-09，`ACCEPTED` |
 | 基线 | `main`，`56d16a8819c8f7bbdd9ceaf0ae1df40284be2701` |
 | 验收分支 | `codex/bugfix-windows-acceptance-20261209` |
 | 任务工作区 | 在本地用 `git worktree list` 定位上述分支 |
@@ -42,11 +42,12 @@
 
 受测修复提交为 `05238222a83d8c0ec1fd648f7a9024212dce3dd0`。Windows 首次运行在 11 分 32 秒内完成，`node tests/e2e/desktop.mjs --browser` 通过凭据、新设备恢复、聊天与其后全部浏览器用例。Ubuntu 首轮通过。[Windows 作业](https://github.com/invokerw/we-note/actions/runs/48217889888/job/148010313369) · [Ubuntu 作业](https://github.com/invokerw/we-note/actions/runs/48217889888/job/148010313661)
 
-同一矩阵的 macOS 首轮在 `gm.mjs` 等待 GM 邀请列表行时超时。该脚本在笔记助手凭据用例之前执行，已在同一提交上单独复验该作业。[首轮日志](https://github.com/invokerw/we-note/actions/runs/48217889888/job/148010313738) · [macOS 复验](https://github.com/invokerw/we-note/actions/runs/48217889888/job/148015570804)
+同一矩阵的 macOS 首轮在 `gm.mjs` 等待 GM 邀请列表行时超时。该脚本在笔记助手凭据用例之前执行，该作业在同一提交上复验通过。[首轮日志](https://github.com/invokerw/we-note/actions/runs/48217889888/job/148010313738) · [macOS 复验](https://github.com/invokerw/we-note/actions/runs/48217889888/job/148015570804)
 
 | 日期 | 状态 | 验收入口 |
 | --- | --- | --- |
 | 2026-12-09 | `DELIVERED` | 任务分支已推送，可在上述 Windows 作业展开 `Run node tests/e2e/desktop.mjs --browser` 核对输出。等待用户验收后合入 `main`。 |
+| 2026-12-09 | `ACCEPTED` | 用户确认交付提交 `cdb12c4` 验收通过。该提交的 Windows、macOS 和 Ubuntu 均在首轮通过完整验收。[三平台作业](https://github.com/invokerw/we-note/actions/runs/48219737118) |
 
 ## 本地复验
 
