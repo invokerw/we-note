@@ -1,6 +1,6 @@
 # 笔记库管理与目录快捷建库
 
-`FEAT-20261209-client-create-vault`，`feature`，2026-12-09。影响服务端、网页、桌面、Android 和 iOS。状态 `DELIVERED`。本机清理与卸载选择已在任务分支提交，等待用户验收。任务分支验收，基线 `main@90aa56b66dacebe9c8dd08c11a211c6ab3f3cb87`，分支 `codex/feature-client-create-vault-20261209`，worktree `/Users/weifei/.codex/worktrees/client-create-vault-20261209/we-note`。
+`FEAT-20261209-client-create-vault`，`feature`，2026-12-09。影响服务端、网页、桌面、Android 和 iOS。状态 `ACCEPTED`。用户已在任务分支确认验收完毕。任务分支验收，基线 `main@90aa56b66dacebe9c8dd08c11a211c6ab3f3cb87`，分支 `codex/feature-client-create-vault-20261209`，worktree `/Users/weifei/.codex/worktrees/client-create-vault-20261209/we-note`。
 
 ## 用户需求
 
@@ -125,3 +125,7 @@ Windows、Linux 安装包和实体手机未在本轮实机运行。手机实测�
 4. 从安装版个人设置或登录页点「清除本机所有个人数据」。确认前可以退回检查，只有另行勾选的自选目录会处理其中的已跟踪文件。Mac 的「卸载 WeNote」默认保留本机数据。Windows 的交互式卸载先在安装器勾选清除，再进入相同的本机预览。
 
 服务 `http://127.0.0.1:18983` 正常，PID `55532`，数据位于 `services/api/data/`，日志位于 `dist/local/server.log`。验收完成后可在此 worktree 运行 `./scripts/local.py stop`。Android 验收包 SHA-256 为 `f69d7d7a3bda167d0b340a123cd62d78662883662b20c3bbf562920e97dccd6d`，Windows 为 `4efaa7e9445235e469e4eea8187a6fb39fb0c28198000900edad7b95b281950c`。
+
+## 验收与合入
+
+2026-12-09，用户确认「验收完毕」。本轮受测功能提交为 `3834130`，对应交付记录为 `658ae14`。各平台的实测范围见上方验证记录。
