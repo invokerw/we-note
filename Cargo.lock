@@ -4879,7 +4879,7 @@ dependencies = [
 
 [[package]]
 name = "wenote-desktop"
-version = "1.7.1"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -4909,7 +4909,7 @@ dependencies = [
 
 [[package]]
 name = "wenote-sync"
-version = "1.7.1"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
