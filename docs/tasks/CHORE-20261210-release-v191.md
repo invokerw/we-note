@@ -2,7 +2,7 @@
 
 > 发布
 
-2026-12-10 登记 `CHORE-20261210-release-v191`，类型 `chore`，状态 `ACCEPTED`。用户确认将已验收的 `main` 推送到 `origin/main` 并发布 v1.9.1。候选从 `main@02775fd` 创建，工作树为 `.worktrees/release-v191`，分支为 `codex/chore-release-v191-20261210`。上一正式版为 `v1.9.0@448b047`，修复为 `122ba10`。[修复验收记录](CHORE-20261210-release-v190.md)
+2026-12-10 登记 `CHORE-20261210-release-v191`，类型 `chore`，状态 `MERGED`。用户确认将已验收的 `main` 推送到 `origin/main` 并发布 v1.9.1。候选从 `main@02775fd` 创建，工作树为 `.worktrees/release-v191`，分支为 `codex/chore-release-v191-20261210`。上一正式版为 `v1.9.0@448b047`，修复为 `122ba10`。[修复验收记录](CHORE-20261210-release-v190.md)
 
 ## 验收条件
 
@@ -98,3 +98,7 @@ GitHub Windows 在提交 `b125af3` 首轮运行通过全部六项回归。8 秒�
 ## 验收与合并
 
 2026-12-10 `ACCEPTED`。用户确认“验收完毕，合并吧”。验收交付提交为 `d6426d5`，包含通过 Windows、macOS、Ubuntu 完整验收的慢启动修复 `b125af3`。两提交之间只更新了任务记录和开发账本。已确认 `main@02775fd` 是交付提交的祖先，可以快进合并。
+
+2026-12-10 12:27（北京时间）`MERGED`。本地 `main` 从 `02775fd` 快进到验收记录 `57f6fdc`，已核对主线包含交付提交 `d6426d5`。合并后执行 `node --test tests/e2e/api-ready.test.mjs`，六项回归全部通过。
+
+已停止该任务的验收服务，移除工作树和本地任务分支。前端构建、服务程序、停服后的数据和验证日志归档于 `dist/accepted/CHORE-20261210-release-v191/`，659 个文件逐一核对 SHA-256，SQLite `quick_check` 通过。主工作区 `dist/v1.9.1/` 的 9 个正式发布附件已按 GitHub 发布清单核对大小与 SHA-256。
