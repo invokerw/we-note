@@ -2,7 +2,7 @@
 
 > 发布
 
-2026-12-10 登记 `CHORE-20261210-release-v191`，类型 `chore`，状态 `IN_PROGRESS`。用户确认将已验收的 `main` 推送到 `origin/main` 并发布 v1.9.1。候选从 `main@02775fd` 创建，工作树为 `.worktrees/release-v191`，分支为 `codex/chore-release-v191-20261210`。上一正式版为 `v1.9.0@448b047`，修复为 `122ba10`。[修复验收记录](CHORE-20261210-release-v190.md)
+2026-12-10 登记 `CHORE-20261210-release-v191`，类型 `chore`，状态 `DELIVERED`。用户确认将已验收的 `main` 推送到 `origin/main` 并发布 v1.9.1。候选从 `main@02775fd` 创建，工作树为 `.worktrees/release-v191`，分支为 `codex/chore-release-v191-20261210`。上一正式版为 `v1.9.0@448b047`，修复为 `122ba10`。[修复验收记录](CHORE-20261210-release-v190.md)
 
 ## 验收条件
 
@@ -14,8 +14,8 @@
 - [x] 桌面端从新库切回原库时，待目标库就绪后核对已保存的库 ID 与实际选中项。
 - [x] 在正式标签上完整执行 Windows 端到端断言，核对发布后复验与标签的产品代码一致，并记录慢启动回归的结果。
 - [x] 记录三平台端到端验收结果、发布下载入口和本工作树验收服务。
-- [ ] 桌面端到端入口在临时 API 延迟 8 秒启动后仍能完成验收，持续无响应的健康检查有截止时间，子进程启动失败或退出时给出具体原因。
-- [ ] 将慢启动回归纳入常规验收，在 GitHub Windows runner 上验证回归和真实 API 的启动。
+- [x] 桌面端到端入口在临时 API 延迟 8 秒启动后仍能完成验收，持续无响应的健康检查有截止时间，子进程启动失败或退出时给出具体原因。
+- [x] 将慢启动回归纳入常规验收，在 GitHub Windows runner 上验证回归和真实 API 的启动。
 
 ## 兼容性和验证计划
 
@@ -88,3 +88,9 @@ Windows 第三轮的 GM 测试服务在约 5 秒内未就绪，100 次探针耗�
 自审后为慢启动用例补上必须收到 HTTP 200 的断言，并覆盖子进程被终止的情况。使用不存在的可执行文件从实际桌面入口启动，确认它报告 `ENOENT`、退出 1 并清理临时数据目录。普通用户登录原 v1.9.1 验收服务后可以读取已有笔记。
 
 相同的 8 秒延迟下，`WENOTE_API=dist/release-check/slow-api.py node tests/e2e/desktop.mjs` 退出 0，经过真实服务初始化和全部同步测试。加入 `--browser` 后也启动了 GM 服务并通过其浏览器验收。首轮完整运行随后在桌面存储测试选择服务器时退出 1，日志显示下拉列表遮挡“使用此服务器”按钮，同一版本继续复跑。
+
+本地保留 8 秒启动延迟，原样复跑 `WENOTE_API=dist/release-check/slow-api.py node tests/e2e/desktop.mjs --browser` 退出 0。服务器选择、桌面存储和其后的浏览器测试全部走完。
+
+GitHub Windows 在提交 `b125af3` 首轮运行通过全部六项回归。8 秒慢启动用例耗时 8.13 秒，无响应请求的重试用例耗时 1.06 秒。真实 Windows API 通过初始化和同步，GM 及桌面浏览器用例一直运行到最后的分享验收，作业成功结束。[Windows 作业](https://github.com/invokerw/we-note/actions/runs/48468502960/job/148886528500)
+
+2026-12-10 `DELIVERED`。受测分支为 `codex/chore-release-v191-20261210`，提交 `b125af3`。Windows、macOS 和 Ubuntu 的启动回归与完整桌面及浏览器验收均首轮通过。在该任务工作树运行 `node --test tests/e2e/api-ready.test.mjs` 可单独复验。正式安装包和服务镜像继续使用 v1.9.1。[三平台验收](https://github.com/invokerw/we-note/actions/runs/48468502960/attempts/1)
