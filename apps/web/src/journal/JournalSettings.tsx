@@ -135,7 +135,8 @@ export function JournalSettings({ preferences, paths, writer }: JournalSettingsP
       <Choice id="journal-body-template" aria-label="默认正文模板" value={unavailable ? undefined : template} placeholder="请选择正文模板" disabled={!preferences.ready}
         options={templateOptions(paths, preferences.templateDirectory)}
         onChange={value => { setDefaults(previous => ({...previous, [kind]: value})); edited(); }} />
-      <Button htmlType="button" disabled={!preferences.ready || !writer} loading={writing} title={`写入到${preferences.templateDirectory || '笔记库根目录'}，保留同名文件`}
+      <Button htmlType="button" aria-label="写入默认模板" aria-busy={writing} loading={writing}
+        disabled={!preferences.ready || !writer || writing} title={`写入到${preferences.templateDirectory || '笔记库根目录'}，保留同名文件`}
         onClick={async () => {
           if (writing || !writer) return;
           setWriting(true); setWritten(''); setError('');

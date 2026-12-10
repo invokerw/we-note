@@ -90,8 +90,10 @@ try {
   assert.deepEqual(await labels(directory, true), ['工作/样例']);
   await choose(directory, '笔记库根目录');
   await button('日历与日记').click(); await button('月记').click();
-  assert.deepEqual(await labels(defaultBody, true), ['工作/样例/每周.md']);
-  assert.ok((await labels(defaultBody)).includes('模板/会议.md'));
+  await defaultBody.click();
+  await settings.getByRole('option', {name:'工作/样例/每周.md', exact:true, selected:true}).waitFor();
+  await settings.getByRole('option', {name:'模板/会议.md', exact:true}).waitFor();
+  await defaultBody.press('Escape');
   await button('模板目录').click(); await choose(directory, '模板');
   await button('日历与日记').click();
   await button('写入默认模板').click();
