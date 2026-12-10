@@ -2,7 +2,7 @@
 
 > 这个变成一个+就好。现在有点挡笔记库的名字了
 
-2026-12-10 登记 `FIX-20261210-vault-shortcut-icon`，类型 `bugfix`，状态 `IN_PROGRESS`。基线为 `main@02775fd`。验收分支为 `codex/bugfix-vault-shortcut-icon-20261210`，工作树为 `/Users/weifei/.codex/worktrees/vault-shortcut-icon/we-note`。
+2026-12-10 登记 `FIX-20261210-vault-shortcut-icon`，类型 `bugfix`，状态 `DELIVERED`。基线为 `main@02775fd`。验收分支为 `codex/bugfix-vault-shortcut-icon-20261210`，工作树为 `/Users/weifei/.codex/worktrees/vault-shortcut-icon/we-note`。
 
 ## 范围与验收条件
 
@@ -41,6 +41,8 @@
 自审核对两个生产入口与设置面板。快捷按钮复用了原有事件、禁用条件、悬停提示和辅助名称。尺寸规则仅作用于手机的库名行。回归断言要求库名文字区域具有实际宽度，以免隐藏元素误通过。收紧断言后再运行 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19034 node --test apps/web/tests/library-ui.mjs`，18 项通过。`git diff --check` 退出 0。
 
 ## 任务分支验收环境
+
+2026-12-10 `DELIVERED`。受测修复提交为 `bc5cc66`。`git diff --cached --check` 通过，任务分支、工作树与以下验收入口保留供用户确认。
 
 - 在 `http://127.0.0.1:19034/?vault=d42wfkxx` 以 `sidebar-review@example.invalid` 登录。在窄窗口查看「工作笔记」右侧的加号，点击或按 Enter 可新建笔记库。密码随交付消息提供。
 - 任务实例 PID `64723`，日志 `dist/local/server.log`，数据 `services/api/data/`。`./scripts/local.py status` 报告运行中，`curl -fsS http://127.0.0.1:19034/healthz` 返回 `ok`。停止命令为 `./scripts/local.py stop`。
