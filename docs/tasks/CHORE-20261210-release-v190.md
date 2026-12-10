@@ -2,7 +2,7 @@
 
 > push并打个新的release吧
 
-任务 `CHORE-20261210-release-v190` 于 2026-12-10 登记，类型 `chore`，状态 `IN_PROGRESS`。从 `main@47976d3` 创建 `codex/chore-release-v190-20261210`，在本仓库 `.worktrees/release-v190` 独立构建和验收。登记时 `origin/main` 为 `56d16a8`，公开正式版 `v1.8.0` 为 `f904ad6`。
+任务 `CHORE-20261210-release-v190` 于 2026-12-10 登记，类型 `chore`，状态 `DELIVERED`。从 `main@47976d3` 创建 `codex/chore-release-v190-20261210`，在本仓库 `.worktrees/release-v190` 独立构建和验收。登记时 `origin/main` 为 `56d16a8`，公开正式版 `v1.8.0` 为 `f904ad6`。
 
 ## 验收条件
 
@@ -17,7 +17,7 @@
 
 - [x] 以标签 `v1.9.0` 两次跨平台验收的日志为基线，复现建库错误后无法定位「创建」按钮的问题，记录触发条件以及实际界面状态。
 - [x] 用回归用例验证原笔记库、输入的名称和重试行为，确认重试只创建并打开一个新库。
-- [ ] 排查同批出现的切库菜单和表格插入失败，记录复现证据和处理结果。从本工作树构建并运行受影响用例，在同一修复提交上完成三个操作系统的验收。
+- [x] 排查同批出现的切库菜单和表格插入失败，记录复现证据和处理结果。从本工作树构建并运行受影响用例，在同一修复提交上完成三个操作系统的验收。
 
 ## 升级计划
 
@@ -44,7 +44,7 @@
 
 ## 本机验收入口
 
-服务在 `http://localhost:18890` 运行，PID `31168`，数据在 `services/api/data/`，日志在 `dist/local/server.log`。普通账号 `release-v190@example.invalid` 已从 Chrome 登录[工作笔记](http://localhost:18890/?vault=3j05m08n)，在「笔记库管理」看到工作和旅行两个库，并打开「MCP 连接」的新建入口。密码随交付消息提供。验收后可在本工作树运行 `./scripts/local.py stop`。
+服务在 `http://localhost:18890` 运行，2026-12-10 返工后从此工作树重建并重启，PID `40563`，数据在 `services/api/data/`，日志在 `dist/local/server.log`。普通账号 `release-v190@example.invalid` 已从 Chrome 登录[工作笔记](http://localhost:18890/?vault=3j05m08n)，在「笔记库管理」看到工作和旅行两个库，并打开「MCP 连接」的新建入口。密码随交付消息提供。验收后可在本工作树运行 `./scripts/local.py stop`。
 
 ## 自审与端到端回归
 
@@ -85,3 +85,17 @@
 - `npm run build:desktop --prefix apps/web`、`npm run build --prefix apps/web`、`node --test --test-concurrency=1 tests/*.test.mjs`（`apps/web`）均退出 0，81 项前端单测通过。
 - `node apps/web/tests/android-entry.mjs` 和 `python3.12 dist/release-check/test-on-server.py apps/web/tests/vault-switch.mjs apps/web/tests/phase2.mjs` 均退出 0。Android 用例对受控失败和成功重试逐次计数，同时核对按钮状态、输入名称、当前库及重启后的已就绪库。
 - `WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 退出 0。复查全部代码差异，确认变更限于共享命名对话框与三个对应的验收用例，`git diff --check` 退出 0。服务端数据兼容性、升级和回滚按本记录的 `v1.9.0` 方案。
+
+### Android 与网页验收
+
+修复提交 `122ba10ceda5998512e5de6f1f71c803d1f00b22` 的 ARM64 和 x86_64 独立测试 APK 构建通过。ARM64 包通过 `apksigner verify`，在 Android API 37 的隔离模拟器实装后，设备中的 APK 与下载文件 SHA-256 同为 `153c7c64a12ad638eca50ffde26338ea9d2ee4d776cd9c4e61e7a30f65c49ffc`。[测试包构建记录](https://github.com/invokerw/we-note/actions/runs/48443131198) · [本工作树 ARM64 测试包](../../dist/release-check/android/WeNote-android-arm64-v8a-debug.apk)
+
+`python3.12 dist/release-check/test-on-server.py dist/release-check/fix-native-retry.mjs` 在实际 WebView 中登录独立测试账号，首次建库经本地代理返回 HTTP 503。旧验收 APK 失败后按钮名称为 `loading 创建`，等待「创建」15 秒超时。修复包在同样条件下保留原输入、原笔记库与「创建」按钮，第二次提交成功，服务端恰好多一个库，客户端已选中新库。修复包用例退出 0。
+
+网页在 Chrome 以普通账号登录 `http://localhost:18890/?vault=3j05m08n`。新建窗口收到 HTTP 503 后可按原名重试，取消能回到「欢迎.md」。`node dist/release-check/fix-browser-login.mjs` 与 `python3 tests/release/check-login.py http://127.0.0.1:18890 1.9.0` 均退出 0。手动验收 Android 时可用 `adb reverse tcp:18890 tcp:18890`，在「切换服务器」添加 `http://127.0.0.1:18890`，使用同一普通账号登录。
+
+### 跨平台复验与交付
+
+2026-12-10，`122ba10` 首轮通过 Windows、macOS、Ubuntu 三个作业。Windows 和 macOS 的日志均包含建库重试、切库过渡和富文本表格用例通过的记录。已发布标签 `v1.9.0` 对应 `448b047`，本轮修复交付在 `codex/chore-release-v190-20261210`。[三平台完整验收](https://github.com/invokerw/we-note/actions/runs/48443078763)
+
+2026-12-10 `DELIVERED`。工作树 `.worktrees/release-v190`、独立测试 APK 和 18890 验收服务保留，等待用户验收修复提交。
