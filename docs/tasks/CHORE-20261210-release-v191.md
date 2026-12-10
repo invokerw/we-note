@@ -2,7 +2,7 @@
 
 > 发布
 
-2026-12-10 登记 `CHORE-20261210-release-v191`，类型 `chore`，状态 `DELIVERED`。用户确认将已验收的 `main` 推送到 `origin/main` 并发布 v1.9.1。候选从 `main@02775fd` 创建，工作树为 `.worktrees/release-v191`，分支为 `codex/chore-release-v191-20261210`。上一正式版为 `v1.9.0@448b047`，修复为 `122ba10`。[修复验收记录](CHORE-20261210-release-v190.md)
+2026-12-10 登记 `CHORE-20261210-release-v191`，类型 `chore`，状态 `ACCEPTED`。用户确认将已验收的 `main` 推送到 `origin/main` 并发布 v1.9.1。候选从 `main@02775fd` 创建，工作树为 `.worktrees/release-v191`，分支为 `codex/chore-release-v191-20261210`。上一正式版为 `v1.9.0@448b047`，修复为 `122ba10`。[修复验收记录](CHORE-20261210-release-v190.md)
 
 ## 验收条件
 
@@ -94,3 +94,7 @@ Windows 第三轮的 GM 测试服务在约 5 秒内未就绪，100 次探针耗�
 GitHub Windows 在提交 `b125af3` 首轮运行通过全部六项回归。8 秒慢启动用例耗时 8.13 秒，无响应请求的重试用例耗时 1.06 秒。真实 Windows API 通过初始化和同步，GM 及桌面浏览器用例一直运行到最后的分享验收，作业成功结束。[Windows 作业](https://github.com/invokerw/we-note/actions/runs/48468502960/job/148886528500)
 
 2026-12-10 `DELIVERED`。受测分支为 `codex/chore-release-v191-20261210`，提交 `b125af3`。Windows、macOS 和 Ubuntu 的启动回归与完整桌面及浏览器验收均首轮通过。在该任务工作树运行 `node --test tests/e2e/api-ready.test.mjs` 可单独复验。正式安装包和服务镜像继续使用 v1.9.1。[三平台验收](https://github.com/invokerw/we-note/actions/runs/48468502960/attempts/1)
+
+## 验收与合并
+
+2026-12-10 `ACCEPTED`。用户确认“验收完毕，合并吧”。验收交付提交为 `d6426d5`，包含通过 Windows、macOS、Ubuntu 完整验收的慢启动修复 `b125af3`。两提交之间只更新了任务记录和开发账本。已确认 `main@02775fd` 是交付提交的祖先，可以快进合并。
