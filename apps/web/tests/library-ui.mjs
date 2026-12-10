@@ -98,11 +98,25 @@ test('手机回收站条目操作从底部打开', async t => {
   await button(sheet,'恢复').waitFor(); await button(sheet,'取消').click();
   await button(page,'旧笔记.md').waitFor();
 });
+for (const phone of [false, true]) {
+  test(`侧栏建库加号为库名留出空间（${phone ? '手机深色' : '紧凑桌面浅色'}）`, async t => {
+    const page = await open(t, phone, phone ? 390 : 1040);
+    if (phone) await button(page, '打开笔记库目录').click();
+    const sidebar = page.getByRole('navigation', {name: '笔记库目录'});
+    const name = sidebar.getByText('设计验收', {exact: true});
+    assert.ok(await name.evaluate(el => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth), '四字库名应完整显示');
+    const shortcut = button(sidebar, '新建笔记库');
+    assert.equal(await shortcut.innerText(), '');
+    assert.ok(await shortcut.locator('svg[data-icon="plus"]').isVisible());
+    assert.equal(await shortcut.getAttribute('title'), '新建笔记库');
+    const {width, height} = await shortcut.boundingBox();
+    assert.equal(width, height, '加号按钮应为方形');
+    if (phone) assert.ok(width >= 48, '手机触控区域至少 48 × 48');
+  });
+}
 test('新建库和上传路径使用库内表单', async t => {
   const page = await open(t);
-  const shortcut = button(page, '新建笔记库');
-  assert.equal((await shortcut.innerText()).trim(), '新建库');
-  await shortcut.click();
+  await button(page, '新建笔记库').click();
   const vaultDialog = page.getByRole('dialog', { name: '新建笔记库' });
   await vaultDialog.getByLabel('笔记库名称').fill('取消建库');
   await button(vaultDialog, '取消').click();

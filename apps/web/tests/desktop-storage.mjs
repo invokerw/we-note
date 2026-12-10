@@ -291,9 +291,9 @@ try {
   await share.getByRole("button", {name:"分享已保存版本"}).waitFor();
   await share.getByRole("button", {name:"取消"}).click();
   const createBook = page.getByRole("button", {name:"新建笔记库", exact:true});
-  assert.equal((await createBook.innerText()).trim(), "新建库");
+  assert.equal(await createBook.innerText(), "");
   const naming = page.getByRole("dialog", {name:"新建笔记库"});
-  await createBook.click();
+  await createBook.press("Enter");
   await naming.getByLabel("笔记库名称").fill("保留旧草稿");
   await naming.getByRole("button", {name:"创建", exact:true}).click();
   await page.locator(".action-dialog").getByRole("button", {name:"取消"}).click();

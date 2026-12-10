@@ -11,8 +11,8 @@ export type VaultActions = {
 };
 
 export function NewVaultShortcut({onClick, disabled}: {onClick: () => void; disabled?: boolean}) {
-  return <Button icon={<PlusOutlined/>} title="新建笔记库" aria-label="新建笔记库" aria-haspopup="dialog"
-    disabled={disabled} onClick={onClick}>新建库</Button>;
+  return <Button icon={<PlusOutlined />} title="新建笔记库" aria-label="新建笔记库" aria-haspopup="dialog"
+    disabled={disabled} onClick={onClick} />;
 }
 
 export function VaultManager({current, list, create, remove}: {
