@@ -2,7 +2,7 @@
 
 > push并打个新的release吧
 
-任务 `CHORE-20261210-release-v190` 于 2026-12-10 登记，类型 `chore`，状态 `DELIVERED`。从 `main@47976d3` 创建 `codex/chore-release-v190-20261210`，在本仓库 `.worktrees/release-v190` 独立构建和验收。登记时 `origin/main` 为 `56d16a8`，公开正式版 `v1.8.0` 为 `f904ad6`。
+任务 `CHORE-20261210-release-v190` 于 2026-12-10 登记，类型 `chore`，状态 `ACCEPTED`。从 `main@47976d3` 创建 `codex/chore-release-v190-20261210`，在本仓库 `.worktrees/release-v190` 独立构建和验收。登记时 `origin/main` 为 `56d16a8`，公开正式版 `v1.8.0` 为 `f904ad6`。
 
 ## 验收条件
 
@@ -99,3 +99,7 @@
 2026-12-10，`122ba10` 首轮通过 Windows、macOS、Ubuntu 三个作业。Windows 和 macOS 的日志均包含建库重试、切库过渡和富文本表格用例通过的记录。已发布标签 `v1.9.0` 对应 `448b047`，本轮修复交付在 `codex/chore-release-v190-20261210`。[三平台完整验收](https://github.com/invokerw/we-note/actions/runs/48443078763)
 
 2026-12-10 `DELIVERED`。工作树 `.worktrees/release-v190`、独立测试 APK 和 18890 验收服务保留，等待用户验收修复提交。
+
+## 验收与合并
+
+2026-12-10 `ACCEPTED`。用户确认“验收完毕”。验收交付提交为 `0b2a287`，其中包含已经通过三平台 CI 与 Android 实装回归的修复提交 `122ba10`。已核对这两个提交的全部非文档文件一致，`main@47976d3` 是验收分支的祖先。
