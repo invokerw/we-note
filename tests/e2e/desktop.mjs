@@ -5,8 +5,9 @@ import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { setTimeout } from "node:timers/promises";
 import { createServer } from "node:net";
+import { waitForApi } from "./api-ready.mjs";
+
 const temp = await mkdtemp(join(tmpdir(), "wenote-e2e-"));
 const portProbe = createServer().listen(0, "127.0.0.1");
 await once(portProbe, "listening");
@@ -35,18 +36,9 @@ const server = spawn(
   ],
   { cwd: temp, stdio: "inherit", env: { ...process.env, WENOTE_SETUP_TOKEN: setupToken } },
 );
-const closed = once(server, "exit");
+const closed = new Promise((resolve) => server.once("close", resolve));
 try {
-  let healthy = false;
-  for (let i = 0; i < 100; i++) {
-    healthy = await fetch(origin + "/healthz")
-      .then((r) => r.ok)
-      .catch(() => false);
-    if (healthy) break;
-    if (server.exitCode !== null) throw Error("API exited");
-    await setTimeout(50);
-  }
-  if (!healthy) throw Error("API did not start");
+  await waitForApi(server, origin);
   const credentials = { email: "acceptance@local.invalid", password: randomUUID() };
   async function configure(path, method, body, token = "") {
     const res = await fetch(origin + "/api/v1/" + path, { method, headers: {

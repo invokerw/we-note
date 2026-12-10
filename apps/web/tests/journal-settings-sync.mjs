@@ -24,7 +24,6 @@ async function device(t, vault, legacy) {
   const context = await browser.newContext({viewport:{width:1280,height:840}});
   t.after(() => context.close());
   const page = await context.newPage();
-  page.setDefaultTimeout(6500);
   await page.goto(origin);
   await page.evaluate(([token, email, vault, legacy]) => {
     sessionStorage.setItem('wenote-session', token);
@@ -127,16 +126,15 @@ test('一个按钮在所选目录补齐三个模板，保留版本与未保存�
   await settings(page,'模板目录'); await choose(combo(page,'模板目录'), '工作/模板');
   await button(page,'日历与日记').click(); await button(page,'年记').click();
   await choose(combo(page,'默认正文模板'),prefix+'每日记录.md');
-  await button(page,'写入默认模板').click();
+  // The write action must remain accessible even when the loading icon has no exit transition.
+  await page.addStyleTag({content: '.journal-template-actions button * { transition: none !important; }'});
+  const writeTemplates = button(page,'写入默认模板');
+  await writeTemplates.click();
   await page.getByRole('status').filter({hasText:'写入 2 个'}).waitFor();
   await page.locator('.journal-template-actions .ant-select-content[title="工作/模板/每日记录.md"]').waitFor();
-  try {
-    await button(page,'写入默认模板').click();
-    await page.getByRole('status').filter({hasText:'保留 3 个'}).waitFor();
-  } catch (error) {
-    console.error('重复写入时的设置窗口', await page.locator('dialog[open]').allTextContents());
-    throw error;
-  }
+  assert.equal(await writeTemplates.count(), 1, await page.locator('.journal-template-actions').ariaSnapshot());
+  await writeTemplates.click();
+  await page.getByRole('status').filter({hasText:'保留 3 个'}).waitFor();
   const paths = (await (await api(files)).json()).files;
   assert.deepEqual(paths.map(f => f.path).sort(), ['每日记录','月度复盘','年度回顾'].map(n => prefix+n+'.md').sort());
   assert.equal(paths.find(f=>f.file_id === existing.file_id).current_version_id,existing.version_id);

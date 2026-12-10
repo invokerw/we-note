@@ -203,7 +203,7 @@ try {
     sessionStorage.setItem("wenote-last-move:" + scope, JSON.stringify(move));
   }, oldServer);
   await page.getByText("重试未完成的笔记库").click();
-  const select = page.getByLabel("切换笔记库");
+  const select = page.getByRole("combobox", {name:"切换笔记库", exact:true});
   const files = page.locator(".list-scroll");
   const draftRow = files.locator('.entry-row[data-library-path="草稿.txt"]');
   const draftButton = draftRow.getByRole("button", { name: "草稿.txt", exact: true });
@@ -455,7 +455,10 @@ try {
   assert.deepEqual(await choiceLabels(select), ["我的笔记", "桌面新库"]);
   assert.equal(await page.evaluate(() => window.log.filter(([cmd, args]) => cmd === "account_vaults" && args.create === "桌面新库").length), 1);
   await chooseOption(select, "我的笔记");
-  assert.deepEqual(await choiceLabels(select, true), ["我的笔记"]);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("mac-library:bob")).last === "three");
+  await select.click();
+  await page.getByRole("option", {name:"我的笔记", exact:true, selected:true}).waitFor();
+  await select.press("Escape");
   await button("打开个人设置").click();
   await button("笔记库管理").click();
   await dialog.getByRole("button", {name:"清理本机副本",exact:true}).click();
