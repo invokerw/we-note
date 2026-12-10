@@ -23,6 +23,7 @@ try {
     const books = [{ id: "one", name: "工作笔记" }, { id: "two", name: "读书笔记" }];
     const expires = Date.now() + 3600000;
     window.syncs = [];
+    window.createRequests = [];
     window.completedReads = 0;
     const completed = JSON.parse(sessionStorage.getItem("completed-syncs") || "{}");
     const files = {"待整理.md": "revision", "归档/保留.md": "keep"};
@@ -69,7 +70,11 @@ try {
               return null;
             }
             if (!args.create) return {vaults: (window.remoteBooks || cached).map(item => ({...item, can_delete:true}))};
-            if (window.rejectCreate) throw Error("服务器暂时不可用");
+            window.createRequests.push(args.create);
+            if (window.rejectCreate) {
+              await new Promise(resolve => { window.finishCreate = resolve; });
+              throw Error("服务器暂时不可用");
+            }
             const book = {id: cached.length ? "second" : "new", name: args.create, can_delete:true};
             window.remoteBooks = [...cached, book];
             return book;
@@ -355,14 +360,24 @@ try {
   await page.evaluate(() => window.androidBack());
   await naming.waitFor({state:"hidden"});
   await createBook.click();
-  await naming.getByLabel("笔记库名称").fill("旅行笔记");
-  await page.evaluate(() => {window.rejectCreate = true;});
-  await naming.getByRole("button", {name:"创建", exact:true}).click();
+  const nameInput = naming.getByLabel("笔记库名称");
+  const submitBook = naming.getByRole("button", {name:"创建", exact:true});
+  await nameInput.fill("旅行笔记");
+  // The retry must stay accessible even if the loading icon never emits transitionend.
+  await page.addStyleTag({content: ".library-name-dialog button * { transition: none !important; }"});
+  await page.evaluate(() => { window.rejectCreate = true; });
+  await submitBook.click();
+  await page.waitForFunction(() => typeof window.finishCreate === "function");
+  assert.equal(await submitBook.getAttribute("aria-busy"), "true");
+  assert.equal(await submitBook.isDisabled(), true);
+  await page.evaluate(() => { window.rejectCreate = false; window.finishCreate(); });
   await naming.getByRole("alert").filter({hasText:/服务器暂时不可用/}).waitFor();
   assert.equal(await page.evaluate(() => window.readingVault), "new");
-  await page.evaluate(() => {window.rejectCreate = false;});
-  await naming.getByRole("button", {name:"创建", exact:true}).click();
+  assert.equal(await nameInput.inputValue(), "旅行笔记");
+  assert.equal(await submitBook.getAttribute("aria-busy"), "false");
+  await submitBook.click();
   await page.waitForFunction(() => window.readingVault === "second");
+  assert.deepEqual(await page.evaluate(() => window.createRequests), ["日记", "旅行笔记", "旅行笔记"]);
   const stored = await page.evaluate(() => JSON.parse(sessionStorage.getItem("native-session")));
   assert.deepEqual(stored.ready, ["new", "second"]);
   assert.equal(stored.vault, "second");

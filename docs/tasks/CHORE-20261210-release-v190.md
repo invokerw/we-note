@@ -2,7 +2,7 @@
 
 > push并打个新的release吧
 
-任务 `CHORE-20261210-release-v190` 于 2026-12-10 登记，类型 `chore`，状态 `DELIVERED`。从 `main@47976d3` 创建 `codex/chore-release-v190-20261210`，在本仓库 `.worktrees/release-v190` 独立构建和验收。登记时 `origin/main` 为 `56d16a8`，公开正式版 `v1.8.0` 为 `f904ad6`。
+任务 `CHORE-20261210-release-v190` 于 2026-12-10 登记，类型 `chore`，状态 `IN_PROGRESS`。从 `main@47976d3` 创建 `codex/chore-release-v190-20261210`，在本仓库 `.worktrees/release-v190` 独立构建和验收。登记时 `origin/main` 为 `56d16a8`，公开正式版 `v1.8.0` 为 `f904ad6`。
 
 ## 验收条件
 
@@ -10,6 +10,14 @@
 - [x] 统一服务器、Web、Rust、Tauri、iOS 和镜像的默认版本，并完成升级清单。
 - [x] 从 `v1.8.0` 创建测试数据，在候选版复查旧会话、正文、客户端门槛、写入和重启。运行服务端、同步核心、前端及发布回归。
 - [x] 验证 GitHub 正式版、五个平台的安装包、桌面更新签名和双架构服务镜像。保留任务分支和独立验收服务。
+
+## 追加反馈与验收条件
+
+> 定位原因，并修复问题
+
+- [x] 以标签 `v1.9.0` 两次跨平台验收的日志为基线，复现建库错误后无法定位「创建」按钮的问题，记录触发条件以及实际界面状态。
+- [x] 用回归用例验证原笔记库、输入的名称和重试行为，确认重试只创建并打开一个新库。
+- [ ] 排查同批出现的切库菜单和表格插入失败，记录复现证据和处理结果。从本工作树构建并运行受影响用例，在同一修复提交上完成三个操作系统的验收。
 
 ## 升级计划
 
@@ -61,3 +69,19 @@
 - 第二轮主线 `47976d3` 的 Windows 和 macOS 均通过，三平台最终成功。标签 `448b047` 的 Linux 通过，Windows 与 macOS 第二轮均在 `apps/web/tests/android-entry.mjs:364` 等待建库重试的「创建」按钮超时 6 秒。两份 CI 日志显示建库错误提示已出现，超时发生在下一次点击。该标签的独立端到端验收结论为失败。本机在建库步骤分别使用 4 倍、8 倍 CPU 限速重新操作均成功，远端失败原因仍待定位。[标签第二轮](https://github.com/invokerw/we-note/actions/runs/48425425375/attempts/2)
 
 2026-12-10 `DELIVERED`。正式包、服务镜像和公开下载已验证。受测发布提交为 `448b047`，工作树和 18890 验收实例保留，发布任务分支待用户验收。
+
+2026-12-10 `CHANGES_REQUESTED` → `IN_PROGRESS`。在原发布工作树从 `96ffa3f` 继续排查标签验收失败。
+
+### 修复前复现
+
+- `node apps/web/tests/android-entry.mjs` 在标签的安装版前端上退出 1。控制首次请求返回错误，并关闭按钮内部的 CSS 过渡，精确名称「创建」在重试时等待 6000 毫秒超时。Chrome 的无障碍树仍有对话框、库名与错误提示，按钮被读为 `loading 创建`。退出中的 `img[aria-label=loading]` 已缩到宽 0、透明度 0，等待 `transitionend` 才移出 DOM。
+- `python3.12 dist/release-check/test-on-server.py dist/release-check/switch-slow.mjs` 退出 1。将选库下拉框的退出动画延长到 1.2 秒后，加载提示出现时 `aria-expanded=false`，切库对话框已为 `:modal`，选项仍有布局且退出动画仍在运行。旧断言在这一帧读到 `isVisible() === true`。
+- `python3.12 dist/release-check/test-on-server.py dist/release-check/table-pointer.mjs` 退出 1。让表格点击排定的动画帧在测试放置文本光标后执行，记录到原本在「子｜项」的光标变成了节点选区。输入「表」会覆盖整格，实际得到「表」。Milkdown 的表格节点视图在点击其他单元格时安排这次选区更新，测试同时以 DOM API 改选区触发了竞争。
+
+### 修复与本机自审
+
+- 命名对话框的确认按钮使用当前动作名作为无障碍名称。请求期间设置 `aria-busy` 并禁用按钮，失败后保留输入与错误提示。原有提交锁和「已建库、重试打开」的分支继续覆盖表单提交及后续打开失败的情况。
+- 切库用例在延长的退出动画期间检查选库已收起、原工作区不可聚焦，并单独等待菜单隐藏。表格用例先聚焦编辑器再设置精确的文本光标，使用实际键盘输入，并核对撤销后恢复原单元格。
+- `npm run build:desktop --prefix apps/web`、`npm run build --prefix apps/web`、`node --test --test-concurrency=1 tests/*.test.mjs`（`apps/web`）均退出 0，81 项前端单测通过。
+- `node apps/web/tests/android-entry.mjs` 和 `python3.12 dist/release-check/test-on-server.py apps/web/tests/vault-switch.mjs apps/web/tests/phase2.mjs` 均退出 0。Android 用例对受控失败和成功重试逐次计数，同时核对按钮状态、输入名称、当前库及重启后的已就绪库。
+- `WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 退出 0。复查全部代码差异，确认变更限于共享命名对话框与三个对应的验收用例，`git diff --check` 退出 0。服务端数据兼容性、升级和回滚按本记录的 `v1.9.0` 方案。

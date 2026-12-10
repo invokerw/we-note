@@ -45,9 +45,11 @@ try {
       await response.promise;
       await route.fulfill({status:503, json:{message:'目录暂时不可用'}});
     });
+    // A slow exit animation can outlast the loading indicator's 300 ms delay.
+    const slowExit = await page.addStyleTag({content: '.ant-select-dropdown[class*="-leave-active"] { animation-duration: 650ms !important; }'});
     await pick('旅行');
     await status.waitFor();
-    assert.equal(await page.getByRole('option', {name:'旅行'}).isVisible(), false);
+    assert.equal(await combo.getAttribute('aria-expanded'), 'false');
     const box = await status.boundingBox();
     const viewport = page.viewportSize();
     assert.ok(Math.abs(box.x + box.width / 2 - viewport.width / 2) < 30);
@@ -56,6 +58,8 @@ try {
       button.focus();
       return document.activeElement === button;
     }), false, 'previous workspace actions cannot receive focus');
+    await page.getByRole('option', {name:'旅行'}).waitFor({state:'hidden'});
+    await slowExit.evaluate(style => style.remove());
     response.resolve();
     await page.getByRole('alert').filter({hasText:'目录暂时不可用'}).waitFor();
     await page.getByRole('button', {name:'返回原库'}).click();

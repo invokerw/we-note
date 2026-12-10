@@ -244,7 +244,8 @@ try {
   async function placeCaret(locator, text, offset) {
     const target = locator.getByText(text, { exact: true });
     await target.scrollIntoViewIfNeeded();
-    await target.click();
+    // Clicking a table cell schedules a node selection on the next frame.
+    await locator.focus();
     await target.evaluate((el, { text, offset }) => {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) {
@@ -372,6 +373,7 @@ try {
   await keys.insertText("表");
   assert.equal(await writing.getByRole("cell", { name: "子表项", exact: true }).innerText(), "子表项");
   await keys.press("ControlOrMeta+z");
+  await writing.getByRole("cell", {name:"子项", exact:true}).waitFor();
   await placeCaret(writing, "保持原样。", 0);
   for (let i = 0; i < "保持原样。".length; i++)
     await keys.press("Shift+ArrowRight");
