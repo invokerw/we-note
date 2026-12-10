@@ -2,7 +2,7 @@
 
 > 发布
 
-2026-12-10 登记 `CHORE-20261210-release-v191`，类型 `chore`，状态 `DELIVERED`。用户确认将已验收的 `main` 推送到 `origin/main` 并发布 v1.9.1。候选从 `main@02775fd` 创建，工作树为 `.worktrees/release-v191`，分支为 `codex/chore-release-v191-20261210`。上一正式版为 `v1.9.0@448b047`，修复为 `122ba10`。[修复验收记录](CHORE-20261210-release-v190.md)
+2026-12-10 登记 `CHORE-20261210-release-v191`，类型 `chore`，状态 `IN_PROGRESS`。用户确认将已验收的 `main` 推送到 `origin/main` 并发布 v1.9.1。候选从 `main@02775fd` 创建，工作树为 `.worktrees/release-v191`，分支为 `codex/chore-release-v191-20261210`。上一正式版为 `v1.9.0@448b047`，修复为 `122ba10`。[修复验收记录](CHORE-20261210-release-v190.md)
 
 ## 验收条件
 
@@ -14,6 +14,8 @@
 - [x] 桌面端从新库切回原库时，待目标库就绪后核对已保存的库 ID 与实际选中项。
 - [x] 在正式标签上完整执行 Windows 端到端断言，核对发布后复验与标签的产品代码一致，并记录慢启动回归的结果。
 - [x] 记录三平台端到端验收结果、发布下载入口和本工作树验收服务。
+- [ ] 桌面端到端入口在临时 API 延迟 8 秒启动后仍能完成验收，持续无响应的健康检查有截止时间，子进程启动失败或退出时给出具体原因。
+- [ ] 将慢启动回归纳入常规验收，在 GitHub Windows runner 上验证回归和真实 API 的启动。
 
 ## 兼容性和验证计划
 
@@ -72,3 +74,17 @@ Windows 第三轮的 GM 测试服务在约 5 秒内未就绪，100 次探针耗�
 ## 功能验收入口
 
 在客户端登录后，打开已有笔记库，从侧栏选择「新建笔记库」。连通服务后重试，可以继续使用已填写的库名。在「个人设置 → 日历与日记」重复写入模板可以核对已有内容。独立验收服务的入口和运行信息随本地交付提供。
+
+## 发布后跟踪的临时 API 启动超时
+
+2026-12-10 `CHANGES_REQUESTED` → `IN_PROGRESS`。用户要求“修复跟踪的问题”。Windows 作业运行 `node tests/e2e/desktop.mjs --browser` 时在首次健康检查循环末尾报 `API did not start`。以本分支 `700d144` 为基线，用同一服务二进制延迟 8 秒启动复现，修正桌面与 GM 验收入口的等待逻辑，增加跨平台回归并复验 Windows 作业。[原始 Windows 日志](https://github.com/invokerw/we-note/actions/runs/48463530251/job/148875588200)
+
+本轮只涉及测试运行器和 CI。使用已发布的 v1.9.1 服务、现有账号及数据验证。回退测试改动可恢复先前的验收流程，服务和客户端可以继续使用 v1.9.1。
+
+`WENOTE_API=dist/release-check/slow-api.py node tests/e2e/desktop.mjs --browser` 在旧入口退出 1。延迟 8 秒的真实 API 尚未启动，桌面运行器已在第 49 行抛出与 Windows 相同的 `API did not start`。将原循环原样提取后运行 `node --test --test-name-pattern 'eight seconds|exit code' tests/e2e/api-ready.test.mjs`，两项均失败。服务在前 8 秒持续返回 503 时，旧循环在 5.22 秒耗尽 100 次探测。服务以 23 退出时只报告 `API exited`。
+
+桌面与 GM 入口现在共用 `/healthz` 就绪检查，以单调时钟计时，最多等待 30 秒。每次请求最多等待 1 秒，服务启动失败或提前退出时报告系统错误、退出码或终止信号。`node --test tests/e2e/api-ready.test.mjs` 退出 0，六项覆盖 8 秒后恢复健康、首个请求无响应后重试、整体截止时间、非零退出、外部终止和可执行文件缺失。常规验收工作流在每个平台运行这六项回归。
+
+自审后为慢启动用例补上必须收到 HTTP 200 的断言，并覆盖子进程被终止的情况。使用不存在的可执行文件从实际桌面入口启动，确认它报告 `ENOENT`、退出 1 并清理临时数据目录。普通用户登录原 v1.9.1 验收服务后可以读取已有笔记。
+
+相同的 8 秒延迟下，`WENOTE_API=dist/release-check/slow-api.py node tests/e2e/desktop.mjs` 退出 0，经过真实服务初始化和全部同步测试。加入 `--browser` 后也启动了 GM 服务并通过其浏览器验收。首轮完整运行随后在桌面存储测试选择服务器时退出 1，日志显示下拉列表遮挡“使用此服务器”按钮，同一版本继续复跑。
