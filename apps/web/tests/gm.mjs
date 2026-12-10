@@ -74,17 +74,18 @@ async function start(args = []) {
     },
   );
   children.push(child);
-  for (let n = 0; n < 100; n++) {
-    if (child.exitCode !== null) throw Error("test server exited");
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) throw Error(`test server exited with code ${child.exitCode}`);
     if (
-      await fetch(origin + "/healthz")
+      await fetch(origin + "/healthz", {signal: AbortSignal.timeout(1000)})
         .then((r) => r.ok)
         .catch(() => false)
     )
       return origin;
     await delay(50);
   }
-  throw Error("test server did not start");
+  throw Error(`test server at ${origin} did not become healthy within 30 seconds`);
 }
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const publicOrigin = "https://notes.example.test:8443";

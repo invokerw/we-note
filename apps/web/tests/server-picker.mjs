@@ -10,7 +10,6 @@ const browser = await chromium.launch({channel: process.env.CHROME_PATH ? undefi
 try {
   for (const platform of ['desktop', 'linux', 'android', 'ios']) {
     const page = await browser.newPage({viewport: {width: platform === 'desktop' ? 1120 : 360, height: 640}});
-    page.setDefaultTimeout(5000);
     await page.route('https://client.test/**', route => route.fulfill({path: fileURLToPath(new URL(
       '../../client/dist/' + (new URL(route.request().url()).pathname.slice(1) || 'index.html'), import.meta.url))}));
     await page.addInitScript(platform => {

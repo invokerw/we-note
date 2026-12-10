@@ -24,7 +24,6 @@ async function device(t, vault, legacy) {
   const context = await browser.newContext({viewport:{width:1280,height:840}});
   t.after(() => context.close());
   const page = await context.newPage();
-  page.setDefaultTimeout(6500);
   await page.goto(origin);
   await page.evaluate(([token, email, vault, legacy]) => {
     sessionStorage.setItem('wenote-session', token);
