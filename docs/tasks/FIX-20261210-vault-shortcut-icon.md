@@ -2,7 +2,7 @@
 
 > 这个变成一个+就好。现在有点挡笔记库的名字了
 
-2026-12-10 登记 `FIX-20261210-vault-shortcut-icon`，类型 `bugfix`，状态 `DELIVERED`。基线为 `main@02775fd`。验收分支为 `codex/bugfix-vault-shortcut-icon-20261210`，工作树为 `/Users/weifei/.codex/worktrees/vault-shortcut-icon/we-note`。
+2026-12-10 登记 `FIX-20261210-vault-shortcut-icon`，类型 `bugfix`，状态 `ACCEPTED`。基线为 `main@02775fd`。验收分支为 `codex/bugfix-vault-shortcut-icon-20261210`，工作树为 `/Users/weifei/.codex/worktrees/vault-shortcut-icon/we-note`。
 
 ## 范围与验收条件
 
@@ -47,3 +47,7 @@
 - 在 `http://127.0.0.1:19034/?vault=d42wfkxx` 以 `sidebar-review@example.invalid` 登录。在窄窗口查看「工作笔记」右侧的加号，点击或按 Enter 可新建笔记库。密码随交付消息提供。
 - 任务实例 PID `64723`，日志 `dist/local/server.log`，数据 `services/api/data/`。`./scripts/local.py status` 报告运行中，`curl -fsS http://127.0.0.1:19034/healthz` 返回 `ok`。停止命令为 `./scripts/local.py stop`。
 - 在 `apps/client` 运行 `npm exec -- tauri build --ci --debug --bundles app --config '{"productName":"WeNote Vault Plus","identifier":"com.wenote.desktop.localtest.vaultplus","plugins":{"wenote-local-test":{"port":19034}}}' -- --locked` 退出 0。[Mac 验收应用](<../../target/debug/bundle/macos/WeNote Vault Plus.app>) 连接同一服务，`codesign --verify --deep --strict` 通过。桌面及移动安装版交互在上述浏览器入口验证。
+
+## 验收与合入
+
+2026-12-10 `ACCEPTED`。用户确认「验收完毕」，对应修复 `bc5cc66`、交付记录 `dc561a1`。集成前已保全本轮受测的网页、安装版前端、Mac 应用、服务程序、截图与构建日志。
