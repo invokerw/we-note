@@ -2,7 +2,7 @@
 
 > push并打个新的release吧
 
-任务 `CHORE-20261210-release-v190` 于 2026-12-10 登记，类型 `chore`，状态 `ACCEPTED`。从 `main@47976d3` 创建 `codex/chore-release-v190-20261210`，在本仓库 `.worktrees/release-v190` 独立构建和验收。登记时 `origin/main` 为 `56d16a8`，公开正式版 `v1.8.0` 为 `f904ad6`。
+任务 `CHORE-20261210-release-v190` 于 2026-12-10 登记，类型 `chore`，状态 `MERGED`。从 `main@47976d3` 创建 `codex/chore-release-v190-20261210`，在本仓库 `.worktrees/release-v190` 独立构建和验收。登记时 `origin/main` 为 `56d16a8`，公开正式版 `v1.8.0` 为 `f904ad6`。
 
 ## 验收条件
 
@@ -42,9 +42,9 @@
 | `python3 tests/release/client-upgrade.py dist/release-check/wenote-api-v180 dist/local/wenote-api` | 退出 0。旧二进制从 `git archive v1.8.0 services/api` 编译。使用相同临时数据库及 Blob 时，旧会话和正文可读，低版本写入被拒，支持版本的修改在重启后保留。 |
 | `python3.12 dist/release-check/upgrade-resources.py` | 退出 0。v1.8.0 保存 Markdown 和 PNG，候选版读取原引用和图片字节、写入日记设置，重启后内容一致。v1.8.0 从停机备份恢复并读回原件。在同一升级实例运行 `node apps/web/tests/account-mcp.mjs` 和 `cargo test --offline --locked -p wenote-sync --test mcp_cross_vault -- --ignored` 均通过。 |
 
-## 本机验收入口
+## 本机验收环境记录
 
-服务在 `http://localhost:18890` 运行，2026-12-10 返工后从此工作树重建并重启，PID `40563`，数据在 `services/api/data/`，日志在 `dist/local/server.log`。普通账号 `release-v190@example.invalid` 已从 Chrome 登录[工作笔记](http://localhost:18890/?vault=3j05m08n)，在「笔记库管理」看到工作和旅行两个库，并打开「MCP 连接」的新建入口。密码随交付消息提供。验收后可在本工作树运行 `./scripts/local.py stop`。
+验收期间使用 `http://localhost:18890/?vault=3j05m08n`。返工后从发布工作树重建并重启服务，PID 为 `40563`。普通账号 `release-v190@example.invalid` 已从 Chrome 登录工作笔记，在「笔记库管理」看到工作和旅行两个库，并打开「MCP 连接」的新建入口。停服后的数据库、对象与日志已移入文末的本地验收归档。
 
 ## 自审与端到端回归
 
@@ -88,7 +88,7 @@
 
 ### Android 与网页验收
 
-修复提交 `122ba10ceda5998512e5de6f1f71c803d1f00b22` 的 ARM64 和 x86_64 独立测试 APK 构建通过。ARM64 包通过 `apksigner verify`，在 Android API 37 的隔离模拟器实装后，设备中的 APK 与下载文件 SHA-256 同为 `153c7c64a12ad638eca50ffde26338ea9d2ee4d776cd9c4e61e7a30f65c49ffc`。[测试包构建记录](https://github.com/invokerw/we-note/actions/runs/48443131198) · [本工作树 ARM64 测试包](../../dist/release-check/android/WeNote-android-arm64-v8a-debug.apk)
+修复提交 `122ba10ceda5998512e5de6f1f71c803d1f00b22` 的 ARM64 和 x86_64 独立测试 APK 构建通过。ARM64 包通过 `apksigner verify`，在 Android API 37 的隔离模拟器实装后，设备中的 APK 与下载文件 SHA-256 同为 `153c7c64a12ad638eca50ffde26338ea9d2ee4d776cd9c4e61e7a30f65c49ffc`。[测试包构建记录](https://github.com/invokerw/we-note/actions/runs/48443131198) · [归档的 ARM64 测试包](../../dist/accepted/CHORE-20261210-release-v190/release-check/android/WeNote-android-arm64-v8a-debug.apk)
 
 `python3.12 dist/release-check/test-on-server.py dist/release-check/fix-native-retry.mjs` 在实际 WebView 中登录独立测试账号，首次建库经本地代理返回 HTTP 503。旧验收 APK 失败后按钮名称为 `loading 创建`，等待「创建」15 秒超时。修复包在同样条件下保留原输入、原笔记库与「创建」按钮，第二次提交成功，服务端恰好多一个库，客户端已选中新库。修复包用例退出 0。
 
@@ -103,3 +103,5 @@
 ## 验收与合并
 
 2026-12-10 `ACCEPTED`。用户确认“验收完毕”。验收交付提交为 `0b2a287`，其中包含已经通过三平台 CI 与 Android 实装回归的修复提交 `122ba10`。已核对这两个提交的全部非文档文件一致，`main@47976d3` 是验收分支的祖先。
+
+2026-12-10 09:32（北京时间）`MERGED`。`main` 已从 `47976d3` 快进至验收记录 `c803a02`。端口 18890 的任务服务已停止，发布工作树与本地任务分支已删除。Android 修复包、网页和安装版前端、服务程序、停止后的数据和复验日志共 745 个文件已逐一核对摘要，SQLite `quick_check` 通过。主工作区的 9 项正式发布附件也已按 GitHub 发布清单校验大小及 SHA-256。[本地验收归档](../../dist/accepted/CHORE-20261210-release-v190/) · [正式发布附件](../../dist/v1.9.0/)
