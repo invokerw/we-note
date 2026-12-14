@@ -20,11 +20,13 @@ import { standardSQL } from "@codemirror/legacy-modes/mode/sql";
 import { xml } from "@codemirror/legacy-modes/mode/xml";
 import { yaml } from "@codemirror/legacy-modes/mode/yaml";
 import { tagHighlighter, tags } from "@lezer/highlight";
+import { mermaidEdge, mermaidLanguage } from "./mermaidLanguage";
 
 const languages = new Map<string, Language>();
 function register(names: string, language: Language) {
   for (const name of names.split(" ")) languages.set(name, language);
 }
+register("mermaid", mermaidLanguage);
 register("js javascript mjs cjs", javascriptLanguage);
 register("ts typescript", typescriptLanguage);
 register("jsx", jsxLanguage);
@@ -100,6 +102,7 @@ export function fenceLanguage(info: string) {
 }
 
 export const codeTokens = tagHighlighter([
+  { tag: mermaidEdge, class: "md-operator" },
   { tag: tags.keyword, class: "md-keyword" },
   { tag: [tags.string, tags.regexp], class: "md-string" },
   { tag: [tags.number, tags.bool, tags.null, tags.atom], class: "md-literal" },

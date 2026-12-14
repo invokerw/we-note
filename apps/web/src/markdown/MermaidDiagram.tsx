@@ -1,47 +1,47 @@
 import { useEffect, useState } from "react";
-import { useColorScheme } from "../appearance";
+import { ExpandOutlined } from "@ant-design/icons";
+import { diagramImage, type DiagramImage } from "./mermaidImage";
+import { useDiagramTheme } from "./mermaidTheme";
+import { MermaidViewer } from "./MermaidViewer";
+import "./mermaid.css";
 
 let nextDiagramId = 0;
+// initialize() modifies global settings. Serialize it with render() so that a
+// theme change or another diagram can't replace the config halfway through.
+let queue = Promise.resolve();
+
 export function MermaidDiagram({ source, editing = false }: { source: string; editing?: boolean }) {
-  const [result, set] = useState({ url: "", error: "" });
-  const scheme = useColorScheme();
+  const [image, setImage] = useState<DiagramImage>();
+  const [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
+  const { theme, value } = useDiagramTheme();
   useEffect(() => {
     let active = true;
     let url = "";
-    set({ url: "", error: "" });
+    setImage(undefined);
+    setError("");
     async function render() {
-      if (!source.trim()) return;
+      if (!active || !source.trim()) return;
       const { default: mermaid } = await import("mermaid");
       if (!active) return;
       mermaid.initialize({
         startOnLoad: false,
-        theme: scheme === "dark" ? "dark" : "default",
+        theme,
         securityLevel: "strict",
         htmlLabels: false,
         suppressErrorRendering: true,
-        secure: [
-          "securityLevel",
-          "startOnLoad",
-          "htmlLabels",
-          "maxTextSize",
-          "maxEdges",
-          "dompurifyConfig",
-          "suppressErrorRendering",
-        ],
+        secure: [...(mermaid.mermaidAPI.defaultConfig.secure ?? []), "htmlLabels", "dompurifyConfig"],
       });
       const { svg } = await mermaid.render(`wenote-diagram-${++nextDiagramId}`, source);
       if (active) {
-        url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-        set({ url, error: "" });
+        const result = diagramImage(svg, mermaid.mermaidAPI.getConfig().theme ?? theme);
+        url = result.url;
+        setImage(result);
       }
     }
-    // Let a burst of edits settle before enqueuing a diagram in Mermaid's renderer.
     const timer = window.setTimeout(() => {
-      render().catch((e) => {
-        if (active) {
-          const detail = e instanceof Error ? e.message : String(e);
-          set({ url: "", error: `无法绘制 Mermaid 图表。${detail}` });
-        }
+      queue = queue.then(render).catch((e) => {
+        if (active) setError(`无法绘制 Mermaid 图表。${e instanceof Error ? e.message : String(e)}`);
       });
     }, editing ? 180 : 0);
     return () => {
@@ -49,10 +49,15 @@ export function MermaidDiagram({ source, editing = false }: { source: string; ed
       window.clearTimeout(timer);
       if (url) URL.revokeObjectURL(url);
     };
-  }, [source, scheme, editing]);
-  return result.url ? (
-    <img className="diagram" alt="Mermaid 图表" src={result.url} />
-  ) : (
-    <span role="status">{result.error || (source.trim() ? "正在绘图…" : "输入 Mermaid 代码后显示图表。")}</span>
-  );
+  }, [source, theme, editing]);
+  const status = error || (source.trim() ? "正在绘图…" : "输入 Mermaid 代码后显示图表。");
+  return <>
+    {image ? <button className="mermaid-open" type="button" aria-haspopup="dialog" aria-label="全屏查看 Mermaid 图表" title="全屏查看"
+      onMouseDown={event => event.preventDefault()}
+      onClick={event => { event.stopPropagation(); setOpen(true); }}>
+      <img className="diagram" alt="Mermaid 图表" src={image.url} draggable={false} />
+      <ExpandOutlined aria-hidden />
+    </button> : <span role="status">{status}</span>}
+    {open && <MermaidViewer image={image} status={status} theme={value} close={() => setOpen(false)} />}
+  </>;
 }

@@ -1,6 +1,6 @@
 import type { EditorView } from "@milkdown/kit/prose/view";
 
-import type { ActionId, MarkId } from "./toolbar";
+import type { ActionId, ActionOptions, MarkId } from "./toolbar";
 
 export type Span = [number, number];
 
@@ -21,7 +21,7 @@ export type RichWriting = {
   focusedView(): EditorView | undefined;
   compositionEnd(): Promise<void>;
   insertion(): ((markdown: string) => boolean) & { cancel?: () => void };
-  run(command: ActionId, level?: number): void;
+  run(command: ActionId, options?: ActionOptions): void;
   selectionText(): string;
   focus(): void;
   marks(): MarkId[];

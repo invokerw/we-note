@@ -15,7 +15,7 @@ import { MarkdownThemePanel } from "./MarkdownThemePicker";
 import { pictureTypes } from "../api";
 import { LinkDialog } from "./LinkDialog";
 import { useOpenNoteFind } from "../find/NoteFind";
-import type { ActionId, MarkId } from "./toolbar";
+import type { ActionId, ActionOptions, MarkId } from "./toolbar";
 import "./toolbar.css";
 import { EditorView } from "@codemirror/view";
 import { MarkdownView, type MarkdownIO } from "./MarkdownView";
@@ -187,7 +187,7 @@ export function Document({
     document.addEventListener("selectionchange", refreshMarks);
     return () => document.removeEventListener("selectionchange", refreshMarks);
   }, [mode, editor, writing]);
-  function command(id: ActionId, level?: number) {
+  function command(id: ActionId, options?: ActionOptions) {
     const cm = editor.current, rich = writing?.current;
     const selection = window.getSelection();
     if (mode === "split" && !selection?.isCollapsed && selection?.anchorNode && root.current?.querySelector(".split-preview")?.contains(selection.anchorNode)) {
@@ -197,7 +197,7 @@ export function Document({
       const view = cm ?? rich?.focusedView();
       if (view) {
         view.dom.addEventListener("compositionend", () => setTimeout(() => {
-          if (view.dom.isConnected) command(id, level);
+          if (view.dom.isConnected) command(id, options);
         }, 0), { once: true });
         (view.dom.ownerDocument.activeElement as HTMLElement | null)?.blur();
       }
@@ -217,8 +217,8 @@ export function Document({
         insert: captured, cancel: captured.cancel });
       return;
     }
-    if (cm) sourceAction(cm, id, level);
-    else rich?.run(id, level);
+    if (cm) sourceAction(cm, id, options);
+    else rich?.run(id, options);
     refreshMarks();
   }
   const sourcePane = (

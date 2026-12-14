@@ -6,9 +6,10 @@ import {
   MinusOutlined, MoreOutlined, OrderedListOutlined, PictureOutlined, SearchOutlined, StrikethroughOutlined,
   TableOutlined, UnorderedListOutlined,
 } from "@ant-design/icons";
+import { MermaidTemplates } from "./MermaidTemplates";
 import { markdownThemes, type MarkdownTheme } from "./themes";
 import { ThemeActions } from "./MarkdownThemePicker";
-import { delimiters, markdownToolbarGroups, markdownToolbarMoreActions, visibleAction, type ActionId, type MarkId, type ToolbarAction } from "./toolbar";
+import { delimiters, markdownToolbarGroups, markdownToolbarMoreActions, visibleAction, type ActionId, type ActionOptions, type MarkId, type ToolbarAction } from "./toolbar";
 
 const icons = {
   bold: <BoldOutlined />, italic: <ItalicOutlined />, strike: <StrikethroughOutlined />,
@@ -22,10 +23,11 @@ const headings = Array.from({ length: 7 }, (_, level) => ({ key: "heading-" + le
 
 export function MarkdownToolbar({ width, reading, outline, find, run, activeMarks, themeButton, themeOpen, trial, toggleTheme, cancel, apply }: {
   width: number; reading: boolean; outline?: () => void; find?: () => void;
-  run: (id: ActionId, level?: number) => void; activeMarks: readonly MarkId[];
+  run: (id: ActionId, options?: ActionOptions) => void; activeMarks: readonly MarkId[];
   themeButton: RefObject<HTMLButtonElement | HTMLAnchorElement | null>; themeOpen: boolean; trial: MarkdownTheme | null;
   toggleTheme: () => void; cancel: () => void; apply: () => void;
 }) {
+  const [choosingDiagram, chooseDiagram] = useState(false);
   const [menu, setMenu] = useState<"heading" | "more" | null>(null);
   useEffect(() => {
     if (!menu) return;
@@ -48,11 +50,12 @@ export function MarkdownToolbar({ width, reading, outline, find, run, activeMark
   moreItems.push(...markdownToolbarMoreActions.map(item));
   const select: MenuProps["onClick"] = ({ key }) => {
     setMenu(null);
-    if (key.startsWith("heading-")) run("heading", Number(key.slice(8)));
+    if (key.startsWith("heading-")) run("heading", { level: Number(key.slice(8)) });
+    else if (key === "mermaid") chooseDiagram(true);
     else run(key as ActionId);
   };
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
-  return <div className="markdown-toolbar" role="toolbar" aria-label={reading ? "Markdown 阅读工具" : "Markdown 编辑工具"}
+  const toolbar = <div className="markdown-toolbar" role="toolbar" aria-label={reading ? "Markdown 阅读工具" : "Markdown 编辑工具"}
     onMouseDown={event => event.preventDefault()}>
     {!previewBar && (reading ? <>
       {outline && <Button type="text" aria-label="目录" icon={<MenuOutlined />} onClick={outline}>目录</Button>}
@@ -77,4 +80,8 @@ export function MarkdownToolbar({ width, reading, outline, find, run, activeMark
       icon={<BgColorsOutlined />} onClick={toggleTheme}>{previewBar ? markdownThemes.find(t => t.id === trial)?.name : "主题"} <DownOutlined /></Button>
     {previewBar && <ThemeActions cancel={cancel} apply={apply} />}
   </div>;
+  return <>
+    {toolbar}
+    {choosingDiagram && <MermaidTemplates close={() => chooseDiagram(false)} insert={diagram => run("mermaid", { diagram })} />}
+  </>;
 }

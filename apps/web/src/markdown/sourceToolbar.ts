@@ -1,10 +1,10 @@
 import { isolateHistory } from "@codemirror/commands";
 import type { EditorView } from "@codemirror/view";
 import { formatSelection } from "./format";
-import { delimiters, type ActionId, type MarkId } from "./toolbar";
+import { delimiters, type ActionId, type ActionOptions, type MarkId } from "./toolbar";
 
 const prefixes = { quote: "> ", bullet: "- ", ordered: "1. ", task: "- [ ] " } as const;
-export function sourceAction(view: EditorView, id: ActionId, level = 0) {
+export function sourceAction(view: EditorView, id: ActionId, { level = 0, diagram }: ActionOptions = {}) {
   if (id in delimiters) {
     const delimiter = delimiters[id as MarkId];
     formatSelection(view, delimiter, delimiter, "");
@@ -27,7 +27,7 @@ export function sourceAction(view: EditorView, id: ActionId, level = 0) {
     table: ["| 列 1 | 列 2 |\n| --- | --- |\n| 内容 | 内容 |", "列 1"],
     "horizontal-rule": ["---", ""],
     math: ["$$\n" + (selected || "x = y") + "\n$$", selected || "x = y"],
-    mermaid: ["```mermaid\nflowchart TD\n  A --> B\n```", "A --> B"],
+    mermaid: diagram ? ["```mermaid\n" + diagram + "\n```", ""] : undefined,
   };
   const sample = samples[id];
   if (!sample) return;

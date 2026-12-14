@@ -25,8 +25,9 @@ const RenderContext = createContext<{
 }>({ io: {} });
 function Code({ className, children }: { className?: string; children?: ReactNode }) {
   const language = className?.match(/(?:^|\s)language-([^\s]+)/)?.[1];
+  const diagram = language?.toLowerCase() === "mermaid";
   const content = useMemo(() => {
-    const parser = language && fenceLanguage(language)?.parser;
+    const parser = !diagram && language && fenceLanguage(language)?.parser;
     if (!parser || typeof children !== "string" || children.length > 100_000) return children;
     const parts: ReactNode[] = [];
     let cursor = 0;
@@ -37,8 +38,8 @@ function Code({ className, children }: { className?: string; children?: ReactNod
     });
     parts.push(children.slice(cursor));
     return parts;
-  }, [language, children]);
-  if (language?.toLowerCase() === "mermaid") return <MermaidDiagram source={String(children).trimEnd()} />;
+  }, [diagram, language, children]);
+  if (diagram) return <MermaidDiagram source={String(children).trimEnd()} />;
   return <code className={className} data-language={language}>{content}</code>;
 }
 const components: Components = {

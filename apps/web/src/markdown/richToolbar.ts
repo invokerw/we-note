@@ -7,9 +7,9 @@ import {
   toggleEmphasisCommand, toggleInlineCodeCommand, toggleStrongCommand, wrapInBlockquoteCommand, wrapInHeadingCommand,
 } from "@milkdown/kit/preset/commonmark";
 import { insertTableCommand, toggleStrikethroughCommand } from "@milkdown/kit/preset/gfm";
-import type { ActionId } from "./toolbar";
+import type { ActionId, ActionOptions } from "./toolbar";
 
-export function richAction(ctx: Ctx, id: ActionId, level = 0) {
+export function richAction(ctx: Ctx, id: ActionId, { level = 0, diagram }: ActionOptions = {}) {
   const view = ctx.get(editorViewCtx), commands = ctx.get(commandsCtx);
   if (view.composing) return;
   const { state } = view, { selection, schema } = state;
@@ -39,10 +39,10 @@ export function richAction(ctx: Ctx, id: ActionId, level = 0) {
     else commands.call(setBlockTypeCommand.key, { nodeType: paragraphSchema.type(ctx) });
   } else if (id === "table") {
     commands.call(insertTableCommand.key, { row: 2, col: 2 });
-  } else if (id === "mermaid" || id === "math" || (id === "code-block" && !selection.empty)) {
+  } else if ((id === "mermaid" && diagram) || id === "math" || (id === "code-block" && !selection.empty)) {
     const language = id === "math" ? "LaTeX" : id === "mermaid" ? "mermaid" : "";
     const selected = state.doc.textBetween(selection.from, selection.to, "\n");
-    const value = id === "mermaid" ? "flowchart TD\n  A --> B" : selected || (id === "math" ? "x = y" : "代码");
+    const value = diagram || selected || (id === "math" ? "x = y" : "代码");
     const block = codeBlockSchema.type(ctx).create({ language }, schema.text(value));
     view.dispatch(view.state.tr.replaceSelectionWith(block).scrollIntoView());
   } else {

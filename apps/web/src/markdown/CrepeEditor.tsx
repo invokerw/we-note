@@ -560,7 +560,7 @@ export default function CrepeEditor(props: Props) {
                   return true;
                 }, { cancel: () => { bookmarks.delete(bookmark); } });
               },
-              run: (command, level) => richAction(ctx, command, level),
+              run: (command, options) => richAction(ctx, command, options),
               selectionText: () => view.state.doc.textBetween(view.state.selection.from, view.state.selection.to, " "),
               focus: () => view.focus(),
               marks() {

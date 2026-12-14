@@ -1,3 +1,4 @@
+import { MermaidOutput } from "./markdown/mermaidImage";
 import { ensureJournalFile } from "./journal/files";
 import { isTemplateFile } from "./journal/templates";
 import { TemplateDialog, useTemplateCreation } from "./journal/useTemplateCreation";
@@ -1044,7 +1045,7 @@ function Workspace({
       </div>
     </>
   );
-  return (
+  return <MermaidOutput.Provider value={output}>
     <WorkspaceShell switchFeedback={switching.feedback}
       className={"layout local-layout" + (phone ? " android-phone" : "")}
       data-pane={panes.pane}
@@ -1298,7 +1299,7 @@ function Workspace({
       </AppShell.Main>
       <AssistantPanel readPage={readNativePage} credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='笔记' && !reading.rules.some(r=>containsEntry(r.path,path))?path:''} paths={files.filter(p=>!reading.rules.some(r=>containsEntry(r.path,p)))} openFile={p=>void run(()=>open(p))} accountSettings={assistantSettings}/>
     </WorkspaceShell>
-  );
+  </MermaidOutput.Provider>;
 }
 void catalogVersion();
 const root = createRoot(document.getElementById("desktop-editor")!);

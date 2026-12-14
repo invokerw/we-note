@@ -17,6 +17,7 @@ export const markdownToolbarMoreActions = [
 ] as const;
 
 export type ToolbarAction = (typeof markdownToolbarGroups)[number]["actions"][number] | (typeof markdownToolbarMoreActions)[number];
+export type ActionOptions = { level?: number; diagram?: string };
 export type ActionId = ToolbarAction["id"];
 
 export function visibleAction(id: ActionId, width: number, touch: boolean) {

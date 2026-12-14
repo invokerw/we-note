@@ -1,20 +1,14 @@
-import { LanguageDescription, LanguageSupport, StreamLanguage } from "@codemirror/language";
+import { LanguageDescription, LanguageSupport } from "@codemirror/language";
 import type { CodeBlockConfig } from "@milkdown/kit/component/code-block";
 import { useEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { commonLanguageDescriptions, commonLanguageLabels } from "./codeHighlight";
 import { MermaidDiagram } from "./MermaidDiagram";
+import { mermaidLanguage } from "./mermaidLanguage";
 
-const mermaidLanguage = LanguageDescription.of({
+const mermaidDescription = LanguageDescription.of({
   name: "mermaid",
-  support: new LanguageSupport(
-    StreamLanguage.define({
-      token(stream) {
-        stream.skipToEnd();
-        return null;
-      },
-    }),
-  ),
+  support: new LanguageSupport(mermaidLanguage),
 });
 
 const markerClass = "crepe-mermaid-preview";
@@ -23,7 +17,7 @@ let nextPreviewId = 0;
 export function withMermaid(config: CodeBlockConfig): CodeBlockConfig {
   return {
     ...config,
-    languages: [...config.languages, ...commonLanguageDescriptions, mermaidLanguage],
+    languages: [...config.languages, ...commonLanguageDescriptions, mermaidDescription],
     renderLanguage: (language, selected) => {
       const key = language.toLowerCase();
       return key === "mermaid"

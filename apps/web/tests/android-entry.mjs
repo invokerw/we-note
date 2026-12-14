@@ -43,6 +43,7 @@ try {
           case "is_android": return true;
           case "recent_notebook": return JSON.parse(localStorage.getItem("native-recent"));
           case "mobile_control": {
+            if (args.action === "exportDocument") { window.diagramExport = args.payload; return null; }
             if (args.action === "feedbackTimeout") { window.timeoutRequest = args.payload; return {milliseconds: args.payload.duration + 2000}; }
             let session = JSON.parse(sessionStorage.getItem("native-session"));
             if (args.action === "startSession") session = {...args.payload, background: false};
@@ -123,7 +124,7 @@ try {
                 return {"缓存.md": "version"};
               }
               if (action === "read_bytes" && offline && open)
-                return {data: btoa("# Cached offline"), hash: "version"};
+                return {data: btoa("# Cached offline\n\n```mermaid\nflowchart LR\n  A --> B\n```"), hash: "version"};
             }
             if (action === "reading_state")
               return { owner: true, configured: false, verified: true, email: "", version: 0, rules: [] };
@@ -598,6 +599,20 @@ try {
   await fileGate.getByLabel("请输入阅读密码").fill("123");
   await fileGate.getByRole("button", {name: "解锁", exact:true}).click();
   await page.getByRole("heading", {name: "Cached offline", exact:true}).waitFor();
+  await button("全屏查看 Mermaid 图表").tap();
+  const graph = page.getByRole("dialog", { name: "Mermaid 图表查看器" });
+  await graph.getByRole("button", { name: "放大" }).tap();
+  await graph.getByText("125%", { exact: true }).waitFor();
+  for (const name of ["mermaid.svg", "mermaid.png"]) {
+    await button("导出 " + name.split(".")[1].toUpperCase()).tap();
+    await page.waitForFunction(file => window.diagramExport?.name === file, name);
+    const exported = Buffer.from(await page.evaluate(() => window.diagramExport.data), "base64");
+    if (name.endsWith("svg")) assert.match(exported.toString(), /<svg/);
+    else assert.equal(exported.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  }
+  await page.evaluate(() => window.androidBack());
+  await graph.waitFor({ state: "hidden" });
+  await button("全屏查看 Mermaid 图表").waitFor();
   await button("更多操作").click();
   await page.getByRole("dialog", {name:"更多操作"}).getByRole("button", {name:"在笔记内查找"}).click();
   const find = page.getByRole("search", {name:"笔记内查找"});
