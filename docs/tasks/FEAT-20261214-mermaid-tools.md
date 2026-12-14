@@ -3,7 +3,8 @@
 | 项目 | 内容 |
 | --- | --- |
 | ID / 类型 / 登记 | `FEAT-20261214-mermaid-tools` / `feature` / 2026-12-14 |
-| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
+| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
+| 受测提交 | `f60e676` |
 | 基线 | `main` 的 `8750531724d09b27fd5c6ebf0fe9af623beaaf2d` |
 | 任务分支 | `codex/feature-mermaid-tools-20261214` |
 | worktree | `/Users/weifei/.codex/worktrees/feature-mermaid-tools-20261214/we-note` |
@@ -33,6 +34,7 @@
 
 - 2026-12-14 `PLANNED` 从 main 建立任务，确定分支验收。
 - 2026-12-14 `IN_PROGRESS` 用户要求实现。先在基线运行 `node --test tests/code-highlight.test.mjs` 和浏览器验收，补实现后执行 Web 单测、`phase2.mjs`、工具栏回归、构建及 macOS 本地测试包。使用 `./scripts/local.py start --port 18964` 交付独立实例。
+- 2026-12-14 `DELIVERED` 受测提交 `f60e676` 已通过自审及复测。保留独立实例、验收笔记、macOS 调试包和任务工作区，等待用户验收。
 
 ## TDD 与回归
 
