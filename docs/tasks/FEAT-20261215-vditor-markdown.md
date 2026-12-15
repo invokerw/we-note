@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -19,6 +19,7 @@
 - [x] 新编辑器使用 Vditor 和 Lute 解析原笔记，默认使用「所见即所得」（Vditor 的 `ir` 模式）。分屏源码使用 Vditor 的 `sv` 模式，右侧和独立预览共用 Vditor 渲染，保留 WeNote 的布局、双链、公式、图表和附件展示。白板走原画布。模式偏好与原插件分开。
 - [x] 「所见即所得」在打开和输入时识别 `[[笔记]]` 与 `[[笔记|别名]]`，显示可打开的笔记名或别名，保存和切换模式保留原写法。
 - [x] 「所见即所得」在正文输入 `[[` 时就近显示当前笔记库的文档候选。可键入名称筛选、键盘或点击选择并补全双链，取消后保留已输入文字。
+- [x] 在「所见即所得」和「分屏编辑」的正文按 Tab 都能输入缩进、保持焦点并继续输入，不写入 `undefined`。在所见即所得的空笔记和普通段首按 Tab 后输入内容仍为正文。切换模式和保存时保留缩进。双链候选、表格和列表保留各自的 Tab 操作，工具栏仍可使用键盘导航。
 - [x] 「所见即所得」工具栏的按钮提示可以完整显示名称与已有快捷键，鼠标悬停和键盘聚焦时不被顶部或两侧裁切，悬停其他按钮时只显示一份提示，展开菜单时不挡住选项。
 - [x] 「预览」及「分屏编辑」右栏中，独立公式与 Mermaid 图表相对各自的正文列居中，宽窄屏和调整分栏后仍然对齐。保留行内公式、普通代码块、图表缩放及原始 Markdown。
 - [x] 「所见即所得」打开和编辑时本地显示代码高亮、Mermaid 图表、行内及块级公式。点击可编辑源码，语法错误可继续修正，保存重开与切换模式保留 Markdown，暗色与窄屏可用。
@@ -234,3 +235,21 @@
 2026-12-15 `DELIVERED`。在 `codex/feature-vditor-markdown-20261215` 交付受测提交 `1e850d0`。提交后 `git diff --check 6fe1495..HEAD`、`./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz` 和 `apps/web` 的 `WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 均退出 0。
 
 刷新并[打开「公式与图表」](http://localhost:18965/?vault=rqvtgths&note=file_c62558333a09c399f61009a01f1a4abf)。启用 Vditor Markdown，在「所见即所得」用鼠标指向有序列表或用 Tab 聚焦该按钮，按钮下方应显示完整名称和快捷键。展开「更多格式」检查菜单选项。保留原工作区、客户端验收包和本机 `18965` 实例（PID `94165`）。
+
+## 2026-12-15 两种编辑模式的 Tab 缩进
+
+- `CHANGES_REQUESTED`。用户反馈「在所见即所得里面按tab会切出去，并不能缩进这是正常的吗？在分屏编辑时候tab键会出undefined」。分别在所见即所得的普通段落和分屏左侧源码按 Tab，当前会移出正文或写入 `undefined`。预期两种模式均可继续输入，检查保存、代码块、列表、表格及双链候选时的按键行为。沿用原工作区、账号和本机 `18965` 验收环境。
+- `IN_PROGRESS`。`./scripts/local.py status` 和 `curl -fsS --noproxy '*' http://localhost:18965/healthz` 均退出 0。先在 `apps/web` 添加浏览器回归。`node --check tests/vditor.mjs` 退出 0，`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 1，所见即所得焦点离开正文且文字未变，分屏出现 `undefined接着写下一段`。
+- 两种模式共用的初始化选项缺少 `tab`。本地 Vditor 的 IR 只在该选项有值时接管段落 Tab，SV 会把该值直接传给 `setRangeText`。计划用 Vditor 原生选项统一在光标处插入四个空格，沿用已有可视化编辑器的缩进宽度，保留按上下文处理 Tab 的逻辑。
+- `apps/web` 首次 `npm run build`、`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 均退出 0。自审用同一地址运行 `node --input-type=module` 隔离 Chrome 检查段首、段尾、空笔记、代码、表格、列表和双链，退出 0。列表项首 Tab 形成子项，表格移到下个单元格，双链确认候选，代码块正常缩进。普通段首输入四个空格后续写会转成代码块，空笔记首行可能丢失缩进。
+- 用 `node --input-type=module` 检查本地 Lute 往返解析及独立笔记输入，均退出 0。普通行首两个空格会被清理，四个空格或一个制表符会触发缩进代码块，两个全角空格可以保留为正文。在所见即所得的普通段首补充这一情况，分屏源码、代码块和段内仍使用普通空格。
+- 段首补充用例 `node --check tests/vditor.mjs` 退出 0，`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 1。实测只剩未缩进的「开头」段落，第二段已不在普通段落里。
+- 处理普通段首后 `npm run build` 退出 0。`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 和 `node --input-type=module` 的重开探查各退出 1。首行缩进已保留，原测试假定一次回车对应两个换行、重开后有两个段落节点。实测 Vditor 将这两行保存为单次换行并保留文件末尾换行，重开后同一段落包含两行。修订为直接核对保存的 Markdown 和重新打开的每一行，不改动原换行规则。复测退出 0。
+
+### Tab 缩进自审与验证
+
+- 复查本轮代码、回归测试、任务记录和账本。Vditor 原生 `tab` 负责源码、段内和代码块的四个普通空格。仅对所见即所得里折叠光标所在的空文档、顶层正文行首使用两个全角空格，允许重复缩进。通过编辑宿主输入，双链菜单和链接优先处理按键。所见即所得的列表、表格仍由 Vditor 处理。没有批量替换任何笔记中已存在的 `undefined` 字样。
+- 在 `apps/web` 运行 `node --test --test-concurrency=1 tests/*.test.mjs`（92 项）、`node --check tests/vditor.mjs` 均退出 0。设置 `WENOTE_TEST_ORIGIN=http://localhost:18965` 后执行 `node tests/<名称>.mjs`，`vditor`、`markdown-toolbar`、`note-find`、`recovery`、`phase2`、`phase4` 全部退出 0。整理测试后复跑 `vditor` 退出 0，覆盖焦点、段首和段内、分屏 Tab 及 Shift+Tab 后接着输入、表格导航、保存内容和重新打开。
+- 同一地址用 `node --input-type=module` 复查临时笔记中的回车后立即缩进、连续 Tab、列表嵌套、表格切换、双链确认、代码及模式切换，均退出 0。隔离浏览器登录验收账号打开「公式与图表」退出 0，演示笔记保持原样。仍有原站点缺少 `favicon.ico` 的提示和构建分包大小警告。
+- 在 `apps/client` 执行前文配置的 `npm exec -- tauri build --ci --debug --bundles app`、`codesign --verify --deep --strict` 均退出 0。验收包 `target/debug/bundle/macos/WeNote Vditor Markdown.app` 使用临时签名，未公证。`apps/web` 中的 `node tests/android-entry.mjs`、`node tests/ios-entry.mjs`、`node tests/native-editors.mjs`、`node tests/macos-local-test.mjs` 均退出 0，移动端为模拟环境。
+- `git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts`、`git diff --exit-code 1a5800f -- apps/web/src/preferences.ts apps/web/src/plugins/registry.ts` 均退出 0。服务器数据、文件格式和最低客户端版本不变。刷新网页或更新客户端即可使用，回滚可恢复上一轮静态资源与客户端。发布说明补充修复 Tab 跳出所见即所得和分屏源码写入 `undefined`。

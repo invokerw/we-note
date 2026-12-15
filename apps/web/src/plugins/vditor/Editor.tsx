@@ -60,6 +60,19 @@ function toolbarAction(tip: string, icon: string, click: () => void) {
   return { tip, icon: `<svg><use href="#vditor-icon-${icon}"></use></svg>`, click };
 }
 
+// Four leading ASCII spaces would turn a paragraph into a Markdown code block.
+function atParagraphStart(root: HTMLElement) {
+  const selection = window.getSelection();
+  if (!selection?.isCollapsed || !selection.rangeCount) return false;
+  const before = selection.getRangeAt(0).cloneRange();
+  const node = before.startContainer;
+  if (node === root) return !root.textContent;
+  const paragraph = (node instanceof Element ? node : node.parentElement)?.closest("p");
+  if (paragraph?.parentElement !== root) return false;
+  before.setStart(paragraph, 0);
+  return /(^|\n)[\u200b\u3000]*$/.test(before.toString());
+}
+
 export default function VditorEditor(props: Props) {
   const { writing, text, onSource } = props;
   const mode = onSource ? "sv" : "ir";
@@ -113,6 +126,7 @@ export default function VditorEditor(props: Props) {
       source.current = latest.current.text;
       instance = new Vditor(host, {
         mode, value: "", height: "100%", width: "100%",
+        tab: "    ",
         placeholder: "开始写作…", cache: { enable: false },
         theme: getColorScheme() === "dark" ? "dark" : "classic",
         i18n: window.VditorI18n, icon: undefined, cdn: ".",
@@ -268,6 +282,15 @@ export default function VditorEditor(props: Props) {
         event.stopPropagation();
         if (event.key === "Enter" && !event.nativeEvent.isComposing) openWiki(event);
         return;
+      }
+      if (event.key === "Tab" && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && !event.nativeEvent.isComposing) {
+        const ir = editor.current?.vditor.ir?.element;
+        if (ir && event.target === ir && atParagraphStart(ir)) {
+          event.preventDefault();
+          event.stopPropagation();
+          document.execCommand("insertText", false, "\u3000\u3000");
+          return;
+        }
       }
       // Intercept all native mode shortcuts to keep the host in control of the active mode.
       if (!(event.metaKey || event.ctrlKey) || !event.altKey || event.shiftKey || !/^Digit[7-9]$/.test(event.code)) return;

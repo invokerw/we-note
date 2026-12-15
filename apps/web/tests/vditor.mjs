@@ -112,6 +112,10 @@ try {
     assert.ok(await ir.isVisible(), `快捷键 ${key} 应保留当前编辑区`);
   }
   for (const selector of ["strong", "table td", "input[type=checkbox]", "pre code"]) await ir.locator(selector).first().waitFor();
+  const cells = ir.locator("table td");
+  await cells.first().click();
+  await page.keyboard.press("Tab");
+  assert.ok(await cells.nth(1).evaluate(el => el.contains(getSelection().anchorNode)), "表格 Tab 应移动到下一格");
   const task = ir.locator('input[type="checkbox"]');
   await task.click();
   await button("保存").waitFor();
@@ -202,6 +206,58 @@ try {
   await button("已保存").waitFor();
   const savedBlank = Buffer.from(await (await api(`${files}/${blank}/content`)).arrayBuffer()).toString();
   assert.equal(savedBlank.trim(), "**新的笔记**");
+
+  const tabId = await create("缩进.md", "正文\n\n下一段");
+  await page.goto(`${origin}/?vault=${vault}&note=${tabId}`);
+  await ir.getByText("正文", { exact: true }).evaluate(el => window.getSelection().collapse(el.firstChild, 1));
+  await page.keyboard.press("Tab");
+  assert.ok(await ir.evaluate(el => document.activeElement === el), "Tab 应保留正文焦点");
+  await mode("分屏编辑");
+  await source.waitFor();
+  const irText = "正    文\n\n下一段";
+  assert.equal(await source.inputValue(), irText);
+  await source.focus();
+  await source.evaluate(el => {
+    const start = el.value.indexOf("下一段");
+    el.setSelectionRange(start, start);
+  });
+  await page.keyboard.press("Tab");
+  assert.ok(await source.evaluate(el => document.activeElement === el), "Tab 应保留源码焦点");
+  assert.equal(await source.inputValue(), "正    文\n\n    下一段");
+  await page.keyboard.press("Shift+Tab");
+  assert.equal(await source.inputValue(), irText);
+  await page.keyboard.press("Tab");
+  await page.keyboard.insertText("接着写");
+  const indented = "正    文\n\n    接着写下一段";
+  assert.equal(await source.inputValue(), indented);
+  await click("保存");
+  await button("已保存").waitFor();
+  assert.equal(Buffer.from(await (await api(`${files}/${tabId}/content`)).arrayBuffer()).toString(), indented);
+  await mode("所见即所得");
+  await ir.waitFor();
+
+  const paragraphId = await create("段落缩进.md", "");
+  const paragraphURL = `${origin}/?vault=${vault}&note=${paragraphId}`;
+  await page.goto(paragraphURL);
+  await ir.click();
+  await page.keyboard.press("Tab");
+  await page.keyboard.insertText("开头");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("第二段");
+  await ir.getByText("第二段", { exact: true }).evaluate(el => window.getSelection().collapse(el.firstChild, 0));
+  await page.keyboard.press("Tab");
+  await page.keyboard.insertText("这是");
+  const paragraphs = ["\u3000\u3000开头", "\u3000\u3000这是第二段"];
+  assert.deepEqual(await ir.locator(":scope > p").allTextContents(), paragraphs, "空笔记和已有段落的首行缩进应保留为正文");
+  await mode("分屏编辑");
+  await source.waitFor();
+  assert.equal(await source.inputValue(), paragraphs.join("\n") + "\n");
+  await click("保存");
+  await button("已保存").waitFor();
+  await mode("所见即所得");
+  await page.goto(paragraphURL);
+  await ir.locator("p").first().waitFor();
+  assert.equal((await ir.locator(":scope > p").allTextContents()).join("\n"), paragraphs.join("\n"));
 
   const wikiSource = [
     "# 双链测试", "请看 [[旅行清单]]，还有 [[旅行清单|出行准备]]。", "`[[行内代码]]`",
@@ -548,5 +604,5 @@ try {
   await page.locator(".ProseMirror").getByText("末段追加草稿").waitFor();
   assert.equal(await content(), original + "追加草稿未保存");
   assert.deepEqual(errors, []);
-  console.log("Vditor Markdown 加载回退、三种模式、工具栏提示、公式图表和代码高亮、双链和文档补全、快捷键和旧偏好、编辑与原文、查找、主题、图片、草稿恢复和插件切换通过");
+  console.log("Vditor Markdown 加载回退、三种模式、工具栏提示、Tab 缩进、公式图表和代码高亮、双链和文档补全、快捷键和旧偏好、编辑与原文、查找、主题、图片、草稿恢复和插件切换通过");
 } finally { await browser.close(); }
