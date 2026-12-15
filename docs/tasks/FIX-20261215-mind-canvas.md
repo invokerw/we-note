@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 日期 / 类型 | `FIX-20261215-mind-canvas` / 2026-12-15 / `bugfix` |
-| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收 | `ACCEPTED` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 任务分支 | `codex/bugfix-mind-canvas-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/mind-canvas-20261215/we-note` |
@@ -112,3 +112,7 @@
 - 在该提交复跑 `git diff --check 2c7ebda..HEAD`、`node --test tests/mind-appearance.test.mjs`、`WENOTE_TEST_ORIGIN=http://localhost:18966 node tests/theme.mjs`、上面的两端九点截图检查、`node verify-data.mjs android-tested verify` 和 `node verify-data.mjs ios-tested verify`，均退出 0。最终 Android 样本为「海岛散步」及「手选纯色」，iOS 样本为「海岛漫游」及「自选底色」。两端普通画布浅色为 `#ffffff`，深色为 `#111720`，自选色与单次撤销后均为 `#ffecb3`。
 - `adb shell sha256sum` 与本地 `shasum -a 256` 结果一致。`codesign --verify --strict`、`cmp` 核对安装后的 iOS 可执行文件退出 0。`dist/local/mobile/WeNote-mobile-screenshots.zip` 已校验，含两端 25 张原始截图，保留 `android-package.log`、`ios-package.log`、`android-tested.log` 和 `ios-ui/Test9.xcresult` 供复核。
 - `./scripts/local.py status`、`curl --noproxy '*' -fsS http://localhost:18966/healthz`、`git status -sb` 退出 0。验收入口、账号和独立服务信息见上文。手机测试覆盖本次思维导图底色及相关操作，未做全应用真机验收。
+
+## 验收与合入
+
+2026-12-15 22:01（北京时间）`ACCEPTED`。用户确认「验收完成」。本轮验收对应思维导图画布底色与移动端修复，受测提交为 `9f8aba1`，交付记录为 `b878e3f`。`git status -sb` 确认任务工作区干净。`git merge-base --is-ancestor main HEAD`、`git diff --exit-code 9f8aba1..HEAD -- . ':(exclude)docs'` 和 `git diff --check 2c7ebda..HEAD` 均退出 0。交付后仅更新了文档。在 `apps/web` 复跑 `node --test tests/mind-appearance.test.mjs` 退出 0，6 项全部通过。
