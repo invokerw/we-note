@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
+| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -274,3 +274,7 @@
 - 同一地址运行 `node --input-type=module < /private/tmp/we-vditor-20261215/choice-ui.mjs` 退出 0。使用验收账号检查桌面及 390 像素暗色手机布局，截图位于 `dist/local/vditor-choice-{desktop,shared,phone,phone-shared}.png`。原有构建分包大小和缺少 `favicon.ico` 的提示仍在。
 - `apps/client` 按前文配置执行 `npm exec -- tauri build --ci --debug --bundles app` 和 `codesign --verify --deep --strict` 均退出 0。`target/debug/bundle/macos/WeNote Vditor Markdown.app` 使用临时签名，未公证。`apps/web` 运行 `node tests/android-entry.mjs`、`node tests/ios-entry.mjs`、`node tests/native-editors.mjs`、`node tests/macos-local-test.mjs`、`node tests/client-mcp.mjs` 全部退出 0。移动端使用模拟环境。
 - `git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts`、`git diff --exit-code c3243cd -- apps/web/src/markdown/format.ts apps/web/src/main.tsx apps/web/package.json` 均退出 0。服务端、文件格式和最低客户端版本不变。刷新网页或更新客户端即可使用，回滚可恢复上轮资源和验收包。发布说明补充两款内置 Markdown 编辑器可互斥选择、共用设置和逐篇模式。
+
+2026-12-15 `DELIVERED`。在 `codex/feature-vditor-markdown-20261215` 交付受测提交 `63d32ee`。提交后 `git diff --check c3243cd..HEAD`、`./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz` 以及 `apps/web` 目录下的 `node --test --test-concurrency=1 tests/default-editor.test.mjs tests/vditor-source.test.mjs`（8 项）、`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 全部退出 0。
+
+刷新[验收网页](http://localhost:18965/)，打开「个人设置 → 编辑与插件」，选择 Vditor Markdown 并在「Markdown 设置」更改字号和默认模式。切回 Markdown 并刷新，检查单选状态、字号和默认模式。切换到「纯文本」后重开已保存笔记可直接编辑原文。保留原任务工作区、客户端验收包和隔离实例 `18965`（PID `94165`，日志及停止方式见前文）。
