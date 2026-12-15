@@ -14,7 +14,7 @@ import type { RichWriting } from "../../markdown/crepeSource";
 import type { MarkdownIO } from "../../markdown/MarkdownView";
 import { bindImages } from "./images";
 import { useWikiCompletion } from "./useWikiCompletion";
-import { renderWikiLinks } from "./wikiLinks";
+import { irFindExcluded, IRPreviews, prepareIR } from "./IRPreviews";
 import { vditorSource } from "./source";
 import "./editor.css";
 
@@ -114,7 +114,7 @@ export default function VditorEditor(props: Props) {
         // Both preview panes use Vditor.md2html with local math and diagram renderers.
         preview: {
           mode: "editor", theme: { current: "" }, hljs: { enable: false },
-          markdown: { sanitize: true, codeBlockPreview: false, mathBlockPreview: false, inlineMath: false, toc: false },
+          markdown: { sanitize: true, codeBlockPreview: true, mathBlockPreview: true, inlineMath: true, toc: false },
           render: { media: { enable: false } },
         },
         link: { isOpen: false, click(element) {
@@ -140,7 +140,7 @@ export default function VditorEditor(props: Props) {
           dom.setAttribute("role", "textbox");
           dom.setAttribute("aria-multiline", "true");
           if (!onSource) {
-            transformIR(current.vditor.lute, renderWikiLinks);
+            transformIR(current.vditor.lute, prepareIR);
             if (latest.current.imageURL) releaseImages = bindImages(dom, current.vditor.lute, latest.current.imageURL);
           }
           if (source.current) current.setValue(source.current, true);
@@ -150,7 +150,7 @@ export default function VditorEditor(props: Props) {
             if (latest.current.focusSource) current.focus();
           } else {
             convert.current = vditorSource(source.current, current.getValue());
-            detach = find?.attach(readSurface(dom, dom));
+            detach = find?.attach(readSurface(dom, dom, irFindExcluded));
           }
           if (writing) writing.current = {
             focusedView: () => document.activeElement === dom
@@ -277,6 +277,7 @@ export default function VditorEditor(props: Props) {
       : <Button onClick={props.openSplit}>打开分屏编辑</Button>}</p>
       : !ready && <p role="status">正在载入 Vditor Markdown…</p>}
     <div ref={root} />
+    {!onSource && ready && editor.current?.vditor.ir && <IRPreviews root={editor.current.vditor.ir.element} />}
     {wiki.popup}
     {onSource && ready && editor.current?.vditor.sv && <SourceLines input={editor.current.vditor.sv.element} text={text} />}
   </section>;

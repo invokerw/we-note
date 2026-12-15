@@ -77,7 +77,29 @@
 .vditor-document .vditor-reset blockquote:not(.callout)::before { content: none; }
 .vditor-document .vditor-reset blockquote:not(.callout) { background: var(--md-quote-bg); border-inline-start: 3px solid var(--md-accent); padding: .5em 1em; }
 .vditor-document .vditor-reset code { background: var(--md-inline-code-bg); color: var(--md-inline-ink); }
-.vditor-document .vditor-reset pre > code { display: block; padding: 12px 16px; background: var(--md-code-bg); color: var(--md-code-ink); }
+.vditor-document .vditor-ir__node--expand > .vditor-ir__preview:has(> span > code) { display: none; }
+.vditor-document .vditor-reset pre > code,
+.vditor-document .vditor-reset .vditor-ir__preview > span > code {
+  display: block;
+  padding: 12px 16px;
+  margin: 0;
+  background: var(--md-code-bg);
+  color: var(--md-code-ink);
+  font: .9em/1.6 ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: pre;
+  text-align: left;
+  overflow-x: auto;
+}
+/* A collapsed marker is zero-width. A scrollable child would still get a Tab stop. */
+.vditor-document .vditor-ir__node:not(.vditor-ir__node--expand) > pre.vditor-ir__marker > code { overflow: visible; }
+.vditor-document pre.vditor-ir__preview[contenteditable="false"] {
+  font: inherit;
+  text-align: center;
+  overflow-x: auto;
+}
+.vditor-document .vditor-ir__preview .katex-display { margin: .5em 0; }
+.vditor-document .vditor-ir__preview img.diagram { max-width: 100%; height: auto; vertical-align: middle; }
+.vditor-document .vditor-ir__preview [role="status"] { color: var(--muted); white-space: pre-wrap; }
 .vditor-document .vditor-reset table :is(td, th) { border: 1px solid var(--md-line); }
 .vditor-document .vditor-reset table tr { background: var(--md-bg); border-color: var(--md-line); }
 .vditor-document .vditor-reset table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--md-ink) 3%, var(--md-bg)); }

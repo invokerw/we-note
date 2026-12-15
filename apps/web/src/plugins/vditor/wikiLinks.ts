@@ -55,15 +55,11 @@ function decorate(node: Text) {
   node.replaceWith(parts);
 }
 
-export function renderWikiLinks(html: string) {
-  if (!html.includes("[[") && !html.includes("[<wbr>[")) return html;
-  const template = document.createElement("template");
-  template.innerHTML = html;
-  const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
+export function renderWikiLinks(fragment: DocumentFragment) {
+  const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
   const nodes: Text[] = [];
   for (let node; (node = walker.nextNode());) {
     if (node.nodeValue?.includes("[") && !node.parentElement?.closest(wikiExcluded)) nodes.push(node as Text);
   }
   for (const node of nodes) if (node.parentNode) decorate(node);
-  return template.innerHTML;
 }

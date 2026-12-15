@@ -1,7 +1,7 @@
 import { createElement, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "antd";
 import Vditor from "vditor";
-import katex from "katex";
+import { Formula } from "./Formula";
 import { getColorScheme } from "../../appearance";
 import { FindBinding } from "../../find/binding";
 import { readSurface } from "../../find/dom";
@@ -16,14 +16,6 @@ function safeURL(url: string | null) {
   try {
     if (["http:", "https:", "mailto:"].includes(new URL(url, "https://wenote.invalid/").protocol)) return url;
   } catch { /* A malformed destination is plain text. */ }
-}
-
-function Formula({ source, block }: { source: string; block: boolean }) {
-  const element = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    katex.render(source, element.current!, { displayMode: block, trust: false, throwOnError: false, maxSize: 50 });
-  }, [source, block]);
-  return <span ref={element} />;
 }
 
 type Props = {

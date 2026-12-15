@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -19,6 +19,7 @@
 - [x] 新编辑器使用 Vditor 和 Lute 解析原笔记，默认使用「所见即所得」（Vditor 的 `ir` 模式）。分屏源码使用 Vditor 的 `sv` 模式，右侧和独立预览共用 Vditor 渲染，保留 WeNote 的布局、双链、公式、图表和附件展示。白板走原画布。模式偏好与原插件分开。
 - [x] 「所见即所得」在打开和输入时识别 `[[笔记]]` 与 `[[笔记|别名]]`，显示可打开的笔记名或别名，保存和切换模式保留原写法。
 - [x] 「所见即所得」在正文输入 `[[` 时就近显示当前笔记库的文档候选。可键入名称筛选、键盘或点击选择并补全双链，取消后保留已输入文字。
+- [x] 「所见即所得」打开和编辑时本地显示代码高亮、Mermaid 图表、行内及块级公式。点击可编辑源码，语法错误可继续修正，保存重开与切换模式保留 Markdown，暗色与窄屏可用。
 - [x] 支持中文、标题、加粗、任务、表格、代码等常用 Markdown，保留宿主保存、快捷键、草稿保护、笔记切换和 MCP 文本操作。只打开或切换模式不重写文件，验证 BOM、换行、即时输入、保存后重开与禁用回退。
 - [x] 资源随客户端按需加载，禁用 Vditor 自有草稿缓存，不向外部渲染服务发送文档。保留内容安全策略，验证宽窄屏、明暗外观和客户端打包。
 
@@ -172,3 +173,20 @@
 2026-12-15 `DELIVERED`。在 `codex/feature-vditor-markdown-20261215` 交付受测提交 `671fc6f`。提交后 `git diff --check b188ba7..671fc6f`、`./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz`、macOS 签名检查均退出 0。在 `apps/web` 执行 `node --test --test-concurrency=1 tests/vditor-source.test.mjs tests/wikilink-completion.test.mjs tests/native-editors.test.mjs`（16 项）和 `WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs`，均退出 0。
 
 [打开「公式与图表」](http://localhost:18965/?vault=rqvtgths&note=file_c62558333a09c399f61009a01f1a4abf)，启用 Vditor Markdown 并切换到「所见即所得」。新起一行输入 `[[`，继续输入「旅行」，选中「旅行清单.md」并回车，应补成 `[[旅行清单]]` 并显示可打开的链接。保留本轮工作区、客户端验收包和本机 `18965` 实例（PID `94165`，日志和停止方式见上文）。
+
+## 2026-12-15 所见即所得的代码、图表和公式渲染反馈
+
+- `CHANGES_REQUESTED`。用户反馈「所见即所得的代码图表和公式没有渲染唉，这是问题吗」。在启用插件后用「所见即所得」打开「公式与图表.md」，公式和 Mermaid 区域未显示预期结果。需补齐与分屏和预览一致的本地渲染，保留编辑、保存与重开能力。
+- `IN_PROGRESS`。在 `apps/web` 先增加包含行内和块级公式、Mermaid 与 JavaScript 的浏览器回归案例。`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 1，等待所见即所得的行内公式 `.katex` 超时。现有配置关闭了代码块和公式预览。计划保留 Vditor 的原文节点和点击展开行为，在预览节点复用已有本地渲染组件，回归源码保真、异常输入与窄屏显示。
+- 首轮 `npm run build` 退出 0，`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 1，Tab 在两条双链之间跳转时停在折叠的代码节点。隔离 Chrome 的 `node --input-type=module` 样式对照检查首次因空样式退出 1，改用有效对照样式后退出 0，定位到折叠源码的横向滚动。修复后两条构建和插件测试命令均退出 0。用相同浏览器入口验证演示账号和深浅色截图，退出 0。
+- 自审发现编辑时普通代码重复显示，查找一个变量返回两个结果。额外浏览器检查首次点击公式外层超时退出 1，改为点击实际字符后退出 0，行内公式、代码、语法错误与修正过程均能编辑。将这些检查加入 `tests/vditor.mjs`，运行后退出 1，等待查找仅命中一次超时。计划在展开代码时隐藏重复副本，查找只匹配一份文本。
+- 修正查找与编辑显示后 `npm run build` 退出 0，`node tests/vditor.mjs` 退出 1。查找和代码编辑通过，但一次输入两行图表代码时源文只保留第一行。用 `node --input-type=module` 分别检查多行输入、按回车、粘贴和逐字输入，命令退出 0。确认浏览器会把多行输入拆成多个代码节点，粘贴还触发 Vditor 请求未打包的 `dist/js/mermaid/mermaid.min.js`。补充粘贴回归，目标是保留所有行且只使用本地渲染。
+- 保留单个源码节点处理代码块的多行插入和粘贴后，`npm run build` 和 `WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 0。通过 `node --input-type=module` 重跑上述四种输入途径，源文和资源请求断言通过，退出 0。从新段落键入公式和 Mermaid 围栏的隔离 Chrome 检查同样退出 0。自审后将预览扫描缩小到新增节点和变动块，新增修改无关段落不重绘图表、修改图表后重新绘制的断言。
+
+### 所见即所得渲染自审与验证
+
+- 复核完整差异，包括新增文件、测试和文档。沿用 Vditor 生成的源文和预览位置，复用本地代码高亮、KaTeX 与 Mermaid。编辑器点击图表进入源码，分屏和预览保留全屏查看。代码折叠时不增加键盘焦点，编辑时只显示一份代码，笔记内查找不重复计数。渲染仅处理变化的内容，卸载时移除监听器并释放图表地址。无新增依赖。
+- `apps/web` 执行 `npm run build`、`node --test --test-concurrency=1 tests/*.test.mjs` 均退出 0，共 92 项单测通过。设置 `WENOTE_TEST_ORIGIN=http://localhost:18965` 后运行 `node tests/<名称>.mjs`，`vditor`、`markdown-toolbar`、`note-find`、`recovery`、`phase2`、`phase4` 全部退出 0。覆盖打开、增量编辑、粘贴、语法错误后修正、查找、切换模式、保存原始字节及重新打开。无额外渲染资源缺失或外部渲染请求。
+- `node --input-type=module` 在隔离 Chrome 检查撤销与重做。首次用 ⇧⌘Z 尝试重做，等待超时退出 1。使用 Vditor 绑定的 ⌘Y 后退出 0，重做后公式、图表和 Markdown 均正确。新输入公式和 Mermaid、示例账号登录、亮色桌面和 390 像素深色窄屏的检查均退出 0，截图保存在 `dist/local/vditor-ir-rendered.png` 和 `dist/local/vditor-ir-mobile.png`。示例笔记内容保持不变。浏览器仍会请求原站点缺少的 `favicon.ico`。
+- `apps/client` 运行前文相同配置的 `npm exec -- tauri build --ci --debug --bundles app`、`codesign --verify --deep --strict` 均退出 0。产物 `target/debug/bundle/macos/WeNote Vditor Markdown.app` 使用临时签名，未公证。在 `apps/web` 执行 `node tests/android-entry.mjs`、`node tests/ios-entry.mjs`、`node tests/native-editors.mjs`、`node tests/macos-local-test.mjs` 全部退出 0。移动端使用模拟环境。保留原有分包大小及依赖模块指令提示。
+- `git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts`、`git diff --exit-code e3361c6 -- apps/web/src/preferences.ts apps/web/src/plugins/registry.ts`、`./scripts/local.py status` 和 `curl -fsS --noproxy '*' http://localhost:18965/healthz` 全部退出 0。服务数据、存储格式与最低客户端版本不变。更新 Web 资源或客户端即可使用，回滚可关闭插件并重新打开笔记。发布说明补充所见即所得的本地代码高亮、Mermaid 图表及行内和块级公式。

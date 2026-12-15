@@ -41,7 +41,7 @@ try {
     if (/^https?:/.test(r.url()) && new URL(r.url()).origin !== new URL(origin).origin) errors.push(r.url());
   });
   page.on("response", r => {
-    if (/\/(static|assets)\//.test(r.url()) && r.status() >= 400) errors.push(`${r.status()} ${r.url()}`);
+    if (/\/(static|assets|dist)\//.test(r.url()) && r.status() >= 400) errors.push(`${r.status()} ${r.url()}`);
   });
   const button = name => page.getByRole("button", { name, exact: true });
   const click = name => button(name).click();
@@ -271,6 +271,100 @@ try {
   await link("资料/旅行指南").click();
   await ir.locator("h1").filter({ hasText: "旅行指南" }).waitFor();
 
+  const renderText = [
+    "# 本地渲染", "行内 $x+y$，保留 `$literal$`。", "$$\ns = v \\times t\n$$",
+    "```mermaid\nflowchart LR\nA[渡口] --> B[灯塔]\n```", "```js\nconst count = 42;\n```", "结束",
+  ].join("\n\n");
+  const renderId = await create("本地渲染.md", renderText);
+  const renderURL = `${origin}/?vault=${vault}&note=${renderId}`;
+  await page.goto(renderURL);
+  await ir.locator("h1").filter({ hasText: "本地渲染" }).waitFor();
+  const inline = ir.locator("span.vditor-ir__preview .katex");
+  const formula = ir.locator(".katex-display");
+  const diagram = ir.locator("img.diagram");
+  const keyword = ir.locator(".vditor-ir__preview .md-keyword");
+  async function checkRendered() {
+    await inline.waitFor();
+    await formula.waitFor();
+    await diagram.waitFor();
+    await page.waitForFunction(() => document.querySelector(".vditor-ir img.diagram")?.naturalWidth > 0);
+    assert.equal(await keyword.innerText(), "const");
+    assert.equal(await ir.locator(".katex").count(), 2);
+    await ir.locator("code").filter({ hasText: "$literal$" }).waitFor();
+  }
+  await checkRendered();
+  await button("已保存").waitFor();
+  const initialDiagram = await diagram.getAttribute("src");
+  assert.match(initialDiagram, /^blob:/);
+  await ir.press("ControlOrMeta+f");
+  await findBar.getByRole("textbox").fill("count");
+  await findBar.getByText("1/1", { exact: true }).waitFor();
+  await findBar.getByRole("textbox").press("Escape");
+  await keyword.click();
+  const jsCode = ir.locator("pre.vditor-ir__marker > code.language-js");
+  assert.ok(await jsCode.evaluate(el => el.contains(getSelection().anchorNode)));
+  assert.ok(await keyword.isHidden(), "编辑代码时不要重复显示高亮副本");
+  await jsCode.evaluate(el => getSelection().collapse(el.firstChild, el.firstChild.data.indexOf("42")));
+  await page.keyboard.insertText("1");
+  await ir.getByText("结束", { exact: true }).click();
+  await ir.locator(".md-literal").filter({ hasText: "142" }).waitFor();
+  await inline.locator(".mord").first().click();
+  const inlineCode = ir.locator('code[data-type="math-inline"]');
+  assert.ok(await inlineCode.evaluate(el => el.contains(getSelection().anchorNode)));
+  await inlineCode.evaluate(el => getSelection().collapse(el.firstChild, 1));
+  await page.keyboard.insertText("^2");
+  await ir.getByText("结束", { exact: true }).click();
+  await inline.locator(".katex-html").filter({ hasText: "2" }).waitFor();
+  await formula.click();
+  const mathCode = ir.locator('code[data-type="math-block"]');
+  await mathCode.waitFor();
+  assert.ok(await mathCode.evaluate(el => el.contains(getSelection().anchorNode)), "点击公式应进入源码编辑");
+  await mathCode.evaluate(el => getSelection().collapse(el.firstChild, el.firstChild.length));
+  await page.keyboard.insertText(" + 1");
+  await ir.getByText("结束", { exact: true }).click();
+  await formula.locator(".katex-html").filter({ hasText: "1" }).waitFor();
+  assert.equal(await diagram.getAttribute("src"), initialDiagram, "编辑其他段落不应重绘图表");
+  await diagram.click();
+  const chartCode = ir.locator('pre.vditor-ir__marker > code.language-mermaid');
+  assert.ok(await chartCode.evaluate(el => el.contains(getSelection().anchorNode)), "点击图表应进入源码编辑");
+  await chartCode.evaluate(el => {
+    getSelection().collapse(el.firstChild, el.firstChild.data.indexOf("灯塔"));
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "白色");
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await ir.getByText("结束", { exact: true }).click();
+  await checkRendered();
+  assert.notEqual(await diagram.getAttribute("src"), initialDiagram, "修改图表后应重绘");
+  await mode("分屏编辑");
+  await source.waitFor();
+  const editedRender = renderText.replace("times t", "times t + 1").replace("灯塔", "白色灯塔")
+    .replace("x+y", "x^2+y").replace("42", "142");
+  assert.equal(await source.inputValue(), editedRender);
+  await click("保存");
+  await button("已保存").waitFor();
+  assert.equal(Buffer.from(await (await api(`${files}/${renderId}/content`)).arrayBuffer()).toString(), editedRender);
+  await mode("所见即所得");
+  await page.goto(renderURL);
+  await checkRendered();
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await ir.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "暗色窄屏的公式、图表和代码不应撑宽正文");
+  await page.setViewportSize({ width: 1560, height: 894 });
+
+  const invalidText = "# 修正示例\n\n不完整 $\\frac{12$\n\n```mermaid\ninvalid\n```\n\n末段";
+  const invalidId = await create("修正示例.md", invalidText);
+  await page.goto(`${origin}/?vault=${vault}&note=${invalidId}`);
+  await ir.locator(".katex-error").waitFor();
+  await ir.getByRole("status").filter({ hasText: "无法绘制 Mermaid 图表" }).click();
+  await chartCode.evaluate(el => getSelection().setBaseAndExtent(el.firstChild, 0, el.firstChild, 7));
+  await page.keyboard.insertText("graph LR\nA --> B");
+  await ir.getByText("末段", { exact: true }).click();
+  await diagram.waitFor();
+  await click("保存");
+  await button("已保存").waitFor();
+  assert.equal(Buffer.from(await (await api(`${files}/${invalidId}/content`)).arrayBuffer()).toString(),
+    invalidText.replace("invalid", "graph LR\nA --> B"));
+
   await click("另一篇.md");
   await ir.locator("h1").filter({ hasText: "另一篇" }).waitFor();
   await ir.getByText("正文", { exact: true }).click();
@@ -379,5 +473,5 @@ try {
   await page.locator(".ProseMirror").getByText("末段追加草稿").waitFor();
   assert.equal(await content(), original + "追加草稿未保存");
   assert.deepEqual(errors, []);
-  console.log("Vditor Markdown 加载回退、三种模式、双链和文档补全、快捷键和旧偏好、编辑与原文、查找、主题、图片、草稿恢复和插件切换通过");
+  console.log("Vditor Markdown 加载回退、三种模式、公式图表和代码高亮、双链和文档补全、快捷键和旧偏好、编辑与原文、查找、主题、图片、草稿恢复和插件切换通过");
 } finally { await browser.close(); }

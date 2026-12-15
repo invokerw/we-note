@@ -50,13 +50,13 @@ export class DomField implements Field {
   }
 }
 
-function readFields(root: HTMLElement) {
+function readFields(root: HTMLElement, exclude?: string) {
+  const ignored = "button,input,script,style,[hidden],[role=status],.katex-mathml" + (exclude ? `,${exclude}` : "");
   const fields = new Map<string, DomField>();
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
       if (node instanceof Element) {
-        if (node.matches("button,input,script,style,[hidden],[role=status],.katex-mathml"))
-          return NodeFilter.FILTER_REJECT;
+        if (node.matches(ignored)) return NodeFilter.FILTER_REJECT;
         return node.tagName === "BR" ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
       }
       return NodeFilter.FILTER_ACCEPT;
@@ -190,7 +190,7 @@ export function domHighlights(clip: HTMLElement) {
   };
 }
 
-export function readSurface(root: HTMLElement, scroller: HTMLElement): FindSurface {
+export function readSurface(root: HTMLElement, scroller: HTMLElement, exclude?: string): FindSurface {
   let fields = new Map<string, DomField>();
   const highlights = domHighlights(scroller);
   function* ranges(state: Paint) {
@@ -212,7 +212,7 @@ export function readSurface(root: HTMLElement, scroller: HTMLElement): FindSurfa
   }
   return {
     fields() {
-      fields = readFields(root);
+      fields = readFields(root, exclude);
       return fields.values();
     },
     selection() {
