@@ -6,13 +6,16 @@ import { markdownThemes, type MarkdownTheme } from "./themes";
 export function MarkdownThemeCards({ value, trial, onSelect }: {
   value: MarkdownTheme; trial: MarkdownTheme | null; onSelect: (theme: MarkdownTheme) => void;
 }) {
-  return <div className="markdown-theme-cards" role="group" aria-label="内置主题">
+  return <div className="markdown-theme-cards" role="group" aria-label="内置正文样式">
     {markdownThemes.map(theme => {
       const status = theme.id === value ? "当前" : theme.id === trial ? "试用中" : "";
       return <button type="button" key={theme.id} className="markdown-theme-card" aria-label={theme.name + (status ? "，" + status : "")}
         aria-pressed={theme.id === (trial ?? value)} onClick={() => onSelect(theme.id)}>
         <span className="document-mode markdown-card-sample" data-markdown-theme={theme.id} aria-hidden="true">
-          <strong>阅读索引</strong><span>整理今天的笔记。</span><span><em>相关笔记</em> · <code>index</code></span>
+          <strong>读书笔记</strong>
+          <span>整理本周摘录。</span>
+          <q>温故而知新</q>
+          <span><em>阅读清单</em> · <code>index</code></span>
         </span>
         <span className="markdown-card-label">{theme.name}<small>{theme.id === value && <CheckOutlined />} {status}</small></span>
       </button>;
@@ -38,14 +41,14 @@ export function MarkdownThemePanel({ drawer, width, value, trial, choose, close,
     return () => element.close();
   }, [drawer]);
   const content = <>
-    <header><strong>Markdown 主题</strong><Button type="text" aria-label="关闭主题面板" icon={<CloseOutlined />} onClick={close} /></header>
-    <p>应用于我的 Markdown 笔记</p>
+    <header><strong>正文样式</strong><Button type="text" aria-label="关闭正文样式面板" icon={<CloseOutlined />} onClick={close} /></header>
+    <p>页面背景跟随应用外观。</p>
     <MarkdownThemeCards value={value} trial={trial} onSelect={choose} />
     {trial && <footer><ThemeActions apply={apply} cancel={close} /></footer>}
   </>;
   return drawer
-    ? <dialog className="markdown-theme-panel" style={{ width: Math.min(320, width - 20) }} aria-label="Markdown 主题" ref={dialog}
+    ? <dialog className="markdown-theme-panel" style={{ width: Math.min(320, width - 20) }} aria-label="正文样式" ref={dialog}
         onClick={event => { if (event.target === dialog.current && event.clientX < dialog.current!.getBoundingClientRect().left) close(); }}
         onCancel={event => { event.preventDefault(); close(); }}>{content}</dialog>
-    : <aside className="markdown-theme-panel" aria-label="Markdown 主题">{content}</aside>;
+    : <aside className="markdown-theme-panel" aria-label="正文样式">{content}</aside>;
 }

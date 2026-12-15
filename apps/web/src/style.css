@@ -1377,7 +1377,7 @@ body:has(.auth.auth-style-night) {
 .reading,
 .mode-live .source .cm-editor {
   font:
-    16px/1.8 Inter,
+    16px/var(--md-leading, 1.8) Inter,
     system-ui,
     "PingFang SC",
     "Microsoft YaHei",
@@ -1422,7 +1422,7 @@ body:has(.auth.auth-style-night) {
   font-size: 1em;
 }
 .reading :is(p, ul, ol, pre, blockquote, table) {
-  margin-block: 0.8em;
+  margin-block: var(--md-paragraph-gap, .8em);
 }
 .reading :is(ul, ol) {
   padding-inline-start: 1.6em;
@@ -1471,7 +1471,7 @@ body:has(.auth.auth-style-night) {
 }
 .reading pre:has(.diagram) {
   text-align: center;
-  background: white;
+  background: transparent;
 }
 .reading table {
   display: block;
@@ -1652,13 +1652,13 @@ body:has(.auth.auth-style-night) {
   margin: auto;
 }
 .split-divider {
-  background: #f4f6f9;
-  border-inline: 1px solid #e3e7ed;
+  background: var(--tint);
+  border-inline: 1px solid var(--line);
   cursor: col-resize;
   touch-action: none;
 }
 .split-divider:is(:hover, :focus-visible, :active) {
-  background: #b9cbe3;
+  background: var(--accent);
 }
 .split-editor[data-stacked="true"] .split-divider {
   cursor: row-resize;
@@ -2141,8 +2141,13 @@ body:has(.auth.auth-style-night) {
 .theme-preview .reading > :last-child {
   margin-bottom: 0;
 }
-.document-mode[data-markdown-theme="clean"] {
+.document-mode[data-markdown-theme] {
   --md-bg: var(--paper);
+  background: var(--md-bg);
+}
+.document-mode[data-markdown-theme="clean"] {
+  --md-leading: 1.75;
+  --md-paragraph-gap: .8em;
   --md-ink: #293446;
   --md-heading: #1d2e45;
   --md-accent: #3a6cb4;
@@ -2160,8 +2165,9 @@ body:has(.auth.auth-style-night) {
   --md-cursor: #172033;
 }
 .document-mode[data-markdown-theme="paper"] {
-  --md-bg: #fcf7ee;
   --md-font: var(--serif);
+  --md-leading: 1.95;
+  --md-paragraph-gap: 1em;
   --md-ink: #4a4038;
   --md-heading: #47372c;
   --md-accent: #9a5b38;
@@ -2179,7 +2185,8 @@ body:has(.auth.auth-style-night) {
   --md-cursor: #35251d;
 }
 .document-mode[data-markdown-theme="developer"] {
-  --md-bg: #f5f7fd;
+  --md-leading: 1.55;
+  --md-paragraph-gap: .55em;
   --md-ink: #24324a;
   --md-heading: #223b73;
   --md-accent: #7457c7;
@@ -2196,9 +2203,6 @@ body:has(.auth.auth-style-night) {
   --md-comment: #495d70;
   --md-cursor: #172033;
 }
-.document-mode[data-markdown-theme] {
-  background: var(--md-bg);
-}
 .document-mode[data-markdown-theme] .reading,
 .document-mode[data-markdown-theme] .source .cm-editor {
   color: var(--md-ink);
@@ -2207,13 +2211,19 @@ body:has(.auth.auth-style-night) {
 .document-mode.mode-live[data-markdown-theme] .cm-line[class*="live-h"] {
   color: var(--md-heading);
 }
-.document-mode[data-markdown-theme] .reading h1 {
-  padding-bottom: 0.35em;
-  border-bottom: 1px solid var(--md-line);
+/* Apply the same heading treatment to rendered text, both visual editors and the style samples. */
+.document-mode[data-markdown-theme] :is(.reading, .vditor-reset, .milkdown .ProseMirror) :is(h1, h2, h3) {
+  font-weight: 650;
 }
-.document-mode[data-markdown-theme] .reading :is(h2, h3) {
-  padding-inline-start: 0.65em;
-  border-inline-start: 3px solid var(--md-accent);
+.document-mode[data-markdown-theme="paper"] :is(.reading, .vditor-reset, .milkdown .ProseMirror) :is(h1, h2, h3),
+.markdown-card-sample[data-markdown-theme="paper"] strong {
+  padding-inline-start: .55em;
+  border-inline-start: .14em solid var(--md-accent);
+}
+.document-mode[data-markdown-theme="developer"] :is(.reading, .vditor-reset, .milkdown .ProseMirror) :is(h1, h2, h3),
+.markdown-card-sample[data-markdown-theme="developer"] strong {
+  padding-bottom: .2em;
+  border-bottom: 1px solid var(--md-line);
 }
 .document-mode[data-markdown-theme] .reading a,
 .document-mode[data-markdown-theme] .live-link {
@@ -2271,7 +2281,9 @@ body:has(.auth.auth-style-night) {
 }
 .document-mode[data-markdown-theme] .reading pre.markdown-code-block:has(.diagram) {
   color: var(--md-ink);
-  background: var(--md-bg);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 /* CodeMirror draws the caret in a layer shared by prose and fenced code. */
 .document-mode.mode-live[data-markdown-theme] .cm-scroller {
@@ -2520,7 +2532,6 @@ body:has(.auth.auth-style-night) {
   background: var(--md-bg);
 }
 [data-color-scheme="dark"] .document-mode[data-markdown-theme="clean"] {
-  --md-bg: #121821;
   --md-ink: #dbe5f2;
   --md-heading: #eef5ff;
   --md-accent: #8ab4ff;
@@ -2538,7 +2549,6 @@ body:has(.auth.auth-style-night) {
   --md-cursor: #ffffff;
 }
 [data-color-scheme="dark"] .document-mode[data-markdown-theme="paper"] {
-  --md-bg: #211c19;
   --md-ink: #eadfd5;
   --md-heading: #fff0e2;
   --md-accent: #e5a273;
@@ -2556,7 +2566,6 @@ body:has(.auth.auth-style-night) {
   --md-cursor: #fff5eb;
 }
 [data-color-scheme="dark"] .document-mode[data-markdown-theme="developer"] {
-  --md-bg: #111a2c;
   --md-ink: #dce7fb;
   --md-heading: #b9caff;
   --md-accent: #ae91ff;
@@ -2577,7 +2586,7 @@ body:has(.auth.auth-style-night) {
   background: var(--md-bg);
   color: var(--md-ink);
 }
-[data-color-scheme="dark"] .document-mode[data-markdown-theme] .cm-gutters {
+[data-color-scheme="dark"] .mode-crepe[data-markdown-theme] .cm-gutters {
   background: color-mix(in srgb, var(--md-bg) 88%, var(--md-line));
   color: var(--md-comment);
   border-right-color: var(--md-line);
@@ -2585,9 +2594,6 @@ body:has(.auth.auth-style-night) {
 [data-color-scheme="dark"] .mode-crepe[data-markdown-theme] .cm-activeLine,
 [data-color-scheme="dark"] .mode-crepe[data-markdown-theme] .cm-activeLineGutter {
   background: color-mix(in srgb, var(--md-bg) 82%, var(--md-accent));
-}
-[data-color-scheme="dark"] .document-mode[data-markdown-theme] .reading pre:has(.diagram) {
-  background: var(--md-bg);
 }
 .trash-expiry { display: block; color: var(--muted, #606772); margin-top: .25rem; }
 

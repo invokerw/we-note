@@ -36,11 +36,11 @@
   caret-color: var(--md-cursor);
   overflow-wrap: anywhere;
 }
-.mode-crepe .milkdown .ProseMirror p { line-height: 1.8; padding: 0; }
+.mode-crepe .milkdown .ProseMirror p { line-height: var(--md-leading); padding: 0; }
 .mode-crepe .milkdown .list-item:has(> .label-wrapper > .ordered) {
   align-items: baseline;
 }
-.mode-crepe .milkdown .ProseMirror > p + p { margin-block-start: .65em; }
+.mode-crepe .milkdown .ProseMirror > p + p { margin-block-start: var(--md-paragraph-gap); }
 .mode-crepe .milkdown .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
   margin: 1.45em 0 .45em;
   padding: 0;
@@ -63,6 +63,7 @@
 .mode-crepe .milkdown .ProseMirror blockquote::before { content: none; }
 .mode-crepe .milkdown .ProseMirror :not(pre) > code { padding-inline: .32em; }
 .mode-crepe .milkdown .milkdown-code-block { margin-block: .9em; border-radius: .5rem; }
+.mode-crepe .milkdown .milkdown-code-block:has(.preview :is(.crepe-mermaid-preview, .katex)) { background: transparent; }
 .mode-crepe .milkdown .milkdown-code-block .cm-editor { color: var(--md-code-ink); background: var(--md-code-bg); }
 .mode-crepe .milkdown .milkdown-code-block .cm-gutters { color: var(--md-comment); background: var(--md-code-bg); }
 .mode-crepe .milkdown .milkdown-code-block :is(.cm-activeLine,.cm-activeLineGutter) { background: color-mix(in srgb, var(--md-code-bg) 90%, var(--md-accent)); }

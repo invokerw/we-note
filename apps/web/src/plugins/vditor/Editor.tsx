@@ -147,7 +147,7 @@ export default function VditorEditor(props: Props) {
           { ...toolbarItem("picture"), ...toolbarAction("插入图片", "upload", () => latest.current.insertImage()) },
           "|", toolbarItem("undo"), toolbarItem("redo"),
           { ...toolbarItem("more"), tip: "更多格式", toolbar: ["strike", "quote", "inline-code", "code", "table", "line"] },
-          { ...toolbarItem("wenote-theme", "sw"), ...toolbarAction("主题", "theme", () => latest.current.toggleTheme()) },
+          { ...toolbarItem("wenote-theme", "sw"), ...toolbarAction("正文样式", "theme", () => latest.current.toggleTheme()) },
         ],
         input: () => { if (active) sync(); },
         after() {

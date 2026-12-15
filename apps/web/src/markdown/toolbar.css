@@ -65,6 +65,8 @@ dialog.markdown-theme-panel {
 .markdown-theme-panel footer { padding-block: 12px; }
 .markdown-theme-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .markdown-theme-card {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   padding: 0;
   overflow: hidden;
@@ -77,15 +79,17 @@ dialog.markdown-theme-panel {
 .markdown-theme-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .markdown-card-sample.document-mode {
   display: grid;
+  align-content: center;
   padding: 10px;
   gap: 5px;
   font-family: var(--md-font, sans-serif);
   font-size: 12px;
-  line-height: 1.5;
-  background: var(--md-bg);
+  font-weight: 400;
+  line-height: var(--md-leading);
   color: var(--md-ink);
 }
-.markdown-card-sample strong { border-inline-start: 2px solid var(--md-accent); padding-inline-start: 5px; font-size: 14px; color: var(--md-heading); }
+.markdown-card-sample strong { font-size: 14px; line-height: 1.4; color: var(--md-heading); }
+.markdown-card-sample q { border-inline-start: 2px solid var(--md-accent); padding-inline: 5px; background: var(--md-quote-bg); quotes: none; }
 .markdown-card-sample em { font-style: normal; text-decoration: underline; color: var(--md-accent); }
 .markdown-card-sample code { border-radius: 3px; padding: 1px 3px; color: var(--md-inline-ink); background: var(--md-inline-code-bg); }
 .markdown-card-label { display: flex; align-items: center; justify-content: space-between; gap: 3px; padding: 7px 8px; border-block-start: 1px solid var(--line); font-size: 13px; }
@@ -104,7 +108,7 @@ dialog.markdown-theme-panel {
 .document-mode[data-markdown-theme] input[type="checkbox"] { accent-color: var(--md-accent); }
 .document-mode[data-markdown-theme] .source .cm-cursor { border-left-color: var(--md-cursor); }
 .document-mode[data-markdown-theme] .split-preview { background: var(--md-bg); }
-.document-mode[data-markdown-theme] .source .cm-gutters { color: var(--md-comment); background: var(--md-code-bg); }
+.document-mode[data-markdown-theme] .source .cm-gutters { color: var(--muted); background: var(--rail); border-color: var(--line); }
 @media (pointer: coarse), (max-width: 720px) {
   .markdown-toolbar { padding: 0 4px; gap: 0; }
   .markdown-toolbar .ant-btn, .markdown-theme-panel button, .markdown-theme-actions button { min-width: 48px; min-height: 48px; }

@@ -5,7 +5,7 @@ import {
   ApartmentOutlined, CloseOutlined, CompressOutlined, DownloadOutlined, MinusOutlined, PlusOutlined,
 } from "@ant-design/icons";
 import Choice from "../Choice";
-import { diagramPng, MermaidOutput, type DiagramImage } from "./mermaidImage";
+import { diagramPng, diagramSvg, MermaidOutput, type DiagramImage } from "./mermaidImage";
 import { diagramThemes, setDiagramTheme, type DiagramTheme } from "./mermaidTheme";
 import { fit, gesture, moveView, type Point } from "./mermaidViewport";
 
@@ -55,7 +55,7 @@ export function MermaidViewer({ image, status, theme, close }: {
     setExporting(format);
     setError("");
     try {
-      const blob = format === "svg" ? image.svg : await diagramPng(image);
+      const blob = format === "svg" ? await diagramSvg(image) : await diagramPng(image);
       await output(`mermaid.${format}`, new Uint8Array(await blob.arrayBuffer()));
     } catch (e) {
       setError(`导出失败。${e instanceof Error ? e.message : String(e)}`);
@@ -100,7 +100,7 @@ export function MermaidViewer({ image, status, theme, close }: {
       }}
       onLostPointerCapture={event => { pointers.delete(event.pointerId); }}>
       {image ? <img alt="全屏 Mermaid 图表" src={image.url} draggable={false}
-        style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }} />
+        style={{ backgroundColor: image.background, transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }} />
         : <span role="status">{status}</span>}
     </div>
     <div className="mermaid-zoom">

@@ -243,7 +243,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   }
   const preferenceWrites = useRef(Promise.resolve());
   const markdownRevision = useRef(0);
-  const syncFailure = "主题已在本机应用，账号设置同步失败";
+  const syncFailure = "Markdown 设置已在本机应用，账号设置同步失败";
   const preferencesRef = useRef(preferences);
   preferencesRef.current = preferences;
   const assistantSettings = useMemo<AssistantSettingsStore>(() => ({

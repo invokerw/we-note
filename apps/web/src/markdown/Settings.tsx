@@ -47,8 +47,8 @@ export default function MarkdownSettings({
           onChange={size => update("fontSize", size)} />
       </label>
       <fieldset className="markdown-theme-settings">
-        <legend>Markdown 主题</legend>
-        <p>同一主题会随应用的白天与黑夜模式自动调整。</p>
+        <legend>正文样式</legend>
+        <p>调整 Markdown 的字体、排版和内容配色，页面背景跟随应用外观。</p>
         <MarkdownThemeCards value={value.theme} trial={trial} onSelect={theme => preview(theme === value.theme ? null : theme)} />
         {trial && <ThemeActions cancel={() => preview(null)} apply={() => { update("theme", trial); preview(null); }} />}
       </fieldset>

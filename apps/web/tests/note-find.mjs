@@ -124,9 +124,9 @@ try {
   for (let i = 0; i < 3; i++) await source.press("ArrowLeft");
   for (let i = 0; i < 3; i++) await source.press("Shift+ArrowLeft");
   assert.equal(await page.evaluate(() => getSelection().toString()), "[x]");
-  for (const theme of ["简洁", "纸张", "开发者"]) {
+  for (const theme of ["简洁", "书刊", "开发者"]) {
     if (theme !== "简洁") {
-      await button("主题").click();
+      await button("正文样式").click();
       await button(theme).click();
       await button("应用").click();
     }
@@ -166,7 +166,7 @@ try {
   assert.equal(await lastLine.innerText(), "-   aa");
   await source.press("ControlOrMeta+z");
   assert.equal(await lastLine.innerText(), "- [x] aa");
-  await button("主题").click();
+  await button("正文样式").click();
   await button("简洁").click();
   await button("应用").click();
   await page.emulateMedia({ colorScheme: null });

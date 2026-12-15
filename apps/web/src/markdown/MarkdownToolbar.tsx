@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from "react";
 import { Button, Dropdown, Tooltip, type MenuProps } from "antd";
 import {
-  ApartmentOutlined, BgColorsOutlined, BoldOutlined, CheckSquareOutlined, CodeOutlined, DownOutlined,
+  ApartmentOutlined, FormatPainterOutlined, BoldOutlined, CheckSquareOutlined, CodeOutlined, DownOutlined,
   FileTextOutlined, FontSizeOutlined, FunctionOutlined, ItalicOutlined, LinkOutlined, MenuOutlined,
   MinusOutlined, MoreOutlined, OrderedListOutlined, PictureOutlined, SearchOutlined, StrikethroughOutlined,
   TableOutlined, UnorderedListOutlined,
@@ -76,8 +76,8 @@ export function MarkdownToolbar({ width, reading, outline, find, run, activeMark
         <Button type="text" className="markdown-toolbar-more" aria-label="更多 Markdown 工具" aria-expanded={menu === "more"} icon={<MoreOutlined />}>更多</Button>
       </Dropdown>
     </>)}
-    <Button type="text" ref={themeButton} className="markdown-theme-button" aria-label="主题" aria-expanded={themeOpen}
-      icon={<BgColorsOutlined />} onClick={toggleTheme}>{previewBar ? markdownThemes.find(t => t.id === trial)?.name : "主题"} <DownOutlined /></Button>
+    <Button type="text" ref={themeButton} className="markdown-theme-button" aria-label="正文样式" title="正文样式" aria-expanded={themeOpen}
+      icon={<FormatPainterOutlined />} onClick={toggleTheme}>{previewBar ? markdownThemes.find(t => t.id === trial)?.name : width >= 900 ? "正文样式" : "样式"} <DownOutlined /></Button>
     {previewBar && <ThemeActions cancel={cancel} apply={apply} />}
   </div>;
   return <>

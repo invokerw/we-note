@@ -3,11 +3,21 @@ import { browserExport } from "../plugins/archive";
 
 export const MermaidOutput = createContext(browserExport);
 
+function svgRoot(source: string) {
+  const root = new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
+  if (!(root instanceof SVGSVGElement)) throw Error("图表的 SVG 格式无效。");
+  return root;
+}
+
+function svgBlob(root: SVGSVGElement, background: string) {
+  root.style.backgroundColor = background;
+  return new Blob([new XMLSerializer().serializeToString(root)], { type: "image/svg+xml" });
+}
+
 // Mermaid uses responsive percentages. Give the standalone file a real size
 // so image viewers and PNG encoders don't fall back to a 300 × 150 viewport.
 export function diagramImage(source: string, theme: string) {
-  const root = new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
-  if (!(root instanceof SVGSVGElement)) throw Error("图表的 SVG 格式无效。");
+  const root = svgRoot(source);
   const bounds = root.viewBox.baseVal;
   const width = Math.ceil(bounds.width || root.width.baseVal.value);
   const height = Math.ceil(bounds.height || root.height.baseVal.value);
@@ -16,11 +26,15 @@ export function diagramImage(source: string, theme: string) {
   root.setAttribute("height", String(height));
   root.style.removeProperty("max-width");
   const background = theme.includes("dark") ? "#1c2029" : "#ffffff";
-  root.style.backgroundColor = background;
-  const svg = new Blob([new XMLSerializer().serializeToString(root)], { type: "image/svg+xml" });
+  const svg = svgBlob(root, "transparent");
   return { svg, width, height, background, url: URL.createObjectURL(svg) };
 }
 export type DiagramImage = ReturnType<typeof diagramImage>;
+
+// Keep the inline diagram transparent and add its own canvas only for standalone exports.
+export async function diagramSvg({ svg, background }: DiagramImage) {
+  return svgBlob(svgRoot(await svg.text()), background);
+}
 
 export async function diagramPng({ svg, width, height, background }: DiagramImage) {
   // A self-contained data URL also works for SVG labels inside foreignObject.

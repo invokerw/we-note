@@ -11,7 +11,7 @@
 }
 .vditor-document > p { padding: 16px; color: var(--muted); }
 .vditor-document .vditor {
-  --border-color: var(--md-line);
+  --border-color: var(--line);
   --second-color: color-mix(in srgb, var(--muted) 54%, transparent);
   --toolbar-background-color: var(--paper);
   --toolbar-icon-color: var(--muted);
@@ -68,7 +68,7 @@
   padding: clamp(18px, 4cqw, 42px) max(5%, (100% - 52rem) / 2) 20vh !important;
   color: var(--md-ink);
   caret-color: var(--md-cursor);
-  font: var(--body-size)/1.8 var(--md-font, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
+  font: var(--body-size)/var(--md-leading) var(--md-font, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
   overflow-wrap: anywhere;
 }
 .vditor-document .vditor-reset :is(h1, h2, h3, h4, h5, h6) {
@@ -79,6 +79,7 @@
   line-height: 1.4;
   font-weight: 650;
 }
+.vditor-document .vditor-reset > p { margin-block: var(--md-paragraph-gap); }
 .vditor-document .vditor-reset > :first-child { margin-block-start: 0; }
 .vditor-document .vditor-reset h1 { font-size: 1.85em; }
 .vditor-document .vditor-reset h2 { font-size: 1.45em; }
@@ -104,6 +105,7 @@
 .vditor-document .vditor-ir__node:not(.vditor-ir__node--expand) > pre.vditor-ir__marker > code { overflow: visible; }
 .vditor-document pre.vditor-ir__preview[contenteditable="false"] {
   font: inherit;
+  background: transparent;
   text-align: center;
   overflow-x: auto;
 }
@@ -159,23 +161,15 @@
   color: transparent;
   pointer-events: none;
   user-select: none;
-  background: linear-gradient(to right, var(--md-code-bg) 34px, var(--md-line) 34px 35px, transparent 35px);
+  background: linear-gradient(to right, var(--rail) 34px, var(--line) 34px 35px, transparent 35px);
 }
 .vditor-lines > div { position: relative; }
 .vditor-lines > div::before {
   position: absolute;
   right: calc(100% + 14px);
-  color: var(--md-comment);
+  color: var(--muted);
   font-size: .87em;
   line-height: 1.67;
   content: attr(data-number);
 }
 .split-pane .vditor-document .note-find-mirror + textarea.vditor-sv { position: relative; background: transparent; }
-
-.split-editor:has(.vditor-document) .split-divider {
-  background: var(--md-quote-bg);
-  border-color: var(--md-line);
-}
-.split-editor:has(.vditor-document) .split-divider:is(:hover, :focus-visible, :active) {
-  background: var(--md-accent);
-}

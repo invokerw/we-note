@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -15,8 +15,11 @@
 
 ## 范围与验收条件
 
+- [x] 「Markdown 设置」将「Markdown 主题」改为「正文样式」，简洁、书刊（原纸张）、开发者使用统一底色，预览以真实标题、正文、引用、链接和代码呈现差异。保留已保存的选择，不增加背景开关。
+- [x] 两款 Markdown 编辑器在可视化编辑或所见即所得、分屏编辑、预览中跟随应用外观。切换样式只改变排版及内容配色，工具栏、整页背景与应用协调。代码、引用可有局部底色，公式和内嵌 Mermaid 画布透明。检查亮暗外观、窄屏、切换后偏好与草稿。
+
 - [x] 「个人设置 → 编辑与插件」将两款内置 Markdown 编辑器放在同一单选区。启用其中一款会同时禁用另一款，另可选「纯文本」同时关闭两款。默认使用 Markdown，兼容旧配置，保留本地 WASM 包优先级和其他插件开关，切换不丢失草稿。
-- [x] 提供一个「Markdown 设置」入口。两款编辑器共用主题、字号、默认模式、逐篇记忆、分屏比例、同步滚动和保存格式化规则。可视化编辑与所见即所得互相对应。切换后重开或刷新能恢复选择，既有设置可继续使用，手机和桌面均可操作。
+- [x] 提供一个「Markdown 设置」入口。两款编辑器共用正文样式、字号、默认模式、逐篇记忆、分屏比例、同步滚动和保存格式化规则。可视化编辑与所见即所得互相对应。切换后重开或刷新能恢复选择，既有设置可继续使用，手机和桌面均可操作。
 - [x] 新编辑器使用 Vditor 和 Lute 解析原笔记，默认使用「所见即所得」（Vditor 的 `ir` 模式）。分屏源码使用 Vditor 的 `sv` 模式，右侧和独立预览共用 Vditor 渲染，保留 WeNote 的布局、双链、公式、图表和附件展示。白板走原画布。两款编辑器使用同一份模式偏好。
 - [x] 「所见即所得」在打开和输入时识别 `[[笔记]]` 与 `[[笔记|别名]]`，显示可打开的笔记名或别名，保存和切换模式保留原写法。
 - [x] 「所见即所得」在正文输入 `[[` 时就近显示当前笔记库的文档候选。可键入名称筛选、键盘或点击选择并补全双链，取消后保留已输入文字。
@@ -278,3 +281,19 @@
 2026-12-15 `DELIVERED`。在 `codex/feature-vditor-markdown-20261215` 交付受测提交 `63d32ee`。提交后 `git diff --check c3243cd..HEAD`、`./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz` 以及 `apps/web` 目录下的 `node --test --test-concurrency=1 tests/default-editor.test.mjs tests/vditor-source.test.mjs`（8 项）、`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 全部退出 0。
 
 刷新[验收网页](http://localhost:18965/)，打开「个人设置 → 编辑与插件」，选择 Vditor Markdown 并在「Markdown 设置」更改字号和默认模式。切回 Markdown 并刷新，检查单选状态、字号和默认模式。切换到「纯文本」后重开已保存笔记可直接编辑原文。保留原任务工作区、客户端验收包和隔离实例 `18965`（PID `94165`，日志及停止方式见前文）。
+
+## 2026-12-15 Markdown 正文样式与全局外观
+
+- `CHANGES_REQUESTED`。用户反馈「关于Markdown主题，我觉得修改了底色会让笔记软件整体很不协调。你觉得应该如何解决呢」，确认「可以，修改一下吧」。采用上文验收条件。简洁保持常规间距和蓝色链接，书刊用衬线字体、宽松间距和棕色，开发者用紧凑排版、标题下划线和紫色。沿用设置页原有预览控件、Ant Design `ConfigProvider` 和 Mantine `AppShell`，不改工作区布局。
+- `IN_PROGRESS`。沿用原验收工作区和本机 `18965` 服务。先补浏览器回归，再构建 Web、验证两款编辑器与客户端入口，交付桌面验收包。沿用现有偏好字段和上一版兼容方案，刷新页面或更新客户端即可使用，回滚可恢复旧资源及客户端。
+- `./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz` 及 `apps/web` 的 `node --check tests/vditor.mjs`、`node --check tests/markdown-toolbar.mjs` 退出 0。以 `WENOTE_TEST_ORIGIN=http://localhost:18965` 运行 `node tests/markdown-toolbar.mjs` 退出 1，旧卡片分别显示白、米、浅蓝三色。`node tests/vditor.mjs` 首次退出 1，浏览器无法直接 fetch 本地图表 Blob。改用画布检查实际像素再运行，退出 1，旧版图表左上角透明度通道为 255，期望为 0。
+- `apps/web` 的 `npm run build`、`node tests/markdown-toolbar.mjs`、`node tests/vditor.mjs` 退出 0。`node --test --test-concurrency=1 tests/*.test.mjs` 退出 0，92 项通过。以同一地址运行 `node tests/<名称>.mjs`，`phase2`、`phase4`、`theme`、`personal-settings` 退出 0。`note-find` 退出 1，更新测试时误把独立思维导图的「主题」入口也改成「正文样式」，还原该处定位后复测退出 0。
+- `node --input-type=module < /private/tmp/we-vditor-20261215/style-ui.mjs` 退出 0。登录验收账号，检查桌面及 390 像素暗色窄屏布局，看到原 Markdown 可视化编辑器的公式和 Mermaid 外层仍带有代码背景。增加回归后 `node tests/phase2.mjs` 退出 1，实测外层底色为 `rgb(32, 43, 58)`。将外层改为透明，同时保留源码区底色并去掉阅读区图表外层的代码块阴影。
+
+### 正文样式自审与验证
+
+- 复查实现、测试、设计与账本。`apps/web` 重新 `npm run build`、`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/phase2.mjs` 均退出 0。原 Markdown 可视化编辑中的公式和图表预览外层已透明，代码编辑器仍有独立底色。检查 Vditor 内嵌 SVG 左上角实际像素和公式预览底色，图表全屏查看与 SVG、PNG 导出沿用图表自己的背景。整理 SVG 解析和序列化，避免为每张内嵌图表常驻第二份导出文件。分屏分隔条、行号栏跟随应用，宽屏工具栏显示「正文样式」，窄栏简写「样式」。
+- 最终在 `apps/web` 执行 `npm run build` 和 `node --test --test-concurrency=1 tests/*.test.mjs`，均退出 0，92 项单元测试通过。设置 `WENOTE_TEST_ORIGIN=http://localhost:18965`，逐项执行 `node tests/<名称>.mjs`，`markdown-toolbar`、`vditor`、`phase2`、`phase4`、`note-find`、`theme`、`personal-settings` 全部退出 0。覆盖三款样式、预览和实际编辑区的计算样式、试用取消、撤销、格式化、图表导出、设置同步与重试、切换外观、旧偏好和窄屏布局。
+- `node --input-type=module < /private/tmp/we-vditor-20261215/style-ui.mjs` 和 `node --input-type=module < /private/tmp/we-vditor-20261215/style-sample.mjs` 均退出 0。前者登录验收账号，核查桌面及 390 像素暗色窄屏，后者使用隔离测试账号检查同一笔记的三款样式并比对原始内容。截图位于 `dist/local/markdown-style-*.png`。原有 `favicon.ico` 缺失和打包体积提示仍在。
+- 在 `apps/client` 按前文配置运行 `npm exec -- tauri build --ci --debug --bundles app` 及 `codesign --verify --deep --strict`，均退出 0。`target/debug/bundle/macos/WeNote Vditor Markdown.app` 为临时签名调试包，未公证。`apps/web` 的 `node tests/android-entry.mjs`、`node tests/ios-entry.mjs`、`node tests/native-editors.mjs`、`node tests/macos-local-test.mjs` 和 `node tests/client-mcp.mjs` 均退出 0，移动端用浏览器模拟，未在真机验收。
+- `git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts`、`git diff --exit-code ecabf69 -- apps/web/src/preferences.ts apps/web/src/markdown/format.ts apps/web/src/plugins/registry.ts apps/web/package.json` 及 Python 本地设计文档链接检查均退出 0。发布说明补充背景跟随应用和「纸张」改名「书刊」。保留 `clean`、`paper`、`developer` 标识和现有偏好，不迁移服务端数据，不更改笔记或最低客户端版本。升级和回滚沿用前文静态资源及客户端替换方案。

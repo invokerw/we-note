@@ -29,7 +29,7 @@ try {
   page.on("pageerror", e => errors.push(e.message));
   page.setDefaultTimeout(6000);
   const button = name => page.getByRole("button", { name, exact: true });
-  const theme = () => button("主题").click();
+  const theme = () => button("正文样式").click();
   const body = page.locator(".markdown-workbench > .document-mode");
   const source = page.getByRole("textbox", { name: "笔记源码" });
   const mode = async name => { await button("编辑模式").click(); await button(name).click(); };
@@ -41,14 +41,29 @@ try {
   await button("日记.md").click();
   await source.waitFor();
   await theme();
-  assert.equal(await page.locator(".markdown-theme-card").count(), 3);
-  await button("纸张").click();
+  const samples = page.locator(".markdown-card-sample");
+  const surface = el => getComputedStyle(el).backgroundColor;
+  const checkSurfaces = async () => {
+    const paper = await body.locator(".markdown-toolbar").evaluate(surface);
+    assert.deepEqual(await samples.evaluateAll(cards => cards.map(c => getComputedStyle(c).backgroundColor)), Array(3).fill(paper));
+    for (const area of [body, body.locator(".source .cm-editor"), body.locator(".split-preview"), body.locator(".reading")]) {
+      assert.equal(await area.evaluate(surface), paper, "编辑区应与工具栏使用同一底色");
+    }
+  };
+  await checkSurfaces();
+  assert.equal(await samples.locator("q").count(), 3);
+  const paragraph = body.locator(".reading p").first();
+  const leading = el => parseFloat(getComputedStyle(el).lineHeight);
+  const normal = await paragraph.evaluate(leading);
+  await button("书刊").click();
   assert.equal(await body.getAttribute("data-markdown-theme"), "paper");
-  const color = () => body.evaluate(el => getComputedStyle(el).backgroundColor);
-  assert.equal(await color(), "rgb(252, 247, 238)");
+  await checkSurfaces();
+  assert.ok(await paragraph.evaluate(leading) > normal);
+  assert.match(await paragraph.evaluate(el => getComputedStyle(el).fontFamily), /Songti|SimSun/);
+  assert.notEqual(await body.locator(".reading h1").evaluate(el => getComputedStyle(el).borderInlineStartWidth), "0px");
   await page.emulateMedia({ colorScheme: "dark" });
   await page.waitForFunction(() => document.documentElement.dataset.colorScheme === "dark");
-  assert.equal(await color(), "rgb(33, 28, 25)");
+  await checkSurfaces();
   await button("取消").click();
   assert.equal(await body.getAttribute("data-markdown-theme"), "clean");
   await theme();
@@ -61,19 +76,18 @@ try {
   assert.equal(await (await api(files + "/" + file + "/content")).text(), original);
   await button("已保存").waitFor();
   await theme();
-  for (const [scheme, colors] of [
-    ["light", ["rgb(255, 255, 255)", "rgb(252, 247, 238)", "rgb(245, 247, 253)"]],
-    ["dark", ["rgb(18, 24, 33)", "rgb(33, 28, 25)", "rgb(17, 26, 44)"]],
-  ]) {
+  assert.ok(await paragraph.evaluate(leading) < normal);
+  assert.notEqual(await body.locator(".reading h1").evaluate(el => getComputedStyle(el).borderBottomWidth), "0px");
+  for (const scheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.waitForFunction(s => document.documentElement.dataset.colorScheme === s, scheme);
-    assert.deepEqual(await page.locator(".markdown-card-sample").evaluateAll(cards => cards.map(card => getComputedStyle(card).backgroundColor)), colors);
+    await checkSurfaces();
   }
-  await button("关闭主题面板").click();
-  await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "主题");
+  await button("关闭正文样式面板").click();
+  await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "正文样式");
 
   await source.fill("批注"); await source.press("ControlOrMeta+a");
-  await theme(); await button("纸张").click();
+  await theme(); await button("书刊").click();
   await button("加粗").click(); await button("取消").click();
   assert.equal(await source.innerText(), "**批注**");
   await source.press("ControlOrMeta+z"); assert.equal(await source.innerText(), "批注");
@@ -94,6 +108,12 @@ try {
   await source.fill("一\n\n二");
   await mode("可视化编辑");
   const rich = body.locator(".ProseMirror[contenteditable=true]");
+  const richParagraph = rich.locator("p").first();
+  const compact = await richParagraph.evaluate(leading);
+  await theme(); await button("书刊").click();
+  assert.ok(await richParagraph.evaluate(leading) > compact);
+  assert.equal(await body.locator(".milkdown").evaluate(surface), await body.locator(".markdown-toolbar").evaluate(surface));
+  await button("取消").click();
   await rich.click(); await rich.press("ControlOrMeta+a"); await button("任务列表").click();
   assert.equal(await rich.locator(".label.unchecked").count(), 2);
   await rich.press("ControlOrMeta+z");
@@ -118,16 +138,16 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   const bar = page.getByRole("toolbar", { name: "Markdown 编辑工具" });
   await bar.getByRole("button", { name: "斜体", exact: true }).waitFor({ state: "hidden" });
-  for (const name of ["加粗", "标题", "任务列表", "更多 Markdown 工具", "主题"]) {
+  for (const name of ["加粗", "标题", "任务列表", "更多 Markdown 工具", "正文样式"]) {
     const rect = await bar.getByRole("button", { name, exact: true }).boundingBox();
     assert.ok(rect && rect.width >= 48 && rect.height >= 48 && rect.x + rect.width <= 391, name);
   }
   await button("更多 Markdown 工具").click();
   await page.getByRole("menuitem", { name: "插入图片", exact: true }).waitFor();
   await page.keyboard.press("Escape");
-  await theme(); await page.getByRole("dialog", { name: "Markdown 主题" }).waitFor();
+  await theme(); await page.getByRole("dialog", { name: "正文样式" }).waitFor();
   await button("简洁").click();
-  assert.equal(await page.getByRole("dialog", { name: "Markdown 主题" }).count(), 0);
+  assert.equal(await page.getByRole("dialog", { name: "正文样式" }).count(), 0);
   await button("取消").click();
   assert.equal(await body.getAttribute("data-markdown-theme"), "developer");
   await page.setViewportSize({ width: 1800, height: 950 });
@@ -137,19 +157,20 @@ try {
   await button("编辑与插件").click();
   await button("Markdown 设置").click();
   const settings = page.getByRole("dialog", { name: "Markdown 设置", exact: true });
-  await settings.getByRole("button", { name: "纸张", exact: true }).click();
+  await settings.getByRole("group", { name: "正文样式", exact: true }).waitFor();
+  await settings.getByRole("button", { name: "书刊", exact: true }).click();
   assert.equal(await settings.locator(".theme-preview").getAttribute("data-markdown-theme"), "paper");
   assert.equal((await remote()).theme, "developer");
   await page.route("**/me/plugin-settings/com.wenote.md", route => route.fulfill({ status: 503, body: "{}" }), { times: 1 });
   await settings.getByRole("button", { name: "应用", exact: true }).click();
   await button("关闭 Markdown 设置").click(); await button("关闭个人设置").click();
   assert.equal(await body.getAttribute("data-markdown-theme"), "paper");
-  await page.getByText("主题已在本机应用，账号设置同步失败").waitFor();
+  await page.getByText("Markdown 设置已在本机应用，账号设置同步失败").waitFor();
   const retry = page.waitForResponse(r => r.url().endsWith(prefs) && r.request().method() === "PUT" && r.ok());
   await button("重试").click(); await retry;
   assert.equal((await remote()).theme, "paper");
   assert.deepEqual(errors, []);
-  console.log("Paired palettes, selection, rich/source formatting, saved bytes, preferences and mobile controls passed");
+  console.log("Shared Markdown surfaces, typography, selection, rich/source formatting, saved bytes, preferences and mobile controls passed");
 } finally {
   await browser.close();
 }

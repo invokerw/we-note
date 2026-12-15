@@ -74,6 +74,7 @@ export async function checkMermaidTools({ page, writing, openDraft, switchMode }
   }
   const svgContent = async () => (await download("SVG")).toString();
   const initialSvg = await svgContent();
+  assert.match(initialSvg, /<svg[^>]+background-color:/, "导出的 SVG 保留独立底色");
   await viewer.locator(".ant-select").click();
   await page.getByRole("option", { name: "森林", exact: true }).click();
   await page.waitForFunction(url => document.querySelector('[aria-label="图表画布"] img')?.currentSrc?.startsWith("blob:") && document.querySelector('[aria-label="图表画布"] img').currentSrc !== url, initial);

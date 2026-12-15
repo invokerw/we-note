@@ -137,8 +137,24 @@ try {
   assert.equal(await tipDisplay("more"), "none", "菜单打开时应收起提示");
   await page.keyboard.press("Escape");
   await menu.waitFor({ state: "hidden" });
-  await click("主题");
-  await click("纸张");
+  const cornerAlpha = image => image.evaluate(async el => {
+    await el.decode();
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.drawImage(el, 0, 0);
+    return ctx.getImageData(0, 0, 1, 1).data[3];
+  });
+  assert.equal(await cornerAlpha(ir.locator("img.diagram")), 0, "内嵌图表应使用透明画布");
+  const prose = ir.locator("p").first();
+  const leading = el => parseFloat(getComputedStyle(el).lineHeight);
+  const normal = await prose.evaluate(leading);
+  const editor = page.locator(".markdown-workbench > .document-mode");
+  const surface = el => getComputedStyle(el).backgroundColor;
+  const paper = await editor.evaluate(surface);
+  await click("正文样式");
+  await click("书刊");
+  assert.equal(await editor.evaluate(surface), paper);
+  assert.ok(await prose.evaluate(leading) > normal);
+  assert.notEqual(await ir.locator("h1").evaluate(el => getComputedStyle(el).borderInlineStartWidth), "0px");
   await click("取消");
   await mode("分屏编辑");
   await source.waitFor();
@@ -146,6 +162,11 @@ try {
   assert.equal(await source.inputValue(), clean);
   assert.equal(await page.locator(".vditor-lines > div").count(), clean.split("\n").length, "源码行号应随原文显示");
   await preview.locator("h1").filter({ hasText: "编辑练习" }).waitFor();
+  await click("正文样式"); await click("开发者");
+  assert.equal(await source.evaluate(surface), paper);
+  assert.equal(await preview.evaluate(surface), paper);
+  assert.notEqual(await preview.locator("h1").evaluate(el => getComputedStyle(el).borderBottomWidth), "0px");
+  await click("取消");
   await preview.getByRole("checkbox").click();
   assert.equal(await source.inputValue(), clean.replace("[ ]", "[x]"));
   await preview.getByRole("checkbox", { checked: true }).click();
@@ -161,6 +182,7 @@ try {
   await divider.press("ArrowLeft");
   await mode("预览");
   await page.locator(".reading img.diagram").first().waitFor();
+  assert.equal(await cornerAlpha(page.locator(".reading img.diagram").first()), 0);
   assert.equal(await button("已保存").isDisabled(), true);
   assert.equal(await content(), original);
   await mode("所见即所得");
@@ -391,6 +413,9 @@ try {
   }
   await checkRendered();
   await button("已保存").waitFor();
+  for (const rendered of [formula, diagram]) {
+    assert.equal(await rendered.evaluate(el => getComputedStyle(el.closest(".vditor-ir__preview")).backgroundColor), "rgba(0, 0, 0, 0)");
+  }
   const initialDiagram = await diagram.getAttribute("src");
   assert.match(initialDiagram, /^blob:/);
   await ir.press("ControlOrMeta+f");
@@ -651,5 +676,5 @@ try {
   assert.equal(prefs["com.wenote.md"].fontSize, "large");
   assert.equal(prefs["com.wenote.vditor"], undefined);
   assert.deepEqual(errors, []);
-  console.log("Vditor Markdown 加载回退、三种模式、工具栏提示、Tab 缩进、公式图表和代码高亮、双链和文档补全、快捷键和旧偏好、编辑与原文、查找、主题、图片、草稿恢复、互斥选择和共用设置通过");
+  console.log("Vditor Markdown 加载回退、三种模式、工具栏提示、Tab 缩进、公式图表和代码高亮、双链和文档补全、快捷键和旧偏好、编辑与原文、查找、正文样式、图片、草稿恢复、互斥选择和共用设置通过");
 } finally { await browser.close(); }

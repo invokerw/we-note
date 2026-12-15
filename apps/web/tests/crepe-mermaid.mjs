@@ -40,6 +40,10 @@ export async function checkMermaidEditing({ page, writing, openDraft, checkSourc
   const oldDiagram = await diagramURL(first);
   const neighbor = await diagramURL(blocks.nth(1));
   await blocks.nth(2).locator(".preview .katex").waitFor();
+  for (const block of [first, blocks.nth(2)]) {
+    assert.equal(await block.evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)", "图表和公式预览不应沿用代码底色");
+    assert.notEqual(await block.locator(".cm-editor").evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
+  }
   const editor = first.locator(".cm-content");
   async function replaceCode(code) {
     await editor.press("ControlOrMeta+a");
