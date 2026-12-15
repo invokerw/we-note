@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
+| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -102,3 +102,5 @@
 - 在 `apps/web` 使用 `WENOTE_TEST_ORIGIN=http://localhost:18965`，逐项执行 `node tests/<名称>.mjs`，`vditor`、`android-entry`、`ios-entry`、`markdown-toolbar`、`native-editors`、`note-find`、`recovery`、`macos-local-test`、`phase4` 和 `phase2` 都退出 0。Android 编辑模式菜单只有三项，点选新名称可正常录入，点「完成」后预览和本地保存的内容一致。Web 验证旧偏好、快捷键、插图、草稿恢复、禁用回退与内容一致性。
 - 复查全部差异，去掉旧编辑器的模式参数、图标、样式和渲染钩子。保留快捷键拦截以阻止 Vditor 内部切换模式，保留宿主分屏快捷键。旧偏好由现有 `noteMode` 的默认值兼容，未更改本地存储格式。自审后将设置断言限定在插件卡片中，增加纯切换模式前后的原始字节比对，重跑 `node tests/vditor.mjs` 退出 0。`git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts` 退出 0。升级和回退沿用上文方案，最低版本不变，发布说明使用最新的三项名称。
 - 原验收实例继续提供本次更新的静态资源。`./scripts/local.py status` 与 `curl -fsS http://localhost:18965/healthz` 退出 0，PID 仍为 `94165`。`node --input-type=module` 在隔离的 Chrome 会话中通过原账号登录，打开「海边漫步」，确认菜单名称与顺序，检查宽窄屏和深色模式，退出 0。登录页仅浏览器默认请求的 `/favicon.ico` 返回 404，笔记入口返回 200。
+
+2026-12-15 `DELIVERED`。原分支 `codex/feature-vditor-markdown-20261215` 受测提交为 `a96621c`。提交后 `git diff --check 6efe31f..a96621c`、macOS 签名复核、`apps/web` 下的 `node --test --test-concurrency=1 tests/vditor-source.test.mjs tests/default-editor.test.mjs tests/native-editors.test.mjs`（9 项）、`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 和 `node tests/android-entry.mjs` 都退出 0。继续使用上文的本地验收服务、工作区和客户端产物，保存后刷新[海边漫步](http://localhost:18965/?vault=rqvtgths&note=file_fde388706a9d0889fcda17c496d86b0a)，启用插件后在标题栏检查三种模式。保留任务分支待验收。
