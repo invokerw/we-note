@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
+| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -297,3 +297,7 @@
 - `node --input-type=module < /private/tmp/we-vditor-20261215/style-ui.mjs` 和 `node --input-type=module < /private/tmp/we-vditor-20261215/style-sample.mjs` 均退出 0。前者登录验收账号，核查桌面及 390 像素暗色窄屏，后者使用隔离测试账号检查同一笔记的三款样式并比对原始内容。截图位于 `dist/local/markdown-style-*.png`。原有 `favicon.ico` 缺失和打包体积提示仍在。
 - 在 `apps/client` 按前文配置运行 `npm exec -- tauri build --ci --debug --bundles app` 及 `codesign --verify --deep --strict`，均退出 0。`target/debug/bundle/macos/WeNote Vditor Markdown.app` 为临时签名调试包，未公证。`apps/web` 的 `node tests/android-entry.mjs`、`node tests/ios-entry.mjs`、`node tests/native-editors.mjs`、`node tests/macos-local-test.mjs` 和 `node tests/client-mcp.mjs` 均退出 0，移动端用浏览器模拟，未在真机验收。
 - `git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts`、`git diff --exit-code ecabf69 -- apps/web/src/preferences.ts apps/web/src/markdown/format.ts apps/web/src/plugins/registry.ts apps/web/package.json` 及 Python 本地设计文档链接检查均退出 0。发布说明补充背景跟随应用和「纸张」改名「书刊」。保留 `clean`、`paper`、`developer` 标识和现有偏好，不迁移服务端数据，不更改笔记或最低客户端版本。升级和回滚沿用前文静态资源及客户端替换方案。
+
+2026-12-15 `DELIVERED`。在 `codex/feature-vditor-markdown-20261215` 交付受测提交 `1968b7b`。提交后 `git diff --check ecabf69..HEAD`、`./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz` 和 `apps/web` 中以 `WENOTE_TEST_ORIGIN=http://localhost:18965` 运行的 `node tests/markdown-toolbar.mjs`、`node tests/vditor.mjs` 全部退出 0。
+
+刷新[验收网页](http://localhost:18965/)，在「个人设置 → 编辑与插件 → Markdown 设置 → 正文样式」或正文工具栏试用简洁、书刊、开发者。在「公式与图表」切换明暗外观、两款编辑器和三种模式，确认整页底色与应用一致，标题、段落、引用、链接和代码排版可辨。验收实例仍运行在 `18965`（PID `94165`，日志 `dist/local/recovery.log`，停止命令见前文），保留测试包与原工作区等候验收。
