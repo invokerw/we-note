@@ -19,6 +19,15 @@ export function taskCheckChange(source: string, offset: number) {
   const from = offset + match[0].length - 2;
   return { from, to: from + 1, insert: match[1] === " " ? "x" : " " };
 }
+// Map a preview checkbox to the original list marker only on interaction.
+// Skip fenced examples, and decline to edit if the two task counts disagree.
+export function taskOffset(source: string, index: number, count: number) {
+  const offsets: number[] = [];
+  visit(parseMarkdown(source), "listItem", item => {
+    if (item.checked != null && item.position) offsets.push(item.position.start.offset!);
+  });
+  return offsets.length === count ? offsets[index] : undefined;
+}
 export type Branch = {
   title: string;
   level: number;

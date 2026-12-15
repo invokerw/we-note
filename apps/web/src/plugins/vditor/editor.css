@@ -94,3 +94,53 @@
   .vditor-document .vditor-toolbar__item:has([data-type="wenote-theme"]) { margin-inline-start: 0; }
   .vditor-document .vditor-content pre.vditor-reset > :is(h1,h2,h3,h4,h5,h6)::before { content: none; }
 }
+
+/* The shared split header and formatting bar already surround the SV pane. */
+.split-pane .vditor-document .vditor-toolbar { display: none; }
+.split-pane .vditor-document .vditor-content { position: relative; min-height: 0; }
+.split-pane .vditor-document { position: relative; background: var(--md-bg); }
+.split-pane .vditor-document :is(textarea.vditor-sv, .vditor-lines) {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 12px 8px 20vh 42px !important;
+  background: var(--md-bg);
+  color: var(--md-ink);
+  caret-color: var(--md-cursor);
+  font: 400 var(--body-size)/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  resize: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 4;
+}
+.split-pane .vditor-document div.vditor-lines {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: transparent;
+  pointer-events: none;
+  user-select: none;
+  background: linear-gradient(to right, var(--md-code-bg) 34px, var(--md-line) 34px 35px, transparent 35px);
+}
+.vditor-lines > div { position: relative; }
+.vditor-lines > div::before {
+  position: absolute;
+  right: calc(100% + 14px);
+  color: var(--md-comment);
+  font-size: .87em;
+  line-height: 1.67;
+  content: attr(data-number);
+}
+.split-pane .vditor-document .note-find-mirror + textarea.vditor-sv { position: relative; background: transparent; }
+
+.split-editor:has(.vditor-document) .split-divider {
+  background: var(--md-quote-bg);
+  border-color: var(--md-line);
+}
+.split-editor:has(.vditor-document) .split-divider:is(:hover, :focus-visible, :active) {
+  background: var(--md-accent);
+}

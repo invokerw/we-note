@@ -6,6 +6,8 @@ const server = await createServer({ configFile: false, optimizeDeps: { noDiscove
 const { vditorSource } = await server.ssrLoadModule('/src/plugins/vditor/source.ts');
 const { noteMode, saveNoteMode, defaultMarkdownPreferences } = await server.ssrLoadModule('/src/preferences.ts');
 const { vditorModes } = await server.ssrLoadModule('/src/markdown/modes.ts');
+const { taskOffset } = await server.ssrLoadModule('/src/markdown/document.ts');
+const { sourceCommand } = await server.ssrLoadModule('/src/plugins/vditor/sourceCommand.ts');
 await server.close();
 
 test('Vditor preserves unedited source around changes, including end of file and undo', () => {
@@ -59,4 +61,27 @@ test('clearing the document removes leading whitespace that Lute did not render'
   assert.equal(update(''), '');
   assert.equal(update('新内容\n'), '新内容\n');
   assert.equal(update('内容\n'), '\n\n内容\n\n');
+});
+
+test('Vditor task actions ignore fenced examples and mismatched preview counts', () => {
+  const md = '```md\n- [ ] 说明\n```\n\n- [ ] 第一项\n  - [x] 子任务';
+  assert.equal(taskOffset(md, 0, 2), md.indexOf('- [ ] 第一项'));
+  assert.equal(taskOffset(md, 1, 2), md.indexOf('- [x] 子任务'));
+  assert.equal(taskOffset(md, 0, 1), undefined);
+});
+
+test('Vditor source toolbar toggles numbered paragraphs and inserts editable formulas', () => {
+  const input = { value: '甲\n乙', selectionStart: 0, selectionEnd: 3,
+    setSelectionRange(start, end) { this.selectionStart = start; this.selectionEnd = end; } };
+  const editor = { focus() {}, updateValue(text) {
+    input.value = input.value.slice(0, input.selectionStart) + text + input.value.slice(input.selectionEnd);
+  } };
+  sourceCommand(editor, input, 'ordered');
+  assert.equal(input.value, '1. 甲\n2. 乙');
+  sourceCommand(editor, input, 'ordered');
+  assert.equal(input.value, '甲\n乙');
+  input.setSelectionRange(2, 3);
+  sourceCommand(editor, input, 'math');
+  assert.equal(input.value, '甲\n\n$$\n乙\n$$');
+  assert.equal(input.value.slice(input.selectionStart, input.selectionEnd), '乙');
 });

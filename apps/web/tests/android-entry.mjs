@@ -645,6 +645,11 @@ try {
   const modes = page.getByRole("dialog", { name: "编辑模式" });
   assert.deepEqual(await modes.locator("button[aria-pressed]").allTextContents(), ["所见即所得", "分屏编辑", "预览"]);
   assert.equal(await button("所见即所得").getAttribute("aria-pressed"), "true");
+  await button("分屏编辑").tap();
+  await page.locator('.split-editor[data-stacked="true"] textarea.vditor-sv').waitFor();
+  await page.locator(".split-preview .reading h1").filter({hasText:"Cached offline"}).waitFor();
+  await button("更多操作").tap();
+  await button("编辑模式").tap();
   await button("所见即所得").tap();
   const heading = page.locator(".vditor-ir h1");
   await heading.tap();

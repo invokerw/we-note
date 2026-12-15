@@ -62,6 +62,7 @@ function correspondingScroll(
 
 export default function SplitEditor({
   editor,
+  textarea,
   source,
   label,
   children,
@@ -71,6 +72,7 @@ export default function SplitEditor({
   onLinkedChange,
 }: {
   editor: RefObject<EditorView | null>;
+  textarea?: HTMLTextAreaElement | null;
   source: ReactNode;
   label: string;
   children: ReactNode;
@@ -101,25 +103,33 @@ export default function SplitEditor({
   useEffect(() => {
     const cm = editor.current,
       paper = preview.current;
-    if (!split || !linked || !cm || !paper) return;
-    const source = cm.scrollDOM;
+    const source = textarea ?? cm?.scrollDOM;
+    if (!split || !linked || !source || !paper) return;
     const expected = new Map<HTMLElement, number>();
     function sync(from: HTMLElement, to: HTMLElement) {
       if (Math.abs(from.scrollTop - (expected.get(from) ?? -10)) < 1) return;
-      to.scrollTop = correspondingScroll(cm!, paper!, from === source);
+      to.scrollTop = cm ? correspondingScroll(cm, paper!, from === source)
+        : from.scrollTop / Math.max(1, from.scrollHeight - from.clientHeight) * (to.scrollHeight - to.clientHeight);
       expected.set(to, to.scrollTop);
       expected.delete(from);
     }
     const left = () => sync(source, paper),
       right = () => sync(paper, source);
+    // The source can scroll before a delayed preview or an image changes height.
+    const size = textarea && new ResizeObserver(() => {
+      expected.delete(source);
+      left();
+    });
+    if (paper.firstElementChild) size?.observe(paper.firstElementChild);
     left();
     source.addEventListener("scroll", left, { passive: true });
     paper.addEventListener("scroll", right, { passive: true });
     return () => {
+      size?.disconnect();
       source.removeEventListener("scroll", left);
       paper.removeEventListener("scroll", right);
     };
-  }, [split, linked, editor]);
+  }, [split, linked, editor, textarea]);
   const resize = (value: number) => {
     const next = Math.round(Math.max(25, Math.min(75, value)));
     ratioRef.current = next;
@@ -201,7 +211,7 @@ export default function SplitEditor({
           </button>
         </header>
         <div className="split-preview" ref={preview}>
-          {children}
+          {textarea !== undefined ? <div>{children}</div> : children}
         </div>
       </section>
     </div>

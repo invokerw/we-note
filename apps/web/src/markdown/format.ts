@@ -1,4 +1,4 @@
-import { delimiters, type MarkId } from "./toolbar.ts";
+import { delimiters, sourceLineChanges, type MarkId } from "./toolbar.ts";
 import { isolateHistory } from "@codemirror/commands";
 import { syntaxTree } from "@codemirror/language";
 import {
@@ -16,7 +16,6 @@ const marks: Record<string, string> = {
   "~~": "Strikethrough",
   "`": "InlineCode",
 };
-const list = /^(?:[-+*]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?/;
 const blockPrefix =
   /^[ \t]*(?:(?:> ?)+[ \t]*)?(?:#{1,6}[ \t]+|(?:[-+*]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?/;
 
@@ -30,34 +29,7 @@ function selectedLines(state: EditorState) {
 }
 
 function formatLines(state: EditorState, prefix: string): TransactionSpec {
-  const lines = selectedLines(state);
-  const heading = !prefix || /^#{1,6} $/.test(prefix);
-  const items = lines
-    .filter((line) => lines.length === 1 || line.text.trim())
-    .map((line, index) => {
-      const indent = line.text.match(/^[ \t]*/)![0].length;
-      const text = line.text.slice(indent);
-      const pattern =
-        heading
-          ? /^#{1,6}(?:[ \t]+|$)/
-          : prefix === "> "
-            ? /^> ?/
-            : list;
-      const old = text.match(pattern)?.[0] ?? "";
-      const insert = prefix === "1. " ? (index + 1) + ". " : prefix;
-      const same = prefix === "- [ ] " ? /\[[ xX]\]/.test(old) : prefix === "1. " ? /^\d+[.)] $/.test(old) : old === insert;
-      return { from: line.from + indent, old, same, insert };
-    });
-  const remove = !heading && items.every((item) => item.same);
-  const changes = state.changes(
-    items
-      .filter((item) => remove || !item.same)
-      .map(({ from, old, insert }) => ({
-        from,
-        to: from + old.length,
-        insert: remove ? "" : insert,
-      })),
-  );
+  const changes = state.changes(sourceLineChanges(selectedLines(state), prefix));
   const { anchor, head } = state.selection.main;
   return {
     changes,

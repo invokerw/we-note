@@ -5,9 +5,9 @@ import { createPortal } from "react-dom";
 import { boardText, boardStrokes, Whiteboard } from "./Whiteboard";
 import type { DocumentMode } from "./modes";
 import type { RichWriting } from "./crepeSource";
-import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import SplitEditor from "./SplitEditor";
-import { inspect, linkTarget, taskCheckChange, type Branch } from "./document";
+import { inspect, linkTarget, taskCheckChange, taskOffset, type Branch } from "./document";
 import Source, { captureInsertion } from "./Source";
 import { sourceMarks } from "./format";
 import { sourceAction } from "./sourceToolbar";
@@ -61,6 +61,7 @@ function Branches({
   );
 }
 const CrepeEditor = lazy(() => import("./CrepeEditor"));
+const VditorPreview = lazy(() => import("../plugins/vditor/Preview"));
 const VditorEditor = lazy(() => import("../plugins/vditor/Editor"));
 export type Mode = DocumentMode | "edit";
 export function Document({
@@ -148,8 +149,9 @@ export function Document({
       ? document.activeElement : null;
     previousMode.current = mode;
   }, [mode]);
+  const [sourceInput, setSourceInput] = useState<HTMLTextAreaElement | null>(null);
   const jumpOffset = useRef<number | null>(null);
-  useEffect(() => {
+  const scrollToHeading = useCallback(() => {
     if (mode === "read" && jumpOffset.current !== null) {
       root.current
         ?.querySelector(`[data-block-start="${jumpOffset.current}"]`)
@@ -157,7 +159,16 @@ export function Document({
       jumpOffset.current = null;
     }
   }, [mode]);
+  useEffect(() => { if (!vditor) scrollToHeading(); }, [vditor, scrollToHeading]);
   function jump({ offset }: Pick<Branch, "offset">) {
+    if (sourceInput) {
+      sourceInput.focus();
+      sourceInput.setSelectionRange(offset, offset);
+      const lineNumber = text.slice(0, offset).split("\n").length;
+      const line = root.current?.querySelector<HTMLElement>(`.vditor-lines [data-number="${lineNumber}"]`);
+      if (line) sourceInput.scrollTop = line.offsetTop - sourceInput.clientHeight / 2;
+      return;
+    }
     const cm = editor.current;
     if (cm) {
       cm.dispatch({
@@ -223,7 +234,14 @@ export function Document({
     else rich?.run?.(id, options);
     refreshMarks();
   }
-  const sourcePane = (
+  const vditorEditor = (source: boolean) => (
+    <Suspense fallback="正在载入 Vditor Markdown…">
+      <VditorEditor text={text} edit={edit} writing={writing} focusSource={focusSource}
+        onSource={source ? setSourceInput : undefined} imageURL={imageURL} insertImage={() => command("image")} link={io.link}
+        openSplit={() => setMode("split")} toggleTheme={() => themeOpen ? closeTheme() : openTheme(true)} />
+    </Suspense>
+  );
+  const sourcePane = vditor ? vditorEditor(true) : (
     <Source
       editor={editor}
       focus={focusSource}
@@ -236,6 +254,15 @@ export function Document({
   );
   const strokes = markdown ? boardStrokes(text) : null;
   const inVditor = mode === "ir";
+  const preview = vditor && !strokes ? (
+    <Suspense fallback="正在载入预览…">
+      <VditorPreview text={text} io={io} outline={info.outline} onReady={scrollToHeading}
+        toggle={mode === "split" ? (index, count) => {
+          const offset = taskOffset(text, index, count);
+          if (offset !== undefined) toggle(offset);
+        } : undefined} />
+    </Suspense>
+  ) : <MarkdownView text={text} io={io} toggle={mode === "split" ? toggle : undefined} />;
   const board = !!strokes && (inVditor || mode === "crepe" || mode === "read");
   const hasTools = markdown && !!onPreferencesChange && !board;
   useLayoutEffect(() => {
@@ -250,10 +277,10 @@ export function Document({
   const find = useContext(FindBinding);
   useFindMessage(board ? "此画布没有可查找的文字" : undefined);
   useLayoutEffect(() => {
-    if (board || mode !== "read" || !find) return;
+    if (board || vditor || mode !== "read" || !find) return;
     const body = root.current?.querySelector<HTMLElement>(":scope > .reading, :scope > pre");
     if (body) return find.attach(readSurface(body, root.current!));
-  }, [mode, board, find, markdown]);
+  }, [mode, board, find, markdown, vditor]);
   useEffect(() => { if (mode === "read") find?.changed(); }, [text, mode, find]);
   if (board)
     return (
@@ -330,6 +357,7 @@ export function Document({
       {mode === "split" || mode === "edit" ? (
         <SplitEditor
           editor={editor}
+          textarea={vditor ? sourceInput : undefined}
           source={sourcePane}
           label="源码栏"
           ratio={markdown ? preferences.splitRatio : undefined}
@@ -345,20 +373,14 @@ export function Document({
               : undefined
           }
         >
-          {mode === "split" && (
-            <MarkdownView text={text} io={io} toggle={toggle} />
-          )}
+          {mode === "split" && preview}
         </SplitEditor>
       ) : inVditor ? (
-        <Suspense fallback="正在载入 Vditor Markdown…">
-          <VditorEditor text={text} edit={edit} writing={writing}
-            imageURL={imageURL} insertImage={() => command("image")} link={io.link}
-            openSplit={() => setMode("split")} toggleTheme={() => themeOpen ? closeTheme() : openTheme(true)} />
-        </Suspense>
+        vditorEditor(false)
       ) : mode === "crepe" ? (
         <Suspense fallback="正在载入可视化编辑器…"><CrepeEditor focusFrom={focusFrom} text={text} edit={edit} writing={writing} upload={upload} imageURL={imageURL} wikiLinks={wikiLinks} openLink={io.link} openSplit={() => setMode("split")} /></Suspense>
       ) : markdown ? (
-        <MarkdownView text={text} io={io} />
+        preview
       ) : (
         <pre>{text}</pre>
       )}

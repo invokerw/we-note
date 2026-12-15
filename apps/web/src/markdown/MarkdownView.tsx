@@ -23,7 +23,7 @@ const RenderContext = createContext<{
   io: MarkdownIO;
   toggle?: (pos: number) => void;
 }>({ io: {} });
-function Code({ className, children }: { className?: string; children?: ReactNode }) {
+export function Code({ className, children }: { className?: string; children?: ReactNode }) {
   const language = className?.match(/(?:^|\s)language-([^\s]+)/)?.[1];
   const diagram = language?.toLowerCase() === "mermaid";
   const content = useMemo(() => {

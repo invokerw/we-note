@@ -28,3 +28,54 @@ export function visibleAction(id: ActionId, width: number, touch: boolean) {
 
 export const delimiters = { bold: "**", italic: "*", strike: "~~", "inline-code": "`" } as const;
 export type MarkId = keyof typeof delimiters;
+
+export const prefixes = { quote: "> ", bullet: "- ", ordered: "1. ", task: "- [ ] " } as const;
+const list = /^(?:[-+*]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?/;
+export function sourceLineChanges(lines: { from: number; text: string }[], prefix: string) {
+  const heading = !prefix || /^#{1,6} $/.test(prefix);
+  const items = lines
+    .filter((line) => lines.length === 1 || line.text.trim())
+    .map((line, index) => {
+      const indent = line.text.match(/^[ \t]*/)![0].length;
+      const text = line.text.slice(indent);
+      const pattern =
+        heading
+          ? /^#{1,6}(?:[ \t]+|$)/
+          : prefix === "> "
+            ? /^> ?/
+            : list;
+      const old = text.match(pattern)?.[0] ?? "";
+      const insert = prefix === "1. " ? (index + 1) + ". " : prefix;
+      const same = prefix === "- [ ] " ? /\[[ xX]\]/.test(old) : prefix === "1. " ? /^\d+[.)] $/.test(old) : old === insert;
+      return { from: line.from + indent, old, same, insert };
+    });
+  const remove = !heading && items.every((item) => item.same);
+  return items
+    .filter((item) => remove || !item.same)
+    .map(({ from, old, insert }) => ({
+      from,
+      to: from + old.length,
+      insert: remove ? "" : insert,
+    }));
+}
+
+export function sourceBlock(id: ActionId, selected: string, before: string, after: string, diagram?: string) {
+  let fenceSize = 3;
+  if (id === "code-block") {
+    for (const run of selected.matchAll(/`+/g)) fenceSize = Math.max(fenceSize, run[0].length + 1);
+  }
+  const fence = "`".repeat(fenceSize);
+  const samples: Partial<Record<ActionId, [string, string]>> = {
+    "code-block": [fence + "\n" + (selected || "代码") + "\n" + fence, selected || "代码"],
+    table: ["| 列 1 | 列 2 |\n| --- | --- |\n| 内容 | 内容 |", "列 1"],
+    "horizontal-rule": ["---", ""],
+    math: ["$$\n" + (selected || "x = y") + "\n$$", selected || "x = y"],
+    mermaid: diagram ? ["```mermaid\n" + diagram + "\n```", ""] : undefined,
+  };
+  const sample = samples[id];
+  if (!sample) return;
+  const prefix = before ? "\n".repeat(2 - (before.match(/\n*$/)![0].length)) : "";
+  const suffix = after ? "\n".repeat(2 - (after.match(/^\n*/)![0].length)) : "";
+  const [block, field] = sample, offset = field ? block.indexOf(field) : block.length;
+  return { insert: prefix + block + suffix, offset: prefix.length + offset, length: field.length };
+}

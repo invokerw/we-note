@@ -4,7 +4,9 @@ import Vditor from "vditor";
 import "vditor/dist/index.css";
 import "vditor/dist/js/i18n/zh_CN.js";
 import "vditor/dist/js/icons/ant.js";
-import luteURL from "vditor/dist/js/lute/lute.min.js?url";
+import { loadLute } from "./lute";
+import { textareaSurface } from "../../find/textareaFind";
+import { sourceCommand } from "./sourceCommand";
 import { getColorScheme, useColorScheme } from "../../appearance";
 import { FindBinding } from "../../find/binding";
 import { readSurface } from "../../find/dom";
@@ -16,6 +18,8 @@ import "./editor.css";
 
 type Props = {
   text: string;
+  onSource?: (source: HTMLTextAreaElement | null) => void;
+  focusSource?: boolean;
   edit: (text: string) => void;
   writing?: RefObject<RichWriting | null>;
   imageURL?: (url: string) => Promise<string>;
@@ -25,26 +29,22 @@ type Props = {
   toggleTheme: () => void;
 };
 
-// Load the parser as a same-origin classic script. Vditor recognizes this ID
-// and skips its own async loader. Never mount an editor after its note closed.
-let lute: Promise<void> | undefined;
-function loadLute() {
-  return lute ??= new Promise<void>((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = luteURL;
-    function failed() {
-      script.remove();
-      lute = undefined;
-      reject(Error("无法加载 Markdown 解析器"));
-    }
-    script.onload = () => {
-      if (typeof Lute === "undefined" || typeof Lute.New !== "function") return failed();
-      script.id = "vditorLuteScript";
-      resolve();
-    };
-    script.onerror = failed;
-    document.head.append(script);
-  });
+// Mirror the textarea's wrapping so a logical line keeps one gutter number
+// even when it spans several rows. The mirror never receives input or focus.
+function SourceLines({ input, text }: { input: HTMLTextAreaElement; text: string }) {
+  const gutter = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = gutter.current!;
+    const sync = () => { el.scrollTop = input.scrollTop; };
+    const resize = new ResizeObserver(() => { el.style.width = `${input.clientWidth}px`; sync(); });
+    resize.observe(input);
+    input.addEventListener("scroll", sync, { passive: true });
+    return () => { resize.disconnect(); input.removeEventListener("scroll", sync); };
+  }, [input]);
+  useLayoutEffect(() => { gutter.current!.scrollTop = input.scrollTop; }, [input, text]);
+  return <div className="vditor-lines" ref={gutter} aria-hidden="true">
+    {text.split("\n").map((line, index) => <div key={index} data-number={index + 1}>{line || "\u200b"}</div>)}
+  </div>;
 }
 
 function toolbarAction(name: string, tip: string, icon: string, click: () => void) {
@@ -52,7 +52,8 @@ function toolbarAction(name: string, tip: string, icon: string, click: () => voi
 }
 
 export default function VditorEditor(props: Props) {
-  const { writing, text } = props;
+  const { writing, text, onSource } = props;
+  const mode = onSource ? "sv" : "ir";
   const latest = useRef(props);
   latest.current = props;
   const root = useRef<HTMLDivElement>(null);
@@ -63,13 +64,15 @@ export default function VditorEditor(props: Props) {
   const editor = useRef<Vditor | null>(null);
   const source = useRef(text);
   const convert = useRef<(value: string) => string>(null);
+  const [attempt, retry] = useState(0);
 
   // Vditor debounces its input callback for undo. Reflect DOM edits in the
   // host draft immediately, even if Save or a mode switch follows the input.
   function sync() {
     const instance = editor.current;
-    if (!instance || !convert.current || instance.vditor.ir!.composingLock) return;
-    const next = convert.current(instance.getValue());
+    if (!instance || instance.vditor[mode]!.composingLock) return;
+    // getValue() adds a final newline in SV. The textarea holds the exact input.
+    const next = mode === "sv" ? instance.vditor.sv!.element.value : convert.current!(instance.getValue());
     if (next === source.current) return;
     source.current = next;
     latest.current.edit(next);
@@ -99,11 +102,11 @@ export default function VditorEditor(props: Props) {
       if (!active) return;
       source.current = latest.current.text;
       instance = new Vditor(host, {
-        mode: "ir", value: "", height: "100%", width: "100%",
+        mode, value: "", height: "100%", width: "100%",
         placeholder: "开始写作…", cache: { enable: false },
         theme: getColorScheme() === "dark" ? "dark" : "classic",
         i18n: window.VditorI18n, icon: undefined, cdn: ".",
-        // Code, math and diagrams are rendered by WeNote in split/read mode.
+        // Both preview panes use Vditor.md2html with local math and diagram renderers.
         preview: {
           mode: "editor", theme: { current: "" }, hljs: { enable: false },
           markdown: { sanitize: true, codeBlockPreview: false, mathBlockPreview: false, inlineMath: false, toc: false },
@@ -126,15 +129,21 @@ export default function VditorEditor(props: Props) {
           if (!active || !instance) return;
           const current = instance;
           editor.current = current;
-          const view = current.vditor.ir!;
+          const view = current.vditor[mode]!;
           const dom = view.element;
-          dom.setAttribute("aria-label", "Vditor Markdown 正文");
+          dom.setAttribute("aria-label", onSource ? "笔记源码" : "Vditor Markdown 正文");
           dom.setAttribute("role", "textbox");
           dom.setAttribute("aria-multiline", "true");
-          if (latest.current.imageURL) releaseImages = bindImages(dom, current.vditor.lute, latest.current.imageURL);
+          if (!onSource && latest.current.imageURL) releaseImages = bindImages(dom, current.vditor.lute, latest.current.imageURL);
           if (source.current) current.setValue(source.current, true);
-          convert.current = vditorSource(source.current, current.getValue());
-          detach = find?.attach(readSurface(dom, dom));
+          if (dom instanceof HTMLTextAreaElement) {
+            onSource?.(dom);
+            detach = find?.attach(textareaSurface(dom));
+            if (latest.current.focusSource) current.focus();
+          } else {
+            convert.current = vditorSource(source.current, current.getValue());
+            detach = find?.attach(readSurface(dom, dom));
+          }
           if (writing) writing.current = {
             focusedView: () => document.activeElement === dom
               ? { dom, root: document, composing: view.composingLock, focus: () => current.focus() } : undefined,
@@ -146,16 +155,28 @@ export default function VditorEditor(props: Props) {
               }
               if (active) sync();
             },
+            run: dom instanceof HTMLTextAreaElement ? (id, options) => sourceCommand(current, dom, id, options) : undefined,
             insertion() {
+              if (dom instanceof HTMLTextAreaElement) {
+                const { selectionStart, selectionEnd } = dom;
+                return markdown => {
+                  if (!active) return false;
+                  dom.setSelectionRange(selectionStart, selectionEnd);
+                  current.insertMD(markdown);
+                  sync();
+                  return true;
+                };
+              }
+              const ir = current.vditor.ir!;
               const selection = window.getSelection();
               const range = selection?.rangeCount && dom.contains(selection.anchorNode)
-                ? selection.getRangeAt(0).cloneRange() : view.range?.cloneRange();
+                ? selection.getRangeAt(0).cloneRange() : ir.range?.cloneRange();
               return markdown => {
                 if (!active) return false;
                 if (range && dom.contains(range.commonAncestorContainer)) {
                   selection?.removeAllRanges();
                   selection?.addRange(range);
-                  view.range = range;
+                  ir.range = range;
                 }
                 current.insertMD(markdown);
                 sync();
@@ -168,7 +189,7 @@ export default function VditorEditor(props: Props) {
           setReady(true);
         },
       });
-    }).catch(() => { if (active) setError("Vditor 加载失败，仍可在分屏编辑中修改原文。"); });
+    }).catch(() => { if (active) setError("Vditor 加载失败。"); });
     return () => {
       active = false;
       window.removeEventListener("keydown", escape);
@@ -176,35 +197,45 @@ export default function VditorEditor(props: Props) {
       detach?.();
       releaseImages?.();
       if (writing) writing.current = null;
+      onSource?.(null);
       editor.current = null;
       instance?.destroy();
     };
-  }, [find, writing]);
+  }, [find, writing, mode, onSource, attempt]);
 
   useLayoutEffect(() => { editor.current?.setTheme(theme); }, [theme]);
   useLayoutEffect(() => {
     const current = editor.current;
     if (!current || source.current === text) return;
+    const input = mode === "sv" ? current.vditor.sv!.element : null;
+    const position = input && [input.selectionStart, input.selectionEnd, input.scrollTop];
     current.setValue(text, true);
+    if (input && position) {
+      input.setSelectionRange(position[0], position[1]);
+      input.scrollTop = position[2];
+    }
     source.current = text;
-    convert.current = vditorSource(text, current.getValue());
+    if (!input) convert.current = vditorSource(text, current.getValue());
     find?.changed();
-  }, [text, ready, find]);
+  }, [text, ready, find, mode]);
 
   return <section className="vditor-document" aria-label="Vditor Markdown"
     onInput={sync} onCompositionEnd={sync} onClick={sync} onBlur={sync}
     onKeyDownCapture={event => {
-      // Intercept all native mode shortcuts so Vditor stays in IR inside WeNote.
+      // Intercept all native mode shortcuts to keep the host in control of the active mode.
       if (!(event.metaKey || event.ctrlKey) || !event.altKey || event.shiftKey || !/^Digit[7-9]$/.test(event.code)) return;
       event.preventDefault();
       event.stopPropagation();
-      if (event.code === "Digit9" && !event.nativeEvent.isComposing) {
+      if (mode === "ir" && event.code === "Digit9" && !event.nativeEvent.isComposing) {
         sync();
         props.openSplit();
       }
     }}>
-    {error ? <p role="alert">{error} <Button onClick={props.openSplit}>打开分屏编辑</Button></p>
+    {error ? <p role="alert">{error} {onSource
+      ? <Button onClick={() => { setError(""); retry(n => n + 1); }}>重新加载编辑器</Button>
+      : <Button onClick={props.openSplit}>打开分屏编辑</Button>}</p>
       : !ready && <p role="status">正在载入 Vditor Markdown…</p>}
     <div ref={root} />
+    {onSource && ready && editor.current?.vditor.sv && <SourceLines input={editor.current.vditor.sv.element} text={text} />}
   </section>;
 }
