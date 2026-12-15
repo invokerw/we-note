@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
+| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -168,3 +168,7 @@
 - `apps/web` 执行 `npm run build`、`node --test --test-concurrency=1 tests/*.test.mjs` 均退出 0，92 项单测通过。设置 `WENOTE_TEST_ORIGIN=http://localhost:18965` 后运行 `node tests/<名称>.mjs`，`vditor`、`markdown-toolbar`、`note-find`、`recovery`、`phase2`、`phase4` 全部退出 0。用 `node --input-type=module` 运行隔离 Chrome 检查空白笔记、中文输入法组词及上屏、Tab 补全、后续输入、390 像素深色触摸选择与示例账号登录跳转，均退出 0。验收截图在 `dist/local/vditor-menu.png` 和 `dist/local/vditor-menu-mobile.png`，未改动示例账号的笔记。
 - `apps/client` 运行前文同配置的 `npm exec -- tauri build` 及 macOS `codesign --verify --deep --strict` 退出 0。`apps/web` 的 `node tests/android-entry.mjs`、`node tests/ios-entry.mjs`、`node tests/native-editors.mjs` 与 `node tests/macos-local-test.mjs` 均退出 0。桌面包为临时签名，未公证。移动端验证使用模拟环境。原有 Vite 分包和依赖指令提示仍在。
 - `git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts`、`git diff --exit-code b188ba7 -- apps/web/src/preferences.ts apps/web/src/plugins/registry.ts` 均退出 0。服务数据、存储格式和最低客户端版本保持原样，继续使用前述客户端更新和禁用插件回退方案。发布说明补充输入 `[[` 打开选择笔记列表。
+
+2026-12-15 `DELIVERED`。在 `codex/feature-vditor-markdown-20261215` 交付受测提交 `671fc6f`。提交后 `git diff --check b188ba7..671fc6f`、`./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz`、macOS 签名检查均退出 0。在 `apps/web` 执行 `node --test --test-concurrency=1 tests/vditor-source.test.mjs tests/wikilink-completion.test.mjs tests/native-editors.test.mjs`（16 项）和 `WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs`，均退出 0。
+
+[打开「公式与图表」](http://localhost:18965/?vault=rqvtgths&note=file_c62558333a09c399f61009a01f1a4abf)，启用 Vditor Markdown 并切换到「所见即所得」。新起一行输入 `[[`，继续输入「旅行」，选中「旅行清单.md」并回车，应补成 `[[旅行清单]]` 并显示可打开的链接。保留本轮工作区、客户端验收包和本机 `18965` 实例（PID `94165`，日志和停止方式见上文）。
