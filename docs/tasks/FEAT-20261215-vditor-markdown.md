@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
+| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -127,3 +127,5 @@
 - `apps/web` 下 `npm run build`、`npm run build:desktop` 和 `node --test --test-concurrency=1 tests/*.test.mjs` 均退出 0，92 项单测全部通过。`apps/client` 沿用前文的 `npm exec -- tauri build` 命令重新生成 `target/debug/bundle/macos/WeNote Vditor Markdown.app`，构建及 `codesign --verify --deep --strict` 均退出 0。Vite 仍有依赖模块指令和分包大小提示，桌面为本机临时签名包，未公证。
 - 在 `apps/web` 设置 `WENOTE_TEST_ORIGIN=http://localhost:18965`，执行 `node tests/<名称>.mjs`，`vditor`、`markdown-toolbar`、`note-find`、`recovery`、`phase2`、`phase4`、`android-entry`、`ios-entry`、`macos-local-test`、`native-editors`、`client-mcp` 均退出 0。验证两种预览的高亮、公式、附件、勾选任务、查找、分隔线、长文同步开关、草稿、保存重开及禁用回退。手机测试使用浏览器的模拟桥和窄屏，未在真机安装。
 - 在隔离 Chrome 中执行 `node --input-type=module`，原账号登录后分别截图对照原分屏和新分屏，测试「海边漫步」预览查找及「公式与图表」切换明暗主题、跳转「旅行清单」，退出 0。未更改示例正文。网页沿用本机的 `18965` 端口、原数据及 `dist/local/recovery.log`，服务停止方式见上文。
+
+2026-12-15 `DELIVERED`。原任务分支 `codex/feature-vditor-markdown-20261215` 受测提交 `abf7715`。提交后 `git diff --check c11e1ae..abf7715`、`./scripts/local.py status`、`curl -fsS http://localhost:18965/healthz` 和 macOS 签名检查均退出 0。`apps/web` 执行 `node --test --test-concurrency=1 tests/vditor-source.test.mjs tests/native-editors.test.mjs tests/default-editor.test.mjs`（11 项）、`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs`、`node tests/android-entry.mjs` 均退出 0。实例 PID 仍为 `94165`，在[海边漫步](http://localhost:18965/?vault=rqvtgths&note=file_fde388706a9d0889fcda17c496d86b0a)启用插件后按试用步骤验收，保留当前工作区和运行实例。
