@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
+| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -190,3 +190,7 @@
 - `node --input-type=module` 在隔离 Chrome 检查撤销与重做。首次用 ⇧⌘Z 尝试重做，等待超时退出 1。使用 Vditor 绑定的 ⌘Y 后退出 0，重做后公式、图表和 Markdown 均正确。新输入公式和 Mermaid、示例账号登录、亮色桌面和 390 像素深色窄屏的检查均退出 0，截图保存在 `dist/local/vditor-ir-rendered.png` 和 `dist/local/vditor-ir-mobile.png`。示例笔记内容保持不变。浏览器仍会请求原站点缺少的 `favicon.ico`。
 - `apps/client` 运行前文相同配置的 `npm exec -- tauri build --ci --debug --bundles app`、`codesign --verify --deep --strict` 均退出 0。产物 `target/debug/bundle/macos/WeNote Vditor Markdown.app` 使用临时签名，未公证。在 `apps/web` 执行 `node tests/android-entry.mjs`、`node tests/ios-entry.mjs`、`node tests/native-editors.mjs`、`node tests/macos-local-test.mjs` 全部退出 0。移动端使用模拟环境。保留原有分包大小及依赖模块指令提示。
 - `git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts`、`git diff --exit-code e3361c6 -- apps/web/src/preferences.ts apps/web/src/plugins/registry.ts`、`./scripts/local.py status` 和 `curl -fsS --noproxy '*' http://localhost:18965/healthz` 全部退出 0。服务数据、存储格式与最低客户端版本不变。更新 Web 资源或客户端即可使用，回滚可关闭插件并重新打开笔记。发布说明补充所见即所得的本地代码高亮、Mermaid 图表及行内和块级公式。
+
+2026-12-15 `DELIVERED`。在 `codex/feature-vditor-markdown-20261215` 交付受测提交 `7972086`。提交后 `git diff --check e3361c6..7972086`、`./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz` 和 macOS 验收包签名检查均退出 0。在 `apps/web` 运行 `node --test --test-concurrency=1 tests/vditor-source.test.mjs tests/wikilink-completion.test.mjs tests/native-editors.test.mjs`（16 项）以及 `WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 0。
+
+刷新并[打开「公式与图表」](http://localhost:18965/?vault=rqvtgths&note=file_c62558333a09c399f61009a01f1a4abf)。启用 Vditor Markdown，选「所见即所得」后可直接看到里程公式和路线图。点击公式或路线图应展开源码，点击其他段落可收起。在新笔记中输入行内公式和带有 `js` 语言标记的代码块，检查公式排版、代码高亮及保存重开。保留本轮工作区、客户端验收包和本机 `18965` 实例（PID `94165`，日志和停止方式见上文）。
