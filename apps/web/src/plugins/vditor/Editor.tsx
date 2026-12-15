@@ -4,7 +4,7 @@ import Vditor from "vditor";
 import "vditor/dist/index.css";
 import "vditor/dist/js/i18n/zh_CN.js";
 import "vditor/dist/js/icons/ant.js";
-import { loadLute } from "./lute";
+import { loadLute, transformIR } from "./lute";
 import { textareaSurface } from "../../find/textareaFind";
 import { sourceCommand } from "./sourceCommand";
 import { getColorScheme, useColorScheme } from "../../appearance";
@@ -13,6 +13,7 @@ import { readSurface } from "../../find/dom";
 import type { RichWriting } from "../../markdown/crepeSource";
 import type { MarkdownIO } from "../../markdown/MarkdownView";
 import { bindImages } from "./images";
+import { renderWikiLinks } from "./wikiLinks";
 import { vditorSource } from "./source";
 import "./editor.css";
 
@@ -134,7 +135,10 @@ export default function VditorEditor(props: Props) {
           dom.setAttribute("aria-label", onSource ? "笔记源码" : "Vditor Markdown 正文");
           dom.setAttribute("role", "textbox");
           dom.setAttribute("aria-multiline", "true");
-          if (!onSource && latest.current.imageURL) releaseImages = bindImages(dom, current.vditor.lute, latest.current.imageURL);
+          if (!onSource) {
+            transformIR(current.vditor.lute, renderWikiLinks);
+            if (latest.current.imageURL) releaseImages = bindImages(dom, current.vditor.lute, latest.current.imageURL);
+          }
           if (source.current) current.setValue(source.current, true);
           if (dom instanceof HTMLTextAreaElement) {
             onSource?.(dom);
@@ -219,9 +223,35 @@ export default function VditorEditor(props: Props) {
     find?.changed();
   }, [text, ready, find, mode]);
 
+  // Chromium redirects key presses on editable descendants to the editor.
+  // Only suspend editing while the link itself has keyboard focus.
+  function focusWiki(event: React.FocusEvent<HTMLElement>) {
+    if (!event.target.dataset.wikiHref) return;
+    if (event.type === "focus") event.target.contentEditable = "false";
+    else event.target.removeAttribute("contenteditable");
+  }
+
+  function openWiki(event: React.MouseEvent | React.KeyboardEvent) {
+    if (event.shiftKey || !(event.target instanceof HTMLElement)) return;
+    const href = event.target.dataset.wikiHref;
+    if (!href || !props.link?.(href, event.target.textContent ?? "")) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
   return <section className="vditor-document" aria-label="Vditor Markdown"
     onInput={sync} onCompositionEnd={sync} onClick={sync} onBlur={sync}
+    onFocusCapture={focusWiki} onBlurCapture={focusWiki}
+    onClickCapture={event => { if (window.getSelection()?.isCollapsed) openWiki(event); }}
+    onKeyUpCapture={event => {
+      if (event.target instanceof HTMLElement && event.target.dataset.wikiHref) event.stopPropagation();
+    }}
     onKeyDownCapture={event => {
+      if (event.target instanceof HTMLElement && event.target.dataset.wikiHref) {
+        event.stopPropagation();
+        if (event.key === "Enter" && !event.nativeEvent.isComposing) openWiki(event);
+        return;
+      }
       // Intercept all native mode shortcuts to keep the host in control of the active mode.
       if (!(event.metaKey || event.ctrlKey) || !event.altKey || event.shiftKey || !/^Digit[7-9]$/.test(event.code)) return;
       event.preventDefault();

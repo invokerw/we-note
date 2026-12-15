@@ -73,6 +73,7 @@
 .vditor-document .vditor-reset h1 { font-size: 1.85em; }
 .vditor-document .vditor-reset h2 { font-size: 1.45em; }
 .vditor-document .vditor-reset :is(a, .vditor-ir__link) { color: var(--md-accent); }
+.vditor-document .wenote-wiki > .vditor-ir__link { cursor: pointer; }
 .vditor-document .vditor-reset blockquote:not(.callout)::before { content: none; }
 .vditor-document .vditor-reset blockquote:not(.callout) { background: var(--md-quote-bg); border-inline-start: 3px solid var(--md-accent); padding: .5em 1em; }
 .vditor-document .vditor-reset code { background: var(--md-inline-code-bg); color: var(--md-inline-ink); }

@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -17,6 +17,7 @@
 
 - [x] 「个人设置 → 编辑与插件」新增独立的 **Vditor Markdown**，随应用提供，默认关闭。开启时优先于内置 Markdown 处理 `.md`，保留本地 WASM 包最高优先级。关闭后恢复原匹配，普通文本、导图不受影响。
 - [x] 新编辑器使用 Vditor 和 Lute 解析原笔记，默认使用「所见即所得」（Vditor 的 `ir` 模式）。分屏源码使用 Vditor 的 `sv` 模式，右侧和独立预览共用 Vditor 渲染，保留 WeNote 的布局、双链、公式、图表和附件展示。白板走原画布。模式偏好与原插件分开。
+- [x] 「所见即所得」在打开和输入时识别 `[[笔记]]` 与 `[[笔记|别名]]`，显示可打开的笔记名或别名，保存和切换模式保留原写法。
 - [x] 支持中文、标题、加粗、任务、表格、代码等常用 Markdown，保留宿主保存、快捷键、草稿保护、笔记切换和 MCP 文本操作。只打开或切换模式不重写文件，验证 BOM、换行、即时输入、保存后重开与禁用回退。
 - [x] 资源随客户端按需加载，禁用 Vditor 自有草稿缓存，不向外部渲染服务发送文档。保留内容安全策略，验证宽窄屏、明暗外观和客户端打包。
 
@@ -129,3 +130,20 @@
 - 在隔离 Chrome 中执行 `node --input-type=module`，原账号登录后分别截图对照原分屏和新分屏，测试「海边漫步」预览查找及「公式与图表」切换明暗主题、跳转「旅行清单」，退出 0。未更改示例正文。网页沿用本机的 `18965` 端口、原数据及 `dist/local/recovery.log`，服务停止方式见上文。
 
 2026-12-15 `DELIVERED`。原任务分支 `codex/feature-vditor-markdown-20261215` 受测提交 `abf7715`。提交后 `git diff --check c11e1ae..abf7715`、`./scripts/local.py status`、`curl -fsS http://localhost:18965/healthz` 和 macOS 签名检查均退出 0。`apps/web` 执行 `node --test --test-concurrency=1 tests/vditor-source.test.mjs tests/native-editors.test.mjs tests/default-editor.test.mjs`（11 项）、`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs`、`node tests/android-entry.mjs` 均退出 0。实例 PID 仍为 `94165`，在[海边漫步](http://localhost:18965/?vault=rqvtgths&note=file_fde388706a9d0889fcda17c496d86b0a)启用插件后按试用步骤验收，保留当前工作区和运行实例。
+
+### 所见即所得双链反馈
+
+2026-12-15 `CHANGES_REQUESTED`。用户反馈「所见即所得好像没有解析 [[旅行清单]]」。在原验收实例启用 Vditor Markdown，打开「公式与图表.md」并切换到「所见即所得」，检查末段的双链。预期显示「旅行清单」，点击打开对应笔记。补充验收覆盖带别名的双链、输入后继续编辑、切换模式、保存及重开，行内代码与代码块保留字面值，既有 Markdown 链接保持原行为。
+
+2026-12-15 `IN_PROGRESS`。在原 worktree 的 `apps/web` 执行 `node --check tests/vditor.mjs`、`curl -fsS --noproxy '*' http://localhost:18965/healthz` 均退出 0，`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 1。「所见即所得」找到 0 个名为「旅行清单」的链接，预期 1 个。用本地 Lute 确认 `Md2VditorIRDOM` 保留双括号为文本。计划接入 WeNote 现有双链语法和跳转，重建 Web 和桌面验收包，复测原站点与移动端入口。
+
+- 首次接入后 `npm run build` 退出 0，`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 1。点「旅行清单」跳转成功，但 `display: none` 隐藏右括号时，浏览器把后续输入写入了别名。在隔离 Chrome 对照光标位置后改用 Vditor 原生折叠样式，重建和回归测试均退出 0。自审时增加在别名中间输入的测试，运行同一浏览器用例退出 1，发现 Vditor 用 `<wbr>` 标记光标导致文本分段，离开该段后链接失效。
+- 跨越 `<wbr>` 匹配双链并按原偏移恢复光标后，`npm run build` 和 `WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 0。进一步复用图片与双链的实例渲染入口，补充刷新后聚焦别名并按回车的测试。构建退出 0，浏览器用例退出 1。隔离 Chrome 中检查 `focusin` 与 `keydown`，发现正文编辑区在首次按键前取回了焦点。实测仅在链接自身有焦点期间暂停其内容编辑可正常打开笔记。
+
+- 补充 Tab 切换链接时，`npm run build` 退出 0，`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 1。确认 Vditor 的 `keyup` 会把焦点从下一个链接切回正文。只在双链获得焦点时隔离其键盘事件，重建和两轮插件回归均退出 0。
+
+### 所见即所得双链自审和验证
+
+- 复核原任务分支本轮源码、测试和文档。沿用 `wikiLinksIn` 和宿主跳转，利用 Vditor 自身标记显示或收起双括号。双链内容以文本节点加入编辑区，不向 Markdown 注入链接地址。仅在实例处理正文、输入或粘贴时转换渲染结果，跳过原有链接、图片、代码和预览节点。新用例校验键盘和点击跳转、编辑别名、连续输入、切换模式、保存后服务端原文及重开。复查图片加载隔离与模式偏好，`git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts`、`git diff --exit-code 9281676 -- apps/web/src/preferences.ts apps/web/src/plugins/registry.ts` 均退出 0。本轮沿用现有静态资源与客户端升级、禁用插件及恢复前版的回退方案，服务协议、数据和最低客户端版本不变。发布说明补充「所见即所得」可直接打开双链和编辑别名。
+- `apps/web` 执行 `npm run build`、`node --test --test-concurrency=1 tests/*.test.mjs` 均退出 0，92 项全通过。设置 `WENOTE_TEST_ORIGIN=http://localhost:18965`，执行 `node tests/<名称>.mjs`，`vditor`、`markdown-toolbar`、`note-find`、`recovery`、`phase2`、`phase4` 均退出 0。`apps/client` 使用前述 `npm exec -- tauri build` 命令重建桌面包（含 `build:desktop`），构建与 `codesign --verify --deep --strict` 退出 0。`apps/web` 下 `node tests/android-entry.mjs`、`node tests/ios-entry.mjs`、`node tests/native-editors.mjs`、`node tests/macos-local-test.mjs` 均退出 0。Vite 仍有依赖指令和分包大小提示，macOS 包为本地临时签名，未公证。
+- 在 `apps/web` 通过 `node --input-type=module` 运行隔离 Chrome，直接登录示例库，验证鼠标打开「旅行清单」并回车打开「海边漫步」。首次窄屏验证按桌面模式等待编辑器超时，退出 1。查看截图确认窄屏会按阅读保护打开目标笔记。改为检查阅读区标题和编辑按钮后，390 像素深色触摸、桌面点击及键盘跳转均通过，退出 0。浏览器请求站点图标 `favicon.ico` 返回 404，编辑与跳转正常。测试未修改示例正文，移动端未在真机安装。

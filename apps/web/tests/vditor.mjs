@@ -165,6 +165,58 @@ try {
   await button("已保存").waitFor();
   const savedBlank = Buffer.from(await (await api(`${files}/${blank}/content`)).arrayBuffer()).toString();
   assert.equal(savedBlank.trim(), "**新的笔记**");
+
+  const wikiSource = [
+    "# 双链测试", "请看 [[旅行清单]]，还有 [[旅行清单|出行准备]]。", "`[[行内代码]]`",
+    "```text\n[[代码示例]]\n```", "[普通链接](旅行清单.md)", "末段",
+  ].join("\n\n");
+  const wikiId = await create("双链.md", wikiSource);
+  await create("旅行清单.md", "# 旅行清单\n\n出发\n");
+  const wikiURL = `${origin}/?vault=${vault}&note=${wikiId}`;
+  const link = name => ir.getByRole("link", { name, exact: true });
+  await page.goto(wikiURL);
+  await ir.locator("h1").filter({ hasText: "双链测试" }).waitFor();
+  assert.equal(await link("旅行清单").count(), 1, "所见即所得应把 [[旅行清单]] 渲染为可打开的双链");
+  await link("出行准备").waitFor();
+  assert.ok(await link("出行准备").evaluate(el => [el.previousElementSibling, el.nextElementSibling]
+    .every(marker => marker.getBoundingClientRect().width === 0)), "未编辑时只显示双链别名");
+  assert.equal(await ir.locator("code").getByRole("link").count(), 0);
+  for (const text of ["[[行内代码]]", "[[代码示例]]"]) await ir.locator("code").filter({ hasText: text }).first().waitFor();
+  await link("旅行清单").click();
+  await ir.locator("h1").filter({ hasText: "旅行清单" }).waitFor();
+  await click("双链.md");
+  await link("出行准备").evaluate(el => window.getSelection().collapse(el.firstChild, 1));
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.insertText("前");
+  await ir.getByText("末段", { exact: true }).click();
+  assert.equal(await link("出行前准备").count(), 1, "修改别名后双链仍然可用");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" [[");
+  await page.keyboard.insertText("旅行清单|新链接");
+  await page.keyboard.type("]]");
+  await link("新链接").waitFor();
+  await page.keyboard.insertText("继续");
+  const editedWiki = wikiSource.replace("出行准备", "出行前准备") + " [[旅行清单|新链接]]继续";
+  await mode("分屏编辑");
+  await source.waitFor();
+  assert.equal(await source.inputValue(), editedWiki);
+  await click("保存");
+  await button("已保存").waitFor();
+  assert.equal(Buffer.from(await (await api(`${files}/${wikiId}/content`)).arrayBuffer()).toString(), editedWiki);
+  await mode("所见即所得");
+  await page.goto(wikiURL);
+  await link("出行前准备").focus();
+  await page.keyboard.press("Tab");
+  assert.ok(await link("新链接").evaluate(el => document.activeElement === el));
+  await page.keyboard.press("Enter");
+  await ir.locator("h1").filter({ hasText: "旅行清单" }).waitFor();
+  await click("双链.md");
+  await link("出行前准备").click();
+  await ir.locator("h1").filter({ hasText: "旅行清单" }).waitFor();
+  await click("双链.md");
+  await ir.getByText("普通链接", { exact: true }).click();
+  await ir.locator("h1").filter({ hasText: "旅行清单" }).waitFor();
+
   await click("另一篇.md");
   await ir.locator("h1").filter({ hasText: "另一篇" }).waitFor();
   await ir.getByText("正文", { exact: true }).click();
@@ -273,5 +325,5 @@ try {
   await page.locator(".ProseMirror").getByText("末段追加草稿").waitFor();
   assert.equal(await content(), original + "追加草稿未保存");
   assert.deepEqual(errors, []);
-  console.log("Vditor Markdown 加载回退、三种模式、快捷键和旧偏好、编辑与原文、查找、主题、图片、草稿恢复和插件切换通过");
+  console.log("Vditor Markdown 加载回退、三种模式、双链、快捷键和旧偏好、编辑与原文、查找、主题、图片、草稿恢复和插件切换通过");
 } finally { await browser.close(); }
