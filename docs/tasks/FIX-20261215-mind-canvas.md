@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 日期 / 类型 | `FIX-20261215-mind-canvas` / 2026-12-15 / `bugfix` |
-| 状态 / 验收 | `ACCEPTED` / 任务分支验收 |
+| 状态 / 验收 | `MERGED` / 任务分支验收通过，已合入本地 `main` |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 任务分支 | `codex/bugfix-mind-canvas-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/mind-canvas-20261215/we-note` |
@@ -116,3 +116,9 @@
 ## 验收与合入
 
 2026-12-15 22:01（北京时间）`ACCEPTED`。用户确认「验收完成」。本轮验收对应思维导图画布底色与移动端修复，受测提交为 `9f8aba1`，交付记录为 `b878e3f`。`git status -sb` 确认任务工作区干净。`git merge-base --is-ancestor main HEAD`、`git diff --exit-code 9f8aba1..HEAD -- . ':(exclude)docs'` 和 `git diff --check 2c7ebda..HEAD` 均退出 0。交付后仅更新了文档。在 `apps/web` 复跑 `node --test tests/mind-appearance.test.mjs` 退出 0，6 项全部通过。
+
+2026-12-15 22:04（北京时间）`MERGED`。在主工作区执行 `git merge --ff-only codex/bugfix-mind-canvas-20261215` 退出 0，本地 `main` 从 `2c7ebda` 快进至 `111149f`。`git merge-base --is-ancestor` 确认受测提交 `9f8aba1`、交付记录 `b878e3f` 和任务分支均已合入。`git diff --exit-code 9f8aba1 main -- . ':(exclude)docs'` 与 `git diff --check 2c7ebda..main` 均退出 0。未推送远端。
+
+[本机验收归档](../../dist/accepted/FIX-20261215-mind-canvas/) 保留了 [Android ARM64 调试包](../../dist/accepted/FIX-20261215-mind-canvas/WeNote-android-arm64-v8a-debug.apk)、[iOS ARM64 模拟器包](../../dist/accepted/FIX-20261215-mind-canvas/WeNote-ios-simulator-arm64.zip)、[25 张移动端原始截图](../../dist/accepted/FIX-20261215-mind-canvas/WeNote-mobile-screenshots.zip)和校验清单。文件比对、压缩包完整性检查和 `shasum -a 256 -c SHA256SUMS` 均通过，安装包与受测版本的哈希一致。归档中另存网页与客户端资源、macOS 调试包、测试证据、服务程序和停服后的隔离验收数据。`codesign --verify --deep --strict` 与 SQLite `PRAGMA quick_check` 均通过。归档仅存于本机受限目录，未纳入 Git。
+
+在原工作区执行 `./scripts/local.py stop` 退出 0，核实 `18966` 端口已释放。按名称、工作区路径和设备 ID 核对后，关闭了 3 个 Android 模拟器，移除了 2 个专用 iOS 模拟器。确认原工作区干净后，`git worktree remove` 和 `git branch -d` 均退出 0，复查任务目录与分支均已移除。Vditor 的独立验收工作区保持原状。
