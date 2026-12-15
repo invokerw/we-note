@@ -53,6 +53,16 @@
 .vditor-document .vditor-toolbar__item > .vditor-tooltipped:focus-visible { outline: 2px solid var(--accent); }
 .vditor-document .vditor-toolbar__item:has([data-type="wenote-theme"]) { margin-inline-start: auto; }
 .vditor-document .vditor-toolbar__divider { margin-inline: 5px; }
+/* A hovered button takes priority over focus. Vditor opens dropdowns with inline display. */
+.vditor-document .vditor-toolbar:has(.vditor-tooltipped:hover) .vditor-tooltipped:not(:hover)::before,
+.vditor-document .vditor-toolbar:has(.vditor-tooltipped:hover) .vditor-tooltipped:not(:hover)::after,
+.vditor-document .vditor-toolbar:has(.vditor-hint[style*="display: block"]) .vditor-tooltipped::before,
+.vditor-document .vditor-toolbar:has(.vditor-hint[style*="display: block"]) .vditor-tooltipped::after { display: none; }
+/* Narrow desktop windows still support hover, even where Vditor hides touch tips. */
+@media (hover: hover) {
+  .vditor-document .vditor-toolbar .vditor-tooltipped::before { content: ""; }
+  .vditor-document .vditor-toolbar .vditor-tooltipped::after { content: attr(aria-label); }
+}
 .vditor-document .vditor-content pre.vditor-reset {
   overflow: auto;
   padding: clamp(18px, 4cqw, 42px) max(5%, (100% - 52rem) / 2) 20vh !important;
@@ -114,6 +124,8 @@
   .vditor-document .vditor-toolbar__divider { display: none; }
   .vditor-document .vditor-toolbar__item { padding: 0; }
   .vditor-document .vditor-toolbar__item > .vditor-tooltipped { width: 100%; height: 48px; }
+  .vditor-document .vditor-tooltipped[data-type="ordered-list"]::after { right: 0; transform: none; }
+  .vditor-document .vditor-tooltipped[data-type="link"]::after { left: 0; right: auto; transform: none; }
   .vditor-document .vditor-toolbar__item:has([data-type="wenote-theme"]) { margin-inline-start: 0; }
   .vditor-document .vditor-content pre.vditor-reset > :is(h1,h2,h3,h4,h5,h6)::before { content: none; }
 }

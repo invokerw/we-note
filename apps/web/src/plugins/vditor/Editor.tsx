@@ -51,8 +51,13 @@ function SourceLines({ input, text }: { input: HTMLTextAreaElement; text: string
   </div>;
 }
 
-function toolbarAction(name: string, tip: string, icon: string, click: () => void) {
-  return { name, tip, icon: `<svg><use href="#vditor-icon-${icon}"></use></svg>`, click };
+// The editor clips anything above the toolbar. Keep Vditor’s labels and shortcuts.
+function toolbarItem(name: string, tipPosition: "s" | "se" | "sw" = "s") {
+  return { name, tipPosition };
+}
+
+function toolbarAction(tip: string, icon: string, click: () => void) {
+  return { tip, icon: `<svg><use href="#vditor-icon-${icon}"></use></svg>`, click };
 }
 
 export default function VditorEditor(props: Props) {
@@ -123,11 +128,12 @@ export default function VditorEditor(props: Props) {
           if (/^https?:\/\//i.test(href)) window.open(href, "_blank", "noopener,noreferrer");
         } },
         toolbar: [
-          "headings", "bold", "italic", "|", "check", "list", "ordered-list", "|",
-          "link", toolbarAction("picture", "插入图片", "upload", () => latest.current.insertImage()),
-          "|", "undo", "redo",
-          { name: "more", tip: "更多格式", toolbar: ["strike", "quote", "inline-code", "code", "table", "line"] },
-          toolbarAction("wenote-theme", "主题", "theme", () => latest.current.toggleTheme()),
+          toolbarItem("headings", "se"), toolbarItem("bold"), toolbarItem("italic"), "|",
+          toolbarItem("check"), toolbarItem("list"), toolbarItem("ordered-list"), "|", toolbarItem("link"),
+          { ...toolbarItem("picture"), ...toolbarAction("插入图片", "upload", () => latest.current.insertImage()) },
+          "|", toolbarItem("undo"), toolbarItem("redo"),
+          { ...toolbarItem("more"), tip: "更多格式", toolbar: ["strike", "quote", "inline-code", "code", "table", "line"] },
+          { ...toolbarItem("wenote-theme", "sw"), ...toolbarAction("主题", "theme", () => latest.current.toggleTheme()) },
         ],
         input: () => { if (active) sync(); },
         after() {

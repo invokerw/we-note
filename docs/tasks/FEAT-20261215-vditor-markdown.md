@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -19,6 +19,7 @@
 - [x] 新编辑器使用 Vditor 和 Lute 解析原笔记，默认使用「所见即所得」（Vditor 的 `ir` 模式）。分屏源码使用 Vditor 的 `sv` 模式，右侧和独立预览共用 Vditor 渲染，保留 WeNote 的布局、双链、公式、图表和附件展示。白板走原画布。模式偏好与原插件分开。
 - [x] 「所见即所得」在打开和输入时识别 `[[笔记]]` 与 `[[笔记|别名]]`，显示可打开的笔记名或别名，保存和切换模式保留原写法。
 - [x] 「所见即所得」在正文输入 `[[` 时就近显示当前笔记库的文档候选。可键入名称筛选、键盘或点击选择并补全双链，取消后保留已输入文字。
+- [x] 「所见即所得」工具栏的按钮提示可以完整显示名称与已有快捷键，鼠标悬停和键盘聚焦时不被顶部或两侧裁切，悬停其他按钮时只显示一份提示，展开菜单时不挡住选项。
 - [x] 「预览」及「分屏编辑」右栏中，独立公式与 Mermaid 图表相对各自的正文列居中，宽窄屏和调整分栏后仍然对齐。保留行内公式、普通代码块、图表缩放及原始 Markdown。
 - [x] 「所见即所得」打开和编辑时本地显示代码高亮、Mermaid 图表、行内及块级公式。点击可编辑源码，语法错误可继续修正，保存重开与切换模式保留 Markdown，暗色与窄屏可用。
 - [x] 支持中文、标题、加粗、任务、表格、代码等常用 Markdown，保留宿主保存、快捷键、草稿保护、笔记切换和 MCP 文本操作。只打开或切换模式不重写文件，验证 BOM、换行、即时输入、保存后重开与禁用回退。
@@ -213,3 +214,19 @@
 2026-12-15 `DELIVERED`。在 `codex/feature-vditor-markdown-20261215` 交付受测提交 `aff4056`。提交后运行 `git diff --check cb6476f..HEAD`、`./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz` 及 `apps/web` 的 `WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 均退出 0。
 
 [打开「公式与图表」](http://localhost:18965/?vault=rqvtgths&note=file_c62558333a09c399f61009a01f1a4abf)，启用 Vditor Markdown 后切换到「预览」，比较里程公式和路线图的中线。切换到「分屏编辑」并移动分隔条，应始终相对预览正文居中。保留原工作区、验收包及本机 `18965` 实例（PID `94165`）。
+
+## 2026-12-15 所见即所得工具栏提示被裁切
+
+- `CHANGES_REQUESTED`。用户反馈「这个不显示的问题你看看」，截图标出有序列表图标上方只露出提示框下沿和箭头。在「所见即所得」悬停有序列表按钮，检查提示文字、快捷键、工具栏两端和展开的菜单。预期提示完整可见且不干扰原有操作。
+- `IN_PROGRESS`。在 `apps/web` 使用 `node --input-type=module` 登录验收账号复现，退出 0。提示高 26 像素，顶部坐标 50，编辑区上界为 75，实际只能看到下沿 1 像素和箭头。修复前截图在 `dist/local/vditor-tool-old.png`。
+- 先为桌面悬停、Tab 聚焦、菜单展开和两行布局补充浏览器断言。`node --check tests/vditor.mjs` 退出 0，`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 1，浏览器测得有序列表提示顶部超出编辑区 25 像素。计划使用 Vditor 原生提示方向，将提示放到按钮下方并让边缘提示向内展开，保留编辑区的滚动边界。
+- `npm run build`、`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs`、`node --input-type=module` 复测均退出 0。初次修复后有序列表提示已完整显示。自审时用键盘聚焦无序列表再悬停有序列表，发现相邻的两个提示重叠，补充仅显示当前悬停按钮提示的验收条件。
+- `node --check tests/vditor.mjs` 退出 0。新增重叠断言后，`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 1，聚焦按钮仍在显示提示。现在优先显示鼠标指向的按钮，移出后恢复焦点提示。
+
+### 工具栏提示自审与验证
+
+- 复核完整差异。用 Vditor 的 `tipPosition` 调整原生提示，沿用中文名称、快捷键和按钮行为。左右边缘及两行布局向内对齐，菜单打开时收起提示。窄窗口在支持悬停的设备上显示提示，触屏沿用原生行为。未更改编辑区滚动、正文解析、分屏工具栏或笔记数据。
+- 在 `apps/web` 运行 `npm run build`、`node --test --test-concurrency=1 tests/*.test.mjs`（92 项）均退出 0。设置 `WENOTE_TEST_ORIGIN=http://localhost:18965` 后运行 `node tests/vditor.mjs` 和 `node tests/markdown-toolbar.mjs` 均退出 0。浏览器直接测量提示框含快捷键和内边距的边界，覆盖悬停、Tab 聚焦、移出恢复、菜单和 390 像素窗口两侧。
+- `node --input-type=module` 登录验收账号复查「公式与图表」退出 0。修复后截图在 `dist/local/vditor-tool-new.png`，另复查了同时聚焦及悬停、点击「更多格式」、按 Esc 关闭以及窄屏的显示。保留原站点缺少 `favicon.ico` 的提示和已有构建大小警告。
+- `apps/client` 按前文配置执行 `npm exec -- tauri build --ci --debug --bundles app`、`codesign --verify --deep --strict` 均退出 0。验收包 `target/debug/bundle/macos/WeNote Vditor Markdown.app` 为临时签名，未公证。`apps/web` 中的 `node tests/android-entry.mjs`、`node tests/ios-entry.mjs`、`node tests/native-editors.mjs`、`node tests/macos-local-test.mjs` 均退出 0。移动端使用模拟环境。
+- `git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts`、`git diff --exit-code 6fe1495 -- apps/web/src/preferences.ts apps/web/src/plugins/registry.ts` 均退出 0。存储格式、服务端和最低客户端版本保持原样。发布说明补充所见即所得工具栏提示不再被裁切或重叠。刷新网页或更新客户端即可使用，回滚可恢复上轮资源和验收包。

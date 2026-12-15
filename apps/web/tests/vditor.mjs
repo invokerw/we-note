@@ -76,6 +76,37 @@ try {
   const ir = page.locator(".vditor-ir [contenteditable=true]");
   await ir.locator("h1").waitFor();
   assert.equal(await button("编辑模式").locator(".mode-name").innerText(), "所见即所得");
+  const toolSelector = name => `.vditor-toolbar__item > button[data-type="${name}"]`;
+  const tool = name => page.locator(toolSelector(name));
+  const tipDisplay = name => tool(name).evaluate(el => getComputedStyle(el, "::after").display);
+  // The label is a pseudo-element. Check its rendered box, including the shortcut and padding.
+  const cdp = await page.context().newCDPSession(page);
+  const { root } = await cdp.send("DOM.getDocument");
+  async function checkTooltip(name) {
+    const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: toolSelector(name) });
+    const { node } = await cdp.send("DOM.describeNode", { nodeId });
+    const tip = node.pseudoElements?.find(el => el.pseudoType === "after");
+    assert.ok(tip, `${name} 应显示提示`);
+    const { model } = await cdp.send("DOM.getBoxModel", { backendNodeId: tip.backendNodeId });
+    const [left, top, right, , , bottom] = model.border;
+    const box = await page.locator(".vditor-document").boundingBox();
+    assert.ok(top >= box.y && bottom <= box.y + box.height && left >= box.x && right <= box.x + box.width,
+      `${name} 提示应完整显示在编辑区内，实际位置 ${left}, ${top}，编辑区左上角 ${box.x}, ${box.y}`);
+  }
+  for (const name of ["ordered-list", "headings", "picture", "wenote-theme"]) {
+    await tool(name).hover();
+    await checkTooltip(name);
+  }
+  await page.mouse.move(1, 1);
+  await tool("list").focus();
+  await page.keyboard.press("Tab");
+  await checkTooltip("ordered-list");
+  assert.match(await tool("ordered-list").evaluate(el => getComputedStyle(el, "::after").content), /有序列表 <.+>/);
+  await tool("list").hover();
+  await checkTooltip("list");
+  assert.equal(await tipDisplay("ordered-list"), "none", "鼠标移到相邻按钮时不应叠加焦点提示");
+  await page.mouse.move(1, 1);
+  await checkTooltip("ordered-list");
   for (const key of ["7", "8"]) {
     await ir.press(`ControlOrMeta+Alt+${key}`);
     assert.ok(await ir.isVisible(), `快捷键 ${key} 应保留当前编辑区`);
@@ -95,6 +126,7 @@ try {
   await click("更多格式");
   const menu = page.locator(".vditor-toolbar .vditor-hint:visible");
   await menu.waitFor();
+  assert.equal(await tipDisplay("more"), "none", "菜单打开时应收起提示");
   await page.keyboard.press("Escape");
   await menu.waitFor({ state: "hidden" });
   await click("主题");
@@ -150,6 +182,11 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   const bar = await page.locator(".vditor-toolbar").boundingBox();
   assert.ok(bar && bar.height <= 108 && bar.width <= 390, "窄屏工具栏最多两行");
+  for (const name of ["headings", "ordered-list", "link", "wenote-theme"]) {
+    await tool(name).hover();
+    await checkTooltip(name);
+  }
+  await cdp.detach();
   await page.setViewportSize({ width: 1560, height: 894 });
   await click("保存");
   await button("已保存").waitFor();
@@ -511,5 +548,5 @@ try {
   await page.locator(".ProseMirror").getByText("末段追加草稿").waitFor();
   assert.equal(await content(), original + "追加草稿未保存");
   assert.deepEqual(errors, []);
-  console.log("Vditor Markdown 加载回退、三种模式、公式图表和代码高亮、双链和文档补全、快捷键和旧偏好、编辑与原文、查找、主题、图片、草稿恢复和插件切换通过");
+  console.log("Vditor Markdown 加载回退、三种模式、工具栏提示、公式图表和代码高亮、双链和文档补全、快捷键和旧偏好、编辑与原文、查找、主题、图片、草稿恢复和插件切换通过");
 } finally { await browser.close(); }
