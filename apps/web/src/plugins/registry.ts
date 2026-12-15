@@ -44,7 +44,12 @@ export type Plugin = {
   enabled: boolean;
 };
 export const defaultEditorId = "com.wenote.txt";
+export const vditorId = "com.wenote.vditor";
+export function isMarkdownEditor(id: string) {
+  return id === "com.wenote.md" || id === vditorId;
+}
 const builtin: Plugin[] = [
+  { id: vditorId, name: "Vditor Markdown", file_extensions: [".md"] },
   { id: "com.wenote.md", name: "Markdown", file_extensions: [".md"] },
   { id: "com.wenote.mind.json", name: "Mind Elixir", file_extensions: [mindSuffix] },
   { id: defaultEditorId, name: "默认文本编辑器", file_extensions: [] },
@@ -58,7 +63,7 @@ const builtin: Plugin[] = [
   source: "随应用安装",
   enabled: true,
 }));
-type Settings = { disabled: string[]; packages: Plugin[] };
+type Settings = { disabled: string[]; packages: Plugin[]; vditor?: boolean };
 function settings(): Settings {
   return JSON.parse(
     localStorage.getItem(key) || '{"disabled":[],"packages":[]}',
@@ -68,7 +73,8 @@ export function plugins() {
   const s = settings();
   return [...s.packages, ...builtin].map((p) => ({
     ...p,
-    enabled: p.manifest.id === defaultEditorId || !s.disabled.includes(p.manifest.id),
+    enabled: p.manifest.id === vditorId ? s.vditor === true
+      : p.manifest.id === defaultEditorId || !s.disabled.includes(p.manifest.id),
   }));
 }
 export function handler(path: string) {
@@ -84,7 +90,7 @@ export function handlerKey(path: string) {
   return `${plugin.manifest.id}:${plugin.hash || plugin.manifest.version}`;
 }
 export function openTextDocument(plugin: Plugin, bytes: Uint8Array): TextFile | null {
-  if (plugin.manifest.id !== "com.wenote.md" && plugin.manifest.id !== defaultEditorId) return null;
+  if (!isMarkdownEditor(plugin.manifest.id) && plugin.manifest.id !== defaultEditorId) return null;
   try {
     return new TextFile(decodeText(bytes));
   } catch {
@@ -95,7 +101,8 @@ export function openTextDocument(plugin: Plugin, bytes: Uint8Array): TextFile | 
 export function setEnabled(id: string, enabled: boolean) {
   const s = settings();
   s.disabled = s.disabled.filter((k) => k !== id);
-  if (!enabled) s.disabled.push(id);
+  if (id === vditorId) s.vditor = enabled;
+  else if (!enabled) s.disabled.push(id);
   localStorage.setItem(key, JSON.stringify(s));
 }
 export function install(p: Plugin) {

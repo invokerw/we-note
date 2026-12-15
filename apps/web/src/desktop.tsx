@@ -31,10 +31,9 @@ import { SyncConflicts } from "./SyncConflicts";
 import { CreateNoteWindow } from "./CreateNoteWindow";
 import { StarButton, useNoteStars } from "./StarredNotes";
 import { checkPicture } from "./api";
-import { markdownWritingMode } from "./markdown/modes";
 import { PluginEditor } from "./plugins/PluginEditor";
 import { decodeText, fromBase64, utf8, type ExportFile } from "./plugins/archive";
-import { handler, handlerKey, openTextDocument } from "./plugins/registry";
+import { handler, handlerKey, isMarkdownEditor, openTextDocument, vditorId } from "./plugins/registry";
 import PersonalSettings, { SettingsButton, useAccountProfile, type ProfileRequest } from "./PersonalSettings";
 import { TextFile } from "./markdown/textFile";
 import { Suspense, useEffect, useRef, useState, useMemo, useCallback, useEffectEvent, useLayoutEffect, useId } from "react";
@@ -64,7 +63,7 @@ import { useWorkspaceMessage } from "./useWorkspaceMessage";
 import { PhoneIcon, useAndroidPhone, useAndroidBack } from "./PhoneUI";
 import {
   loadLocalPreferences,
-  loadNoteMode,
+  noteMode,
   markdownPreferences,
   saveLocalPreferences,
   saveNoteMode,
@@ -321,13 +320,14 @@ function Workspace({
   const panelId = useId();
   const [panelOpen, setPanelOpen] = useState(false);
   const [metadataHost, setMetadataHost] = useState<HTMLDivElement | null>(null);
-  const markdown = localHandler.startsWith("com.wenote.md:");
+  const pluginId = localHandler.split(":", 1)[0];
+  const markdown = isMarkdownEditor(pluginId), vditor = pluginId === vditorId;
   const rich = useRef<RichWriting | null>(null);
   const source = useRef(new TextFile("")),
     editor = useRef<EditorView | null>(null);
   const vault = binding.vault,
     dirty = pluginDirty || text !== saved,
-    editing = mode === "crepe" || mode === "edit" || mode === "split";
+    editing = mode !== "read";
   const pluginDraft=useRef<import("./plugins/PluginEditor").PluginDraft|null>(null);
   const pluginSaver=useRef<(()=>Promise<void>) | null>(null);
   const session=async()=>navigator.onLine ? binding.access().catch(()=>"") : "";
@@ -396,7 +396,7 @@ function Workspace({
       next !== "edit" && markdown &&
       markdownPreferences(preferencesRef.current).rememberNoteMode
     )
-      saveNoteMode(vault, path, next);
+      saveNoteMode(vault, path, next, vditor);
   }
   const updateGuard = useRef<PrepareEditor>(async () => false);
   const editorIdle = useRef<((mounted: boolean) => void) | null>(null);
@@ -624,16 +624,10 @@ function Workspace({
     setPanelOpen(false);
     panes.setPane("doc");
     setView("笔记");
-    const md = plugin.manifest.id === "com.wenote.md";
+    const id = plugin.manifest.id;
     const settings = markdownPreferences(preferencesRef.current);
-    const remembered = md && settings.rememberNoteMode
-      ? loadNoteMode(vault, p)
-      : undefined;
-    const preferred = remembered ?? settings.defaultMode;
-    let nextMode: Mode = "read";
-    if (doc && writing) nextMode = md ? markdownWritingMode(remembered, settings.defaultMode) : "edit";
-    else if (doc && !phone) nextMode = md ? preferred : "edit";
-    setMode(nextMode);
+    setMode(!doc || (phone && !writing) ? "read" : isMarkdownEditor(id)
+      ? noteMode(vault, p, settings, id === vditorId, writing) : "edit");
     notify("");
   }
   const output: ExportFile = async (name, bytes) => {
@@ -995,7 +989,7 @@ function Workspace({
           key={path}
           focusSource={phone && (mode === "edit" || mode === "split")}
           attach={markdown ? (file, bookmark) => run(() => attach([file], bookmark).finally(() => bookmark.cancel?.())) : undefined}
-          markdown={markdown}
+          markdown={markdown} vditor={vditor}
           text={text}
           edit={edit}
           mode={mode}
@@ -1216,10 +1210,7 @@ function Workspace({
                       ? {
                           back,
                           dirty,
-                          edit: () => changeMode(markdown ? markdownWritingMode(
-                            markdownSettings.rememberNoteMode ? loadNoteMode(vault, path) : undefined,
-                            markdownSettings.defaultMode,
-                          ) : "edit"),
+                          edit: () => changeMode(markdown ? noteMode(vault, path, markdownSettings, vditor, true) : "edit"),
                           finish: () =>
                             run(async () => {
                               if (text !== saved) await save();
@@ -1233,7 +1224,7 @@ function Workspace({
                   backlinks={<NoteInfoToggle id={panelId} expanded={panelOpen} toggle={() => setPanelOpen(open => !open)} />}
                   mode={mode}
                   change={pluginBytes ? undefined : changeMode}
-                  markdown={markdown}
+                  markdown={markdown} vditor={vditor}
                   busy={busy}
                   share={
                     systemShare

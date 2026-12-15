@@ -33,12 +33,15 @@ function keepPreviousWebAssets(): Plugin {
   };
 }
 
+// Keep dependency notices with both distributions, including Vditor and Lute's host bundle.
+const license = { fileName: "static/third-party-licenses.txt" };
+
 export default defineConfig(({ mode }) =>
   mode === "desktop"
     ? {
         root: "../client/ui",
         base: "./",
-        build: { outDir: "../dist", emptyOutDir: true, assetsDir: "static" },
+        build: { license, outDir: "../dist", emptyOutDir: true, assetsDir: "static" },
       }
-    : { build: { emptyOutDir: false, assetsDir: "static" }, plugins: [keepPreviousWebAssets()] },
+    : { build: { license, emptyOutDir: false, assetsDir: "static" }, plugins: [keepPreviousWebAssets()] },
 );

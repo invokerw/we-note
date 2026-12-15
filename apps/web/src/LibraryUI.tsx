@@ -4,10 +4,10 @@ import { useEntrySelection } from "./useEntrySelection";
 import "./batchEntries.css";
 import { ReadingGate, LockMark, type Reading } from "./ReadingPassword";
 import { Button } from "antd";
-import { AppstoreOutlined, EditOutlined, EyeOutlined, PlusOutlined, StarOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, EditOutlined, EyeOutlined, HighlightOutlined, PlusOutlined, StarOutlined } from "@ant-design/icons";
 import type { NoteStars } from "./StarredNotes";
 import { MatchText, SearchField, useDocumentMatches, useRecentSearches } from "./LibrarySearch";
-import { markdownModes, type MarkdownMode } from "./markdown/modes";
+import { markdownModes, vditorModes, type DocumentMode } from "./markdown/modes";
 import { AppShell } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { PhoneIcon, PhoneSheet } from "./PhoneUI";
@@ -175,8 +175,10 @@ export function Popup({
 
 const textModes = [["read", "预览模式"], ["edit", "源码"]] as const;
 const splitModeIcon = <i className="mode-icon" aria-hidden="true" />;
-const markdownModeIcons: Record<MarkdownMode, ReactNode> = {
+const markdownModeIcons: Record<DocumentMode, ReactNode> = {
   split: splitModeIcon,
+  ir: <HighlightOutlined aria-hidden="true" />,
+  wysiwyg: <EditOutlined aria-hidden="true" />,
   crepe: <EditOutlined aria-hidden="true" />,
   read: <EyeOutlined aria-hidden="true" />,
 };
@@ -186,6 +188,7 @@ export function NoteHeading({
   mode,
   change,
   markdown,
+  vditor,
   save,
   fileActions,
   share,
@@ -204,9 +207,10 @@ export function NoteHeading({
     dirty: boolean;
   };
   path: string;
-  mode: MarkdownMode | "edit";
-  change?: (mode: MarkdownMode | "edit") => void;
+  mode: DocumentMode | "edit";
+  change?: (mode: DocumentMode | "edit") => void;
   markdown: boolean;
+  vditor: boolean;
   save?: ReactNode;
   fileActions?: ReactNode;
   share?: { label: string; run: () => void };
@@ -214,7 +218,7 @@ export function NoteHeading({
   busy: boolean;
 }) {
   const [sheet, setSheet] = useState<"modes" | "more" | null>(null);
-  const modes = markdown ? markdownModes : textModes;
+  const modes = vditor ? vditorModes : markdown ? markdownModes : textModes;
   const fixedActions = (
     <>
       {handset && change ? (

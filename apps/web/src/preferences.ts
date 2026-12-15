@@ -1,6 +1,6 @@
 import { normalizeMarkdownTheme, type MarkdownTheme } from "./markdown/themes";
 export type { MarkdownTheme } from "./markdown/themes";
-import { normalizeMarkdownMode, type MarkdownMode } from "./markdown/modes";
+import { normalizeMarkdownMode, vditorModes, markdownWritingMode, type MarkdownMode, type DocumentMode } from "./markdown/modes";
 export type MarkdownFontSize = "small" | "medium" | "large";
 
 export type MarkdownPreferences = {
@@ -131,23 +131,32 @@ export function mergeRemotePreferences(
   });
 }
 
-function noteModes(): Record<string, unknown> {
+function noteModes(key: string): Record<string, unknown> {
   try {
-    return object(JSON.parse(localStorage.getItem(noteModeKey) || "null"));
+    return object(JSON.parse(localStorage.getItem(key) || "null"));
   } catch {
     return {};
   }
 }
 
-export function loadNoteMode(
-  vault: string,
-  fileId: string,
-): MarkdownMode | undefined {
-  return normalizeMarkdownMode(noteModes()[vault + ":" + fileId]);
+const vditorModeKey = "wenote-vditor-modes-v1";
+
+export function noteMode(
+  vault: string, fileId: string, settings: MarkdownPreferences, vditor: boolean, writing = false,
+): DocumentMode {
+  const saved = settings.rememberNoteMode
+    ? noteModes(vditor ? vditorModeKey : noteModeKey)[vault + ":" + fileId]
+    : undefined;
+  if (vditor) {
+    return vditorModes.find(([id]) => id === saved && (!writing || id !== "read"))?.[0] ?? "ir";
+  }
+  const remembered = normalizeMarkdownMode(saved);
+  return writing ? markdownWritingMode(remembered, settings.defaultMode) : remembered ?? settings.defaultMode;
 }
 
-export function saveNoteMode(vault: string, fileId: string, mode: MarkdownMode) {
-  const modes = noteModes();
+export function saveNoteMode(vault: string, fileId: string, mode: DocumentMode, vditor = false) {
+  const key = vditor ? vditorModeKey : noteModeKey;
+  const modes = noteModes(key);
   modes[vault + ":" + fileId] = mode;
-  localStorage.setItem(noteModeKey, JSON.stringify(modes));
+  localStorage.setItem(key, JSON.stringify(modes));
 }

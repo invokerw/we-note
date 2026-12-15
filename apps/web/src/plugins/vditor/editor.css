@@ -1,0 +1,96 @@
+.document-mode:is(.mode-ir, .mode-wysiwyg) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.vditor-document {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  container-type: inline-size;
+}
+.vditor-document > p { padding: 16px; color: var(--muted); }
+.vditor-document .vditor {
+  --border-color: var(--md-line);
+  --second-color: color-mix(in srgb, var(--muted) 54%, transparent);
+  --toolbar-background-color: var(--paper);
+  --toolbar-icon-color: var(--muted);
+  --toolbar-icon-hover-color: var(--accent);
+  --toolbar-height: 34px;
+  --panel-background-color: var(--md-bg);
+  --textarea-background-color: var(--md-bg);
+  --textarea-text-color: var(--md-ink);
+  --heading-border-color: var(--md-line);
+  --blockquote-color: var(--md-comment);
+  --blockquote-border-color: var(--md-accent);
+  --blockquote-text-color: var(--md-ink);
+  --ir-heading-color: var(--md-accent);
+  --ir-title-color: var(--md-comment);
+  --ir-bi-color: var(--md-keyword);
+  --ir-link-color: var(--md-accent);
+  --ir-bracket-color: var(--md-keyword);
+  --ir-paren-color: var(--md-accent);
+  border: 0;
+  border-radius: 0;
+  color: var(--md-ink);
+}
+.markdown-toolbar + .vditor-document .vditor-toolbar { display: none; }
+.vditor-document .vditor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 10px !important;
+}
+.vditor-document .vditor-toolbar__item > .vditor-tooltipped {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 33px;
+  border-radius: 6px;
+}
+.vditor-document .vditor-toolbar__item > .vditor-tooltipped:is(:hover, .vditor-menu--current) { background: var(--tint); }
+.vditor-document .vditor-toolbar__item > .vditor-tooltipped:focus-visible { outline: 2px solid var(--accent); }
+.vditor-document .vditor-toolbar__item:has([data-type="wenote-theme"]) { margin-inline-start: auto; }
+.vditor-document .vditor-toolbar__divider { margin-inline: 5px; }
+.vditor-document .vditor-content pre.vditor-reset {
+  overflow: auto;
+  padding: clamp(18px, 4cqw, 42px) max(5%, (100% - 52rem) / 2) 20vh !important;
+  color: var(--md-ink);
+  caret-color: var(--md-cursor);
+  font: var(--body-size)/1.8 var(--md-font, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
+  overflow-wrap: anywhere;
+}
+.vditor-document .vditor-reset :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--md-heading);
+  border: 0;
+  margin-block: 1.35em .5em;
+  padding: 0;
+  line-height: 1.4;
+  font-weight: 650;
+}
+.vditor-document .vditor-reset > :first-child { margin-block-start: 0; }
+.vditor-document .vditor-reset h1 { font-size: 1.85em; }
+.vditor-document .vditor-reset h2 { font-size: 1.45em; }
+.vditor-document .vditor-reset :is(a, .vditor-ir__link) { color: var(--md-accent); }
+.vditor-document .vditor-reset blockquote:not(.callout)::before { content: none; }
+.vditor-document .vditor-reset blockquote:not(.callout) { background: var(--md-quote-bg); border-inline-start: 3px solid var(--md-accent); padding: .5em 1em; }
+.vditor-document .vditor-reset code { background: var(--md-inline-code-bg); color: var(--md-inline-ink); }
+.vditor-document .vditor-reset pre > code { display: block; padding: 12px 16px; background: var(--md-code-bg); color: var(--md-code-ink); }
+.vditor-document .vditor-reset table :is(td, th) { border: 1px solid var(--md-line); }
+.vditor-document .vditor-reset table tr { background: var(--md-bg); border-color: var(--md-line); }
+.vditor-document .vditor-reset table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--md-ink) 3%, var(--md-bg)); }
+.vditor-document .vditor-reset table th { background: var(--md-quote-bg); }
+.vditor-document .vditor-reset .vditor-task input { accent-color: var(--md-accent); }
+@container (max-width: 600px) {
+  .vditor-document .vditor-toolbar {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding: 2px 5px !important;
+  }
+  .vditor-document .vditor-toolbar__divider { display: none; }
+  .vditor-document .vditor-toolbar__item { padding: 0; }
+  .vditor-document .vditor-toolbar__item > .vditor-tooltipped { width: 100%; height: 48px; }
+  .vditor-document .vditor-toolbar__item:has([data-type="wenote-theme"]) { margin-inline-start: 0; }
+  .vditor-document .vditor-content pre.vditor-reset > :is(h1,h2,h3,h4,h5,h6)::before { content: none; }
+}

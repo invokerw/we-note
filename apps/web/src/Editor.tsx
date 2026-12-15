@@ -3,12 +3,11 @@ import { DraftDialog, useNoteDraft } from "./NoteDraft";
 import { NoteHistory } from "./NoteHistory";
 import type { NotifyWorkspace } from "./useWorkspaceMessage";
 import { StarButton, type NoteStars } from "./StarredNotes";
-import { markdownWritingMode } from "./markdown/modes";
 import { NoteInfoToggle, NoteInfoPanel } from "./NoteInfo";
 import { NoteHeading } from "./LibraryUI";
 import { PluginEditor } from "./plugins/PluginEditor";
 import { browserExport } from "./plugins/archive";
-import { handler, defaultEditorId, openTextDocument } from "./plugins/registry";
+import { handler, defaultEditorId, isMarkdownEditor, openTextDocument, vditorId } from "./plugins/registry";
 import { TextFile } from "./markdown/textFile";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { RichWriting } from "./markdown/crepeSource";
@@ -20,7 +19,7 @@ import { resolvePath, linkTarget } from "./markdown/document";
 import { download } from "./Resources";
 import { base64, Note, request, uploadAsset } from "./api";
 import {
-  loadNoteMode,
+  noteMode,
   markdownPreferences,
   saveNoteMode,
   type UserPreferences,
@@ -118,7 +117,8 @@ export default function Editor({
   const path = `/api/v1/vaults/${vault}/files/${note.file_id}`;
   const [pluginDirty, setPluginDirty] = useState(false);
   const [plugin] = useState(() => handler(note.path));
-  const markdown = plugin.manifest.id === "com.wenote.md";
+  const markdown = isMarkdownEditor(plugin.manifest.id);
+  const vditor = plugin.manifest.id === vditorId;
   const plain = plugin.manifest.id === defaultEditorId;
   const [actionHost, setActionHost] = useState<HTMLDivElement | null>(null);
   const [saveHost, setSaveHost] = useState<HTMLSpanElement | null>(null);
@@ -128,11 +128,7 @@ export default function Editor({
     [mode, setMode] = useState<Mode>(() => {
       if (phoneBack) return "read";
       if (!markdown) return plain ? "edit" : "read";
-      return (
-        (markdownSettings.rememberNoteMode
-          ? loadNoteMode(vault, note.file_id)
-          : undefined) || markdownSettings.defaultMode
-      );
+      return noteMode(vault, note.file_id, markdownSettings, vditor);
     }),
     [historyOpen, setHistoryOpen] = useState(false),
     [restoredVersion, setRestoredVersion] = useState(""),
@@ -211,7 +207,7 @@ export default function Editor({
   function changeMode(next: Mode) {
     setMode(next);
     if (next !== "edit" && markdown && markdownSettings.rememberNoteMode)
-      saveNoteMode(vault, note.file_id, next);
+      saveNoteMode(vault, note.file_id, next, vditor);
   }
   function changeMarkdownSettings(
     patch: Partial<typeof markdownSettings>,
@@ -331,7 +327,7 @@ export default function Editor({
     return () => { saveBeforeProtect.current = null; };
   });
   const hasDraft = pluginDirty || text !== saved.current;
-  const editing = mode === "crepe" || mode === "edit" || mode === "split";
+  const editing = mode !== "read";
   function navigate(href: string, label: string) {
     if (href.startsWith(origin + "/assets/")) {
       run(() => download(token, new URL(href).pathname, label || "附件"));
@@ -395,10 +391,7 @@ export default function Editor({
         handset={phoneBack && {
           back: phoneBack,
           dirty: text !== saved.current,
-          edit: () => setMode(markdown ? markdownWritingMode(
-            markdownSettings.rememberNoteMode ? loadNoteMode(vault, note.file_id) : undefined,
-            markdownSettings.defaultMode,
-          ) : "edit"),
+          edit: () => setMode(markdown ? noteMode(vault, note.file_id, markdownSettings, vditor, true) : "edit"),
           finish: () => run(async () => {
             if (text !== saved.current) await save();
             if (source.current.text === saved.current) setMode("read");
@@ -407,7 +400,7 @@ export default function Editor({
         path={note.path}
         mode={mode}
         change={special ? undefined : changeMode}
-        markdown={markdown}
+        markdown={markdown} vditor={vditor}
         busy={busy}
         star={<StarButton stars={stars} path={note.path} />}
         backlinks={<NoteInfoToggle id={panelId} expanded={panelOpen} toggle={() => setPanelOpen(open => !open)} />}
@@ -490,7 +483,7 @@ export default function Editor({
               resolveNote={raw => resolvePath(note.path, raw, files.map(f => f.path))}
               wikiLinks={markdown ? files.map(f => f.path) : undefined}
               attach={markdown ? (file, bookmark) => run(() => insert([file], bookmark).finally(() => bookmark.cancel?.())) : undefined}
-              markdown={markdown}
+              markdown={markdown} vditor={vditor}
               text={text}
               edit={edit}
               mode={mode}

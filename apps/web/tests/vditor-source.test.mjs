@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createServer } from 'vite';
+
+const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, watch: null }, appType: 'custom' });
+const { vditorSource } = await server.ssrLoadModule('/src/plugins/vditor/source.ts');
+const { noteMode, saveNoteMode, defaultMarkdownPreferences } = await server.ssrLoadModule('/src/preferences.ts');
+await server.close();
+
+test('Vditor preserves unedited source around changes, including end of file and undo', () => {
+  const raw = '---\ntitle: 日记\n---\n\n# 标题\n\n- [ ] 草稿\n\n| 表格 |\n| --- |\n| 一 |\n\n末段';
+  const rendered = '---\ntitle: 日记\n---\n# 标题\n\n- [ ]  草稿\n\n\n| 表格 |\n| - |\n| 一 |\n\n末段\n';
+  const update = vditorSource(raw, rendered);
+  assert.equal(update(rendered), raw);
+  const end = rendered.replace('末段', '末段追加');
+  assert.equal(update(end), raw + '追加');
+  const top = end.replace('标题', '新标题');
+  assert.equal(update(top), raw.replace('标题', '新标题') + '追加');
+  assert.equal(update(top.replace('[ ]', '[X]')), raw.replace('标题', '新标题').replace('[ ]', '[X]') + '追加');
+  assert.equal(update(rendered), raw);
+  assert.equal(update(''), '');
+  assert.equal(update('重写\n'), '重写\n');
+  const empty = vditorSource('', '');
+  assert.equal(empty('开头\n'), '开头\n');
+  assert.equal(empty(''), '');
+});
+
+test('Vditor and Markdown store independent modes for one note and respect disabled remembering', () => {
+  const store = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => store.get(key), setItem: (key, value) => store.set(key, value),
+  } });
+  try {
+    const mode = (vditor, writing = false, settings = defaultMarkdownPreferences) => noteMode('vault', 'note', settings, vditor, writing);
+    saveNoteMode('vault', 'note', 'split');
+    assert.equal(mode(true), 'ir');
+    saveNoteMode('vault', 'note', 'wysiwyg', true);
+    assert.equal(mode(false), 'split');
+    assert.equal(mode(true), 'wysiwyg');
+    assert.equal(mode(true, false, { ...defaultMarkdownPreferences, rememberNoteMode: false }), 'ir');
+    saveNoteMode('vault', 'note', 'read', true);
+    assert.equal(mode(true), 'read');
+    assert.equal(mode(true, true), 'ir');
+    assert.equal(mode(false, true), 'split');
+  } finally { delete globalThis.localStorage; }
+});
+
+test('clearing the document removes leading whitespace that Lute did not render', () => {
+  const update = vditorSource('\n\n内容\n\n', '内容\n');
+  assert.equal(update(''), '');
+  assert.equal(update('新内容\n'), '新内容\n');
+  assert.equal(update('内容\n'), '\n\n内容\n\n');
+});

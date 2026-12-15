@@ -3,7 +3,7 @@ import { readSurface } from "../find/dom";
 import { FindBinding, useFindMessage } from "../find/binding";
 import { createPortal } from "react-dom";
 import { boardText, boardStrokes, Whiteboard } from "./Whiteboard";
-import type { MarkdownMode } from "./modes";
+import type { DocumentMode } from "./modes";
 import type { RichWriting } from "./crepeSource";
 import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import SplitEditor from "./SplitEditor";
@@ -61,7 +61,8 @@ function Branches({
   );
 }
 const CrepeEditor = lazy(() => import("./CrepeEditor"));
-export type Mode = MarkdownMode | "edit";
+const VditorEditor = lazy(() => import("../plugins/vditor/Editor"));
+export type Mode = DocumentMode | "edit";
 export function Document({
   text,
   edit,
@@ -69,7 +70,7 @@ export function Document({
   setMode,
   io,
   editor,
-  markdown = true, templateFile = false,
+  markdown = true, vditor = false, templateFile = false,
   focusSource = false,
   writing, upload, imageURL,
   metadataHost, resolveNote, openOutline, wikiLinks,
@@ -84,6 +85,7 @@ export function Document({
   io: MarkdownIO;
   editor: RefObject<EditorView | null>;
   markdown?: boolean;
+  vditor?: boolean;
   templateFile?: boolean;
   focusSource?: boolean;
   writing?: RefObject<RichWriting | null>;
@@ -180,7 +182,7 @@ export function Document({
       edit(text.slice(0, change.from) + change.insert + text.slice(change.to));
   };
   function refreshMarks() {
-    const next = editor.current ? sourceMarks(editor.current.state) : writing?.current?.marks() ?? [];
+    const next = editor.current ? sourceMarks(editor.current.state) : writing?.current?.marks?.() ?? [];
     setMarks(previous => previous.join() === next.join() ? previous : next);
   }
   useEffect(() => {
@@ -218,7 +220,7 @@ export function Document({
       return;
     }
     if (cm) sourceAction(cm, id, options);
-    else rich?.run(id, options);
+    else rich?.run?.(id, options);
     refreshMarks();
   }
   const sourcePane = (
@@ -233,7 +235,8 @@ export function Document({
     />
   );
   const strokes = markdown ? boardStrokes(text) : null;
-  const board = !!strokes && (mode === "crepe" || mode === "read");
+  const inVditor = mode === "ir" || mode === "wysiwyg";
+  const board = !!strokes && (inVditor || mode === "crepe" || mode === "read");
   const hasTools = markdown && !!onPreferencesChange && !board;
   useLayoutEffect(() => {
     const element = shell.current;
@@ -252,12 +255,12 @@ export function Document({
     if (body) return find.attach(readSurface(body, root.current!));
   }, [mode, board, find, markdown]);
   useEffect(() => { if (mode === "read") find?.changed(); }, [text, mode, find]);
-  if (strokes && (mode === "crepe" || mode === "read"))
+  if (board)
     return (
       <Whiteboard
         strokes={strokes}
         change={mode !== "read" ? (lines) => edit(boardText(lines)) : undefined}
-        activate={() => setMode("crepe")}
+        activate={() => setMode(vditor ? "ir" : "crepe")}
       />
     );
   const metadata = markdown && (
@@ -303,8 +306,8 @@ export function Document({
         }
       }}
     >
-      {hasTools && <MarkdownToolbar width={width - (themeOpen && !drawer ? 320 : 0)}
-        reading={mode === "read"} outline={openOutline && (() => {
+      {hasTools && (!inVditor || (!!themePreview && !themeOpen)) && <MarkdownToolbar width={width - (themeOpen && !drawer ? 320 : 0)}
+        reading={mode === "read" || inVditor} outline={openOutline && (() => {
           openTheme(false); setThemePreview(null); openOutline();
         })} find={openFind}
         run={command} activeMarks={marks} themeButton={themeButton} themeOpen={themeOpen} trial={themePreview}
@@ -346,6 +349,12 @@ export function Document({
             <MarkdownView text={text} io={io} toggle={toggle} />
           )}
         </SplitEditor>
+      ) : inVditor ? (
+        <Suspense fallback="正在载入 Vditor Markdown…">
+          <VditorEditor key={mode} mode={mode} text={text} edit={edit} writing={writing}
+            imageURL={imageURL} insertImage={() => command("image")} link={io.link}
+            changeMode={setMode} toggleTheme={() => themeOpen ? closeTheme() : openTheme(true)} />
+        </Suspense>
       ) : mode === "crepe" ? (
         <Suspense fallback="正在载入可视化编辑器…"><CrepeEditor focusFrom={focusFrom} text={text} edit={edit} writing={writing} upload={upload} imageURL={imageURL} wikiLinks={wikiLinks} openLink={io.link} openSplit={() => setMode("split")} /></Suspense>
       ) : markdown ? (

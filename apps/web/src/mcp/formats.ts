@@ -1,4 +1,4 @@
-import { defaultEditorId, handler, invoke } from "../plugins/registry";
+import { defaultEditorId, handler, invoke, isMarkdownEditor } from "../plugins/registry";
 import { decodeText } from "../plugins/archive";
 import { fail } from "./content";
 
@@ -9,7 +9,7 @@ export function format(path: string): { kind: Kind; key: string } | undefined {
     id = plugin.manifest.id;
   if (plugin.wasm && plugin.manifest.mcp_model)
     return { kind: plugin.manifest.mcp_model, key: id + ":" + plugin.hash };
-  if (id === "com.wenote.md" && name.endsWith(".md"))
+  if (isMarkdownEditor(id) && name.endsWith(".md"))
     return { kind: "markdown", key: id };
   if (id === "com.wenote.mind.json" && name.endsWith(".mind.json"))
     return { kind: "mindmap", key: id };

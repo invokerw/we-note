@@ -18,11 +18,11 @@ export function patchBlocks(
 }
 
 export type RichWriting = {
-  focusedView(): EditorView | undefined;
+  focusedView(): Pick<EditorView, "dom" | "root" | "focus" | "composing"> | undefined;
   compositionEnd(): Promise<void>;
   insertion(): ((markdown: string) => boolean) & { cancel?: () => void };
-  run(command: ActionId, options?: ActionOptions): void;
+  run?(command: ActionId, options?: ActionOptions): void;
   selectionText(): string;
   focus(): void;
-  marks(): MarkId[];
+  marks?(): MarkId[];
 };

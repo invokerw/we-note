@@ -4,6 +4,13 @@ export const markdownModes = [
   ["read", "预览"],
 ] as const;
 
+export const vditorModes = [
+  ["ir", "即时渲染"],
+  ["wysiwyg", "所见即所得"],
+  ["split", "分屏编辑"],
+  ["read", "预览"],
+] as const;
+export type DocumentMode = MarkdownMode | (typeof vditorModes)[number][0];
 export type MarkdownMode = (typeof markdownModes)[number][0];
 
 export function normalizeMarkdownMode(value: unknown): MarkdownMode | undefined {

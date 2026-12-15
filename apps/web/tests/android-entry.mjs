@@ -123,6 +123,10 @@ try {
                 await new Promise(resolve => setTimeout(resolve, 100));
                 return {"缓存.md": "version"};
               }
+              if (action === "save" && offline && open) {
+                window.savedMarkdown = args.operation.text;
+                return "saved-version";
+              }
               if (action === "read_bytes" && offline && open)
                 return {data: btoa("# Cached offline\n\n```mermaid\nflowchart LR\n  A --> B\n```"), hash: "version"};
             }
@@ -564,6 +568,10 @@ try {
   await workspace.waitFor();
   assert.equal(await page.evaluate(() => window.syncs.at(-1).origin), "http://localhost:8080/",
     "logging in again must use the exact origin recorded in existing Android sync bindings");
+  await button("打开个人设置").tap();
+  await button("编辑与插件").tap();
+  await button("启用 Vditor Markdown").tap();
+  await button("关闭个人设置").tap();
   await page.evaluate(() => { window.protectedFolder = true; window.dispatchEvent(new Event("focus")); });
   await button("文件夹").click();
   const protectedFolder = page.locator('.entry-row[data-library-path="资料/"] .entry');
@@ -631,6 +639,20 @@ try {
   await offlineShare.getByText("请联网后使用笔记分享").waitFor();
   await page.evaluate(() => window.androidBack());
   await offlineShare.waitFor({state:"hidden"});
+  await button("编辑").tap();
+  const heading = page.locator(".vditor-ir h1");
+  await heading.tap();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(" draft");
+  await button("更多格式").tap();
+  const menu = page.locator('.vditor-toolbar .vditor-hint:visible');
+  await menu.waitFor();
+  await page.evaluate(() => window.androidBack());
+  await menu.waitFor({state: "hidden"});
+  await heading.waitFor();
+  await button("完成").tap();
+  await page.locator(".reading h1").filter({hasText:"Cached offline draft"}).waitFor();
+  assert.equal(await page.evaluate(() => window.savedMarkdown), "# Cached offline draft\n\n```mermaid\nflowchart LR\n  A --> B\n```");
   console.log("Android bundled entry passed phone layout, theme, retry, batch move/undo, vault switching, reading protection and restored session.");
 } finally {
   await browser.close();
