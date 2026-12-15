@@ -5,7 +5,7 @@ export function bindImages(root: HTMLElement, lute: Lute, resolve: (url: string)
   // observer can run. Supply a transparent candidate on this editor's parser
   // only. Vditor still sees the real src in the link dialog and in Markdown.
   const pending = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
-  for (const name of ["Md2VditorDOM", "Md2VditorIRDOM", "SpinVditorDOM", "SpinVditorIRDOM", "HTML2VditorDOM", "HTML2VditorIRDOM"] as const) {
+  for (const name of ["Md2VditorIRDOM", "SpinVditorIRDOM", "HTML2VditorIRDOM"] as const) {
     const render = lute[name].bind(lute);
     lute[name] = value => render(value).replace(/<img src="([^"]*\/assets\/[^"]*)"/g, `<img srcset="${pending}" src="$1"`);
   }

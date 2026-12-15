@@ -1,4 +1,4 @@
-.document-mode:is(.mode-ir, .mode-wysiwyg) {
+.document-mode.mode-ir {
   display: flex;
   flex-direction: column;
   overflow: hidden;

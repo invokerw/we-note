@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -16,7 +16,7 @@
 ## 范围与验收条件
 
 - [x] 「个人设置 → 编辑与插件」新增独立的 **Vditor Markdown**，随应用提供，默认关闭。开启时优先于内置 Markdown 处理 `.md`，保留本地 WASM 包最高优先级。关闭后恢复原匹配，普通文本、导图不受影响。
-- [x] 新编辑器使用 Vditor 和 Lute 解析原笔记，默认即时渲染，提供所见即所得。分屏编辑和预览沿用 WeNote 的源码、双链、公式、图表和附件展示。白板走原画布。模式偏好与原插件分开。
+- [x] 新编辑器使用 Vditor 和 Lute 解析原笔记，默认使用「所见即所得」（Vditor 的 `ir` 模式）。分屏编辑和预览沿用 WeNote 的源码、双链、公式、图表和附件展示。白板走原画布。模式偏好与原插件分开。
 - [x] 支持中文、标题、加粗、任务、表格、代码等常用 Markdown，保留宿主保存、快捷键、草稿保护、笔记切换和 MCP 文本操作。只打开或切换模式不重写文件，验证 BOM、换行、即时输入、保存后重开与禁用回退。
 - [x] 资源随客户端按需加载，禁用 Vditor 自有草稿缓存，不向外部渲染服务发送文档。保留内容安全策略，验证宽窄屏、明暗外观和客户端打包。
 
@@ -70,9 +70,9 @@
 ### 试用步骤
 
 1. 点击头像进入「个人设置 → 编辑与插件」，启用 **Vditor Markdown** 并关闭设置。在「海边漫步」中试勾选任务，插入一行中文并保存，重新打开后内容保留。手机先点「编辑」。
-2. 从标题栏的编辑模式选择「即时渲染」「所见即所得」「分屏编辑」「预览」。在 Vditor 内也可用 `Ctrl/⌘ + Alt/⌥ + 7、8、9` 切换前三种写作模式，分别对应所见即所得、即时渲染和分屏。检查只切换模式时保持已保存。
+2. 从标题栏的编辑模式选择「所见即所得」「分屏编辑」「预览」。在 Vditor 内使用 `Ctrl/⌘ + Alt/⌥ + 9` 打开分屏，按同组合键的 `7` 或 `8` 保持当前编辑模式。检查只切换模式时保持已保存。
 3. 「公式与图表」切到预览后可查看公式和 Mermaid，点击「旅行清单」进入对应笔记。禁用插件，重新打开 `.md`，原编辑器接手。上述示例、快捷键、预览和跳转均已在 Chrome 核验。
-4. 任务目录 `dist/local/` 中的 `settings.png`、`ir.png`、`visual-dark.png`、`phone.png`、`preview.png`、`blue-*.png` 留存宽屏、窄屏、明暗外观与 Android 验收画面。
+4. 任务目录 `dist/local/` 中的 `three-modes.png`、`settings.png`、`ir.png`、`visual-dark.png`、`phone.png` 为本轮菜单、设置、明暗外观和窄屏截图。`preview.png` 和 `blue-*.png` 为上轮记录。
 
 ## 验收反馈与环境恢复
 
@@ -84,3 +84,21 @@
 
 - 启动命令结束后，`./scripts/local.py status`、`launchctl list com.wenote.localtest.vditormarkdown.18965`、`curl -fsS http://localhost:18965/healthz` 退出 0。两个回环地址上的原笔记入口以及首页 CSS、JS 都返回 200。Codex 内置浏览器实测显示登录页，原验收账号的本地登录请求和「海边漫步」内容请求均返回 200。
 - `apps/web` 中执行 `WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 0。隔离浏览器创建测试笔记、启用插件、切换模式、编辑、保存及恢复草稿全部通过。此次故障为运行环境中断，沿用既有端到端测试。复查仅有交付记录变动，`git diff --check` 通过。
+
+## 验收反馈与模式调整
+
+2026-12-15 `CHANGES_REQUESTED`。用户反馈「删掉所见即所得，将即时渲染改名为所见即所得」。在原任务分支修改，保留原验收入口与示例笔记。
+
+- [x] 桌面和手机只显示「所见即所得」「分屏编辑」「预览」。设置与标题栏的名称一致。
+- [x] 默认「所见即所得」沿用原即时渲染 `ir` 的输入行为。移除旧 `wysiwyg` 入口，快捷键也不能切入旧模式。
+- [x] 已记录的旧模式打开为 `ir`，既有分屏、预览、内置编辑器偏好保持独立。切换模式不改动原文，编辑保存后能够重开。
+
+2026-12-15 `IN_PROGRESS`。在 `apps/web` 对旧实现与原构建执行 `node --test tests/vditor-source.test.mjs` 退出 1，模式列表仍有四项且旧偏好仍选中 `wysiwyg`。`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 1，设置说明仍有「即时渲染」。`node tests/android-entry.mjs` 退出 1，手机编辑菜单仍有四项。接下来重建 Web 和 macOS 测试包，在原实例验证三种模式、保存和旧偏好兼容。
+
+### 本轮验证与自审
+
+- `apps/web` 执行 `node --test tests/vditor-source.test.mjs`（4 项）、`node --test --test-concurrency=1 tests/*.test.mjs`（90 项）及 `npm run build` 都退出 0。此次 Web 和桌面构建仍有依赖模块指令及分包大小提示。
+- 在 `apps/client` 沿用上文的 `npm exec -- tauri build` 完整命令重新构建。前端 `build:desktop`、macOS 包构建和 `codesign --verify --deep --strict` 都退出 0，产物与本地签名方式同上。本轮 Android 和 iOS 验证使用浏览器模拟入口，未重新安装原生应用。
+- 在 `apps/web` 使用 `WENOTE_TEST_ORIGIN=http://localhost:18965`，逐项执行 `node tests/<名称>.mjs`，`vditor`、`android-entry`、`ios-entry`、`markdown-toolbar`、`native-editors`、`note-find`、`recovery`、`macos-local-test`、`phase4` 和 `phase2` 都退出 0。Android 编辑模式菜单只有三项，点选新名称可正常录入，点「完成」后预览和本地保存的内容一致。Web 验证旧偏好、快捷键、插图、草稿恢复、禁用回退与内容一致性。
+- 复查全部差异，去掉旧编辑器的模式参数、图标、样式和渲染钩子。保留快捷键拦截以阻止 Vditor 内部切换模式，保留宿主分屏快捷键。旧偏好由现有 `noteMode` 的默认值兼容，未更改本地存储格式。自审后将设置断言限定在插件卡片中，增加纯切换模式前后的原始字节比对，重跑 `node tests/vditor.mjs` 退出 0。`git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts` 退出 0。升级和回退沿用上文方案，最低版本不变，发布说明使用最新的三项名称。
+- 原验收实例继续提供本次更新的静态资源。`./scripts/local.py status` 与 `curl -fsS http://localhost:18965/healthz` 退出 0，PID 仍为 `94165`。`node --input-type=module` 在隔离的 Chrome 会话中通过原账号登录，打开「海边漫步」，确认菜单名称与顺序，检查宽窄屏和深色模式，退出 0。登录页仅浏览器默认请求的 `/favicon.ico` 返回 404，笔记入口返回 200。

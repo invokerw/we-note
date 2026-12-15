@@ -123,7 +123,7 @@ export default function Manager({
             {p.enabled ? "已启用" : "已禁用"}
           </p>
           {p.manifest.id === vditorId && (
-            <p>提供即时渲染和所见即所得。启用后优先于内置 Markdown，关闭后恢复原设置。已安装的本地插件仍优先。</p>
+            <p>提供所见即所得、分屏编辑和预览。启用后优先于内置 Markdown，关闭后恢复原设置。已安装的本地插件仍优先。</p>
           )}
           <p>{permissions(p)}</p>
           {p.hash && <code>SHA-256 {p.hash}</code>}

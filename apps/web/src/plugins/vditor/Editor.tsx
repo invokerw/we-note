@@ -14,21 +14,15 @@ import { bindImages } from "./images";
 import { vditorSource } from "./source";
 import "./editor.css";
 
-type WritingMode = "ir" | "wysiwyg";
 type Props = {
-  mode: WritingMode;
   text: string;
   edit: (text: string) => void;
   writing?: RefObject<RichWriting | null>;
   imageURL?: (url: string) => Promise<string>;
   insertImage: () => void;
   link?: MarkdownIO["link"];
-  changeMode: (mode: WritingMode | "split") => void;
+  openSplit: () => void;
   toggleTheme: () => void;
-};
-
-const shortcuts: Partial<Record<string, WritingMode | "split">> = {
-  Digit7: "wysiwyg", Digit8: "ir", Digit9: "split",
 };
 
 // Load the parser as a same-origin classic script. Vditor recognizes this ID
@@ -58,7 +52,7 @@ function toolbarAction(name: string, tip: string, icon: string, click: () => voi
 }
 
 export default function VditorEditor(props: Props) {
-  const { mode, writing, text } = props;
+  const { writing, text } = props;
   const latest = useRef(props);
   latest.current = props;
   const root = useRef<HTMLDivElement>(null);
@@ -74,7 +68,7 @@ export default function VditorEditor(props: Props) {
   // host draft immediately, even if Save or a mode switch follows the input.
   function sync() {
     const instance = editor.current;
-    if (!instance || !convert.current || instance.vditor[mode]!.composingLock) return;
+    if (!instance || !convert.current || instance.vditor.ir!.composingLock) return;
     const next = convert.current(instance.getValue());
     if (next === source.current) return;
     source.current = next;
@@ -105,7 +99,7 @@ export default function VditorEditor(props: Props) {
       if (!active) return;
       source.current = latest.current.text;
       instance = new Vditor(host, {
-        mode, value: "", height: "100%", width: "100%",
+        mode: "ir", value: "", height: "100%", width: "100%",
         placeholder: "开始写作…", cache: { enable: false },
         theme: getColorScheme() === "dark" ? "dark" : "classic",
         i18n: window.VditorI18n, icon: undefined, cdn: ".",
@@ -132,7 +126,7 @@ export default function VditorEditor(props: Props) {
           if (!active || !instance) return;
           const current = instance;
           editor.current = current;
-          const view = current.vditor[mode]!;
+          const view = current.vditor.ir!;
           const dom = view.element;
           dom.setAttribute("aria-label", "Vditor Markdown 正文");
           dom.setAttribute("role", "textbox");
@@ -185,7 +179,7 @@ export default function VditorEditor(props: Props) {
       editor.current = null;
       instance?.destroy();
     };
-  }, [mode, find, writing]);
+  }, [find, writing]);
 
   useLayoutEffect(() => { editor.current?.setTheme(theme); }, [theme]);
   useLayoutEffect(() => {
@@ -200,16 +194,16 @@ export default function VditorEditor(props: Props) {
   return <section className="vditor-document" aria-label="Vditor Markdown"
     onInput={sync} onCompositionEnd={sync} onClick={sync} onBlur={sync}
     onKeyDownCapture={event => {
-      // Keep Vditor mode shortcuts in sync with WeNote's mode menu.
-      if (event.nativeEvent.isComposing || !(event.metaKey || event.ctrlKey) || !event.altKey || event.shiftKey) return;
-      const next = shortcuts[event.code];
-      if (!next) return;
+      // Intercept all native mode shortcuts so Vditor stays in IR inside WeNote.
+      if (!(event.metaKey || event.ctrlKey) || !event.altKey || event.shiftKey || !/^Digit[7-9]$/.test(event.code)) return;
       event.preventDefault();
       event.stopPropagation();
-      sync();
-      props.changeMode(next);
+      if (event.code === "Digit9" && !event.nativeEvent.isComposing) {
+        sync();
+        props.openSplit();
+      }
     }}>
-    {error ? <p role="alert">{error} <Button onClick={() => props.changeMode("split")}>打开分屏编辑</Button></p>
+    {error ? <p role="alert">{error} <Button onClick={props.openSplit}>打开分屏编辑</Button></p>
       : !ready && <p role="status">正在载入 Vditor Markdown…</p>}
     <div ref={root} />
   </section>;

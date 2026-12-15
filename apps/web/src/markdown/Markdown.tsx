@@ -235,7 +235,7 @@ export function Document({
     />
   );
   const strokes = markdown ? boardStrokes(text) : null;
-  const inVditor = mode === "ir" || mode === "wysiwyg";
+  const inVditor = mode === "ir";
   const board = !!strokes && (inVditor || mode === "crepe" || mode === "read");
   const hasTools = markdown && !!onPreferencesChange && !board;
   useLayoutEffect(() => {
@@ -351,9 +351,9 @@ export function Document({
         </SplitEditor>
       ) : inVditor ? (
         <Suspense fallback="正在载入 Vditor Markdown…">
-          <VditorEditor key={mode} mode={mode} text={text} edit={edit} writing={writing}
+          <VditorEditor text={text} edit={edit} writing={writing}
             imageURL={imageURL} insertImage={() => command("image")} link={io.link}
-            changeMode={setMode} toggleTheme={() => themeOpen ? closeTheme() : openTheme(true)} />
+            openSplit={() => setMode("split")} toggleTheme={() => themeOpen ? closeTheme() : openTheme(true)} />
         </Suspense>
       ) : mode === "crepe" ? (
         <Suspense fallback="正在载入可视化编辑器…"><CrepeEditor focusFrom={focusFrom} text={text} edit={edit} writing={writing} upload={upload} imageURL={imageURL} wikiLinks={wikiLinks} openLink={io.link} openSplit={() => setMode("split")} /></Suspense>

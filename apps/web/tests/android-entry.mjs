@@ -640,6 +640,12 @@ try {
   await page.evaluate(() => window.androidBack());
   await offlineShare.waitFor({state:"hidden"});
   await button("编辑").tap();
+  await button("更多操作").tap();
+  await button("编辑模式").tap();
+  const modes = page.getByRole("dialog", { name: "编辑模式" });
+  assert.deepEqual(await modes.locator("button[aria-pressed]").allTextContents(), ["所见即所得", "分屏编辑", "预览"]);
+  assert.equal(await button("所见即所得").getAttribute("aria-pressed"), "true");
+  await button("所见即所得").tap();
   const heading = page.locator(".vditor-ir h1");
   await heading.tap();
   await page.keyboard.press("End");

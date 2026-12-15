@@ -5,8 +5,7 @@ export const markdownModes = [
 ] as const;
 
 export const vditorModes = [
-  ["ir", "即时渲染"],
-  ["wysiwyg", "所见即所得"],
+  ["ir", "所见即所得"],
   ["split", "分屏编辑"],
   ["read", "预览"],
 ] as const;

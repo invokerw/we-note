@@ -5,6 +5,7 @@ import { createServer } from 'vite';
 const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, watch: null }, appType: 'custom' });
 const { vditorSource } = await server.ssrLoadModule('/src/plugins/vditor/source.ts');
 const { noteMode, saveNoteMode, defaultMarkdownPreferences } = await server.ssrLoadModule('/src/preferences.ts');
+const { vditorModes } = await server.ssrLoadModule('/src/markdown/modes.ts');
 await server.close();
 
 test('Vditor preserves unedited source around changes, including end of file and undo', () => {
@@ -25,6 +26,10 @@ test('Vditor preserves unedited source around changes, including end of file and
   assert.equal(empty(''), '');
 });
 
+test('Vditor offers only instant rendering under the visual label, split and preview', () => {
+  assert.deepEqual(vditorModes, [['ir', '所见即所得'], ['split', '分屏编辑'], ['read', '预览']]);
+});
+
 test('Vditor and Markdown store independent modes for one note and respect disabled remembering', () => {
   const store = new Map();
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
@@ -34,9 +39,13 @@ test('Vditor and Markdown store independent modes for one note and respect disab
     const mode = (vditor, writing = false, settings = defaultMarkdownPreferences) => noteMode('vault', 'note', settings, vditor, writing);
     saveNoteMode('vault', 'note', 'split');
     assert.equal(mode(true), 'ir');
-    saveNoteMode('vault', 'note', 'wysiwyg', true);
+    store.set('wenote-vditor-modes-v1', JSON.stringify({ 'vault:note': 'wysiwyg' }));
+    assert.equal(mode(true), 'ir');
+    assert.equal(mode(true, true), 'ir');
     assert.equal(mode(false), 'split');
-    assert.equal(mode(true), 'wysiwyg');
+    saveNoteMode('vault', 'note', 'split', true);
+    assert.equal(mode(true), 'split');
+    assert.equal(mode(true, true), 'split');
     assert.equal(mode(true, false, { ...defaultMarkdownPreferences, rememberNoteMode: false }), 'ir');
     saveNoteMode('vault', 'note', 'read', true);
     assert.equal(mode(true), 'read');

@@ -178,7 +178,6 @@ const splitModeIcon = <i className="mode-icon" aria-hidden="true" />;
 const markdownModeIcons: Record<DocumentMode, ReactNode> = {
   split: splitModeIcon,
   ir: <HighlightOutlined aria-hidden="true" />,
-  wysiwyg: <EditOutlined aria-hidden="true" />,
   crepe: <EditOutlined aria-hidden="true" />,
   read: <EyeOutlined aria-hidden="true" />,
 };
