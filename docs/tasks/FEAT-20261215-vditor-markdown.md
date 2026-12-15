@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
+| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -30,6 +30,7 @@
 
 - 2026-12-15 `PLANNED` 从本地 main 建立分支，登记新插件，独立验收。
 - 2026-12-15 `IN_PROGRESS` 先在 apps/web 下运行 `node --test tests/default-editor.test.mjs` 和 `node tests/vditor.mjs`，再接入、复测并自审。计划执行 Web 单测、插件与编辑器回归、`npm run build`、`npm run build:desktop` 和 macOS 测试包构建。用 `./scripts/local.py start --port 18965` 在任务工作区交付。
+- 2026-12-15 `DELIVERED` 在 `codex/feature-vditor-markdown-20261215` 提交并交付 `f72163c`。提交后执行 `node --test --test-concurrency=1 tests/default-editor.test.mjs tests/vditor-source.test.mjs tests/native-editors.test.mjs`（8 项通过）及 `node tests/vditor.mjs`、macOS 包签名检查、`git diff --check 2c7ebda..f72163c`，均退出 0。保留验收实例、任务分支和工作区，等待用户验收。
 
 ## TDD 与回归
 
