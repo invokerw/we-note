@@ -44,13 +44,14 @@ export type Plugin = {
   enabled: boolean;
 };
 export const defaultEditorId = "com.wenote.txt";
+export const markdownId = "com.wenote.md";
 export const vditorId = "com.wenote.vditor";
 export function isMarkdownEditor(id: string) {
-  return id === "com.wenote.md" || id === vditorId;
+  return id === markdownId || id === vditorId;
 }
 const builtin: Plugin[] = [
   { id: vditorId, name: "Vditor Markdown", file_extensions: [".md"] },
-  { id: "com.wenote.md", name: "Markdown", file_extensions: [".md"] },
+  { id: markdownId, name: "Markdown", file_extensions: [".md"] },
   { id: "com.wenote.mind.json", name: "Mind Elixir", file_extensions: [mindSuffix] },
   { id: defaultEditorId, name: "默认文本编辑器", file_extensions: [] },
 ].map(format => ({
@@ -69,11 +70,17 @@ function settings(): Settings {
     localStorage.getItem(key) || '{"disabled":[],"packages":[]}',
   );
 }
+// Older installations could have both enabled. Vditor handled .md in that case.
+function markdownEditor(s: Settings) {
+  if (s.vditor === true) return vditorId;
+  return s.disabled.includes(markdownId) ? defaultEditorId : markdownId;
+}
 export function plugins() {
   const s = settings();
+  const editor = markdownEditor(s);
   return [...s.packages, ...builtin].map((p) => ({
     ...p,
-    enabled: p.manifest.id === vditorId ? s.vditor === true
+    enabled: isMarkdownEditor(p.manifest.id) ? p.manifest.id === editor
       : p.manifest.id === defaultEditorId || !s.disabled.includes(p.manifest.id),
   }));
 }
@@ -100,9 +107,16 @@ export function openTextDocument(plugin: Plugin, bytes: Uint8Array): TextFile | 
 }
 export function setEnabled(id: string, enabled: boolean) {
   const s = settings();
-  s.disabled = s.disabled.filter((k) => k !== id);
-  if (id === vditorId) s.vditor = enabled;
-  else if (!enabled) s.disabled.push(id);
+  if (isMarkdownEditor(id)) {
+    if (!enabled && markdownEditor(s) !== id) return;
+    // Write the exclusive choice atomically in the existing device settings format.
+    s.vditor = enabled && id === vditorId;
+    s.disabled = s.disabled.filter(k => !isMarkdownEditor(k));
+    if (!enabled || id !== markdownId) s.disabled.push(markdownId);
+  } else {
+    s.disabled = s.disabled.filter(k => k !== id);
+    if (!enabled) s.disabled.push(id);
+  }
   localStorage.setItem(key, JSON.stringify(s));
 }
 export function install(p: Plugin) {

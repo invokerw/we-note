@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { chromium } from "playwright-core";
+import { choose, labels } from "./choices.mjs";
 
 const origin = process.env.WENOTE_TEST_ORIGIN;
 if (!origin) throw Error("Set WENOTE_TEST_ORIGIN to a disposable WeNote server");
@@ -46,14 +47,17 @@ try {
   const button = name => page.getByRole("button", { name, exact: true });
   const click = name => button(name).click();
   const mode = async name => { await click("编辑模式"); await click(name); };
-  async function toggle(action) {
+  const editorChoice = name => page.getByRole("radio", { name, exact: true });
+  async function chooseEditor(name) {
     await click("打开个人设置");
     await click("编辑与插件");
-    const plugin = page.locator(".plugin-entry").filter({ has: button(`${action} Vditor Markdown`) });
-    const description = await plugin.innerText();
-    assert.match(description, /所见即所得、分屏编辑和预览/);
-    assert.doesNotMatch(description, /即时渲染/);
-    await click(`${action} Vditor Markdown`);
+    const group = page.getByRole("radiogroup", { name: "Markdown 编辑器" });
+    assert.equal(await group.getByRole("radio").count(), 3);
+    assert.equal(await button("Markdown 设置").count(), 1);
+    assert.equal(await editorChoice(name).isChecked(), false);
+    await editorChoice(name).check();
+    assert.equal(await group.getByRole("radio", { checked: true }).count(), 1);
+    assert.ok(await editorChoice(name).isChecked());
     await click("关闭个人设置");
   }
   await page.goto(origin);
@@ -64,7 +68,7 @@ try {
   await page.locator(".ProseMirror h1").waitFor();
   assert.equal(await page.locator("#vditorLuteScript").count(), 0);
   await page.route("**/lute.min-*.js", route => route.abort(), { times: 1 });
-  await toggle("启用");
+  await chooseEditor("Vditor Markdown");
   await click("打开分屏编辑");
   const source = page.locator("textarea.vditor-sv");
   const preview = page.locator(".split-preview .reading");
@@ -576,7 +580,7 @@ try {
   await findBar.getByText("1/1", { exact: true }).waitFor();
   await findBar.getByRole("textbox").press("Escape");
   await page.evaluate(key => {
-    const setting = "wenote-vditor-modes-v1";
+    const setting = "wenote-note-modes-v1";
     const modes = JSON.parse(localStorage.getItem(setting) || "{}");
     localStorage.setItem(setting, JSON.stringify({ ...modes, [key]: "wysiwyg" }));
   }, `${vault}:${id}`);
@@ -585,7 +589,7 @@ try {
   await ir.getByText("末段追加草稿").click();
   await page.keyboard.press("End");
   await page.keyboard.insertText("未保存");
-  await toggle("禁用");
+  await chooseEditor("Markdown");
   // The active draft must stay with its editor until it is saved or discarded.
   await ir.getByText("末段追加草稿未保存").waitFor();
   page.once("dialog", dialog => dialog.accept());
@@ -603,6 +607,49 @@ try {
   await click("练习.md");
   await page.locator(".ProseMirror").getByText("末段追加草稿").waitFor();
   assert.equal(await content(), original + "追加草稿未保存");
+  // A switch with a clean note should reopen it in the corresponding mode.
+  await mode("分屏编辑");
+  await chooseEditor("Vditor Markdown");
+  await source.waitFor();
+  await page.reload();
+  await source.waitFor();
+  await click("打开个人设置");
+  await click("编辑与插件");
+  assert.ok(await editorChoice("Vditor Markdown").isChecked());
+  await click("Markdown 设置");
+  const shared = page.getByRole("dialog", { name: "Markdown 设置", exact: true });
+  const preferred = shared.getByRole("combobox", { name: "默认打开模式" });
+  assert.deepEqual(await labels(preferred), ["所见即所得", "分屏编辑", "预览"]);
+  async function saveChoice(combo, option) {
+    const response = page.waitForResponse(r => r.url().endsWith("/me/plugin-settings/com.wenote.md") && r.request().method() === "PUT");
+    await choose(combo, option);
+    assert.equal((await response).status(), 204);
+  }
+  await saveChoice(preferred, "预览");
+  await saveChoice(shared.getByRole("combobox", { name: "正文字号" }), "大");
+  await click("关闭 Markdown 设置");
+  await click("关闭个人设置");
+  const fresh = await create("共用设置.md", "# 共用设置");
+  await page.goto(`${origin}/?vault=${vault}&note=${fresh}`);
+  await page.locator('.mode-read[data-markdown-font-size="large"] .vditor-reading h1').waitFor();
+  await chooseEditor("Markdown");
+  await page.locator('.mode-read[data-markdown-font-size="large"] .reading:not(.vditor-reading) h1').waitFor();
+  await click("打开个人设置");
+  await click("编辑与插件");
+  await click("Markdown 设置");
+  assert.deepEqual(await labels(preferred, true), ["预览"]);
+  await saveChoice(preferred, "可视化编辑");
+  await click("关闭 Markdown 设置");
+  await editorChoice("Vditor Markdown").check();
+  await click("Markdown 设置");
+  assert.deepEqual(await labels(preferred, true), ["所见即所得"]);
+  await click("关闭 Markdown 设置");
+  await click("关闭个人设置");
+  await ir.locator("h1").waitFor();
+  const prefs = (await (await api("me/plugin-settings")).json()).plugins;
+  assert.equal(prefs["com.wenote.md"].defaultMode, "crepe");
+  assert.equal(prefs["com.wenote.md"].fontSize, "large");
+  assert.equal(prefs["com.wenote.vditor"], undefined);
   assert.deepEqual(errors, []);
-  console.log("Vditor Markdown 加载回退、三种模式、工具栏提示、Tab 缩进、公式图表和代码高亮、双链和文档补全、快捷键和旧偏好、编辑与原文、查找、主题、图片、草稿恢复和插件切换通过");
+  console.log("Vditor Markdown 加载回退、三种模式、工具栏提示、Tab 缩进、公式图表和代码高亮、双链和文档补全、快捷键和旧偏好、编辑与原文、查找、主题、图片、草稿恢复、互斥选择和共用设置通过");
 } finally { await browser.close(); }

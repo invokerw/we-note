@@ -207,7 +207,7 @@ export default function Editor({
   function changeMode(next: Mode) {
     setMode(next);
     if (next !== "edit" && markdown && markdownSettings.rememberNoteMode)
-      saveNoteMode(vault, note.file_id, next, vditor);
+      saveNoteMode(vault, note.file_id, next);
   }
   function changeMarkdownSettings(
     patch: Partial<typeof markdownSettings>,

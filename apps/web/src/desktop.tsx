@@ -396,7 +396,7 @@ function Workspace({
       next !== "edit" && markdown &&
       markdownPreferences(preferencesRef.current).rememberNoteMode
     )
-      saveNoteMode(vault, path, next, vditor);
+      saveNoteMode(vault, path, next);
   }
   const updateGuard = useRef<PrepareEditor>(async () => false);
   const editorIdle = useRef<((mounted: boolean) => void) | null>(null);

@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -15,8 +15,9 @@
 
 ## 范围与验收条件
 
-- [x] 「个人设置 → 编辑与插件」新增独立的 **Vditor Markdown**，随应用提供，默认关闭。开启时优先于内置 Markdown 处理 `.md`，保留本地 WASM 包最高优先级。关闭后恢复原匹配，普通文本、导图不受影响。
-- [x] 新编辑器使用 Vditor 和 Lute 解析原笔记，默认使用「所见即所得」（Vditor 的 `ir` 模式）。分屏源码使用 Vditor 的 `sv` 模式，右侧和独立预览共用 Vditor 渲染，保留 WeNote 的布局、双链、公式、图表和附件展示。白板走原画布。模式偏好与原插件分开。
+- [x] 「个人设置 → 编辑与插件」将两款内置 Markdown 编辑器放在同一单选区。启用其中一款会同时禁用另一款，另可选「纯文本」同时关闭两款。默认使用 Markdown，兼容旧配置，保留本地 WASM 包优先级和其他插件开关，切换不丢失草稿。
+- [x] 提供一个「Markdown 设置」入口。两款编辑器共用主题、字号、默认模式、逐篇记忆、分屏比例、同步滚动和保存格式化规则。可视化编辑与所见即所得互相对应。切换后重开或刷新能恢复选择，既有设置可继续使用，手机和桌面均可操作。
+- [x] 新编辑器使用 Vditor 和 Lute 解析原笔记，默认使用「所见即所得」（Vditor 的 `ir` 模式）。分屏源码使用 Vditor 的 `sv` 模式，右侧和独立预览共用 Vditor 渲染，保留 WeNote 的布局、双链、公式、图表和附件展示。白板走原画布。两款编辑器使用同一份模式偏好。
 - [x] 「所见即所得」在打开和输入时识别 `[[笔记]]` 与 `[[笔记|别名]]`，显示可打开的笔记名或别名，保存和切换模式保留原写法。
 - [x] 「所见即所得」在正文输入 `[[` 时就近显示当前笔记库的文档候选。可键入名称筛选、键盘或点击选择并补全双链，取消后保留已输入文字。
 - [x] 在「所见即所得」和「分屏编辑」的正文按 Tab 都能输入缩进、保持焦点并继续输入，不写入 `undefined`。在所见即所得的空笔记和普通段首按 Tab 后输入内容仍为正文。切换模式和保存时保留缩进。双链候选、表格和列表保留各自的 Tab 操作，工具栏仍可使用键盘导航。
@@ -77,7 +78,7 @@
 
 1. 点击头像进入「个人设置 → 编辑与插件」，启用 **Vditor Markdown** 并关闭设置。在「海边漫步」中试勾选任务，插入一行中文并保存，重新打开后内容保留。手机先点「编辑」。
 2. 从标题栏的编辑模式选择「所见即所得」「分屏编辑」「预览」。在 Vditor 内使用 `Ctrl/⌘ + Alt/⌥ + 9` 打开分屏，按同组合键的 `7` 或 `8` 保持当前编辑模式。检查只切换模式时保持已保存。
-3. 在分屏的左栏输入 `==高亮==`，右栏和单独预览应显示相同的高亮字。拖动分隔线并切换同步滚动，窄屏下两栏上下排列。「公式与图表」切到分屏或预览后可查看公式和 Mermaid，点击「旅行清单」进入对应笔记。禁用插件，重新打开 `.md`，原编辑器接手。上述示例、快捷键、预览和跳转均已在 Chrome 核验。
+3. 在分屏的左栏输入 `==高亮==`，右栏和单独预览应显示相同的高亮字。拖动分隔线并切换同步滚动，窄屏下两栏上下排列。「公式与图表」切到分屏或预览后可查看公式和 Mermaid，点击「旅行清单」进入对应笔记。在同一单选区切回 Markdown，重新打开 `.md`，原编辑器接手。上述示例、快捷键、预览和跳转均已在 Chrome 核验。
 4. 任务目录 `dist/local/` 中的 `vditor-split.png`、`vditor-read.png`、`vditor-mobile.png`、`vditor-diagram.png` 为最新分屏、预览、移动布局及深色公式图表截图，`builtin-split.png` 用于对照原编辑器布局。
 
 ## 验收反馈与环境恢复
@@ -97,7 +98,7 @@
 
 - [x] 桌面和手机只显示「所见即所得」「分屏编辑」「预览」。设置与标题栏的名称一致。
 - [x] 默认「所见即所得」沿用原即时渲染 `ir` 的输入行为。移除旧 `wysiwyg` 入口，快捷键也不能切入旧模式。
-- [x] 已记录的旧模式打开为 `ir`，既有分屏、预览、内置编辑器偏好保持独立。切换模式不改动原文，编辑保存后能够重开。
+- [x] 已记录的旧模式打开为 `ir`，原先的独立模式偏好已在后续「互斥启用 Markdown 编辑器及共用设置」中合并。切换模式不改动原文，编辑保存后能够重开。
 
 2026-12-15 `IN_PROGRESS`。在 `apps/web` 对旧实现与原构建执行 `node --test tests/vditor-source.test.mjs` 退出 1，模式列表仍有四项且旧偏好仍选中 `wysiwyg`。`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 1，设置说明仍有「即时渲染」。`node tests/android-entry.mjs` 退出 1，手机编辑菜单仍有四项。接下来重建 Web 和 macOS 测试包，在原实例验证三种模式、保存和旧偏好兼容。
 
@@ -257,3 +258,19 @@
 2026-12-15 `DELIVERED`。在 `codex/feature-vditor-markdown-20261215` 交付受测提交 `aed5a96`。提交后 `git diff --check 1a5800f..HEAD`、`./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz` 和 `apps/web` 中的 `WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 均退出 0。
 
 刷新[验收网页](http://localhost:18965/)，启用 Vditor Markdown，在新笔记的「所见即所得」段首和段中按 Tab 并输入文字。切到「分屏编辑」检查源码，在新行按 Tab、Shift+Tab 后继续输入，确认焦点未离开且无 `undefined`，保存后重开。保留任务工作区、客户端验收包和独立实例 `18965`（PID `94165`，日志及停止方式见前文）。
+
+## 2026-12-15 互斥启用 Markdown 编辑器及共用设置
+
+- `CHANGES_REQUESTED`。用户反馈「关于插件的启用禁用以及设置。现在这两个 md 插件明显是冲突的。我希望开启一个则禁用另一个。还有md的设置你看看能不能共用。你可以设计一下这块的ui以及数据保存」。现有页面独立显示两款内置插件，可能同时显示为启用。Vditor 缺少设置入口，独立记忆笔记模式且未读取默认打开模式。
+- 设计在「编辑与插件」上方单选 Markdown、Vditor Markdown 或纯文本，下方保留其他插件和安装操作。选择按设备保存。沿用账号的 `com.wenote.md` 设置和现有 Web 同步机制，逐篇模式保存在本机。检查旧版同时启用、均关闭、切回和刷新、默认和记忆模式、未保存草稿、外部插件覆盖及移动端入口。
+- `IN_PROGRESS`。`./scripts/local.py status` 和 `curl -fsS --noproxy '*' http://localhost:18965/healthz` 退出 0。先在 `apps/web` 调整单元测试和实际浏览器用例。`node --test --test-concurrency=1 tests/default-editor.test.mjs tests/vditor-source.test.mjs` 退出 1，8 项中 2 项失败，验证旧实现同时启用两个编辑器、Vditor 忽略默认分屏。`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 1，原页面没有编辑器单选组。
+- 完成单选和共用偏好后，同组 8 项测试及 `npm run build` 退出 0。原浏览器回归和 `node --input-type=module < /private/tmp/we-vditor-20261215/choice-ui.mjs` 首次均退出 1，装饰图标影响「Markdown 设置」的可访问名称。隐藏装饰图标的读屏文本并修复选项布局后，重建和浏览器回归通过。手机验收脚本随后退出 1，因需先从笔记返回列表，按实际导航补齐步骤后通过。
+
+### Markdown 编辑器选择与设置自审及验证
+
+- 复查本轮完整差异。两款内置编辑器的启用状态由同一选择决定，一次写入本机 `wenote-plugins-v1`。新设备默认 Markdown。旧版双开时沿用实际生效的 Vditor，两款均关闭时保留纯文本。优先匹配的本地 `.md` 插件会在单选区提示。切换时保护未保存的内容，保存后重开笔记即可使用新选择。
+- 两款编辑器都读取 `com.wenote.md`，沿用网页账号同步和客户端本地保存。笔记模式统一写入本机 `wenote-note-modes-v1`，没有对应条目时读取旧 Vditor 记录。可视化编辑与所见即所得对应，分屏和预览直接沿用。复查后调整窄屏主题布局和单选项的读屏描述，更新插件开发规范。
+- 在 `apps/web` 运行 `npm run build`、`node --check tests/vditor.mjs`、`node --test --test-concurrency=1 tests/*.test.mjs` 均退出 0，92 项单元测试通过。设置 `WENOTE_TEST_ORIGIN=http://localhost:18965` 后执行 `node tests/<名称>.mjs`，`vditor`、`phase4`、`personal-settings`、`markdown-toolbar`、`phase2` 均退出 0。验证互斥切换、刷新、未保存草稿、默认模式、逐篇模式和字号，检查服务端仅保存一份 Markdown 设置。
+- 同一地址运行 `node --input-type=module < /private/tmp/we-vditor-20261215/choice-ui.mjs` 退出 0。使用验收账号检查桌面及 390 像素暗色手机布局，截图位于 `dist/local/vditor-choice-{desktop,shared,phone,phone-shared}.png`。原有构建分包大小和缺少 `favicon.ico` 的提示仍在。
+- `apps/client` 按前文配置执行 `npm exec -- tauri build --ci --debug --bundles app` 和 `codesign --verify --deep --strict` 均退出 0。`target/debug/bundle/macos/WeNote Vditor Markdown.app` 使用临时签名，未公证。`apps/web` 运行 `node tests/android-entry.mjs`、`node tests/ios-entry.mjs`、`node tests/native-editors.mjs`、`node tests/macos-local-test.mjs`、`node tests/client-mcp.mjs` 全部退出 0。移动端使用模拟环境。
+- `git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts`、`git diff --exit-code c3243cd -- apps/web/src/markdown/format.ts apps/web/src/main.tsx apps/web/package.json` 均退出 0。服务端、文件格式和最低客户端版本不变。刷新网页或更新客户端即可使用，回滚可恢复上轮资源和验收包。发布说明补充两款内置 Markdown 编辑器可互斥选择、共用设置和逐篇模式。

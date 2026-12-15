@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { SettingOutlined } from "@ant-design/icons";
+import { Button } from "antd";
 import FilePickerButton from "../FilePickerButton";
 import MarkdownSettings from "../markdown/Settings";
 import { markdownPreferences, type UserPreferences } from "../preferences";
@@ -6,6 +8,8 @@ import {
   defaultEditorId,
   inspectPackage,
   install,
+  isMarkdownEditor,
+  markdownId,
   permissionNames,
   plugins,
   setEnabled,
@@ -13,6 +17,13 @@ import {
   vditorId,
   type Plugin,
 } from "./registry";
+
+const markdownChoices = [
+  { id: markdownId, name: "Markdown", description: "可视化编辑、分屏编辑和预览" },
+  { id: vditorId, name: "Vditor Markdown", description: "所见即所得、分屏编辑和预览" },
+  { id: defaultEditorId, name: "纯文本", description: "关闭两款 Markdown 插件，直接编辑原文" },
+];
+
 function PluginSettingsDialog({ name, children, close }: {
   name: string;
   children: ReactNode;
@@ -49,17 +60,12 @@ export default function Manager({
 }) {
   const [items, list] = useState(plugins),
     [pending, setPending] = useState<Plugin | null>(null),
-    [settingsId, setSettingsId] = useState<string | null>(null),
+    [settingsOpen, setSettingsOpen] = useState(false),
     [error, notify] = useState("");
   const markdown = markdownPreferences(preferences);
-  const panels: Partial<Record<string, ReactNode>> = {
-    "com.wenote.md": (
-      <MarkdownSettings
-        value={markdown}
-        onChange={(patch) => updatePluginSetting("com.wenote.md", { ...markdown, ...patch })}
-      />
-    ),
-  };
+  const selected = items.find(p => isMarkdownEditor(p.manifest.id) && p.enabled)?.manifest.id ?? defaultEditorId;
+  const others = items.filter(p => !isMarkdownEditor(p.manifest.id));
+  const override = others.find(p => p.enabled && p.manifest.file_extensions.includes(".md"));
   const selection = useRef(0);
   function change(fn: () => void) {
     try {
@@ -74,21 +80,50 @@ export default function Manager({
     p.manifest.capabilities.map((c) => permissionNames[c]).join("、");
   return (
     <article>
-      <FilePickerButton
-        label="安装本地插件包"
-        accept=".zip"
-        onSelect={async file => {
-          const ticket = ++selection.current;
-          setPending(null);
-          notify("");
-          try {
-            const candidate = await inspectPackage(file);
-            if (ticket === selection.current) setPending(candidate);
-          } catch (err) {
-            if (ticket === selection.current) notify(String(err));
-          }
-        }}
-      />
+      <section className="plugin-entry markdown-editors">
+        <div className="plugin-heading">
+          <h2>Markdown 编辑器</h2>
+          <Button icon={<SettingOutlined aria-hidden="true" />} aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
+            Markdown 设置
+          </Button>
+        </div>
+        <p>选择本机的 .md 编辑器。两款插件共用设置。</p>
+        <div role="radiogroup" aria-label="Markdown 编辑器" className="markdown-editor-options">
+          {markdownChoices.map(({ id, name, description }) => (
+            <label key={id}>
+              <input type="radio" name="markdown-editor" aria-label={name} aria-describedby={`${id}-description`}
+                value={id} checked={selected === id}
+                onChange={() => change(() => id === defaultEditorId ? setEnabled(selected, false) : setEnabled(id, true))} />
+              <span><strong>{name}</strong><small id={`${id}-description`}>{description}</small></span>
+            </label>
+          ))}
+        </div>
+        {override && <p role="status">本地插件「{override.manifest.name}」优先打开 .md 文件。禁用后会使用上面的选择。</p>}
+        {settingsOpen && (
+          <PluginSettingsDialog name="Markdown" close={() => setSettingsOpen(false)}>
+            <MarkdownSettings value={markdown} vditor={selected === vditorId}
+              onChange={patch => updatePluginSetting(markdownId, { ...markdown, ...patch })} />
+          </PluginSettingsDialog>
+        )}
+      </section>
+      <div className="plugin-heading">
+        <h2>其他插件</h2>
+        <FilePickerButton
+          label="安装本地插件包"
+          accept=".zip"
+          onSelect={async file => {
+            const ticket = ++selection.current;
+            setPending(null);
+            notify("");
+            try {
+              const candidate = await inspectPackage(file);
+              if (ticket === selection.current) setPending(candidate);
+            } catch (err) {
+              if (ticket === selection.current) notify(String(err));
+            }
+          }}
+        />
+      </div>
       {error && <p role="alert">{error}</p>}
       {pending && (
         <section className="plugin-entry">
@@ -112,7 +147,7 @@ export default function Manager({
           <button onClick={() => setPending(null)}>取消</button>
         </section>
       )}
-      {items.map((p) => (
+      {others.map((p) => (
         <section className="plugin-entry" key={p.manifest.id}>
           <h2>
             {p.manifest.name} <small>{p.manifest.version}</small>
@@ -122,9 +157,6 @@ export default function Manager({
             {p.manifest.api_version} · {p.source} ·{" "}
             {p.enabled ? "已启用" : "已禁用"}
           </p>
-          {p.manifest.id === vditorId && (
-            <p>提供所见即所得、分屏编辑和预览。启用后优先于内置 Markdown，关闭后恢复原设置。已安装的本地插件仍优先。</p>
-          )}
           <p>{permissions(p)}</p>
           {p.hash && <code>SHA-256 {p.hash}</code>}
           <div className="plugin-actions">
@@ -136,26 +168,12 @@ export default function Manager({
             >
               {p.enabled ? "禁用" : "启用"}
             </button>}
-            {panels[p.manifest.id] && (
-              <button
-                aria-label={`${p.manifest.name} 设置`}
-                aria-haspopup="dialog"
-                onClick={() => setSettingsId(p.manifest.id)}
-              >
-                设置
-              </button>
-            )}
             {p.wasm && (
               <button onClick={() => change(() => uninstall(p.manifest.id))}>
                 卸载 {p.manifest.name}
               </button>
             )}
           </div>
-          {settingsId === p.manifest.id && (
-            <PluginSettingsDialog name={p.manifest.name} close={() => setSettingsId(null)}>
-              {panels[p.manifest.id]}
-            </PluginSettingsDialog>
-          )}
         </section>
       ))}
     </article>

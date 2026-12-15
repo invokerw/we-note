@@ -570,7 +570,10 @@ try {
     "logging in again must use the exact origin recorded in existing Android sync bindings");
   await button("打开个人设置").tap();
   await button("编辑与插件").tap();
-  await button("启用 Vditor Markdown").tap();
+  const vditorChoice = page.getByRole("radio", { name: "Vditor Markdown", exact: true });
+  await vditorChoice.tap();
+  assert.ok(await vditorChoice.isChecked());
+  assert.equal(await page.getByRole("radio", { name: "Markdown", exact: true }).isChecked(), false);
   await button("关闭个人设置").tap();
   await page.evaluate(() => { window.protectedFolder = true; window.dispatchEvent(new Event("focus")); });
   await button("文件夹").click();

@@ -15,7 +15,7 @@ export type MarkdownMode = (typeof markdownModes)[number][0];
 export function normalizeMarkdownMode(value: unknown): MarkdownMode | undefined {
   switch (value) {
     case "split": case "edit": return "split";
-    case "crepe": case "live": return "crepe";
+    case "crepe": case "live": case "ir": case "wysiwyg": return "crepe";
     case "read": case "map": return "read";
     default: return undefined;
   }

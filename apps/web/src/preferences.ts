@@ -1,6 +1,6 @@
 import { normalizeMarkdownTheme, type MarkdownTheme } from "./markdown/themes";
 export type { MarkdownTheme } from "./markdown/themes";
-import { normalizeMarkdownMode, vditorModes, markdownWritingMode, type MarkdownMode, type DocumentMode } from "./markdown/modes";
+import { normalizeMarkdownMode, markdownWritingMode, type MarkdownMode, type DocumentMode } from "./markdown/modes";
 export type MarkdownFontSize = "small" | "medium" | "large";
 
 export type MarkdownPreferences = {
@@ -139,24 +139,21 @@ function noteModes(key: string): Record<string, unknown> {
   }
 }
 
-const vditorModeKey = "wenote-vditor-modes-v1";
-
+// New writes use the original Markdown mode names. Fall back to Vditor-only history
+// for notes that have no shared entry yet, leaving old clients' data untouched.
 export function noteMode(
   vault: string, fileId: string, settings: MarkdownPreferences, vditor: boolean, writing = false,
 ): DocumentMode {
-  const saved = settings.rememberNoteMode
-    ? noteModes(vditor ? vditorModeKey : noteModeKey)[vault + ":" + fileId]
+  const id = vault + ":" + fileId;
+  const remembered = settings.rememberNoteMode
+    ? normalizeMarkdownMode(noteModes(noteModeKey)[id]) ?? normalizeMarkdownMode(noteModes("wenote-vditor-modes-v1")[id])
     : undefined;
-  if (vditor) {
-    return vditorModes.find(([id]) => id === saved && (!writing || id !== "read"))?.[0] ?? "ir";
-  }
-  const remembered = normalizeMarkdownMode(saved);
-  return writing ? markdownWritingMode(remembered, settings.defaultMode) : remembered ?? settings.defaultMode;
+  const mode = writing ? markdownWritingMode(remembered, settings.defaultMode) : remembered ?? settings.defaultMode;
+  return vditor && mode === "crepe" ? "ir" : mode;
 }
 
-export function saveNoteMode(vault: string, fileId: string, mode: DocumentMode, vditor = false) {
-  const key = vditor ? vditorModeKey : noteModeKey;
-  const modes = noteModes(key);
-  modes[vault + ":" + fileId] = mode;
-  localStorage.setItem(key, JSON.stringify(modes));
+export function saveNoteMode(vault: string, fileId: string, mode: DocumentMode) {
+  const modes = noteModes(noteModeKey);
+  modes[vault + ":" + fileId] = normalizeMarkdownMode(mode);
+  localStorage.setItem(noteModeKey, JSON.stringify(modes));
 }

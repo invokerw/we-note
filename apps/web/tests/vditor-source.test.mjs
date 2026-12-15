@@ -32,27 +32,33 @@ test('Vditor offers only instant rendering under the visual label, split and pre
   assert.deepEqual(vditorModes, [['ir', '所见即所得'], ['split', '分屏编辑'], ['read', '预览']]);
 });
 
-test('Vditor and Markdown store independent modes for one note and respect disabled remembering', () => {
+test('Markdown editors share default and remembered modes, including legacy Vditor notes', () => {
   const store = new Map();
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
     getItem: key => store.get(key), setItem: (key, value) => store.set(key, value),
   } });
   try {
     const mode = (vditor, writing = false, settings = defaultMarkdownPreferences) => noteMode('vault', 'note', settings, vditor, writing);
-    saveNoteMode('vault', 'note', 'split');
     assert.equal(mode(true), 'ir');
-    store.set('wenote-vditor-modes-v1', JSON.stringify({ 'vault:note': 'wysiwyg' }));
-    assert.equal(mode(true), 'ir');
-    assert.equal(mode(true, true), 'ir');
+    assert.equal(mode(true, false, { ...defaultMarkdownPreferences, defaultMode: 'split' }), 'split');
+    assert.equal(mode(true, false, { ...defaultMarkdownPreferences, defaultMode: 'read' }), 'read');
+    assert.equal(mode(true, true, { ...defaultMarkdownPreferences, defaultMode: 'read' }), 'ir');
+    store.set('wenote-vditor-modes-v1', JSON.stringify({ 'vault:note': 'split' }));
     assert.equal(mode(false), 'split');
-    saveNoteMode('vault', 'note', 'split', true);
     assert.equal(mode(true), 'split');
-    assert.equal(mode(true, true), 'split');
     assert.equal(mode(true, false, { ...defaultMarkdownPreferences, rememberNoteMode: false }), 'ir');
-    saveNoteMode('vault', 'note', 'read', true);
+    saveNoteMode('vault', 'note', 'ir');
+    assert.equal(mode(false), 'crepe');
+    assert.equal(mode(true), 'ir');
+    assert.equal(JSON.parse(store.get('wenote-note-modes-v1'))['vault:note'], 'crepe');
+    saveNoteMode('vault', 'note', 'read');
     assert.equal(mode(true), 'read');
     assert.equal(mode(true, true), 'ir');
+    assert.equal(mode(false), 'read');
+    saveNoteMode('vault', 'note', 'split');
+    assert.equal(mode(true), 'split');
     assert.equal(mode(false, true), 'split');
+    assert.equal(noteMode('other', 'note', defaultMarkdownPreferences, true), 'ir');
   } finally { delete globalThis.localStorage; }
 });
 

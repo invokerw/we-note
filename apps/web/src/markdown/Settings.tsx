@@ -1,5 +1,5 @@
 import Choice from "../Choice";
-import { markdownModes, type MarkdownMode } from "./modes";
+import { markdownModes, normalizeMarkdownMode, vditorModes } from "./modes";
 import { MarkdownView } from "./MarkdownView";
 import type { MarkdownFontSize, MarkdownPreferences } from "../preferences";
 import { useState } from "react";
@@ -19,9 +19,11 @@ const sample = [
 
 export default function MarkdownSettings({
   value,
+  vditor,
   onChange,
 }: {
   value: MarkdownPreferences;
+  vditor: boolean;
   onChange: (patch: Partial<MarkdownPreferences>) => void;
 }) {
   const [trial, preview] = useState<MarkdownTheme | null>(null);
@@ -31,10 +33,11 @@ export default function MarkdownSettings({
   ) => onChange({ [key]: next } as Partial<MarkdownPreferences>);
   return (
     <div className="settings-panel">
+      <p className="markdown-shared-info">两款编辑器共用以下设置。切换时，「可视化编辑」与「所见即所得」相互对应。</p>
       <label>
         默认打开模式
         <Choice aria-label="默认打开模式" value={value.defaultMode}
-          options={markdownModes.map(([value, label]) => ({ value, label }))}
+          options={(vditor ? vditorModes : markdownModes).map(([id, label]) => ({ value: normalizeMarkdownMode(id)!, label }))}
           onChange={mode => update("defaultMode", mode)} />
       </label>
       <label>

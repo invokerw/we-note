@@ -76,7 +76,7 @@ try {
   await click("编辑与插件");
   assert.equal(await page.getByRole("combobox", { name: "默认打开模式" }).count(), 0);
   assert.equal(await page.locator('.plugin-entry button[aria-haspopup="dialog"]').count(), 1);
-  await click("禁用 Markdown");
+  await page.getByRole("radio", { name: "纯文本", exact: true }).check();
   await click("Markdown 设置");
   const pluginSettings = page.getByRole("dialog", {name:"Markdown 设置", exact:true});
   assert.ok(await pluginSettings.evaluate(el => el.matches(":modal")));
@@ -124,7 +124,7 @@ try {
   assert.ok(await button("Markdown 设置").evaluate(el => el === document.activeElement));
   assert.equal(await button("XMind 设置").count(), 0);
   assert.equal(await button("禁用 JSON").count(), 0);
-  await click("启用 Markdown");
+  await page.getByRole("radio", { name: "Markdown", exact: true }).check();
   await page.reload();
   await click("自动格式化.md");
   await page.locator('.document-mode.mode-split[data-markdown-theme="clean"]').waitFor();
@@ -404,7 +404,7 @@ try {
   assert.equal(await button("英文转大写").count(), 0);
   await click("打开个人设置");
   await click("编辑与插件");
-  await click("禁用 Markdown");
+  await page.getByRole("radio", { name: "纯文本", exact: true }).check();
   await click("关闭个人设置");
   await click("自动格式化.md");
   await replacePlain("# 标题 **原样**\n你好world  ");
