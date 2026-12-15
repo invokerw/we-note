@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
+| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -209,3 +209,7 @@
 - `node --input-type=module` 登录原验收账号复测「公式与图表」，退出 0。在 390、1500、2100 像素窗口分别测量预览和分屏，公式和图表相对正文中心偏差均不超过 0.02 像素。演示笔记未修改。对照截图在 `dist/local/vditor-align-old-read-1500.png` 与 `dist/local/vditor-align-new-read-1500.png`。
 - `apps/client` 执行与上轮同配置的 `npm exec -- tauri build --ci --debug --bundles app`，以及 `codesign --verify --deep --strict`，均退出 0。`target/debug/bundle/macos/WeNote Vditor Markdown.app` 为临时签名验收包，未公证。`apps/web` 中的 `node tests/android-entry.mjs`、`node tests/ios-entry.mjs`、`node tests/native-editors.mjs`、`node tests/macos-local-test.mjs` 均退出 0。移动端使用模拟环境。
 - `git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts`、`git diff --exit-code cb6476f -- apps/web/src/preferences.ts apps/web/src/plugins/registry.ts` 均退出 0。服务数据、最低客户端版本和存储格式保持原样。刷新网页或更新客户端即可使用，回滚可恢复上轮资源。发布说明补充 Vditor 预览中 Mermaid 图表与块级公式共用正文中线。
+
+2026-12-15 `DELIVERED`。在 `codex/feature-vditor-markdown-20261215` 交付受测提交 `aff4056`。提交后运行 `git diff --check cb6476f..HEAD`、`./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz` 及 `apps/web` 的 `WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 均退出 0。
+
+[打开「公式与图表」](http://localhost:18965/?vault=rqvtgths&note=file_c62558333a09c399f61009a01f1a4abf)，启用 Vditor Markdown 后切换到「预览」，比较里程公式和路线图的中线。切换到「分屏编辑」并移动分隔条，应始终相对预览正文居中。保留原工作区、验收包及本机 `18965` 实例（PID `94165`）。
