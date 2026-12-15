@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
+| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -147,3 +147,7 @@
 - 复核原任务分支本轮源码、测试和文档。沿用 `wikiLinksIn` 和宿主跳转，利用 Vditor 自身标记显示或收起双括号。双链内容以文本节点加入编辑区，不向 Markdown 注入链接地址。仅在实例处理正文、输入或粘贴时转换渲染结果，跳过原有链接、图片、代码和预览节点。新用例校验键盘和点击跳转、编辑别名、连续输入、切换模式、保存后服务端原文及重开。复查图片加载隔离与模式偏好，`git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts`、`git diff --exit-code 9281676 -- apps/web/src/preferences.ts apps/web/src/plugins/registry.ts` 均退出 0。本轮沿用现有静态资源与客户端升级、禁用插件及恢复前版的回退方案，服务协议、数据和最低客户端版本不变。发布说明补充「所见即所得」可直接打开双链和编辑别名。
 - `apps/web` 执行 `npm run build`、`node --test --test-concurrency=1 tests/*.test.mjs` 均退出 0，92 项全通过。设置 `WENOTE_TEST_ORIGIN=http://localhost:18965`，执行 `node tests/<名称>.mjs`，`vditor`、`markdown-toolbar`、`note-find`、`recovery`、`phase2`、`phase4` 均退出 0。`apps/client` 使用前述 `npm exec -- tauri build` 命令重建桌面包（含 `build:desktop`），构建与 `codesign --verify --deep --strict` 退出 0。`apps/web` 下 `node tests/android-entry.mjs`、`node tests/ios-entry.mjs`、`node tests/native-editors.mjs`、`node tests/macos-local-test.mjs` 均退出 0。Vite 仍有依赖指令和分包大小提示，macOS 包为本地临时签名，未公证。
 - 在 `apps/web` 通过 `node --input-type=module` 运行隔离 Chrome，直接登录示例库，验证鼠标打开「旅行清单」并回车打开「海边漫步」。首次窄屏验证按桌面模式等待编辑器超时，退出 1。查看截图确认窄屏会按阅读保护打开目标笔记。改为检查阅读区标题和编辑按钮后，390 像素深色触摸、桌面点击及键盘跳转均通过，退出 0。浏览器请求站点图标 `favicon.ico` 返回 404，编辑与跳转正常。测试未修改示例正文，移动端未在真机安装。
+
+2026-12-15 `DELIVERED`。在原分支 `codex/feature-vditor-markdown-20261215` 交付受测提交 `f54382f`。提交后 `git diff --check 9281676..f54382f`、`./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz`、macOS 签名检查均退出 0。`apps/web` 下 `node --test --test-concurrency=1 tests/vditor-source.test.mjs tests/native-editors.test.mjs tests/default-editor.test.mjs`（11 项）与 `WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 0。
+
+使用前述示例账号[打开「公式与图表」](http://localhost:18965/?vault=rqvtgths&note=file_c62558333a09c399f61009a01f1a4abf)，启用 Vditor Markdown，选「所见即所得」。末段应显示带下划线的「旅行清单」，点击打开同名笔记。也可先用方向键移入链接查看双括号，再切换至分屏检查源码。保留原 worktree、桌面验收包和本机实例（PID `94165`，日志与停止方式同上），等待验收。
