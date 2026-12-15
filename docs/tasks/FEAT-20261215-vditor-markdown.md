@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
+| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -230,3 +230,7 @@
 - `node --input-type=module` 登录验收账号复查「公式与图表」退出 0。修复后截图在 `dist/local/vditor-tool-new.png`，另复查了同时聚焦及悬停、点击「更多格式」、按 Esc 关闭以及窄屏的显示。保留原站点缺少 `favicon.ico` 的提示和已有构建大小警告。
 - `apps/client` 按前文配置执行 `npm exec -- tauri build --ci --debug --bundles app`、`codesign --verify --deep --strict` 均退出 0。验收包 `target/debug/bundle/macos/WeNote Vditor Markdown.app` 为临时签名，未公证。`apps/web` 中的 `node tests/android-entry.mjs`、`node tests/ios-entry.mjs`、`node tests/native-editors.mjs`、`node tests/macos-local-test.mjs` 均退出 0。移动端使用模拟环境。
 - `git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts`、`git diff --exit-code 6fe1495 -- apps/web/src/preferences.ts apps/web/src/plugins/registry.ts` 均退出 0。存储格式、服务端和最低客户端版本保持原样。发布说明补充所见即所得工具栏提示不再被裁切或重叠。刷新网页或更新客户端即可使用，回滚可恢复上轮资源和验收包。
+
+2026-12-15 `DELIVERED`。在 `codex/feature-vditor-markdown-20261215` 交付受测提交 `1e850d0`。提交后 `git diff --check 6fe1495..HEAD`、`./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz` 和 `apps/web` 的 `WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 均退出 0。
+
+刷新并[打开「公式与图表」](http://localhost:18965/?vault=rqvtgths&note=file_c62558333a09c399f61009a01f1a4abf)。启用 Vditor Markdown，在「所见即所得」用鼠标指向有序列表或用 Tab 聚焦该按钮，按钮下方应显示完整名称和快捷键。展开「更多格式」检查菜单选项。保留原工作区、客户端验收包和本机 `18965` 实例（PID `94165`）。
