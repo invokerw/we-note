@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 日期 / 类型 | `FIX-20261215-mind-canvas` / 2026-12-15 / `bugfix` |
-| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
+| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 任务分支 | `codex/bugfix-mind-canvas-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/mind-canvas-20261215/we-note` |
@@ -43,6 +43,10 @@
 - 在 `apps/web` 执行 `node tests/<名称>.mjs`，`android-entry`、`ios-entry`、`native-editors`、`macos-local-test`、`client-mcp`、`desktop-close`、`desktop-storage` 均退出 0。使用 Chrome 驱动已构建的客户端资源，覆盖移动入口、导图离线修改与重开、同步及桌面本地账号隔离。未进行手机真机测试。
 - 在 `apps/web` 两次执行 `node --input-type=module < /private/tmp/we-mind-20261215/demo.mjs`，退出 0。Chrome 从登录页进入带旧青绿底色的示例。检查桌面及 390 × 844 视口，画布、工具栏与六张卡片的实测背景在浅色下均为 `#ffffff`，深色下均为 `#111720`。切色及取消试用后服务端内容与原字节相同。人工复核了 `dist/local/mind-light.png`、`mind-dark.png`、`mind-background.png` 和 `mind-phone.png`。
 - 复查实现、测试、设计说明、账本与本记录。`git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/plugins/mindFile.ts` 及 `git diff --exit-code 2c7ebda -- apps/web/src/plugins/mindAppearanceView.ts apps/web/src/plugins/MindCanvas.tsx apps/web/package.json` 均退出 0。未引入新依赖，保留外部导入的自定义主题原有行为。`./scripts/local.py status` 及 `curl --noproxy '*' -fsS` 分别访问 `localhost:18966/healthz` 和 `127.0.0.1:18966/healthz` 均退出 0。
+
+## 交付记录
+
+2026-12-15 `DELIVERED`。受测提交 `737c28d9cab4467aea169e7a4d0673062d7cf0cc`。`git diff --cached --check`、`git diff --check 2c7ebda..HEAD`、`./scripts/local.py status`、`curl --noproxy '*' -fsS http://localhost:18966/healthz` 退出 0。该提交在 `apps/web` 复跑 `node --test tests/mind-appearance.test.mjs` 和 `WENOTE_TEST_ORIGIN=http://localhost:18966 node tests/theme.mjs`，均退出 0。任务分支保留供验收，未合入 `main`。
 
 ## 验收环境和步骤
 
