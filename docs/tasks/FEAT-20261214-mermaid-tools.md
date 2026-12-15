@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | ID / 类型 / 登记 | `FEAT-20261214-mermaid-tools` / `feature` / 2026-12-14 |
-| 状态 / 验收 | `ACCEPTED` / 任务分支验收 |
+| 状态 / 验收 | `MERGED` / 任务分支验收通过，已合入本地 `main` |
 | 受测提交 | `f60e676` |
 | 基线 | `main` 的 `8750531724d09b27fd5c6ebf0fe9af623beaaf2d` |
 | 任务分支 | `codex/feature-mermaid-tools-20261214` |
@@ -61,7 +61,7 @@
 - 复查后修复 ER 连线和键盘交互，取消阅读模式中对 Mermaid 源码的重复高亮解析，重新执行单测、构建、编辑器及客户端入口回归，均通过。使用 v1.9.1 原有的带 BOM、混合换行、表格、公式和 Mermaid 的 Markdown 样例，检查模式切换、保存与导出。未接触生产数据。
 - 通过本地 Chrome 自动化登录验收账号，逐一解码 10 种示例，在深色模式放大后逐一下载并验证 10 个 SVG 与 10 个 PNG。SVG 有完整 viewBox，PNG 尺寸为原图的两倍且像素非空。逐一切换 7 个主题选项，导出所得 6 套固定配色互异，跟随外观在浅色下与默认一致。两次检查均退出 0。
 
-## 验收环境与步骤
+## 验收环境与步骤（已停服）
 
 - 在任务根目录执行 `./scripts/local.py start --port 18964`、`./scripts/local.py status` 和 `curl -fsS http://127.0.0.1:18964/healthz` 均退出 0。独立服务 [http://localhost:18964/](http://localhost:18964/) 的 PID 为 `32497`，日志在 `dist/local/server.log`，数据在 `services/api/data/`，静态资源在 `apps/web/dist/`。
 - 已验证 `mermaid-tools@example.invalid` 可登录并打开[验收笔记](http://localhost:18964/?vault=qrbpajr9&note=file_7bab47c548646d94f3b8ef145b2d8a9e)和[十种图表示例](http://localhost:18964/?vault=qrbpajr9&note=file_199f026d63ca4c7fd90b70f30d64b577)。密码随交付消息提供。
@@ -76,3 +76,9 @@
 ## 验收与合入
 
 2026-12-15 `ACCEPTED`。用户确认「验收完毕」。本次验收对应功能提交 `f60e676` 和交付记录 `37a0565`。核对交付记录仅涉及任务文档与开发账本，受测代码没有变化。主分支仍为任务基线 `8750531`，可直接快进合并。
+
+2026-12-15 09:58（北京时间）`MERGED`。本地 `main` 从 `8750531` 快进至 `9ab994e`。受测提交 `f60e676` 与任务分支均通过 `git merge-base --is-ancestor` 检查。`git diff --exit-code f60e676 main -- . ':(exclude)docs'` 和 `git diff --check 8750531..main` 退出 0。合入后在原任务目录 `apps/web` 执行 `node --test --test-concurrency=1 tests/code-highlight.test.mjs tests/mermaid-viewport.test.mjs` 退出 0，5 项通过。
+
+已停止任务服务并确认 18964 端口释放。BlueStacks 已离线，6610 端口无监听，ADB 设备列表为空，未能在设备端单独核对反向映射。原任务工作区和本地任务分支已移除。
+
+[本地验收归档](../../dist/accepted/FEAT-20261214-mermaid-tools/) 保留了网页及客户端资源、macOS 调试包、服务程序、截图和停服后的验收库。文件比对、应用签名校验和 SQLite `quick_check` 均通过。另存了[图表工作台](../../dist/accepted/FEAT-20261214-mermaid-tools/notes/图表工作台.md)和[十种图表示例](../../dist/accepted/FEAT-20261214-mermaid-tools/notes/十种图表示例.md)供直接查看。归档仅存于本机，未提交到 Git。
