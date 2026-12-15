@@ -27,6 +27,10 @@
   vertical-align: middle;
   background: transparent;
 }
+.vditor-reading .mermaid-open {
+  display: block;
+  margin-inline: auto;
+}
 .mermaid-open img.diagram { display: block; height: auto; object-fit: contain; }
 .mermaid-open .anticon {
   position: absolute;

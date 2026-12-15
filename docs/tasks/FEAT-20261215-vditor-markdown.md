@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -19,6 +19,7 @@
 - [x] 新编辑器使用 Vditor 和 Lute 解析原笔记，默认使用「所见即所得」（Vditor 的 `ir` 模式）。分屏源码使用 Vditor 的 `sv` 模式，右侧和独立预览共用 Vditor 渲染，保留 WeNote 的布局、双链、公式、图表和附件展示。白板走原画布。模式偏好与原插件分开。
 - [x] 「所见即所得」在打开和输入时识别 `[[笔记]]` 与 `[[笔记|别名]]`，显示可打开的笔记名或别名，保存和切换模式保留原写法。
 - [x] 「所见即所得」在正文输入 `[[` 时就近显示当前笔记库的文档候选。可键入名称筛选、键盘或点击选择并补全双链，取消后保留已输入文字。
+- [x] 「预览」及「分屏编辑」右栏中，独立公式与 Mermaid 图表相对各自的正文列居中，宽窄屏和调整分栏后仍然对齐。保留行内公式、普通代码块、图表缩放及原始 Markdown。
 - [x] 「所见即所得」打开和编辑时本地显示代码高亮、Mermaid 图表、行内及块级公式。点击可编辑源码，语法错误可继续修正，保存重开与切换模式保留 Markdown，暗色与窄屏可用。
 - [x] 支持中文、标题、加粗、任务、表格、代码等常用 Markdown，保留宿主保存、快捷键、草稿保护、笔记切换和 MCP 文本操作。只打开或切换模式不重写文件，验证 BOM、换行、即时输入、保存后重开与禁用回退。
 - [x] 资源随客户端按需加载，禁用 Vditor 自有草稿缓存，不向外部渲染服务发送文档。保留内容安全策略，验证宽窄屏、明暗外观和客户端打包。
@@ -194,3 +195,17 @@
 2026-12-15 `DELIVERED`。在 `codex/feature-vditor-markdown-20261215` 交付受测提交 `7972086`。提交后 `git diff --check e3361c6..7972086`、`./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz` 和 macOS 验收包签名检查均退出 0。在 `apps/web` 运行 `node --test --test-concurrency=1 tests/vditor-source.test.mjs tests/wikilink-completion.test.mjs tests/native-editors.test.mjs`（16 项）以及 `WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 0。
 
 刷新并[打开「公式与图表」](http://localhost:18965/?vault=rqvtgths&note=file_c62558333a09c399f61009a01f1a4abf)。启用 Vditor Markdown，选「所见即所得」后可直接看到里程公式和路线图。点击公式或路线图应展开源码，点击其他段落可收起。在新笔记中输入行内公式和带有 `js` 语言标记的代码块，检查公式排版、代码高亮及保存重开。保留本轮工作区、客户端验收包和本机 `18965` 实例（PID `94165`，日志和停止方式见上文）。
+
+## 2026-12-15 预览中公式与图表的水平对齐
+
+- `CHANGES_REQUESTED`。用户提供「公式与图表」的预览截图并反馈「这是预览的。公式的居中和图表的居中对不上，我觉得公式的居中是不是有问题」。在 Vditor Markdown 打开该笔记并切换到预览，检查里程公式、路线图和正文列的实际中心。预期两者共用正文的水平中线，同时验证分屏和窄屏。
+- `IN_PROGRESS`。`./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz` 和 `apps/web` 中运行的 `node --input-type=module` 隔离浏览器测量均退出 0。1500 像素窗口中演示笔记公式中心偏差不到 0.02 像素，图表偏左 172.5 像素。2100 像素窗口分屏时图表偏左 84 像素。Vditor 渲染出的 Mermaid 按钮直接放在正文中，未使用原预览代码块的居中样式。
+- 先在 `apps/web` 新增预览和分屏的浏览器断言。`node --check tests/vditor.mjs` 退出 0，`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 1，测试笔记的公式居中检查通过，Mermaid 图表偏左 298.5 像素。计划单独调整 Vditor 预览中图表按钮的布局。
+
+### 预览对齐自审与验证
+
+- 复核本轮样式、测试、任务记录和账本。只为 `.vditor-reading` 中的图表按钮设置块级布局和水平自动外边距，保留原有图片尺寸限制和全屏按钮。公式、普通代码、原始文件和其他编辑器不变。回归测试直接测量公式内容和图像，避免误把占满整行的公式容器作为公式宽度。
+- 在 `apps/web` 运行 `npm run build`、`node --test --test-concurrency=1 tests/*.test.mjs`（92 项）均退出 0。设置 `WENOTE_TEST_ORIGIN=http://localhost:18965` 后执行 `node tests/<名称>.mjs`，`vditor`、`mermaid-tools`、`crepe-mermaid`、`markdown-toolbar` 均退出 0。确认全屏查看器可打开和关闭，调整分栏和切换窄屏后仍能居中。
+- `node --input-type=module` 登录原验收账号复测「公式与图表」，退出 0。在 390、1500、2100 像素窗口分别测量预览和分屏，公式和图表相对正文中心偏差均不超过 0.02 像素。演示笔记未修改。对照截图在 `dist/local/vditor-align-old-read-1500.png` 与 `dist/local/vditor-align-new-read-1500.png`。
+- `apps/client` 执行与上轮同配置的 `npm exec -- tauri build --ci --debug --bundles app`，以及 `codesign --verify --deep --strict`，均退出 0。`target/debug/bundle/macos/WeNote Vditor Markdown.app` 为临时签名验收包，未公证。`apps/web` 中的 `node tests/android-entry.mjs`、`node tests/ios-entry.mjs`、`node tests/native-editors.mjs`、`node tests/macos-local-test.mjs` 均退出 0。移动端使用模拟环境。
+- `git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts`、`git diff --exit-code cb6476f -- apps/web/src/preferences.ts apps/web/src/plugins/registry.ts` 均退出 0。服务数据、最低客户端版本和存储格式保持原样。刷新网页或更新客户端即可使用，回滚可恢复上轮资源。发布说明补充 Vditor 预览中 Mermaid 图表与块级公式共用正文中线。

@@ -351,6 +351,44 @@ try {
   assert.ok(await ir.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "暗色窄屏的公式、图表和代码不应撑宽正文");
   await page.setViewportSize({ width: 1560, height: 894 });
 
+  async function checkPreviewCenter() {
+    const pane = page.locator(".vditor-reading");
+    await pane.locator("img.diagram").waitFor();
+    const offsets = await pane.evaluate(async root => {
+      const image = root.querySelector("img.diagram");
+      await image.decode();
+      await document.fonts.ready;
+      const center = rect => (rect.left + rect.right) / 2;
+      const column = root.querySelector("p").getBoundingClientRect();
+      // The KaTeX wrapper fills the entire column. Measure the equation itself.
+      const equation = document.createRange();
+      equation.selectNodeContents(root.querySelector(".katex-display .katex-html"));
+      const diagram = image.getBoundingClientRect();
+      return {
+        formula: center(equation.getBoundingClientRect()) - center(column),
+        diagram: center(diagram) - center(column),
+        fits: diagram.width > 0 && diagram.width <= column.width + 1,
+      };
+    });
+    assert.ok(Math.abs(offsets.formula) < 1, `块级公式偏离正文中心 ${offsets.formula}px`);
+    assert.ok(Math.abs(offsets.diagram) < 1, `Mermaid 图表偏离正文中心 ${offsets.diagram}px`);
+    assert.ok(offsets.fits, "图表应适应预览宽度");
+  }
+  await mode("预览");
+  await checkPreviewCenter();
+  await page.getByRole("button", { name: "全屏查看 Mermaid 图表" }).click();
+  await click("关闭查看器");
+  await mode("分屏编辑");
+  await divider.press("ArrowLeft");
+  await checkPreviewCenter();
+  await divider.press("ArrowRight");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.split-editor[data-stacked="true"]').waitFor();
+  await checkPreviewCenter();
+  await page.setViewportSize({ width: 1560, height: 894 });
+  await mode("所见即所得");
+  await checkRendered();
+
   const invalidText = "# 修正示例\n\n不完整 $\\frac{12$\n\n```mermaid\ninvalid\n```\n\n末段";
   const invalidId = await create("修正示例.md", invalidText);
   await page.goto(`${origin}/?vault=${vault}&note=${invalidId}`);
