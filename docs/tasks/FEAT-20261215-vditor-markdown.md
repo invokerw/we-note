@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -18,6 +18,7 @@
 - [x] 「个人设置 → 编辑与插件」新增独立的 **Vditor Markdown**，随应用提供，默认关闭。开启时优先于内置 Markdown 处理 `.md`，保留本地 WASM 包最高优先级。关闭后恢复原匹配，普通文本、导图不受影响。
 - [x] 新编辑器使用 Vditor 和 Lute 解析原笔记，默认使用「所见即所得」（Vditor 的 `ir` 模式）。分屏源码使用 Vditor 的 `sv` 模式，右侧和独立预览共用 Vditor 渲染，保留 WeNote 的布局、双链、公式、图表和附件展示。白板走原画布。模式偏好与原插件分开。
 - [x] 「所见即所得」在打开和输入时识别 `[[笔记]]` 与 `[[笔记|别名]]`，显示可打开的笔记名或别名，保存和切换模式保留原写法。
+- [x] 「所见即所得」在正文输入 `[[` 时就近显示当前笔记库的文档候选。可键入名称筛选、键盘或点击选择并补全双链，取消后保留已输入文字。
 - [x] 支持中文、标题、加粗、任务、表格、代码等常用 Markdown，保留宿主保存、快捷键、草稿保护、笔记切换和 MCP 文本操作。只打开或切换模式不重写文件，验证 BOM、换行、即时输入、保存后重开与禁用回退。
 - [x] 资源随客户端按需加载，禁用 Vditor 自有草稿缓存，不向外部渲染服务发送文档。保留内容安全策略，验证宽窄屏、明暗外观和客户端打包。
 
@@ -151,3 +152,19 @@
 2026-12-15 `DELIVERED`。在原分支 `codex/feature-vditor-markdown-20261215` 交付受测提交 `f54382f`。提交后 `git diff --check 9281676..f54382f`、`./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz`、macOS 签名检查均退出 0。`apps/web` 下 `node --test --test-concurrency=1 tests/vditor-source.test.mjs tests/native-editors.test.mjs tests/default-editor.test.mjs`（11 项）与 `WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 0。
 
 使用前述示例账号[打开「公式与图表」](http://localhost:18965/?vault=rqvtgths&note=file_c62558333a09c399f61009a01f1a4abf)，启用 Vditor Markdown，选「所见即所得」。末段应显示带下划线的「旅行清单」，点击打开同名笔记。也可先用方向键移入链接查看双括号，再切换至分屏检查源码。保留原 worktree、桌面验收包和本机实例（PID `94165`，日志与停止方式同上），等待验收。
+
+### 双链文档选择反馈
+
+2026-12-15 `CHANGES_REQUESTED`。用户反馈「那这个 wiki 双链是否可以在所见即所得做出提示 比如说敲击 [[ 显示菜单提示选择文档」。沿用 WeNote 的文档列表和双链匹配方式，支持中文筛选、上下方向键选择、回车确认、点击或触摸选择、Esc 关闭。光标在代码中或输入法组词时不抢按键。验证补全后可继续输入，切换模式、保存和重开仍为可用双链，保留相邻正文和现有右括号。
+
+2026-12-15 `IN_PROGRESS`。在原工作区 `apps/web` 执行 `node --check tests/vditor.mjs` 退出 0。`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 1，输入 `[[` 后等待「选择笔记」列表超时。计划复用现有编辑器候选规则和列表，用 Vditor 编辑选区补全原文。在可解析为所选文档时省略 `.md`，保留文件夹路径。重建原网页和桌面包后进行浏览器与客户端回归。
+- 首版 `npm run build` 和 `WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 均退出 0，覆盖打开、筛选、点击、键盘、关闭、保留后文与已有右括号、保存重开和跳转。隔离 Chrome 中用 `node --input-type=module` 检查窄屏触摸，第一次未等待登录完成就跳转，退出 1。等待登录后退出 0，能触摸补全，但滚动时菜单位置未更新。追加滚出编辑区测试，`node tests/vditor.mjs` 退出 1，等待列表消失超时。
+
+- 增加滚动定位和触摸行高后 `npm run build` 退出 0，`WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 首次退出 1。观察发现长文使用 End 后仍在滚动，选项随光标滚出视窗而关闭。将测试光标直接放到行尾，新增小幅滚动跟随、大幅滚动收起断言，插件测试和窄屏触控模拟均退出 0。
+
+### 双链文档选择自审及验证
+
+- 复核本轮全部代码、文档及测试，将原编辑器的笔记选择列表与样式提取为共享组件。Vditor 使用 WeNote 的候选筛选与排序，插入前核对所选路径，优先省略 `.md`，相对路径有歧义时使用从库根目录开始的路径。补全使用纯文本输入，保留后续文字和已有右括号。中文输入法组词、代码和已完成的双链不触发选择。文档失焦或退出时关闭菜单，释放选区、滚动与窗口监听。
+- `apps/web` 执行 `npm run build`、`node --test --test-concurrency=1 tests/*.test.mjs` 均退出 0，92 项单测通过。设置 `WENOTE_TEST_ORIGIN=http://localhost:18965` 后运行 `node tests/<名称>.mjs`，`vditor`、`markdown-toolbar`、`note-find`、`recovery`、`phase2`、`phase4` 全部退出 0。用 `node --input-type=module` 运行隔离 Chrome 检查空白笔记、中文输入法组词及上屏、Tab 补全、后续输入、390 像素深色触摸选择与示例账号登录跳转，均退出 0。验收截图在 `dist/local/vditor-menu.png` 和 `dist/local/vditor-menu-mobile.png`，未改动示例账号的笔记。
+- `apps/client` 运行前文同配置的 `npm exec -- tauri build` 及 macOS `codesign --verify --deep --strict` 退出 0。`apps/web` 的 `node tests/android-entry.mjs`、`node tests/ios-entry.mjs`、`node tests/native-editors.mjs` 与 `node tests/macos-local-test.mjs` 均退出 0。桌面包为临时签名，未公证。移动端验证使用模拟环境。原有 Vite 分包和依赖指令提示仍在。
+- `git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/markdown/textFile.ts`、`git diff --exit-code b188ba7 -- apps/web/src/preferences.ts apps/web/src/plugins/registry.ts` 均退出 0。服务数据、存储格式和最低客户端版本保持原样，继续使用前述客户端更新和禁用插件回退方案。发布说明补充输入 `[[` 打开选择笔记列表。

@@ -13,6 +13,7 @@ import { readSurface } from "../../find/dom";
 import type { RichWriting } from "../../markdown/crepeSource";
 import type { MarkdownIO } from "../../markdown/MarkdownView";
 import { bindImages } from "./images";
+import { useWikiCompletion } from "./useWikiCompletion";
 import { renderWikiLinks } from "./wikiLinks";
 import { vditorSource } from "./source";
 import "./editor.css";
@@ -26,6 +27,8 @@ type Props = {
   imageURL?: (url: string) => Promise<string>;
   insertImage: () => void;
   link?: MarkdownIO["link"];
+  wikiLinks?: readonly string[];
+  resolveNote?: (raw: string) => string | undefined;
   openSplit: () => void;
   toggleTheme: () => void;
 };
@@ -63,6 +66,7 @@ export default function VditorEditor(props: Props) {
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const editor = useRef<Vditor | null>(null);
+  const wiki = useWikiCompletion(editor, props.wikiLinks, props.resolveNote);
   const source = useRef(text);
   const convert = useRef<(value: string) => string>(null);
   const [attempt, retry] = useState(0);
@@ -223,6 +227,11 @@ export default function VditorEditor(props: Props) {
     find?.changed();
   }, [text, ready, find, mode]);
 
+  function input() {
+    sync();
+    wiki.update();
+  }
+
   // Chromium redirects key presses on editable descendants to the editor.
   // Only suspend editing while the link itself has keyboard focus.
   function focusWiki(event: React.FocusEvent<HTMLElement>) {
@@ -240,13 +249,15 @@ export default function VditorEditor(props: Props) {
   }
 
   return <section className="vditor-document" aria-label="Vditor Markdown"
-    onInput={sync} onCompositionEnd={sync} onClick={sync} onBlur={sync}
+    onInput={input} onCompositionStart={wiki.close} onCompositionEnd={input} onClick={sync}
+    onBlur={() => { sync(); wiki.close(); }}
     onFocusCapture={focusWiki} onBlurCapture={focusWiki}
     onClickCapture={event => { if (window.getSelection()?.isCollapsed) openWiki(event); }}
     onKeyUpCapture={event => {
       if (event.target instanceof HTMLElement && event.target.dataset.wikiHref) event.stopPropagation();
     }}
     onKeyDownCapture={event => {
+      if (wiki.keyDown(event)) return;
       if (event.target instanceof HTMLElement && event.target.dataset.wikiHref) {
         event.stopPropagation();
         if (event.key === "Enter" && !event.nativeEvent.isComposing) openWiki(event);
@@ -266,6 +277,7 @@ export default function VditorEditor(props: Props) {
       : <Button onClick={props.openSplit}>打开分屏编辑</Button>}</p>
       : !ready && <p role="status">正在载入 Vditor Markdown…</p>}
     <div ref={root} />
+    {wiki.popup}
     {onSource && ready && editor.current?.vditor.sv && <SourceLines input={editor.current.vditor.sv.element} text={text} />}
   </section>;
 }

@@ -1,0 +1,51 @@
+/* The listbox is portaled to body, where the application theme is available. */
+.crepe-wiki-link-menu {
+  position: fixed;
+  z-index: 20;
+  display: grid;
+  min-width: min(14rem, calc(100vw - 2rem));
+  max-width: min(30rem, calc(100vw - 2rem));
+  max-height: min(20rem, 45vh);
+  overflow: auto;
+  padding: .3rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 10px 28px #1f2d4426;
+}
+.crepe-wiki-link-menu button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  gap: .75rem;
+  width: 100%;
+  padding: .34rem .55rem;
+  border: 0;
+  border-inline-start: 3px solid transparent;
+  border-radius: .3rem;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.crepe-wiki-link-menu button:not([aria-selected="true"]):hover:enabled {
+  background: var(--tint);
+}
+.crepe-wiki-link-menu button[aria-selected="true"],
+.crepe-wiki-link-menu button[aria-selected="true"]:hover:enabled {
+  background: color-mix(in srgb, var(--accent) 22%, var(--paper));
+  border-inline-start-color: var(--accent);
+  font-weight: 650;
+}
+.crepe-wiki-link-menu button :is(span, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crepe-wiki-link-menu button small {
+  max-width: min(12rem, 36vw);
+  color: var(--muted);
+}
+@media (pointer: coarse) {
+  .crepe-wiki-link-menu button { min-height: 44px; align-items: center; }
+}

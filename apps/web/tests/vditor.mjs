@@ -217,6 +217,60 @@ try {
   await ir.getByText("普通链接", { exact: true }).click();
   await ir.locator("h1").filter({ hasText: "旅行清单" }).waitFor();
 
+  const moreText = "\n\n下一段".repeat(32);
+  const completionId = await create("选择文档.md", "# 选择文档\n\n正文\n\n待补]]后文\n\n`示例`" + moreText);
+  await create("资料/旅行指南.md", "# 旅行指南");
+  const completionURL = `${origin}/?vault=${vault}&note=${completionId}`;
+  const menuWiki = page.getByRole("listbox", { name: "选择笔记" });
+  const selectedWiki = menuWiki.getByRole("option", { selected: true });
+  await page.goto(completionURL);
+  // End can also scroll to the bottom of a long document on macOS.
+  await ir.getByText("正文", { exact: true }).evaluate(el => window.getSelection().collapse(el.firstChild, 2));
+  await page.keyboard.type("[[");
+  await menuWiki.waitFor();
+  await menuWiki.getByRole("option", { name: /旅行清单.md/ }).waitFor();
+  const firstWiki = await selectedWiki.innerText();
+  await page.keyboard.press("ArrowDown");
+  assert.notEqual(await selectedWiki.innerText(), firstWiki);
+  await page.keyboard.press("ArrowUp");
+  assert.equal(await selectedWiki.innerText(), firstWiki);
+  await page.keyboard.press("Escape");
+  await menuWiki.waitFor({ state: "hidden" });
+  await ir.getByText("正文[[", { exact: true }).waitFor();
+  await page.keyboard.insertText("旅行清");
+  await menuWiki.waitFor();
+  assert.equal(await menuWiki.getByRole("option").count(), 1);
+  const beforeScroll = await menuWiki.boundingBox();
+  await ir.evaluate(el => el.scrollTop = 30);
+  await page.waitForFunction(y => document.querySelector('[role="listbox"][aria-label="选择笔记"]')?.getBoundingClientRect().top < y - 20, beforeScroll.y);
+  await ir.evaluate(el => el.scrollTop = 500);
+  await menuWiki.waitFor({ state: "hidden" });
+  await ir.evaluate(el => el.scrollTop = 0);
+  await page.keyboard.insertText("单");
+  await menuWiki.waitFor();
+  await page.keyboard.press("Enter");
+  await menuWiki.waitFor({ state: "hidden" });
+  await link("旅行清单").waitFor();
+  await page.keyboard.insertText("继续");
+  await ir.getByText("待补]]后文").evaluate(el => window.getSelection().collapse(el.firstChild, 2));
+  await page.keyboard.type("[[");
+  await menuWiki.getByRole("option", { name: /旅行指南.md.*资料/ }).click();
+  await menuWiki.waitFor({ state: "hidden" });
+  await ir.locator("code").filter({ hasText: "示例" }).evaluate(el => window.getSelection().collapse(el.firstChild, 1));
+  await page.keyboard.type("[[");
+  assert.equal(await menuWiki.count(), 0, "代码内不弹出双链菜单");
+  await mode("分屏编辑");
+  await source.waitFor();
+  const completed = "# 选择文档\n\n正文[[旅行清单]]继续\n\n待补[[资料/旅行指南]]后文\n\n`示[[例`" + moreText;
+  assert.equal(await source.inputValue(), completed);
+  await click("保存");
+  await button("已保存").waitFor();
+  assert.equal(Buffer.from(await (await api(`${files}/${completionId}/content`)).arrayBuffer()).toString(), completed);
+  await mode("所见即所得");
+  await page.goto(completionURL);
+  await link("资料/旅行指南").click();
+  await ir.locator("h1").filter({ hasText: "旅行指南" }).waitFor();
+
   await click("另一篇.md");
   await ir.locator("h1").filter({ hasText: "另一篇" }).waitFor();
   await ir.getByText("正文", { exact: true }).click();
@@ -325,5 +379,5 @@ try {
   await page.locator(".ProseMirror").getByText("末段追加草稿").waitFor();
   assert.equal(await content(), original + "追加草稿未保存");
   assert.deepEqual(errors, []);
-  console.log("Vditor Markdown 加载回退、三种模式、双链、快捷键和旧偏好、编辑与原文、查找、主题、图片、草稿恢复和插件切换通过");
+  console.log("Vditor Markdown 加载回退、三种模式、双链和文档补全、快捷键和旧偏好、编辑与原文、查找、主题、图片、草稿恢复和插件切换通过");
 } finally { await browser.close(); }

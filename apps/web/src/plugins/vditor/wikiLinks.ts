@@ -1,7 +1,7 @@
 import { wikiLinksIn } from "../../markdown/document";
 
-const skip = [
-  "code", "pre", "a", ".vditor-ir__marker", ".vditor-ir__preview",
+export const wikiExcluded = [
+  "code", "pre:not(.vditor-reset)", "a", ".wenote-wiki", ".vditor-ir__marker", ".vditor-ir__preview",
   '[data-type="a"]', '[data-type="link-ref"]', '[data-type="link-ref-defs-block"]', '[data-type="img"]',
 ].join(",");
 
@@ -62,7 +62,7 @@ export function renderWikiLinks(html: string) {
   const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
   const nodes: Text[] = [];
   for (let node; (node = walker.nextNode());) {
-    if (node.nodeValue?.includes("[") && !node.parentElement?.closest(skip)) nodes.push(node as Text);
+    if (node.nodeValue?.includes("[") && !node.parentElement?.closest(wikiExcluded)) nodes.push(node as Text);
   }
   for (const node of nodes) if (node.parentNode) decorate(node);
   return template.innerHTML;

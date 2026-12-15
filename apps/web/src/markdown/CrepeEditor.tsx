@@ -1,8 +1,8 @@
 import { sourceFindExtension } from "../find/sourceFind";
 import { richFindPlugin, richSurface } from "../find/richFind";
 import { FindBinding, useFindMessage } from "../find/binding";
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { createPortal } from "react-dom";
+import { useContext, useEffect, useRef, useState, type RefObject } from "react";
+import { WikiLinkMenu, type WikiMenu } from "./WikiLinkMenu";
 import { Crepe } from "@milkdown/crepe";
 import { codeBlockConfig } from "@milkdown/kit/component/code-block";
 import { CrepeMermaidPreviews, withMermaid } from "./CrepeMermaid";
@@ -41,18 +41,9 @@ type Props = {
   openLink?: MarkdownIO["link"];
 };
 
-type WikiLinkMenu = {
-  candidates: string[];
-  query: string;
-  from: number;
-  to: number;
-  selected: number;
-  left: number;
-  top: number;
-  bottom: number;
-};
+type CrepeWikiMenu = WikiMenu & { query: string; from: number; to: number };
 
-function sameWikiLinkMenu(a: WikiLinkMenu | null, b: WikiLinkMenu | null) {
+function sameWikiLinkMenu(a: CrepeWikiMenu | null, b: CrepeWikiMenu | null) {
   if (!a || !b) return a === b;
   return (
     a.query === b.query &&
@@ -65,10 +56,6 @@ function sameWikiLinkMenu(a: WikiLinkMenu | null, b: WikiLinkMenu | null) {
     a.candidates.length === b.candidates.length &&
     a.candidates.every((path, index) => path === b.candidates[index])
   );
-}
-
-function fileName(path: string) {
-  return path.slice(path.lastIndexOf("/") + 1);
 }
 
 function wikiLinkMenu(view: EditorView, paths: readonly string[]) {
@@ -95,7 +82,7 @@ function wikiLinkMenu(view: EditorView, paths: readonly string[]) {
     left: coords.left,
     top: coords.top,
     bottom: coords.bottom,
-  } satisfies WikiLinkMenu;
+  } satisfies CrepeWikiMenu;
 }
 
 const wikiLinkMenuIcon = `
@@ -162,20 +149,8 @@ export default function CrepeEditor(props: Props) {
   const emitted = useRef(props.text);
   const [initial, reset] = useState(props.text);
   const [message, report] = useState("");
-  const [wikiMenu, setWikiMenu] = useState<WikiLinkMenu | null>(null);
-  const listbox = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const list = listbox.current;
-    if (!list || !wikiMenu) return;
-    const { top, bottom, left } = wikiMenu;
-    const below = bottom + 4;
-    list.style.left = `${Math.max(4, Math.min(left, innerWidth - list.offsetWidth - 4))}px`;
-    list.style.top = `${Math.max(4, below + list.offsetHeight <= innerHeight ? below : top - list.offsetHeight - 4)}px`;
-    const selected = list.querySelector<HTMLButtonElement>('[aria-selected="true"]');
-    if (list.contains(document.activeElement)) selected?.focus({ preventScroll: true });
-    selected?.scrollIntoView({ block: "nearest" });
-  }, [wikiMenu]);
-  const wikiMenuRef = useRef<WikiLinkMenu | null>(null);
+  const [wikiMenu, setWikiMenu] = useState<CrepeWikiMenu | null>(null);
+  const wikiMenuRef = useRef<CrepeWikiMenu | null>(null);
   const wikiView = useRef<EditorView | null>(null);
   const wikiDismissed = useRef<{
     from: number;
@@ -593,33 +568,6 @@ export default function CrepeEditor(props: Props) {
       void ready.then(() => editor.destroy());
     };
   }, [initial, props.writing]);
-  const wikiLinkPopup = wikiMenu && createPortal(
-    <div
-      className="crepe-wiki-link-menu"
-      role="listbox"
-      aria-label="选择笔记"
-      ref={listbox}
-    >
-      {wikiMenu.candidates.map((path, index) => {
-        const name = fileName(path);
-        const folder = path.slice(0, Math.max(0, path.length - name.length - 1));
-        return (
-          <button
-            key={path}
-            type="button"
-            role="option"
-            aria-selected={index === wikiMenu.selected}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => chooseWikiLink(path)}
-          >
-            <span>{name}</span>
-            <small>{folder || "笔记库根目录"}</small>
-          </button>
-        );
-      })}
-    </div>,
-    document.body,
-  );
   return (
     <section aria-label="可视化编辑器">
       {message && (
@@ -629,7 +577,7 @@ export default function CrepeEditor(props: Props) {
       )}
       <div ref={host} />
       <CrepeMermaidPreviews editor={host} />
-      {wikiLinkPopup}
+      {wikiMenu && <WikiLinkMenu wikiMenu={wikiMenu} chooseWikiLink={chooseWikiLink} />}
     </section>
   );
 }

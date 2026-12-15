@@ -85,7 +85,7 @@ export function wikiLinkCandidates(paths: readonly string[], query: string) {
     );
 }
 
-function unclosedBacktick(line: string) {
+export function unclosedBacktick(line: string) {
   let delimiter = 0;
   for (let i = 0; i < line.length;) {
     if (line[i] === "\\") {

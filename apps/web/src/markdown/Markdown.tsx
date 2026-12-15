@@ -237,6 +237,7 @@ export function Document({
   const vditorEditor = (source: boolean) => (
     <Suspense fallback="正在载入 Vditor Markdown…">
       <VditorEditor text={text} edit={edit} writing={writing} focusSource={focusSource}
+        wikiLinks={source ? undefined : wikiLinks} resolveNote={resolveNote}
         onSource={source ? setSourceInput : undefined} imageURL={imageURL} insertImage={() => command("image")} link={io.link}
         openSplit={() => setMode("split")} toggleTheme={() => themeOpen ? closeTheme() : openTheme(true)} />
     </Suspense>
