@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 日期 / 类型 | `FIX-20261215-mind-canvas` / 2026-12-15 / `bugfix` |
-| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
+| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 任务分支 | `codex/bugfix-mind-canvas-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/mind-canvas-20261215/we-note` |
@@ -50,7 +50,7 @@
 - 在 `apps/web` 两次执行 `node --input-type=module < /private/tmp/we-mind-20261215/demo.mjs`，退出 0。Chrome 从登录页进入带旧青绿底色的示例。检查桌面及 390 × 844 视口，画布、工具栏与六张卡片的实测背景在浅色下均为 `#ffffff`，深色下均为 `#111720`。切色及取消试用后服务端内容与原字节相同。人工复核了 `dist/local/mind-light.png`、`mind-dark.png`、`mind-background.png` 和 `mind-phone.png`。
 - 复查实现、测试、设计说明、账本与本记录。`git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/plugins/mindFile.ts` 及 `git diff --exit-code 2c7ebda -- apps/web/src/plugins/mindAppearanceView.ts apps/web/src/plugins/MindCanvas.tsx apps/web/package.json` 均退出 0。未引入新依赖，保留外部导入的自定义主题原有行为。`./scripts/local.py status` 及 `curl --noproxy '*' -fsS` 分别访问 `localhost:18966/healthz` 和 `127.0.0.1:18966/healthz` 均退出 0。
 
-## 交付记录
+## 首轮交付记录
 
 2026-12-15 `DELIVERED`。受测提交 `737c28d9cab4467aea169e7a4d0673062d7cf0cc`。`git diff --cached --check`、`git diff --check 2c7ebda..HEAD`、`./scripts/local.py status`、`curl --noproxy '*' -fsS http://localhost:18966/healthz` 退出 0。该提交在 `apps/web` 复跑 `node --test tests/mind-appearance.test.mjs` 和 `WENOTE_TEST_ORIGIN=http://localhost:18966 node tests/theme.mjs`，均退出 0。任务分支保留供验收，未合入 `main`。
 
@@ -104,3 +104,11 @@
 
 - 连接隔离服务 `http://127.0.0.1:18966`。Android 已执行 `adb -s emulator-5578 reverse tcp:18966 tcp:18966`。Android 打开「海岛散步」和「手选纯色」，iOS 打开「海岛漫游」和「自选底色」。两端均检查六款主题、试用取消、应用、深浅切换、手选色、重置、一次撤销、再次重置、保存和重开。通过独立测试库读回莓果与暖阳预设、两个子节点、基础色和已清除的手选背景。
 - 在相同深色外观下关闭导图设置，使用仅含一排节点的测试导图，依次截取默认、手选纯色、重置、撤销和再次重置保存重开后的原始 PNG。在 `dist/local/mobile` 执行 `node ../../../apps/web/tests/mind-mobile-canvas.mjs android-tested-{dark,custom,reset,undo,relaunch}.png` 或 `node ../../../apps/web/tests/mind-mobile-canvas.mjs ios-manual-dark.png ios-custom-sun.png ios-manual-reset.png ios-manual-undo.png ios-reopened.png`。脚本用浏览器离线解码原始手机截图，对照每张图上方、中部及下方共九处空白点，测试不访问外部网站。
+
+### 移动端交付记录
+
+2026-12-15 `DELIVERED`。受测提交 `9f8aba1c877136f75f223c3cc325c40f861036b8`，保留原任务分支 `codex/bugfix-mind-canvas-20261215`、工作区、两端模拟器与独立服务供验收，未合入 `main`。本地兼容运行器复用了仓库的构建和验证命令，未向公开仓库传送未发布的源码。与托管作业的差异包括 macOS 本地主机、预装的 Node 26 与 JDK 25、源码归档和本地工件目录，仅执行 ARM64。
+
+- 在该提交复跑 `git diff --check 2c7ebda..HEAD`、`node --test tests/mind-appearance.test.mjs`、`WENOTE_TEST_ORIGIN=http://localhost:18966 node tests/theme.mjs`、上面的两端九点截图检查、`node verify-data.mjs android-tested verify` 和 `node verify-data.mjs ios-tested verify`，均退出 0。最终 Android 样本为「海岛散步」及「手选纯色」，iOS 样本为「海岛漫游」及「自选底色」。两端普通画布浅色为 `#ffffff`，深色为 `#111720`，自选色与单次撤销后均为 `#ffecb3`。
+- `adb shell sha256sum` 与本地 `shasum -a 256` 结果一致。`codesign --verify --strict`、`cmp` 核对安装后的 iOS 可执行文件退出 0。`dist/local/mobile/WeNote-mobile-screenshots.zip` 已校验，含两端 25 张原始截图，保留 `android-package.log`、`ios-package.log`、`android-tested.log` 和 `ios-ui/Test9.xcresult` 供复核。
+- `./scripts/local.py status`、`curl --noproxy '*' -fsS http://localhost:18966/healthz`、`git status -sb` 退出 0。验收入口、账号和独立服务信息见上文。手机测试覆盖本次思维导图底色及相关操作，未做全应用真机验收。
