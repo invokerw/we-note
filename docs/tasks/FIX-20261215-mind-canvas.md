@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 日期 / 类型 | `FIX-20261215-mind-canvas` / 2026-12-15 / `bugfix` |
-| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收 | `IN_PROGRESS` / 任务分支验收 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 任务分支 | `codex/bugfix-mind-canvas-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/mind-canvas-20261215/we-note` |
@@ -14,6 +14,8 @@
 > 思维导图的主题也是这样。底色问题修复下
 >
 > 继续修复
+>
+> 测试安卓与ios，注意使用ci打包apk然后对包进行测试
 
 打开一篇 `.mind.json`，进入「主题」，试用莓果或青绿。原有六套内置主题会同步改变整张图和缩略图的底色，使画布与工具栏、笔记工作区脱节。用户希望延续 Markdown 正文样式的背景规则。默认画布跟随 WeNote 外观，主题改变节点和分支。保留导图已有的手选纯色能力及节点、连线等自定义属性。不调整其他编辑器、导图布局或服务器数据结构。
 
@@ -24,6 +26,10 @@
 - [x] 明暗外观下，六款内置主题的默认画布和主题卡片均使用应用底色。试用、取消、应用、保存和重开时保持一致。主题仍区分节点和连线配色。
 - [x] 编辑与只读预览即时跟随应用切色，旧文件能正常显示。预览或切色不写入文件，不丢失选区、草稿和自定义节点样式。
 - [x] 在「主题 → 背景」明确默认行为，手选纯色跨主题和明暗切换保留。重置后恢复应用底色。检查窄屏和客户端入口。
+- [x] 从受测客户端源码运行仓库测试包工作流的打包与校验步骤，核对工件、包名、签名及架构，安装 Android APK 和 iOS 模拟器应用。本轮使用本地 Actions 兼容运行器，未在 GitHub 托管环境执行。
+- [x] 在两端的已安装应用登录隔离实例，实测内置主题和明暗切换、手选纯色、重置及保存重开，记录设备、证据和未覆盖范围。
+- [x] 验收中发现 iPhone 上重置后控件已更新，画布仍留在旧背景。覆盖手选色、正文对比度、重置即时生效以及撤销和重开。区分应用切色与系统切色，按实际观察分别记录。
+- [x] iPhone 触摸导图工具栏时，首次点按撤销应直接恢复重置前的底色及保存状态，桌面鼠标悬停仍显示提示。
 
 ## 兼容与发布
 
@@ -57,3 +63,44 @@
 1. 点击导图工具栏的「主题」，依次试用莓果、暖阳和一键搭配。观察节点和连线变化，画布、主题卡片与工作区底色保持一致。取消后维持已保存状态。
 2. 在「个人设置 → 外观」切换浅色与深色，检查导图和预览卡。右键文件选择「导出为PDF」，检查预览纸张与画布的底色。
 3. 在「主题 → 背景」设置纯色。换主题应保留该色。点击「画布背景」旁的重置按钮，确认显示「随应用外观」，保存并重新打开后仍跟随应用。
+
+## 移动端补充验收
+
+2026-12-15 `CHANGES_REQUESTED`。用户要求在 Android 和 iOS 上测试，并指定用 CI 打包 APK 后对安装包进行测试。在原工作区以 `737c28d` 的客户端为准，沿用端口 `18966`。计划用仓库的 `android-test-packages.yml` 和 `ios-test-packages.yml`，通过 ADB 与 Xcode Simulator 安装并实际操作。单独保留服务数据、设备截图和构建产物。此前浏览器的窄屏检查按原范围记录。
+
+### 首次装包和问题复现
+
+- 2026-12-15 `IN_PROGRESS`。`gh workflow list`、`gh repo view`、`git ls-remote` 退出 0。上游为公开仓库，远端 `main` 比本地缺少已合并的 Mermaid 变更。自动审批因未取得公开未发布内容的许可，拒绝了向新测试分支推送 26 个构建所需文件。未推送。改用本机的 GitHub Actions 兼容运行器 `act 0.2.99`，不上传源码或产物。对 `git archive 737c28d` 执行仓库 Android 和 iOS 测试包工作流中的原打包、签名和架构检查命令。作业在本机运行，只取 ARM64，使用本机工具和本地工件目录代替云端检出、工具准备及上传。端口 `18966`，模拟器各有独立测试库。
+- 任务目录 `dist/local/mobile` 内用 `adb install`、`xcrun simctl install` 各安装归档的 1.7.1 CI 对照包。`node android.mjs before` 退出 0，`bash ios-ui/run.sh Before1` 未匹配 WebKit 的服务器控件，改按辅助标签后 `Before2` 退出 0。取样旧版浅色青绿画布底色，两平台均为 `#f2faf8`。`shasum` 校验本地运行器、Rust 安装器及 SDK 文件通过。运行 `bash run-package.sh ios` 初次相对目录未映射、第二次 Xcode 找不到临时 rustup 的默认工具链，均退出 1。改用受测源码绝对路径并将实际编译器放在 PATH 首位后退出 0。`bash android-build.sh` 退出 0。`codesign --verify --strict`、`apksigner verify` 和设备内外 SHA-256 检查通过。首轮 APK 摘要 `91121ffd…68bea63`，iOS 可执行文件 `843a4c47…807a99b`。
+- `ANDROID_SERIAL=emulator-5576 node android.mjs installed` 首轮测试环境没有触控选项，第二轮 WebView 调试连接下的媒体查询未切换，均退出 1。改用应用内「外观」后退出 0。六款主题、重置、撤销、保存及强制结束后重启通过。`node verify-data.mjs android verify` 退出 0。在关闭调试连接后通过 `adb shell cmd uimode night yes` 和 `adb exec-out screencap -p` 确认前台与冷启动都正确进入 `#111720`。
+- iOS 使用 iPhone 17 模拟器和 XCUITest 驱动已装包。`bash ios-ui/run.sh Test1 testCanvas` 退出 1，旧版升级后需按界面提示重新选择测试库目录。`Test2` 执行到背景页时测试框架匹配了无法点击的无障碍父层，退出 1。点击屏幕所见位置后，`bash ios-ui/run.sh Test3 testManual`、`node verify-data.mjs ios verify` 退出 0。核对原始截图发现「随应用外观」已经出现，画布仍为 `#ffecb3`，重开才变为 `#111720`。应用内手动切色正确，模拟器系统切色也需单独检查。追加原生像素回归后修复并重新构建。
+
+### 移动端重置的回归测试
+
+- 红阶段。`dist/local/mobile` 中 `node check-canvas.cjs ios` 与 `node ../../../apps/web/tests/mind-mobile-canvas.mjs ios-manual-dark.png ios-custom-sun.png ios-manual-reset.png ios-manual-undo.png ios-reopened.png` 都退出 1。首次重置与撤销后的六个空白点均是 `#ffecb3`，预期重置后回到 `#111720`。`PLAYWRIGHT_BROWSERS_PATH="$PWD/tools/browsers" node probe.mjs` 退出 0，桌面 WebKit 触屏仿真没有复现，需用安装包复验。`bash ios-ui/run.sh Settings1 testSystemPage` 退出 0，`Settings2 testSystemActual` 退出 1，`Settings3 testSystemActual` 截图取样退出 0。模拟器 `simctl ui` 返回深色时，系统「设置 → 外观」自身仍勾选浅色。继续在新模拟器上独立检查。
+
+- 第一次修订。在 Mind Elixir 应用主题变量前移除上次手选背景和文字的行内覆盖值。`npm run build`、`WENOTE_TEST_ORIGIN=http://localhost:18966 node tests/theme.mjs`（增加文字颜色断言）、`node --test --test-concurrency=1 tests/*.test.mjs` 均退出 0，86 项单测通过。与上轮相同的 macOS 构建和验签命令、`ios-entry`、`android-entry`、`native-editors`、`desktop-close`、`note-find` 均退出 0。
+- `bash run-package.sh ios`、`bash run-package.sh android`、`bash install-ios.sh`、`bash install-android.sh` 都退出 0。Android API 37 测试设备 `emulator-5578` 上 `ANDROID_SERIAL=emulator-5578 node android.mjs final`、`node verify-data.mjs android verify` 和 `node ../../../apps/web/tests/mind-mobile-canvas.mjs android-final-{dark,custom,reset,undo,relaunch}.png` 退出 0。发现增量打包产生约 185 MiB 空余空间，保留中间产物并从干净的 Gradle 输出目录重跑，退出 0，包内 927 个文件的 CRC 全部一致。后续使用干净输出。
+- iPhone 17 新模拟器上 `bash ios-ui/run.sh Test4 testManual`、`node verify-data.mjs ios verify` 退出 0。六款主题、重置、重开均正常，切换系统外观时系统设置和 WeNote 均切色。原始截图回归现在在「撤销」断言退出 1。`Test5 testUndo`、`Test6 testSingleTap`、`Test7 testSingleTap` 三次诊断退出 0。每次从单次重置开始，首次点击撤销仅打开「撤销」提示，按钮仍可用且文档待保存。第二次明确点击按钮后才恢复手选色与已保存状态。采用笔记内查找工具栏现有的悬停能力判定方式，回归覆盖单次触摸及鼠标悬停。
+- 红阶段。在 `apps/web` 用 `WENOTE_TEST_ORIGIN=http://localhost:18966 node tests/theme.mjs` 模拟触屏上的兼容鼠标事件，退出 1。点击前已有「撤销」工具提示，符合安装包复现现象。
+
+### 装包复验
+
+- `bash run-package.sh android`、`bash run-package.sh ios` 各退出 0。两个本地 Actions 作业都通过打包、签名、包名及架构校验。`bash install-android.sh`、`bash install-ios.sh ios-tested` 退出 0。`bash test-android.sh` 退出 0。`bash test-ios.sh Test8` 退出 1，恢复上次文档后找不到列表。调整测试脚本，允许从已恢复的文档返回列表。`bash test-ios.sh Test9` 退出 0。两端保存结果和首轮六点截图断言通过。iOS 日志中仅一次「撤销」点按，恢复 `#ffecb3`，重置画布和重开均显示 `#111720`。模拟器系统浅深切换也通过。
+- 复查 Android 原图发现软件渲染时工具栏下方有异常色块，追加工具栏下方的空白区取样。`node android-layers.mjs custom` 在任务模拟器上检查 WebView 及 `adb exec-out screencap -p`，前者无色块，后者存在。`-gpu host` 重启同一 AVD 后，设备内 APK SHA-256 不变，同一图的色块消失。保留 SwiftShader 截图作对照，再以宿主机 GPU 全量复测。
+
+- 九点复核。`node ../../../apps/web/tests/mind-mobile-canvas.mjs android-tested-{dark,custom,reset,undo,relaunch}.png` 对软件渲染原图退出 1，检测到顶部异常。`node host-fixture.mjs` 为同一隔离账号创建新样本，`bash test-android.sh` 在同一个模拟器的宿主机 GPU 上退出 0。关闭 WebView 调试连接，`adb shell cmd uimode night yes` 切色、强制结束后冷启动并打开文件，原生截图均为深色。复查 `android-tested-custom.png`、`android-tested-undo.png` 和 `android-tested-cold-open.png`，未见遮挡。iOS 在相同九点检查下也退出 0。软件渲染对照保留在 `dist/local/mobile/second/software`。未修改产品的 GPU 选择或系统外观设置。
+- 本轮最终 Web 构建、`WENOTE_TEST_ORIGIN=http://localhost:18966 node tests/theme.mjs`、`node --test --test-concurrency=1 tests/*.test.mjs` 退出 0，86 项单测全部通过。触屏撤销不再弹出提示，桌面鼠标悬停仍有提示。沿用首轮 macOS 构建、验签命令和 `ios-entry`、`android-entry`、`native-editors`、`desktop-close`、`note-find` 验收命令，均退出 0。`node --input-type=module < /private/tmp/we-mind-20261215/demo.mjs` 验证演示账号可登录，链接可直达，桌面和手机布局的卡片、工具栏和画布颜色一致，取消试用后原文件字节不变，退出 0。
+- 自审。逐项检查开发账本、任务文档、导图主题、历史恢复、工具栏和测试差异。在 `apps/web` 以 `node --check` 验证两份测试脚本，`git diff --check 2c7ebda`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/plugins/mindFile.ts`、`git diff --exit-code 2c7ebda -- apps/web/package.json apps/web/package-lock.json apps/client .github/workflows` 全部退出 0。通过 `git ls-files` 分别对照两个打包目录中的 216 个构建输入，客户端和 Web 源码、配置、锁文件及对应工作流无偏差。未更改服务端、最低版本、同步协议或发布流程。保留前述升级和回滚路径。
+
+### 安装包及复核入口
+
+下面的路径相对任务工作区 `dist/local/mobile/`。产物、模拟器与测试脚本仅供本轮本地验收，未提交模拟器、个人环境配置、登录信息或构建包。实际受测的是 1.9.1 ARM64 客户端。Android 为独立包名的 debug APK，iOS 为 iPhone 模拟器应用。未覆盖 x86_64、实体手机、生产签名及商店分发。
+
+| 平台 | 本地工件与安装方式 | 核验结果 |
+| --- | --- | --- |
+| Android 17 API 37 | `job-android/WeNote-android-arm64-v8a-debug.apk`，`adb -s emulator-5578 install -r job-android/WeNote-android-arm64-v8a-debug.apk` | `com.wenote.desktop.acceptance`，APK 和已安装的 `base.apk` 的 SHA-256 同为 `8dabaa55fad4f644d24745275d61b741a318a366ef57983dc85de38f4f839fa2` |
+| iPhone 17，iOS 27.2 | `job-ios/WeNote-ios-simulator-arm64.zip`，`ditto -x -k job-ios/WeNote-ios-simulator-arm64.zip ios-tested` 后 `xcrun simctl install "$(cat ios-device)" ios-tested/WeNote.app` | `com.wenote.ios`，ZIP 的 SHA-256 为 `604148bbf6b9cade7735d2bf612a20be78f636e0e135d703564d6022e0618882`，已安装的可执行文件与解压结果均为 `321393ba1c87188b231f7b7e5776b01d22cc86a88a4cb465875bbb6affabd07e` |
+
+- 连接隔离服务 `http://127.0.0.1:18966`。Android 已执行 `adb -s emulator-5578 reverse tcp:18966 tcp:18966`。Android 打开「海岛散步」和「手选纯色」，iOS 打开「海岛漫游」和「自选底色」。两端均检查六款主题、试用取消、应用、深浅切换、手选色、重置、一次撤销、再次重置、保存和重开。通过独立测试库读回莓果与暖阳预设、两个子节点、基础色和已清除的手选背景。
+- 在相同深色外观下关闭导图设置，使用仅含一排节点的测试导图，依次截取默认、手选纯色、重置、撤销和再次重置保存重开后的原始 PNG。在 `dist/local/mobile` 执行 `node ../../../apps/web/tests/mind-mobile-canvas.mjs android-tested-{dark,custom,reset,undo,relaunch}.png` 或 `node ../../../apps/web/tests/mind-mobile-canvas.mjs ios-manual-dark.png ios-custom-sun.png ios-manual-reset.png ios-manual-undo.png ios-reopened.png`。脚本用浏览器离线解码原始手机截图，对照每张图上方、中部及下方共九处空白点，测试不访问外部网站。

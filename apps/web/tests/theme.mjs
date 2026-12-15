@@ -253,9 +253,14 @@ try {
   await card("重置画布背景").click();
   assert.equal(await card("背景纯色").innerText(), "随应用外观");
   assert.equal(await canvas(), await paper(), "重置回到当前应用底色");
+  assert.equal(await style('[data-nodeid="meb"]', "color"), "rgb(244, 232, 204)", "重置还原暖阳深色文字");
   await card("关闭设置").click();
-  await tools.getByRole("button", { name: "撤销", exact: true }).click();
+  const desktopUndo = tools.getByRole("button", { name: "撤销", exact: true });
+  await desktopUndo.hover();
+  await page.getByRole("tooltip").filter({ hasText: "撤销" }).waitFor();
+  await desktopUndo.click();
   assert.equal(await canvas(), "rgb(255, 255, 255)");
+  assert.equal(await style('[data-nodeid="meb"]', "color"), "rgb(20, 20, 20)", "撤销一并恢复手选背景的文字对比度");
   await tools.getByRole("button", { name: "重做", exact: true }).click();
   assert.equal(await canvas(), await paper());
   await button("保存").click();
@@ -290,6 +295,27 @@ try {
   await map.waitFor();
   assert.equal(await style('.native-mind .map-container', 'backgroundColor'), 'rgb(17, 23, 32)');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
+  const phone = await browser.newPage({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, colorScheme: "dark" });
+  const tap = name => phone.getByRole("button", { name, exact: true }).tap();
+  await phone.goto(origin);
+  await phone.getByLabel("邮箱").fill(credentials.email);
+  await phone.getByLabel("密码").fill(credentials.password);
+  await tap("登录");
+  await tap("配色.mind.json");
+  await tap("主题");
+  await tap("暖阳");
+  await tap("应用");
+  await tap("关闭设置");
+  const undo = phone.getByRole("toolbar", { name: "导图工具栏" }).getByRole("button", { name: "撤销", exact: true });
+  // iOS can synthesize mouseenter before a touch click. A hover tooltip can consume the first tap.
+  await undo.hover();
+  const undoHint = phone.getByRole("tooltip").filter({ hasText: "撤销" });
+  await assert.rejects(undoHint.waitFor({ timeout: 1000 }), { name: "TimeoutError" }, "触屏不应弹出拦截首次点按的撤销提示");
+  await undo.tap();
+  await phone.getByRole("button", { name: "已保存", exact: true }).waitFor();
+  assert.ok(await undo.isDisabled());
+  await phone.close();
   console.log("Appearance settings, automatic changes, draft selection, persistence and responsive layout passed.");
 } finally {
   await browser.close();
