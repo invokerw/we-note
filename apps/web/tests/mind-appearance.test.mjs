@@ -31,6 +31,18 @@ function fixture() {
 
 const edit = (doc, ...operations) => readMindMap(changeMap(JSON.stringify(doc), operations).text);
 
+test("changing a built-in theme keeps a neutral portable background and preserves explicit overrides", () => {
+  const doc = fixture();
+  for (const preset of presets) {
+    choosePreset(doc, preset);
+    assert.equal(doc.theme.cssVar["--bgcolor"], "#ffffff", preset.name);
+    assert.equal(appearance(doc).background, undefined);
+  }
+  appearance(doc).background = "#ffffe0";
+  choosePreset(doc, presets[1]);
+  assert.equal(appearance(doc).background, "#ffffe0");
+});
+
 test("each built-in has readable day and night colors and one persistent identity", () => {
   const luminance = hex => {
     const [r, g, b] = hex.slice(1).match(/../g).map(pair => {
@@ -47,10 +59,11 @@ test("each built-in has readable day and night colors and one persistent identit
     assert.equal(light.type, "light", preset.name);
     assert.equal(dark.type, "dark", preset.name);
     assert.equal(light.name, dark.name);
-    assert.ok(luminance(light.cssVar["--bgcolor"]) > 0.7, preset.name);
-    assert.ok(luminance(dark.cssVar["--bgcolor"]) < 0.1, preset.name);
+    assert.equal(light.cssVar["--bgcolor"], "var(--paper)", preset.name);
+    assert.equal(dark.cssVar["--bgcolor"], "var(--paper)", preset.name);
     assert.notDeepEqual(light.palette, dark.palette);
-    for (const {cssVar} of [light, dark]) {
+    for (const [theme, paper] of [[light, "#ffffff"], [dark, "#111720"]]) {
+      const cssVar = { ...theme.cssVar, "--bgcolor": paper };
       for (const [text, surface] of [["--color", "--bgcolor"], ["--main-color", "--main-bgcolor"], ["--root-color", "--root-bgcolor"]]) {
         const [low, high] = [luminance(cssVar[text]), luminance(cssVar[surface])].sort((a, b) => a - b);
         assert.ok((high + 0.05) / (low + 0.05) >= 4.5, preset.name + " " + text);

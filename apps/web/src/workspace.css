@@ -2,7 +2,6 @@
 .layout {
   --nav-width: 202px;
   --list-width: 313px;
-  --paper: #fff;
   --rail: #f9fafb;
   --accent: #5b89fe;
   --ink: #232d47;
@@ -180,7 +179,9 @@
 .appearance-modes input { accent-color: var(--accent); }
 .appearance-times input { margin-top: 4px; }
 
-[data-color-scheme="dark"] .layout { --paper: #111720; }
+/* The print dialog is mounted outside .layout. Both inherit the dark paper from :root. */
+:root:not([data-color-scheme="dark"]) :is(.layout, .print-sheet:has(.native-mind)) { --paper: #fff; }
+.entry-dialog .print-sheet:has(.native-mind) { background: var(--paper); }
 [data-color-scheme="dark"] .android-phone .sidebar { background: var(--rail); }
 [data-color-scheme="dark"] :is(.personal-settings, .phone-head, .phone-sheet, .phone-tabs, .note-search-options, .library-avatar),
 [data-color-scheme="dark"] .android-phone :is(.sections, .side-files, .phone-library-actions, .account) {

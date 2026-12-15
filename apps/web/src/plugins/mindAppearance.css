@@ -29,7 +29,7 @@
   color: inherit; background: transparent; border: 1px solid var(--line, #ddd); border-radius: 7px; cursor: pointer; font: inherit; }
 .mind-theme-cards button { padding: 0; overflow: hidden; text-align: left; }
 .mind-theme-cards button > span { display: flex; align-items: center; justify-content: space-between; padding: 4px 10px; font-size: 12px; }
-.mind-preview-tree { width: 100%; height: 56px; display: block; }
+.mind-preview-tree { width: 100%; height: 56px; display: block; background: var(--paper); }
 .mind-settings button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .mind-settings button:focus-visible, .mind-tools button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .mind-preview-actions { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
