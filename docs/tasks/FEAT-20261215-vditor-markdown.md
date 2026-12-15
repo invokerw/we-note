@@ -62,7 +62,7 @@
 
 ## 验收入口
 
-- 在任务根目录执行 `./scripts/local.py start --port 18965`、`./scripts/local.py status` 及 `curl -fsS http://localhost:18965/healthz`，退出 0。PID `79249`，数据位于 `services/api/data/`，日志为 `dist/local/server.log`，服务读取本工作区的 `apps/web/dist/`。验收通过后才运行 `./scripts/local.py stop`。
+- 在任务根目录执行 `./scripts/local.py start --port 18965`、`./scripts/local.py status` 及 `curl -fsS http://localhost:18965/healthz`，退出 0。首次启动 PID `79249`（已停止，当前进程见文末），数据位于 `services/api/data/`，日志为 `dist/local/server.log`，服务读取本工作区的 `apps/web/dist/`。验收通过后按文末步骤停止服务。
 - [登录](http://localhost:18965/)或[打开「海边漫步」](http://localhost:18965/?vault=rqvtgths&note=file_fde388706a9d0889fcda17c496d86b0a)。普通用户 `vditor@example.invalid` 已用真实登录表单核验，密码随交付消息提供。示例库还提供「旅行清单」和「公式与图表」。
 - 在 `apps/client/src-tauri` 执行 `cargo build --locked --lib` 退出 0。在 `apps/client` 执行 `npm ci --prefer-offline --no-audit --no-fund` 和 `npm exec -- tauri build --ci --debug --bundles app --config '{"productName":"WeNote Vditor Markdown","identifier":"com.wenote.desktop.localtest.vditormarkdown","plugins":{"wenote-local-test":{"port":18965}}}' -- --locked` 退出 0。根目录 `codesign --verify --deep --strict 'target/debug/bundle/macos/WeNote Vditor Markdown.app'` 退出 0。通过 `open 'target/debug/bundle/macos/WeNote Vditor Markdown.app'` 启动，连接 `http://127.0.0.1:18965`。这是本机临时签名调试包，未公证，未在原生 macOS 窗口中手动验收。
 - BlueStacks Android 16 的 Chrome 通过 `adb -s 127.0.0.1:6610 reverse tcp:18965 tcp:18965` 访问 `http://127.0.0.1:18965/`。实测登录、触摸启用、切换两种编辑模式、插入中文、点「完成」、刷新重开并恢复示例原文。360 像素宽下工具栏约 102 像素高，两行。已移除调试转发，验收后再用 `adb -s 127.0.0.1:6610 reverse --remove tcp:18965` 清理访问映射。Android、iOS 原生入口另有浏览器模拟桥测试，未打包 APK 或 iOS 安装包，未进行真机验收。
@@ -73,3 +73,14 @@
 2. 从标题栏的编辑模式选择「即时渲染」「所见即所得」「分屏编辑」「预览」。在 Vditor 内也可用 `Ctrl/⌘ + Alt/⌥ + 7、8、9` 切换前三种写作模式，分别对应所见即所得、即时渲染和分屏。检查只切换模式时保持已保存。
 3. 「公式与图表」切到预览后可查看公式和 Mermaid，点击「旅行清单」进入对应笔记。禁用插件，重新打开 `.md`，原编辑器接手。上述示例、快捷键、预览和跳转均已在 Chrome 核验。
 4. 任务目录 `dist/local/` 中的 `settings.png`、`ir.png`、`visual-dark.png`、`phone.png`、`preview.png`、`blue-*.png` 留存宽屏、窄屏、明暗外观与 Android 验收画面。
+
+## 验收反馈与环境恢复
+
+2026-12-15 `CHANGES_REQUESTED`。用户反馈「网页打不开」。在原工作区运行 `./scripts/local.py status` 显示已停止，`lsof -nP -iTCP:18965 -sTCP:LISTEN` 没有监听进程。`curl` 访问 localhost 和 127.0.0.1 的健康接口与原验收入口均退出 7，连接被拒绝。原数据库和构建产物仍在，日志未记录退出原因。
+
+- [x] 保留 `f72163c`、原端口、原验收库和账号，恢复仅本机可访问的服务。启动命令结束后，原笔记地址、健康接口和网页资源仍能访问，浏览器能显示登录界面并在隔离测试中打开 Vditor 示例。
+
+2026-12-15 `DELIVERED`。本轮恢复原环境，受测代码仍为 `f72163c`。复用原 `dist/local/wenote-api`、`services/api/data/` 和 `apps/web/dist/`，未改应用逻辑。用 `launchctl submit -l com.wenote.localtest.vditormarkdown.18965` 在当前 macOS 用户会话启动临时服务，命令退出 0。服务工作目录为 `services/api`，设置 `WENOTE_PUBLIC_URL=http://localhost:18965`，监听 `127.0.0.1:18965`，日志在 `dist/local/recovery.log`。本次 PID `94165`，父进程为 `launchd`，未添加开机启动项。验收通过后先执行 `launchctl remove com.wenote.localtest.vditormarkdown.18965`，再用 `./scripts/local.py status` 和 `lsof -nP -iTCP:18965 -sTCP:LISTEN` 确认停止。
+
+- 启动命令结束后，`./scripts/local.py status`、`launchctl list com.wenote.localtest.vditormarkdown.18965`、`curl -fsS http://localhost:18965/healthz` 退出 0。两个回环地址上的原笔记入口以及首页 CSS、JS 都返回 200。Codex 内置浏览器实测显示登录页，原验收账号的本地登录请求和「海边漫步」内容请求均返回 200。
+- `apps/web` 中执行 `WENOTE_TEST_ORIGIN=http://localhost:18965 node tests/vditor.mjs` 退出 0。隔离浏览器创建测试笔记、启用插件、切换模式、编辑、保存及恢复草稿全部通过。此次故障为运行环境中断，沿用既有端到端测试。复查仅有交付记录变动，`git diff --check` 通过。
