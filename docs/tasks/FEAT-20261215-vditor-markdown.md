@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收 | `ACCEPTED` / 任务分支验收通过 |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -301,3 +301,8 @@
 2026-12-15 `DELIVERED`。在 `codex/feature-vditor-markdown-20261215` 交付受测提交 `1968b7b`。提交后 `git diff --check ecabf69..HEAD`、`./scripts/local.py status`、`curl -fsS --noproxy '*' http://localhost:18965/healthz` 和 `apps/web` 中以 `WENOTE_TEST_ORIGIN=http://localhost:18965` 运行的 `node tests/markdown-toolbar.mjs`、`node tests/vditor.mjs` 全部退出 0。
 
 刷新[验收网页](http://localhost:18965/)，在「个人设置 → 编辑与插件 → Markdown 设置 → 正文样式」或正文工具栏试用简洁、书刊、开发者。在「公式与图表」切换明暗外观、两款编辑器和三种模式，确认整页底色与应用一致，标题、段落、引用、链接和代码排版可辨。验收实例仍运行在 `18965`（PID `94165`，日志 `dist/local/recovery.log`，停止命令见前文），保留测试包与原工作区等候验收。
+
+## 2026-12-16 用户验收与合并
+
+- `ACCEPTED`。用户确认验收完成，要求合回本地 `main`。验收范围包括 Vditor Markdown 插件及历次修改，最终受测代码为 `1968b7b`，交付记录为 `cb2b403`。
+- 任务分支与本地 `main` 自 `2c7ebda` 分叉。先在原任务工作区集成 `main` 的 `d804755`，核对编辑器、窄屏标题栏、构建与测试入口，并复测后快进合并。
