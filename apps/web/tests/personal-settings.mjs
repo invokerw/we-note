@@ -131,6 +131,7 @@ try {
       .getAttribute("data-markdown-font-size"),
     "large",
   );
+  await button(desktop, "更多操作").click();
   await button(desktop, "分享").click();
   await desktop.getByText("有尚未保存的修改。").waitFor();
   await button(desktop, "取消").click();

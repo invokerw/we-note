@@ -202,7 +202,6 @@ try {
   await page.keyboard.insertText("会议记录-1");
   await tap(meeting);
   assert.match(await source.innerText(), /\[\[资料\/会议记录-1\.md\]\]/);
-  await button("更多操作").click();
   await button("编辑模式").click();
   await button("可视化编辑").click();
   const paragraph = page.locator(".milkdown .ProseMirror > p").last();
@@ -348,16 +347,13 @@ try {
     "Android file actions, offline copy/rename/delete and native print passed",
   );
   await button("原稿.md").click();
-  await tap(button("更多操作"));
   await tap(button("编辑模式"));
   await button("可视化编辑").waitFor();
   await button("分屏编辑").waitFor();
   systemBack();
-  await dialog.getByRole("button", { name: "编辑模式" }).waitFor();
-  systemBack();
   await dialog.waitFor({ state: "hidden" });
+  await button("返回笔记列表").waitFor();
   async function editMarkdownSource() {
-    await tap(button("更多操作"));
     await tap(button("编辑模式"));
     await tap(button("分屏编辑"));
     await tap(page.getByLabel("笔记源码").locator(".cm-line").first());
@@ -417,6 +413,7 @@ try {
   await button('关闭个人设置').click();
   console.log('Android MCP created, edited, queried and trashed an offline mind map');
   await pickLocal(logName);
+  await tap(button("更多操作"));
   await tap(button("编辑"));
   const plain = page.getByRole("textbox", { name: "纯文本正文" });
   await plain.fill("周五验收");
@@ -495,6 +492,7 @@ try {
   console.log(
     "Android offline text, document picker and installed WASM codec passed",
   );
+  await button("更多操作").click();
   await button("系统分享").click();
   for (let i = 0; i < 20; i++) {
     if (

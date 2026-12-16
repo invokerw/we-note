@@ -573,7 +573,7 @@ function Workspace({
     window.addEventListener("notebook-synced", synced);
     return () => { mounted = false; window.removeEventListener("notebook-synced", synced); };
   }, [vault]);
-  async function run(fn: () => Promise<unknown>) {
+  async function run(fn: () => Promise<unknown>, failed?: (message: string) => void) {
     if (busy || installingDesktopUpdate()) return;
     const writing = editor.current?.hasFocus ? editor.current : rich.current?.focusedView();
     const trigger = document.activeElement;
@@ -581,7 +581,8 @@ function Workspace({
     try {
       await fn();
     } catch (e) {
-      notify(String(e));
+      if (failed) failed(e instanceof Error ? e.message : String(e));
+      else notify(String(e));
     } finally {
       setBusy(false);
       if (writing) resumeWriting(writing, trigger);
@@ -1215,20 +1216,15 @@ function Workspace({
                     phone
                       ? {
                           back,
-                          dirty,
                           edit: () => changeMode(markdown ? markdownWritingMode(
                             markdownSettings.rememberNoteMode ? loadNoteMode(vault, path) : undefined,
                             markdownSettings.defaultMode,
                           ) : "edit"),
-                          finish: () =>
-                            run(async () => {
-                              if (text !== saved) await save();
-                              setMode("read");
-                            }),
                         }
                       : undefined
                   }
                   path={path}
+                  dirty={dirty}
                   star={<StarButton stars={stars} path={path} />}
                   backlinks={<NoteInfoToggle id={panelId} expanded={panelOpen} toggle={() => setPanelOpen(open => !open)} />}
                   mode={mode}
@@ -1258,20 +1254,14 @@ function Workspace({
                       : shareLink
                   }
                   fileActions={pluginBytes ? <div className="file-actions-slot" ref={setActionHost} /> : null}
-                  save={
-                    pluginBytes ? <span ref={setSaveHost} /> : (
-                      <button
-                        className="save-button"
-                        disabled={busy || text === saved}
-                        onClick={() => run(save)}
-                      >
-                        {text === saved ? "已保存" : "保存"}
-                      </button>
-                    )
-                  }
+                  pluginSave={pluginBytes && <span ref={setSaveHost} />}
+                  save={failed => run(async () => {
+                    const submitted = text !== saved ? await save() : saved;
+                    if (phone && source.current.text === submitted) setMode("read");
+                  }, failed)}
                   more={
                     <>
-                      {shareLink && (phone || systemShare) && <button disabled={busy} onClick={shareLink.run}>分享</button>}
+                      {shareLink && systemShare && <button disabled={busy} onClick={shareLink.run}>分享</button>}
                       {!pluginBytes && <button disabled={busy} onClick={() => run(async () => {
                         await output(path.split("/").at(-1)!, await entries.read(path));
                       })}>下载原文件</button>}

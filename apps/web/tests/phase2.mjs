@@ -156,11 +156,13 @@ try {
   await page.setViewportSize({ width: 390, height: 800 });
   await split.locator('[aria-orientation="horizontal"]').waitFor();
   const narrow = await split.boundingBox();
+  await button("更多操作").click();
   await panelToggle.click();
   const drawer = await metadata.boundingBox();
   assert.equal((await split.boundingBox()).width, narrow.width);
   assert.ok(Math.abs(drawer.x + drawer.width - narrow.x - narrow.width) <= 1);
   assert.ok(Math.abs((await split.boundingBox()).y + (await split.boundingBox()).height - drawer.y) <= 1);
+  await button("更多操作").click();
   await panelToggle.click();
   await divider.press("ArrowDown");
   assert.equal(await divider.getAttribute("aria-valuenow"), "55");

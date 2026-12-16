@@ -32,7 +32,7 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
 });
 try {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ viewport: { width: 1360, height: 800 } });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   await page.addInitScript(

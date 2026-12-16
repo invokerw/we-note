@@ -31,6 +31,7 @@ export function NoteInfoToggle({
         <rect x="2" y="3" width="16" height="14" rx="2" />
         <path d="M11.5 3v14M14 7h2M14 10h2" />
       </svg>
+      <span className="note-menu-label">{expanded ? "收起笔记信息" : "笔记信息"}</span>
     </button>
   );
 }

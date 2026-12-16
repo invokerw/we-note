@@ -94,6 +94,7 @@ try {
   const file = await downloaded;
   assert.equal(file.suggestedFilename(), "验收.md");
   assert.match(await readFile(await file.path(), "utf8"), /^# 浏览器快照/);
+  await button(a, "更多操作").click();
   await button(a, "分享").click();
   await a.getByRole("dialog").waitFor();
   const duration = a.getByLabel("分享有效期");

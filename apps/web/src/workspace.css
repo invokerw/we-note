@@ -211,6 +211,49 @@
   --panel-border-color: var(--line) !important;
 }
 
+.note-heading h1 { flex: 1; }
+.note-heading .note-title {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+.note-heading .note-title:focus-visible { outline-offset: -2px; }
+.note-title > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.note-title > span + span { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; }
+.note-full-name { max-width: min(80vw, 32rem); overflow-wrap: anywhere; user-select: text; }
+.phone-sheet .note-full-name { padding: 8px; overflow-y: auto; }
+.layout .compact-heading.document-head { padding-inline: 12px 6px; gap: 4px; }
+.layout .compact-heading h1 { font-size: 16px; }
+@container note-document (max-width: 389px) {
+  .layout .phone-document-head { padding-inline: 0; }
+  .layout .compact-heading h1 { font-size: clamp(14px, 4.4cqi, 16px); }
+}
+.note-save-error {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 12px 6px;
+  background: color-mix(in srgb, var(--danger, #d44) 8%, var(--paper));
+  font-size: 14px;
+}
+.note-save-error > span { overflow-wrap: anywhere; max-height: 5em; overflow: auto; }
+.note-save-error > button { flex: none; }
+.compact-heading .mode-label { gap: 4px; white-space: nowrap; }
+.compact-heading .head-actions { gap: 0; }
+.compact-heading .head-actions .popup > button { min-width: 40px; padding-inline: 5px; }
+.note-saved-status { padding: 7px 12px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.note-menu-label { display: none; }
+:is(.popup-list, .phone-choices) :is(.note-star, .metadata-toggle) { width: 100%; height: auto; }
+:is(.popup-list, .phone-choices) :is(.note-star > span:first-child, .metadata-toggle > svg) { display: none; }
+:is(.popup-list, .phone-choices) .note-menu-label { display: inline; font: inherit; }
 .note-star span { font-size: 20px; line-height: 1; }
 .note-star[aria-pressed="true"] { color: var(--accent); }
 

@@ -30,7 +30,7 @@ const browser = await chromium.launch({
   channel: process.env.CHROME_PATH ? undefined : "chrome",
   executablePath: process.env.CHROME_PATH,
 });
-const page = await browser.newPage();
+const page = await browser.newPage({ viewport: { width: 1360, height: 800 } });
 page.setDefaultTimeout(10000);
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
@@ -331,7 +331,11 @@ try {
   await checkSidebarLayout(".workspace", btn("更多操作"));
   await page.setViewportSize({ width: 390, height: 780 });
   await page.locator(".phone-document-head").waitFor();
-  await checkSidebarLayout(".workspace", btn("更多操作"));
+  await btn("更多操作").click();
+  await btn("展开笔记助手").click();
+  assert.equal((await page.locator(".assistant-panel").boundingBox()).width, 390);
+  assert.equal(await page.locator(".workspace").isVisible(), false);
+  await btn("收起笔记助手").click();
   await btn("返回笔记列表").click();
   await checkSidebarLayout(".note-list-pane", btn("打开笔记库目录"));
   await btn("展开笔记助手").click();
@@ -372,7 +376,7 @@ try {
   await page.getByText('本轮读取 · 1 篇笔记',{exact:true}).click();
   await page.locator('.ant-sources-list-item').getByText('周报.md').click();
   if(await btn('收起笔记助手').isVisible()) await btn('收起笔记助手').click();
-  await page.locator('.phone-document-head').getByText('周报.md',{exact:true}).waitFor();
+  await page.locator('.phone-document-head').getByRole('heading',{name:'周报.md',exact:true}).waitFor();
   const other = (await api("vaults", { name: "第二个库" })).id;
   await page.goto(`${origin}/?vault=${other}`);
   await btn("展开笔记助手").click();

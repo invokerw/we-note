@@ -113,7 +113,7 @@ try {
     "- 在街口停五分钟，看看人们在哪里停留。\n- 用 `街区观察` 标记当天的笔记。",
   ].join("\n\n");
   const readingNote = await create("读书手记.md", readingSource);
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: { width: 1360, height: 800 } });
   page.setDefaultTimeout(9000);
   const errors = [];
   page.on("pageerror", (e) => {
@@ -503,7 +503,9 @@ try {
   const desktopViewport = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator(".phone-document-head").waitFor();
+  await button("更多操作").click();
   await verifyDock(mapCanvas, true);
+  await button("更多操作").click();
   await infoButton.click();
   await checkCanvasBounds();
   for (const name of ["撤销", "子主题", "更多", "主题"]) {

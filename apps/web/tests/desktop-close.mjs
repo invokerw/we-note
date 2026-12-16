@@ -7,7 +7,7 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
 });
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: { width: 1360, height: 800 } });
   page.setDefaultTimeout(5000);
   await page.route('https://native.test/**', route => {
     const path = new URL(route.request().url()).pathname.slice(1) || 'index.html';

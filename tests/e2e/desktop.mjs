@@ -73,6 +73,7 @@ try {
     commands.push(
       [process.execPath, ["apps/web/tests/gm.mjs"]],
       [process.execPath, ["apps/web/tests/library-ui.mjs"]],
+      [process.execPath, ["apps/web/tests/note-heading.mjs"]],
       [process.execPath, ["apps/web/tests/vault-switch.mjs"]],
       [process.execPath, ["apps/web/tests/journal-calendar.mjs"]],
       [process.execPath, ["apps/web/tests/journal-templates.mjs"]],

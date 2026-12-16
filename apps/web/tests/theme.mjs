@@ -313,7 +313,8 @@ try {
   const undoHint = phone.getByRole("tooltip").filter({ hasText: "撤销" });
   await assert.rejects(undoHint.waitFor({ timeout: 1000 }), { name: "TimeoutError" }, "触屏不应弹出拦截首次点按的撤销提示");
   await undo.tap();
-  await phone.getByRole("button", { name: "已保存", exact: true }).waitFor();
+  await phone.getByRole("button", { name: "保存", exact: true }).waitFor({state: "hidden"});
+  assert.equal(await phone.getByRole("button", {name: "已保存", exact: true}).count(), 0);
   assert.ok(await undo.isDisabled());
   await phone.close();
   console.log("Appearance settings, automatic changes, draft selection, persistence and responsive layout passed.");

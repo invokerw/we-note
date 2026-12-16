@@ -220,6 +220,7 @@ try {
     ).text(),
     "导入正文",
   );
+  await button("更多操作").click();
   await button("分享").click();
   await loseNextShareResponse();
   await dialog.getByRole("button", {name:"分享已保存版本"}).click();

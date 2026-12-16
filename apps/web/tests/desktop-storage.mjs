@@ -8,7 +8,7 @@ const browser = await chromium.launch({
   channel: process.env.CHROME_PATH ? undefined : "chrome",
 });
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: { width: 1360, height: 800 } });
   page.setDefaultTimeout(8000);
   await page.clock.install();
   await page.route("https://storage.test/**", (route) =>

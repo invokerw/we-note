@@ -85,7 +85,8 @@ try {
   await button(phone,'打开笔记库目录').click();
   await button(phone.locator('.sidebar'),'加星').click();
   await button(phone,'当前.md').click();
-  await button(phone.locator('.phone-document-head'),'取消加星').click();
+  await button(phone.locator('.phone-document-head'),'更多操作').click();
+  await button(phone.getByRole('dialog', {name:'更多操作'}),'取消加星').click();
   await button(head,'加星').waitFor();
   console.log('加星入口、右键目标、同名笔记、标题栏、草稿光标、刷新和切库通过');
 } finally {

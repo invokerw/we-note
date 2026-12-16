@@ -621,8 +621,12 @@ try {
   assert.ok((await button("查找全部").boundingBox()).width >= 48);
   await page.evaluate(() => window.androidBack()); await find.waitFor({state:"hidden"});
   await page.getByRole("heading", {name:"Cached offline", exact:true}).waitFor();
-  await button("系统分享").waitFor();
+  await button("编辑模式").click();
+  await page.getByRole("dialog", {name:"编辑模式"}).waitFor();
+  await page.evaluate(() => window.androidBack());
+  await page.getByRole("dialog", {name:"编辑模式"}).waitFor({state:"hidden"});
   await button("更多操作").click();
+  await button("系统分享").waitFor();
   await page.getByRole("dialog", {name:"更多操作"}).getByRole("button", {name:"分享", exact:true}).click();
   const offlineShare = page.getByRole("dialog", {name:"分享 缓存.md"});
   await page.evaluate(() => sessionStorage.setItem("test-offline", "1"));

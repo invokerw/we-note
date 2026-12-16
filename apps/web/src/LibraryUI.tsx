@@ -3,7 +3,8 @@ import { FindMenuItem } from "./find/NoteFind";
 import { useEntrySelection } from "./useEntrySelection";
 import "./batchEntries.css";
 import { ReadingGate, LockMark, type Reading } from "./ReadingPassword";
-import { Button } from "antd";
+import { Button, Popover } from "antd";
+import { AssistantButtonContext } from "./WorkspaceShell";
 import { AppstoreOutlined, EditOutlined, EyeOutlined, PlusOutlined, StarOutlined } from "@ant-design/icons";
 import type { NoteStars } from "./StarredNotes";
 import { MatchText, SearchField, useDocumentMatches, useRecentSearches } from "./LibrarySearch";
@@ -20,7 +21,9 @@ import {
 } from "./libraryEntries";
 import {
   lazy, Suspense, useCallback,
+  useContext,
   useEffect,
+  useLayoutEffect,
   useId,
   useMemo,
   useRef,
@@ -181,16 +184,40 @@ const markdownModeIcons: Record<MarkdownMode, ReactNode> = {
   read: <EyeOutlined aria-hidden="true" />,
 };
 
+function NoteTitle({ path, phone }: { path: string; phone: boolean }) {
+  const name = entryName(path);
+  const [shown, show] = useState(false);
+  // Let the stem shrink first. Keep short extensions and version tags visible.
+  const extension = name.match(/(?:[-_]v\d{1,4})?\.[^.\s]{1,10}$/i);
+  const suffix = extension?.index ? extension[0] : "";
+  const fullName = <div className="note-full-name">{path}</div>;
+  const title = (
+    <button type="button" className="note-title" aria-label="查看完整文件名" aria-expanded={shown}
+      onClick={phone ? () => show(true) : undefined}>
+      <span>{name.slice(0, name.length - suffix.length)}</span>{suffix && <span>{suffix}</span>}
+    </button>
+  );
+  return (
+    <h1 title={path} aria-label={name}>
+      {phone ? title : <Popover trigger="click" placement="bottomLeft" open={shown} onOpenChange={show} content={fullName}>{title}</Popover>}
+      {phone && shown && <PhoneSheet title="完整文件名" close={() => show(false)} dismissLabel="关闭">{fullName}</PhoneSheet>}
+    </h1>
+  );
+}
+
 export function NoteHeading({
   path,
   mode,
   change,
   markdown,
   save,
+  loading,
+  pluginSave,
   fileActions,
   share,
   more,
   busy,
+  dirty,
   handset,
   star,
   backlinks,
@@ -200,144 +227,144 @@ export function NoteHeading({
   handset?: {
     back: () => void;
     edit: () => void;
-    finish: () => void;
-    dirty: boolean;
   };
   path: string;
   mode: MarkdownMode | "edit";
   change?: (mode: MarkdownMode | "edit") => void;
   markdown: boolean;
-  save?: ReactNode;
+  save: (failed: (error: string) => void) => void;
+  loading?: boolean;
+  pluginSave?: ReactNode;
   fileActions?: ReactNode;
   share?: { label: string; run: () => void };
   more: ReactNode;
   busy: boolean;
+  dirty: boolean;
 }) {
+  const phone = !!handset;
   const [sheet, setSheet] = useState<"modes" | "more" | null>(null);
+  useEffect(() => { if (!phone) setSheet(null); }, [phone]);
+  const [saveError, setSaveError] = useState("");
+  useEffect(() => { if (!dirty) setSaveError(""); }, [dirty]);
+  const submit = () => {
+    setSaveError("");
+    save(setSaveError);
+  };
+  const header = useRef<HTMLElement>(null);
+  const [width, setWidth] = useState(0);
+  const { setCompactNote, launch } = useContext(AssistantButtonContext)!;
+  useLayoutEffect(() => {
+    const element = header.current!;
+    const measure = () => setWidth(element.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element, { box: "border-box" });
+    return () => observer.disconnect();
+  }, []);
+  // A phone keeps the document mounted but hidden while browsing its list.
+  const compact = width > 0 && width < 768;
+  const narrow = width < 480;
+  useLayoutEffect(() => {
+    if (!compact) return;
+    setCompactNote(true);
+    return () => setCompactNote(false);
+  }, [compact, setCompactNote]);
   const modes = markdown ? markdownModes : textModes;
-  const fixedActions = (
+  const current = modes.find(([id]) => id === mode)?.[1] ?? "编辑模式";
+  const modeName = narrow ? current.replace(/编辑$|模式$/, "") : current;
+  const modeLabel = (
+    <span className="mode-label" title={current}>
+      {markdown && mode !== "edit" ? markdownModeIcons[mode] : splitModeIcon}
+      {width >= 360 && <span className="mode-name">{modeName}</span>}
+      <span aria-hidden="true">⌄</span>
+    </span>
+  );
+  const modeChoices = modes.map(([id, label]) => (
+    <button key={id} aria-pressed={mode === id} disabled={busy} onClick={() => change?.(id)}>
+      {label}
+    </button>
+  ));
+  const phoneAction = handset && change && (
+    <button className="phone-edit" disabled={busy || loading}
+      onClick={mode === "read" && !dirty ? handset.edit : submit}>
+      {mode === "read" ? (dirty ? "保存" : "编辑") : "完成"}
+    </button>
+  );
+  const secondary = (
     <>
-      {handset && change ? (
-        <button
-          className="phone-edit"
-          disabled={busy}
-          onClick={() =>
-            mode === "read" && !handset.dirty
-              ? handset.edit()
-              : handset.finish()
-          }
-        >
-          {mode === "read" ? (handset.dirty ? "保存" : "编辑") : "完成"}
-        </button>
-      ) : save}
-      {star}
       {share && (
-        <button
-          className="share-action"
-          aria-label={share.label}
-          title={share.label}
-          disabled={busy}
-          onClick={share.run}
-        >
-          <svg
-            width="17"
-            height="17"
-            viewBox="0 0 20 20"
-            aria-hidden="true"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-          >
-            <path d="M8 5H3v12h13v-5M9 11l8-8m-6 0h6v6" />
-          </svg>
+        <button className="share-action" aria-label={share.label} title={share.label} disabled={busy} onClick={share.run}>
+          {compact ? share.label : (
+            <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M8 5H3v12h13v-5M9 11l8-8m-6 0h6v6" />
+            </svg>
+          )}
         </button>
       )}
       {backlinks}
     </>
   );
-  if (handset)
-    return (
-      <header className="phone-head phone-document-head">
-        <button aria-label="返回笔记列表" onClick={handset.back}>
-          <PhoneIcon name="back" />
-        </button>
-        <h1 title={path}>{entryName(path)}</h1>
-        <div className="phone-document-actions">
-          {fileActions}
-          {fixedActions}
-          <button aria-label="更多操作" onClick={() => setSheet("more")}><PhoneIcon name="more" /></button>
-        </div>
-        {sheet && (
-          <PhoneSheet
-            title={sheet === "modes" ? "编辑模式" : "更多操作"}
-            close={() => setSheet(null)}
-            back={sheet === "modes" ? () => setSheet("more") : undefined}
-          >
-            <div className="phone-choices">
-              {sheet === "modes" ? (
-                modes.map(([id, label]) => (
-                  <button
-                    key={id}
-                    aria-pressed={mode === id}
-                    onClick={() => {
-                      change?.(id);
-                      setSheet(null);
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))
-              ) : (
-                <>
-                  {change && <button onClick={() => setSheet("modes")}>编辑模式</button>}
-                  <div onClick={() => setSheet(null)}>
-                    <FindMenuItem />
-                    {more}
-                  </div>
-                </>
-              )}
-            </div>
-          </PhoneSheet>
-        )}
-      </header>
-    );
+  const menu = (
+    <>
+      {compact && change && !dirty && !loading && !busy && <div className="note-saved-status">已保存</div>}
+      {compact && !dirty && phoneAction}
+      <FindMenuItem />
+      {narrow && star}
+      {compact && secondary}
+      {compact && launch && <button onClick={launch}>展开笔记助手</button>}
+      {more}
+    </>
+  );
+  const headerClass = phone ? "phone-head phone-document-head" : "document-head";
   return (
-    <header className="document-head">
-      <h1 title={path}>{path.split("/").at(-1)}</h1>
-      <div className="head-actions">
+    <>
+    <header ref={header} className={`${headerClass} note-heading${compact ? " compact-heading" : ""}`}>
+      {handset && <button aria-label="返回笔记列表" onClick={handset.back}><PhoneIcon name="back" /></button>}
+      <NoteTitle key={headerClass} path={path} phone={phone} />
+      <div className={handset ? "phone-document-actions" : "head-actions"}>
         {fileActions}
-        {change && (
-          <Popup
-            label="编辑模式"
-            icon={
-              <span className="mode-label">
-                {markdown && mode !== "edit" ? markdownModeIcons[mode] : splitModeIcon}
-                <span className="mode-name">{modes.find(([id]) => id === mode)?.[1] ?? "编辑模式"}</span>
-                <span aria-hidden="true">⌄</span>
-              </span>
-            }
-          >
-            {modes.map(([id, label]) => (
-              <button
-                key={id}
-                aria-pressed={mode === id}
-                disabled={busy}
-                onClick={() => change(id)}
-              >
-                {label}
+        {change && (handset ? (
+          <button aria-label="编辑模式" aria-description={current} aria-haspopup="dialog" onClick={() => setSheet("modes")}>{modeLabel}</button>
+        ) : (
+          <Popup label="编辑模式" icon={modeLabel}>{modeChoices}</Popup>
+        ))}
+        {handset && change ? ((!compact || dirty) && phoneAction) : (
+          <span hidden={compact && !dirty && !busy && !loading}>
+            {pluginSave || (
+              <button className="save-button" disabled={busy || loading || !dirty} onClick={submit}>
+                {busy ? "处理中…" : loading ? "加载中" : dirty ? "保存" : "已保存"}
               </button>
-            ))}
-          </Popup>
+            )}
+          </span>
         )}
-        {fixedActions}
-        <Popup label="更多操作" icon="•••">
-          <FindMenuItem />
-          {more}
-        </Popup>
+        {!narrow && star}
+        {!compact && secondary}
+        {handset ? (
+          <button aria-label="更多操作" aria-haspopup="dialog" onClick={() => setSheet("more")}><PhoneIcon name="more" /></button>
+        ) : (
+          <Popup label="更多操作" icon="•••">{menu}</Popup>
+        )}
       </div>
+      {handset && sheet && (
+        <PhoneSheet title={sheet === "modes" ? "编辑模式" : "更多操作"} close={() => setSheet(null)}>
+          <div className="phone-choices" onClick={event => {
+            if ((event.target as Element).closest("button")) setSheet(null);
+          }}>
+            {sheet === "modes" ? modeChoices : menu}
+          </div>
+        </PhoneSheet>
+      )}
     </header>
+    {dirty && saveError && (
+      <div className="note-save-error" role="status">
+        <span>保存失败 · {saveError}</span>
+        <Button type="text" danger disabled={busy} onClick={submit}>重试</Button>
+      </div>
+    )}
+    </>
   );
 }
+
 
 export function usePanes() {
   const [query, search] = useState("");

@@ -157,8 +157,10 @@ export async function checkAssistantDesign(page, origin, api) {
   await page.goto(`${origin}/?vault=${vault}&note=${file.file_id}`);
   await page
     .locator(".document-head")
-    .getByText(path, { exact: true })
+    .getByRole("heading", { name: path, exact: true })
     .waitFor();
+  await btn("更多操作").click();
+  await btn("展开笔记助手").click();
   const ui = assistantUI(page);
   await ui.settings();
   await page.getByLabel("服务地址", { exact: true }).fill(endpoint);

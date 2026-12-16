@@ -1,6 +1,7 @@
 import type { PageReader } from "./webpage";
 import { askAction } from "../actionDialog";
-import { useState, useRef, useEffect, useLayoutEffect } from "react";
+import { useContext, useState, useRef, useEffect, useLayoutEffect } from "react";
+import { AssistantButtonContext } from "../WorkspaceShell";
 import {
   clearHistory,
   history,
@@ -146,14 +147,19 @@ export function AssistantPanel(props: Props) {
     sender = useRef<SenderRef>(null),
     follow = useRef(true),
     flow = useRef<HTMLDivElement>(null);
+  const { compactNote, setLaunch } = useContext(AssistantButtonContext)!;
   const toggle = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const layout = toggle.current?.closest<HTMLElement>(".layout");
     if (!layout) return;
     // Older Android WebViews cannot select the workspace based on its children with :has().
     layout.dataset.assistant = open ? "open" : "closed";
-    return () => { delete layout.dataset.assistant; };
-  }, [open, scope]);
+    if (!open) setLaunch(() => () => setOpen(true));
+    return () => {
+      delete layout.dataset.assistant;
+      setLaunch(undefined);
+    };
+  }, [open, scope, setLaunch]);
   const activeTurn = useRef<Promise<void> | null>(null);
   const selectedKey = "wenote-assistant-current:" + scope;
   function present(c: Chat) {
@@ -631,6 +637,7 @@ export function AssistantPanel(props: Props) {
       <button
         ref={toggle}
         className="assistant-toggle"
+        hidden={compactNote && !open}
         aria-label={open ? "收起笔记助手" : "展开笔记助手"}
         title={open ? "收起笔记助手" : "展开笔记助手"}
         aria-controls="note-assistant"

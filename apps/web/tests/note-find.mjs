@@ -98,7 +98,7 @@ try {
     ["笔迹.md", "```wenote-whiteboard\n[]\n```\n"],
   ])
     await post(`vaults/${id}/files`, { path, content: Buffer.from(text).toString("base64") });
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: { width: 1360, height: 800 } });
   page.setDefaultTimeout(5500);
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
