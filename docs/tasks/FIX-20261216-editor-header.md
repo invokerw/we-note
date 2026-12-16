@@ -3,7 +3,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 任务 ID / 类型 / 日期 | `FIX-20261216-editor-header` / `bugfix` / 2026-12-16 |
-| 影响端 / 状态 | web、desktop、Android、iOS 共用界面 / `IN_PROGRESS` |
+| 影响端 / 状态 | web、desktop、Android、iOS 共用界面 / `DELIVERED` |
 | 验收方式 | 任务分支验收，使用独立的本地 Web 环境和客户端构建 |
 | 基线 | `main` / `bce7861` |
 | 分支 | `codex/bugfix-editor-header-20261216` |
@@ -69,3 +69,15 @@
 
 - `WENOTE_TEST_NATIVE_DESKTOP=1 WENOTE_TEST_ORIGIN=http://127.0.0.1:18976 node --import ./dist/local/qa-bundle.mjs --test --test-name-pattern='系统 WebView' apps/web/tests/journal-settings-sync.mjs` 退出 0。系统窗口内成功登录、同步笔记、检查模板选项和右键目标目录。
 - 使用同一启动方式运行临时的 `dist/local/native-heading.mjs`，保留上述用例并补充打开 `mermaid测试.md`、逐段无截断、单行无溢出、模式可用、分享折叠及从更多找到笔记信息的断言，退出 0。正式回归保留在 `apps/web/tests/note-heading.mjs`。
+
+## 首次交付
+
+2026-12-16 `DELIVERED`。在 `codex/bugfix-editor-header-20261216` 交付受测提交 `f19ab96d0e9d7f92a5d529bf27a495cd8969a869`，保留任务工作区和独立服务，待用户验收。提交前暂存区空白检查通过。提交后 `git diff --check bce7861..HEAD`、聚焦回归、macOS 签名校验、状态和健康检查均退出 0。再次用普通账号从登录页打开示例，并验证长标题弹层。以下验收信息仅涉及本机测试库。
+
+| 角色 | 登录地址 | 账号 | 验证结果 |
+| --- | --- | --- | --- |
+| 普通用户 | [打开示例笔记](http://localhost:18976/?vault=shpx7ehx&note=file_f680ecbbda79ad088c6975e352e7a924) | `header@example.invalid` | 通过网页表单登录，自动进入 `mermaid测试.md`。密码随交付消息提供。 |
+
+1. 在运行本地服务的电脑打开上面的链接并登录，将窗口宽度调至 390px 和 320px。在「编辑模式」中选择「可视化编辑」，确认文件名完整、返回可用、更多内可加星、分享、查找、看笔记信息及打开助手。
+2. 修改文字，点「完成」保存，检查可返回预览。打开[长标题笔记](http://localhost:18976/?vault=shpx7ehx&note=file_315e68d416fd175815f957dddb3e6903)，确认末尾 `-v3.md` 可辨识，点标题查看全名。
+3. 拉宽窗口并开合助手，确认正文列宽增减时原地调整操作数量，草稿仍在。桌面独立测试包可用同一账号和服务登录。
