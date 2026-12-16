@@ -105,6 +105,9 @@ try {
   for (const name of ["加星", "分享", "笔记信息", "展开笔记助手", "在笔记内查找"]) {
     assert.equal(await button(name, sheet).count(), 1, name);
   }
+  const starLabel = await button("加星", sheet).locator(".note-menu-label").boundingBox();
+  const infoLabel = await button("笔记信息", sheet).locator(".note-menu-label").boundingBox();
+  assert.ok(Math.abs(starLabel.x - infoLabel.x) <= 1, `菜单文字左侧不齐 ${starLabel.x} / ${infoLabel.x}`);
   await button("加星", sheet).tap();
   await more.tap();
   await button("取消加星", sheet).waitFor();

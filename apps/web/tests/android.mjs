@@ -213,6 +213,20 @@ try {
   await page.keyboard.insertText("原稿");
   await tap(original);
   assert.match(await paragraph.innerText(), /\[\[原稿\.md\]\]/);
+  // The phone IME is open and “完成” also needs space in the header.
+  const phoneTitle = page.locator(".phone-document-head h1");
+  const titleLayout = await phoneTitle.evaluate((title) => {
+    const rect = title.getBoundingClientRect();
+    const actions = title.parentElement.querySelector(".phone-document-actions");
+    return {
+      text: title.textContent,
+      clipped: [title, ...title.querySelectorAll("span")].some((part) => part.scrollWidth > part.clientWidth + 1),
+      overlaps: rect.right > actions.getBoundingClientRect().left + 1,
+      width: rect.width,
+    };
+  });
+  assert.equal(titleLayout.text, "双链验收.md");
+  assert(titleLayout.width > 0 && !titleLayout.clipped && !titleLayout.overlaps, JSON.stringify(titleLayout));
   await button("完成").click();
   const reading = page.locator(".reading");
   await reading.getByRole("link", {name: "原稿.md"}).click();
@@ -368,13 +382,16 @@ try {
     })), adb("shell", "dumpsys", "input_method").match(/mInputShown=\w+/)?.[0]);
     throw error;
   }
-  await page.getByLabel("笔记源码").fill("手机离线编辑");
+  // Select through CodeMirror so the WebView replaces the original line instead of prepending.
+  await page.keyboard.press("Control+a");
+  await page.keyboard.insertText("手机离线编辑");
+  assert.equal(await page.getByLabel("笔记源码").innerText(), "手机离线编辑");
   systemBack();
   await page.waitForFunction((h) => visualViewport.height >= h - 4, readingHeight);
   await button("完成").waitFor();
   await tap(button("返回笔记列表"));
   await tap(button("原稿.md"));
-  assert.match(await page.getByLabel("笔记源码").innerText(), /手机离线编辑/);
+  assert.equal(await page.getByLabel("笔记源码").innerText(), "手机离线编辑");
   await tap(button("完成"));
   await page.getByText("已保存到本地目录").waitFor();
   console.log("Offline restart and save passed");
@@ -382,6 +399,7 @@ try {
     if (await button("返回笔记列表").isVisible())
       await tap(button("返回笔记列表"));
     await button(p).click();
+    await page.locator(".phone-document-head").getByRole("heading", { name: p, exact: true }).waitFor();
   };
   async function openSettings(section) {
     if (await button("关闭个人设置").isVisible()) await button("关闭个人设置").click();
@@ -488,6 +506,10 @@ try {
   assert.equal(await page.getByLabel("插件文档").inputValue(), "离线插件");
   await page.getByLabel("插件文档").fill("离线保存成功");
   await button("保存").click();
+  await button("保存").waitFor({ state: "hidden" });
+  await pickLocal("原稿.md");
+  await pickLocal("插件.txt");
+  assert.equal(await page.getByLabel("插件文档").inputValue(), "离线保存成功");
   await pickLocal("原稿.md");
   console.log(
     "Android offline text, document picker and installed WASM codec passed",

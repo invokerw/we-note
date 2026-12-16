@@ -175,6 +175,8 @@ body:has(.android-phone) .sync-conflicts-dialog .ant-modal-close {
 }
 .phone-document-actions { display: flex; align-items: center; flex: none; }
 .phone-document-actions button { min-width: 48px; padding-inline: 4px; }
+/* Keep the plugin save button inline so its host span cannot intercept taps in WebView. */
+.phone-document-actions .save-button { display: inline-grid; }
 .phone-document-head .phone-edit {
   color: #345ec4;
   font-weight: 650;

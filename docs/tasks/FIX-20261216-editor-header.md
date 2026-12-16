@@ -3,7 +3,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 任务 ID / 类型 / 日期 | `FIX-20261216-editor-header` / `bugfix` / 2026-12-16 |
-| 影响端 / 状态 | web、desktop、Android、iOS 共用界面 / `DELIVERED` |
+| 影响端 / 状态 | web、desktop、Android、iOS 共用界面 / `CHANGES_REQUESTED` |
 | 验收方式 | 任务分支验收，使用独立的本地 Web 环境和客户端构建 |
 | 基线 | `main` / `bce7861` |
 | 分支 | `codex/bugfix-editor-header-20261216` |
@@ -81,3 +81,43 @@
 1. 在运行本地服务的电脑打开上面的链接并登录，将窗口宽度调至 390px 和 320px。在「编辑模式」中选择「可视化编辑」，确认文件名完整、返回可用、更多内可加星、分享、查找、看笔记信息及打开助手。
 2. 修改文字，点「完成」保存，检查可返回预览。打开[长标题笔记](http://localhost:18976/?vault=shpx7ehx&note=file_315e68d416fd175815f957dddb3e6903)，确认末尾 `-v3.md` 可辨识，点标题查看全名。
 3. 拉宽窗口并开合助手，确认正文列宽增减时原地调整操作数量，草稿仍在。桌面独立测试包可用同一账号和服务登录。
+
+## Android 补充验收
+
+2026-12-16 `CHANGES_REQUESTED`。用户补充「安卓也测试下吧，我按照了安卓studio」。沿用任务分支、修复提交 `f19ab96` 和端口 `18976`，在 Android Studio 已安装的 Android 17 API 37 ARM64 系统镜像上使用隔离的模拟器。先验证应用安装、登录和打开笔记，再检查以下结果。
+
+- [x] 手机竖屏和窄屏显示示例标题，长标题可以查看全名，打开菜单后能找到移入的功能。
+- [x] 编辑后仍可保存，系统返回只关闭当前面板，旋转屏幕或改变可用宽度后草稿仍可用。
+- [x] 记录设备、构建方式、验收结果、截图及实际覆盖边界。使用任务专用环境，保留用户原有虚拟手机和数据。
+- [x] 390px 的「更多操作」中，「笔记信息」与「加星」左边缘对齐。
+- [x] Android 安装版在软键盘弹出时，可点中插件文档顶栏的「保存」，重新打开后读到修改。
+
+### 设备与复现
+
+按用户提供的 Android Studio 环境创建专用 AVD `Header18976`，序列号 `emulator-5582`。Android 17（API 37），Google Play ARM64，1080 × 2400、420 dpi，系统 WebView `145.0.7632.218`。尺寸单位为 WebView 的 CSS 像素。原有虚拟机未启动或清空。本轮仅覆盖该镜像，未覆盖实体机、其他 Android 版本、x86 或 BlueStacks。平板场景为调整模拟显示尺寸后的应用内多栏布局。
+
+- 对照包来自已验收的 `FIX-20261215-mind-canvas`。`git diff --exit-code 111149f bce7861 -- apps` 退出 0。用同一镜像和内容分别打开 `mermaid测试.md`，切到可视化编辑。旧包的标题在 411px 下约 58px，在 320px 下宽 0。对旧包运行标题可见性断言，按预期退出 1。
+- 在 `apps/web/tests/android.mjs` 增加安装版编辑时标题文本、实际宽度、裁切与操作区重叠检查。首次执行完整 Android 回归退出 1，连续两次选笔记时前一篇尚未打开。改为等到指定标题可见，再发下一次操作。
+- 第二次退出 1。插件文件顶栏显示「保存」，WebView 点击中心却被外层 `span` 截获。保留原挂载点，使保存按钮使用行内网格，原 48px 点击区不变。补测点保存、切到另一文档再打开，逐字检查修改。
+- 390px 设备截图另发现「笔记信息」文字偏左。补充 `note-heading.mjs` 断言后退出 1，两项起点为 27.8px 和 17px。将图标按钮尺寸和内边距限定在顶栏直接子项，菜单沿用列表样式。新 APK 实测两项均为 27.56px。
+- 第三次 Android 回归通过插件保存及重开，在冲突副本检查退出 1。WebView 直接填充可编辑区域后仍有旧文本「第一版」。改用编辑器的全选和键盘输入，并在输入及切换文档后检查全文相等。服务器上的原笔记和冲突副本仍分别精确匹配。
+
+### 构建和复测
+
+从本任务工作区加载 `dist/local/android/env.sh`，使用 Android Studio 的 JBR、工作区内 NDK `27.2.12479018` 与 `aarch64-linux-android` 工具链。在 `apps/client` 依次执行下列命令。第一份包专供用户验收，第二份使用仓库测试要求的包名，仅装到任务虚拟机。构建、`apksigner verify`、`adb -s emulator-5582 install -r` 及安装后文件 SHA-256 比对均退出 0。
+
+```sh
+npm exec -- tauri android build --ci --apk --debug --target aarch64 --config '{"bundle":{"android":{"debugApplicationIdSuffix":".editorheader"}}}'
+npm exec -- tauri android build --ci --apk --debug --target aarch64
+```
+
+| 验证命令或项目 | 结果 |
+| --- | --- |
+| `WENOTE_API="$PWD/dist/local/wenote-api" ANDROID_SERIAL=emulator-5582 node tests/e2e/desktop.mjs --android` | 第四次退出 0。8 项 Rust 集成测试及 APK 登录、切库、双链、编辑、离线、MCP、系统文件选择器、打印与分享面板、插件保存、后台同步、冲突恢复、图片分片和 ZIP 下载通过。未发出分享。 |
+| `ANDROID_SERIAL=emulator-5582 node apps/web/tests/native-editors.mjs --android` | 退出 0。思维导图长按备注、笔记信息布局、保存、Markdown 可视化编辑、离线重启及服务端同步通过。 |
+| 安装版专项脚本 `bash "$WORK/qa-focus.sh" final reset-fixture` | 退出 0。320、359、360、390、411、479、480、560px 竖屏，914px 横屏，1074px 多栏下正文宽 642px。常用触控区至少 48px，短标题完整且不与按钮重叠。已验证菜单、系统返回、加星、笔记信息、助手、软键盘、旋转草稿、保存、冷启动与 API 回读。长标题保留 `-v3.md`，点按可看全名。 |
+| `npm run build --prefix apps/web`、`WENOTE_TEST_ORIGIN=http://127.0.0.1:18976 node apps/web/tests/note-heading.mjs`、`python3 apps/web/tests/android-assistant-header.test.py` | 全部退出 0。两次 Android 构建也分别成功执行 `build:desktop`。 |
+| `WENOTE_API="$PWD/dist/local/wenote-api" node tests/e2e/desktop.mjs --browser`、`cd apps/web && node --test --test-concurrency=1 tests/*.test.mjs` | 均退出 0。浏览器套件按默认配置跳过独立 macOS 系统 WebView 日记用例，该用例已在首次交付单跑。86 项单元测试全过。 |
+| 使用同一测试地址运行 `desktop-updater.mjs`、`starred-notes.mjs`、`theme.mjs`、`ios-entry.mjs` | 各退出 0。旧版本 426 升级提示由桌面入口测试覆盖，未改变最低客户端版本。 |
+
+自审覆盖本轮产品、回归代码及任务记录。仅调整顶栏内插件保存按钮和笔记信息图标的样式范围。浏览器、实际 WebView 和服务端回读的结果一致。420 dpi 竖屏中，标题可用宽度在 411px 下约 224px，在 320px 下为 176px，显示「完成」时仍有 128px。截图与测量记录在 `dist/local/android/{before,final,acceptance}`。`git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/preferences.ts` 均退出 0。未更改发布配置或数据结构，沿用前述升级、回滚计划。

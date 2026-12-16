@@ -251,7 +251,6 @@
 .compact-heading .head-actions .popup > button { min-width: 40px; padding-inline: 5px; }
 .note-saved-status { padding: 7px 12px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
 .note-menu-label { display: none; }
-:is(.popup-list, .phone-choices) :is(.note-star, .metadata-toggle) { width: 100%; height: auto; }
 :is(.popup-list, .phone-choices) :is(.note-star > span:first-child, .metadata-toggle > svg) { display: none; }
 :is(.popup-list, .phone-choices) .note-menu-label { display: inline; font: inherit; }
 .note-star span { font-size: 20px; line-height: 1; }
