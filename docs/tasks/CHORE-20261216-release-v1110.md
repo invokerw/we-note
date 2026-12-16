@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 登记日期 | `CHORE-20261216-release-v1110` / `chore` / 2026-12-16 |
-| 状态 / 验收方式 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收方式 | `ACCEPTED` / 任务分支验收 |
 | 基线 | `main@96203b525b239c6cbc67891ed0b32bd12783b4e8` |
 | 分支 / worktree | `codex/chore-release-v1110-20261216` / `/Users/weifei/code/we-note/.worktrees/release-v1110` |
 | 影响端 | 服务镜像、Web、Windows、macOS、Linux、Android 和 iPhone。发布到 GitHub 和 GHCR，生产站点由站点管理员自行升级。 |
@@ -69,3 +69,7 @@ GitHub 上一正式版为 `v1.10.0@887e22e`。根据[版本规范](../发布与�
 
 - [本机登录](http://localhost:18981/)使用 `release-v1110@example.invalid`，密码随交付消息提供。选择「个人设置 → 编辑与插件 → Vditor Markdown」后重新打开[示例笔记](http://localhost:18981/?vault=y643ts8h&note=file_f8f43c10ae31de371cd465c9d547ba40)，检查三种模式、笔记链接、公式和图表。编辑器选择保存在当前设备。
 - 任务服务使用 `127.0.0.1:18981`，PID `52067`，日志 `dist/local/server.log`，数据目录 `services/api/data/`。验收完成后从本任务工作区运行 `./scripts/local.py stop`。全平台正式包和更新文件保留在主工作区 `dist/v1.11.0/`。
+
+## 验收与合并
+
+2026-12-16 21:54（北京时间）`ACCEPTED`。用户确认“验收完毕”。交付提交为 `7ce66b1`，正式标签 `v1.11.0` 指向 `90d3c18`。两个提交之间仅更新了开发账本和任务记录。本地 `main@96203b5` 可快进合并。
