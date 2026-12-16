@@ -3,7 +3,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 任务 ID / 类型 / 日期 | `FIX-20261216-editor-header` / `bugfix` / 2026-12-16 |
-| 影响端 / 状态 | web、desktop、Android、iOS 共用界面 / `ACCEPTED` |
+| 影响端 / 状态 | web、desktop、Android、iOS 共用界面 / `MERGED` |
 | 验收方式 | 任务分支验收，使用独立的本地 Web 环境和客户端构建 |
 | 基线 | `main` / `bce7861` |
 | 分支 | `codex/bugfix-editor-header-20261216` |
@@ -138,3 +138,9 @@ adb -s emulator-5582 shell am start -W -n com.wenote.desktop.editorheader/com.we
 ## 验收与合入
 
 2026-12-16 16:37（北京时间）`ACCEPTED`。用户确认「验收完毕」。本次验收包括窄屏笔记标题栏及安卓补测修复，最终受测提交为 `f64033379b0f260429d5f46d3b94130a7230108c`，交付记录为 `c9d737a`。主工作区和任务工作区均干净。`git merge-base --is-ancestor main HEAD`、`git diff --exit-code f640333 HEAD -- . ':(exclude)docs'`、`git diff --check bce7861..HEAD` 均退出 0。合入前用 `WENOTE_TEST_ORIGIN=http://localhost:18976 node apps/web/tests/note-heading.mjs` 复测，退出 0，标题布局、触控菜单、保存重试、加星、助手和分屏均通过。
+
+2026-12-16 16:39（北京时间）`MERGED`。主工作区执行 `git merge --ff-only codex/bugfix-editor-header-20261216` 退出 0，本地 `main` 从 `bce7861` 快进至 `c6d2aed`。`git merge-base --is-ancestor` 已确认受测提交 `f640333`、交付记录 `c9d737a` 和任务分支均已合入。`git diff --exit-code f640333 main -- . ':(exclude)docs'`、`git diff --check bce7861..main` 均退出 0。未推送远端。
+
+[本机验收归档](../../dist/accepted/FIX-20261216-editor-header/) 保留了独立验收 APK、标准 APK、首轮 macOS 测试包、网页与客户端资源、移动端截图、测量记录、回归日志、服务程序及停服后的隔离验收数据。两份 APK 与受测哈希一致。文件比对、`shasum -a 256 -c SHA256SUMS`、`unzip -tq`、`codesign --verify --deep --strict` 和 SQLite `PRAGMA quick_check` 均通过。归档仅保留在本机受限目录中，未纳入 Git。
+
+按模拟器名称、端口和任务目录核对后，移除 `emulator-5582` 的端口转发并关闭专用 `Header18976`。原有 Android Studio 虚拟机保持原状。任务工作区执行 `./scripts/local.py stop` 退出 0，确认 `18976` 端口已释放。停止工作区专用 Gradle 守护进程并复查 Git 状态后，`git worktree remove`、`git branch -d` 均退出 0。任务工作区与分支已移除，以上临时验收地址已停用。
