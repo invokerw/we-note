@@ -3,7 +3,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 任务 ID / 类型 / 日期 | `FIX-20261216-editor-header` / `bugfix` / 2026-12-16 |
-| 影响端 / 状态 | web、desktop、Android、iOS 共用界面 / `DELIVERED` |
+| 影响端 / 状态 | web、desktop、Android、iOS 共用界面 / `ACCEPTED` |
 | 验收方式 | 任务分支验收，使用独立的本地 Web 环境和客户端构建 |
 | 基线 | `main` / `bce7861` |
 | 分支 | `codex/bugfix-editor-header-20261216` |
@@ -134,3 +134,7 @@ adb -s emulator-5582 shell am start -W -n com.wenote.desktop.editorheader/com.we
 ```
 
 已在带窗口的任务模拟器中用 `header@example.invalid` 登录 `http://127.0.0.1:18976`，打开 `mermaid测试.md` 的可视化编辑界面。密码随交付消息提供，电脑可用[同一示例](http://localhost:18976/?vault=shpx7ehx&note=file_f680ecbbda79ad088c6975e352e7a924)。在模拟器里点标题看全名，点「更多操作」查看收纳项，输入正文后检查「完成」和标题能同时显示。端口转发只对该模拟器生效。保留环境待验收，未合入主分支。
+
+## 验收与合入
+
+2026-12-16 16:37（北京时间）`ACCEPTED`。用户确认「验收完毕」。本次验收包括窄屏笔记标题栏及安卓补测修复，最终受测提交为 `f64033379b0f260429d5f46d3b94130a7230108c`，交付记录为 `c9d737a`。主工作区和任务工作区均干净。`git merge-base --is-ancestor main HEAD`、`git diff --exit-code f640333 HEAD -- . ':(exclude)docs'`、`git diff --check bce7861..HEAD` 均退出 0。合入前用 `WENOTE_TEST_ORIGIN=http://localhost:18976 node apps/web/tests/note-heading.mjs` 复测，退出 0，标题布局、触控菜单、保存重试、加星、助手和分屏均通过。
