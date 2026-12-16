@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `FEAT-20261215-vditor-markdown` / `feature` / 2026-12-15 |
-| 状态 / 验收 | `ACCEPTED` / 任务分支验收通过 |
+| 状态 / 验收 | `MERGED` / 2026-12-16 任务分支验收通过，已合入本地 `main` |
 | 基线 | `main` 的 `2c7ebda6620b8dd133e521ee59da7a1e029690ba` |
 | 分支 | `codex/feature-vditor-markdown-20261215` |
 | worktree | `/Users/weifei/.codex/worktrees/vditor-markdown-20261215/we-note` |
@@ -314,3 +314,10 @@
 - `node tests/android-entry.mjs` 初次退出 1，旧脚本在窄屏顶栏直接查找「编辑」。按主线入口改为在「更多操作」中进入编辑，从标题栏直接切换编辑模式。增加进入所见即所得的检查，保留三种模式、工具栏返回及离线保存原文的断言。`node --check apps/web/tests/android-entry.mjs` 和 `node apps/web/tests/android-entry.mjs` 从仓库根目录复跑均退出 0。
 - 两批回归首次因 zsh 的只读变量 `status` 中断。改用 `test_result` 记录各项结果后，在 `apps/web` 设置 `WENOTE_TEST_ORIGIN=http://localhost:18965`，逐项执行 `node tests/<名称>.mjs`。`vditor`、`note-heading`、`markdown-toolbar`、`phase4`、`phase2`、`personal-settings`、`theme`、`ios-entry`、`native-editors`、`note-find` 均退出 0。覆盖编辑器切换、双链、草稿、渲染及保存、窄屏标题栏和保存重试。移动端为浏览器模拟。
 - `git diff --cached --check main`、`git diff --cached --exit-code cb2b403 -- apps/web/src/plugins/vditor apps/web/src/markdown apps/web/src/preferences.ts apps/web/tests/vditor.mjs apps/web/tests/vditor-source.test.mjs` 和 `git diff --cached --exit-code v1.10.0 -- services/api apps/web/src/clientVersion.ts apps/web/src/markdown/textFile.ts` 退出 0。以现行正式版 `v1.10.0` 复核，服务端数据、文件格式及最低版本策略不变。更新前端即可使用，回滚可切换编辑器或恢复 `v1.10.0` 的资源和客户端。
+
+### 合并与清理
+
+- 2026-12-16 `MERGED`。本地 `main` 通过 `git merge --ff-only codex/feature-vditor-markdown-20261215` 从 `d804755` 快进到 `0bb8a30`。对受测代码 `1968b7b`、交付提交 `cb2b403` 和集成提交 `0bb8a30` 分别运行 `git merge-base --is-ancestor <提交> main`，均退出 0。`git diff --exit-code 0bb8a30 main` 和 `git diff --check d804755..main` 退出 0。未推送远端。
+- 在主工作区 `apps/web` 按锁文件离线补齐本机依赖。`npm install --offline --ignore-scripts --no-fund --no-audit --no-save`、`npm ls vditor diff-match-patch` 和 `node --test --test-concurrency=1 tests/*.test.mjs` 退出 0，93 项通过，无跳过。
+- 19:29（北京时间）从原工作区运行 `./scripts/local.py stop`，`./scripts/local.py status` 确认 18965 验收实例已停止。主工作区 `dist/accepted/FEAT-20261215-vditor-markdown/` 留存原验收的 Web、客户端、macOS 调试包、截图、日志和数据，`integration/` 留存集成后的构建、验证日志及停服数据。两份归档分别核对 5165、5439 个文件的 SHA-256，SQLite `quick_check` 均通过，原 macOS 调试包 `codesign --verify --deep --strict` 退出 0。
+- 19:30（北京时间）确认任务工作区干净、分支已合入，`git worktree remove` 和 `git branch -d` 均退出 0。原工作区和本地任务分支已移除。此前记录的验收地址已停用。
