@@ -63,3 +63,15 @@
 `python3 dist/release-check/probe.py` 在独立实例运行包含点按记录的 `note-heading.mjs`，其中三倍和两倍 CPU 限速各一次，原速三次，5 次均退出 0。原有完整文件名、扩展名和触控断言全部保留，继续在 GitHub 复验。
 
 复查从基线起的全部差异。发布只变更版本、Vite 构建命令和文档。验证了应用数据层、依赖锁定版本和版本门槛均未改变。临时脚本、测试数据、凭据及构建结果留在 Git 忽略目录，未纳入提交。
+
+### Windows 离线授权验收
+
+2026-12-16 候选 `a549f1b` 已推送至任务分支。[主线 Windows 作业](https://github.com/invokerw/we-note/actions/runs/49762317787/job/153300027019) 通过了长标题与系统 WebView，随后在 `client-mcp.mjs:53` 等待「授权当前笔记库」超时。验收条件增加一项。
+
+- [ ] 让账号资料和测试库在模拟断网前就绪，保留断网授权、撤销及重放断言，分别在正常和延迟响应时验证。只调整测试准备步骤。
+
+`python3 dist/release-check/mcp-probe.py` 在隔离实例将 `/api/v1/me` 延迟 1500 ms。断网令该请求失败，重现 Windows 的同一按钮等待 10 秒超时，子进程退出 1。此时本机授权缺少依赖的账号标识。对照组通过了授权，随后临时脚本在读取相对路径的插件样本时失败，需把样本路径改为原始测试目录再跑完整流程。
+
+修订 `apps/web/tests/client-mcp.mjs`，从界面确认目标库名称及设置中的当前邮箱已显示，再切断网络。`python3 dist/release-check/mcp-probe.py` 和 `python3 dist/release-check/final-focused.py` 退出 0。正常响应和资料延迟 1500 ms 时，授权、撤销、文件与节点增删改查、冲突、重放、离线同步均通过。另直接运行了仓库的窄屏标题与离线授权脚本，两项均通过。此次自审确认没有修改应用权限或延长超时。
+
+`a549f1b` 在 2048 MB 默认堆限制下再次按 CI 入口运行 `npm run build --prefix apps/web` 和 `npm run build:desktop --prefix apps/web`，退出 0。复跑 `WENOTE_API="$PWD/dist/local/wenote-api" node tests/e2e/desktop.mjs --browser` 退出 0。本轮补充只涉及离线验收脚本和记录。`git diff --check` 和 `git diff --cached --check` 通过。

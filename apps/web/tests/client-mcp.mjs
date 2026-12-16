@@ -43,8 +43,10 @@ try {
   );
   await page.goto(`${origin}/?vault=${vault}`);
   const btn = (name) => page.getByRole("button", { name, exact: true });
+  // Local grants need both the selected vault and its owner before going offline.
+  await page.getByText("MCP 验收库", { exact: true }).first().waitFor();
   await btn("打开个人设置").click();
-  // A device without a reachable server can still authorize its own cached vault.
+  await page.getByRole("dialog").getByText(credentials.email, { exact: true }).waitFor();
   await context.setOffline(true);
   await btn("MCP 连接").click();
   let secret = "";
