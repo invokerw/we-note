@@ -202,7 +202,6 @@ try {
   await page.keyboard.insertText("会议记录-1");
   await tap(meeting);
   assert.match(await source.innerText(), /\[\[资料\/会议记录-1\.md\]\]/);
-  await button("更多操作").click();
   await button("编辑模式").click();
   await button("可视化编辑").click();
   const paragraph = page.locator(".milkdown .ProseMirror > p").last();
@@ -214,6 +213,20 @@ try {
   await page.keyboard.insertText("原稿");
   await tap(original);
   assert.match(await paragraph.innerText(), /\[\[原稿\.md\]\]/);
+  // The phone IME is open and “完成” also needs space in the header.
+  const phoneTitle = page.locator(".phone-document-head h1");
+  const titleLayout = await phoneTitle.evaluate((title) => {
+    const rect = title.getBoundingClientRect();
+    const actions = title.parentElement.querySelector(".phone-document-actions");
+    return {
+      text: title.textContent,
+      clipped: [title, ...title.querySelectorAll("span")].some((part) => part.scrollWidth > part.clientWidth + 1),
+      overlaps: rect.right > actions.getBoundingClientRect().left + 1,
+      width: rect.width,
+    };
+  });
+  assert.equal(titleLayout.text, "双链验收.md");
+  assert(titleLayout.width > 0 && !titleLayout.clipped && !titleLayout.overlaps, JSON.stringify(titleLayout));
   await button("完成").click();
   const reading = page.locator(".reading");
   await reading.getByRole("link", {name: "原稿.md"}).click();
@@ -348,16 +361,13 @@ try {
     "Android file actions, offline copy/rename/delete and native print passed",
   );
   await button("原稿.md").click();
-  await tap(button("更多操作"));
   await tap(button("编辑模式"));
   await button("可视化编辑").waitFor();
   await button("分屏编辑").waitFor();
   systemBack();
-  await dialog.getByRole("button", { name: "编辑模式" }).waitFor();
-  systemBack();
   await dialog.waitFor({ state: "hidden" });
+  await button("返回笔记列表").waitFor();
   async function editMarkdownSource() {
-    await tap(button("更多操作"));
     await tap(button("编辑模式"));
     await tap(button("分屏编辑"));
     await tap(page.getByLabel("笔记源码").locator(".cm-line").first());
@@ -372,13 +382,16 @@ try {
     })), adb("shell", "dumpsys", "input_method").match(/mInputShown=\w+/)?.[0]);
     throw error;
   }
-  await page.getByLabel("笔记源码").fill("手机离线编辑");
+  // Select through CodeMirror so the WebView replaces the original line instead of prepending.
+  await page.keyboard.press("Control+a");
+  await page.keyboard.insertText("手机离线编辑");
+  assert.equal(await page.getByLabel("笔记源码").innerText(), "手机离线编辑");
   systemBack();
   await page.waitForFunction((h) => visualViewport.height >= h - 4, readingHeight);
   await button("完成").waitFor();
   await tap(button("返回笔记列表"));
   await tap(button("原稿.md"));
-  assert.match(await page.getByLabel("笔记源码").innerText(), /手机离线编辑/);
+  assert.equal(await page.getByLabel("笔记源码").innerText(), "手机离线编辑");
   await tap(button("完成"));
   await page.getByText("已保存到本地目录").waitFor();
   console.log("Offline restart and save passed");
@@ -386,6 +399,7 @@ try {
     if (await button("返回笔记列表").isVisible())
       await tap(button("返回笔记列表"));
     await button(p).click();
+    await page.locator(".phone-document-head").getByRole("heading", { name: p, exact: true }).waitFor();
   };
   async function openSettings(section) {
     if (await button("关闭个人设置").isVisible()) await button("关闭个人设置").click();
@@ -417,6 +431,7 @@ try {
   await button('关闭个人设置').click();
   console.log('Android MCP created, edited, queried and trashed an offline mind map');
   await pickLocal(logName);
+  await tap(button("更多操作"));
   await tap(button("编辑"));
   const plain = page.getByRole("textbox", { name: "纯文本正文" });
   await plain.fill("周五验收");
@@ -491,10 +506,15 @@ try {
   assert.equal(await page.getByLabel("插件文档").inputValue(), "离线插件");
   await page.getByLabel("插件文档").fill("离线保存成功");
   await button("保存").click();
+  await button("保存").waitFor({ state: "hidden" });
+  await pickLocal("原稿.md");
+  await pickLocal("插件.txt");
+  assert.equal(await page.getByLabel("插件文档").inputValue(), "离线保存成功");
   await pickLocal("原稿.md");
   console.log(
     "Android offline text, document picker and installed WASM codec passed",
   );
+  await button("更多操作").click();
   await button("系统分享").click();
   for (let i = 0; i < 20; i++) {
     if (

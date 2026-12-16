@@ -10,6 +10,7 @@ export function MindToolbar({ mind, tab, toggle, details, compact }: {
   details: (node: Topic, kind: Detail) => void; compact: boolean;
 }) {
   const [more, setMore] = useState(false);
+  const hover = matchMedia("(hover: hover)").matches;
   const single = mind.currentNodes.length === 1 ? mind.currentNode : null;
   const commands = [
     { name: "撤销", icon: <UndoOutlined />, run: () => mind.undo(), disabled: !mind.historyStack?.canUndo },
@@ -37,7 +38,7 @@ export function MindToolbar({ mind, tab, toggle, details, compact }: {
   }, [more]);
   return <div role="toolbar" aria-label="导图工具栏" className="mind-tools">
     {commands.filter(c => !hidden(c.name)).map(c =>
-      <Tooltip key={c.name} title={c.name} mouseEnterDelay={0.5}>
+      <Tooltip key={c.name} title={c.name} trigger={hover ? "hover" : []} mouseEnterDelay={0.5}>
         <Button type="text" aria-label={c.name} icon={c.icon} disabled={c.disabled} onClick={c.run} />
       </Tooltip>)}
     <Dropdown menu={menu} trigger={["click"]} open={more} onOpenChange={setMore}
@@ -45,7 +46,7 @@ export function MindToolbar({ mind, tab, toggle, details, compact }: {
       <Button type="text" aria-label="更多" title="更多" aria-expanded={more} icon={<MoreOutlined />} />
     </Dropdown>
     <span className="mind-tools-divider" aria-hidden="true" />
-    {!compact && <Tooltip title="布局"><Button type="text" aria-label="布局" aria-expanded={tab === "布局"}
+    {!compact && <Tooltip title="布局" trigger={hover ? "hover" : []}><Button type="text" aria-label="布局" aria-expanded={tab === "布局"}
       icon={<ApartmentOutlined />} onClick={() => toggle("布局")} /></Tooltip>}
     <Button className="mind-theme-toggle" type="text" aria-label="主题" aria-expanded={tab === "主题"}
       icon={<BgColorsOutlined />} onClick={() => toggle("主题")}>主题 <DownOutlined /></Button>

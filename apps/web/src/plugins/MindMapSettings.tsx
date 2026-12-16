@@ -8,7 +8,7 @@ import type { AppearanceView, Preview } from "./mindAppearanceView";
 import { ColorField, Field, Pixels } from "./MindAppearanceFields";
 
 function PreviewTree({ colors: p }: { colors: PresetColors }) {
-  return <svg className="mind-preview-tree" aria-hidden="true" viewBox="0 0 120 53" style={{ background: p.paper }}>
+  return <svg className="mind-preview-tree" aria-hidden="true" viewBox="0 0 120 53">
     {[0, 1, 2, 3].map(i => {
       const right = i > 1, y = i % 2 ? 39 : 14, edge = right ? 88 : 32, start = right ? 70 : 50;
       return <g key={i} stroke={p.palette[i]}>
@@ -42,8 +42,9 @@ export function MindThemeSettings({ view }: { view: AppearanceView }) {
       onChange={v => { preview(null); setSection(v); }} />
     {section === "背景" ? <>
       <Field label="画布背景" reset={() => view.apply(doc => { delete editAppearance(doc).background; })}>
-        <ColorField label="背景纯色" value={map.background} change={v => view.apply(doc => { editAppearance(doc).background = v; })} />
+        <ColorField label="背景纯色" placeholder="随应用外观" value={map.background} change={v => view.apply(doc => { editAppearance(doc).background = v; })} />
       </Field>
+      <p className="mind-scope">手选纯色后，切换主题会保留该颜色。重置后恢复跟随应用外观。</p>
     </> : <>
       <Button className="mind-match" block icon={<SwapOutlined />} onClick={recommend}>{trial?.palette ? "换一组" : "一键搭配"}</Button>
       <h4>内置主题</h4><div className="mind-theme-cards">{presets.map(p =>

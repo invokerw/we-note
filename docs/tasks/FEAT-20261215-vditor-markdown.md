@@ -306,3 +306,11 @@
 
 - `ACCEPTED`。用户确认验收完成，要求合回本地 `main`。验收范围包括 Vditor Markdown 插件及历次修改，最终受测代码为 `1968b7b`，交付记录为 `cb2b403`。
 - 任务分支与本地 `main` 自 `2c7ebda` 分叉。先在原任务工作区集成 `main` 的 `d804755`，核对编辑器、窄屏标题栏、构建与测试入口，并复测后快进合并。
+
+### 集成主线与复测
+
+- `git merge --no-commit main` 退出 1。`Editor.tsx`、`desktop.tsx`、`LibraryUI.tsx` 和开发账本有冲突。保留主线按宽度收纳的标题栏、保存状态、失败重试及各任务记录，沿用 Vditor 的模式选择、图标和逐篇偏好。对照两边差异复核 Web 和客户端的编辑、保存入口，Vditor 与 Markdown 核心代码及偏好与 `cb2b403` 一致。
+- 原验收服务已停止。先归档验收时的数据和产物，再运行 `./scripts/local.py start --port 18965`，按锁文件构建 Web 和 API，启动独立服务（PID `47721`）。启动和 `curl --noproxy '*' -fsS http://localhost:18965/healthz` 均退出 0。`apps/web` 的 `npm run build:desktop` 和 `node --test --test-concurrency=1 tests/*.test.mjs` 退出 0，93 项全部通过。两端都含本地 Lute 文件和 Vditor 许可，保留已有的分包大小提示。
+- `node tests/android-entry.mjs` 初次退出 1，旧脚本在窄屏顶栏直接查找「编辑」。按主线入口改为在「更多操作」中进入编辑，从标题栏直接切换编辑模式。增加进入所见即所得的检查，保留三种模式、工具栏返回及离线保存原文的断言。`node --check apps/web/tests/android-entry.mjs` 和 `node apps/web/tests/android-entry.mjs` 从仓库根目录复跑均退出 0。
+- 两批回归首次因 zsh 的只读变量 `status` 中断。改用 `test_result` 记录各项结果后，在 `apps/web` 设置 `WENOTE_TEST_ORIGIN=http://localhost:18965`，逐项执行 `node tests/<名称>.mjs`。`vditor`、`note-heading`、`markdown-toolbar`、`phase4`、`phase2`、`personal-settings`、`theme`、`ios-entry`、`native-editors`、`note-find` 均退出 0。覆盖编辑器切换、双链、草稿、渲染及保存、窄屏标题栏和保存重试。移动端为浏览器模拟。
+- `git diff --cached --check main`、`git diff --cached --exit-code cb2b403 -- apps/web/src/plugins/vditor apps/web/src/markdown apps/web/src/preferences.ts apps/web/tests/vditor.mjs apps/web/tests/vditor-source.test.mjs` 和 `git diff --cached --exit-code v1.10.0 -- services/api apps/web/src/clientVersion.ts apps/web/src/markdown/textFile.ts` 退出 0。以现行正式版 `v1.10.0` 复核，服务端数据、文件格式及最低版本策略不变。更新前端即可使用，回滚可切换编辑器或恢复 `v1.10.0` 的资源和客户端。

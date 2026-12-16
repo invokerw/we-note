@@ -72,6 +72,7 @@ export function StarButton({ stars, path }: { stars: NoteStars; path: string }) 
       aria-pressed={marked} disabled={!stars.ready}
       onMouseDown={event => event.preventDefault()} onClick={() => stars.toggle(path)}>
       <span aria-hidden="true">{marked ? "★" : "☆"}</span>
+      <span className="note-menu-label">{label}</span>
     </button>
   );
 }

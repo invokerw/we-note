@@ -214,14 +214,15 @@ export default function Editor({
   ) {
     updatePluginSetting("com.wenote.md", { ...markdownSettings, ...patch });
   }
-  async function run(f: () => Promise<void>) {
+  async function run(f: () => Promise<void>, failed?: (message: string) => void) {
     const writing = editor.current?.hasFocus ? editor.current : rich.current?.focusedView();
     const trigger = document.activeElement;
     setBusy(true);
     try {
       await f();
     } catch (e) {
-      notify(String(e));
+      if (failed) failed(e instanceof Error ? e.message : String(e));
+      else notify(String(e));
     } finally {
       setBusy(false);
       if (writing) resumeWriting(writing, trigger);
@@ -390,14 +391,10 @@ export default function Editor({
       <NoteHeading
         handset={phoneBack && {
           back: phoneBack,
-          dirty: text !== saved.current,
           edit: () => setMode(markdown ? noteMode(vault, note.file_id, markdownSettings, vditor, true) : "edit"),
-          finish: () => run(async () => {
-            if (text !== saved.current) await save();
-            if (source.current.text === saved.current) setMode("read");
-          }),
         }}
         path={note.path}
+        dirty={hasDraft}
         mode={mode}
         change={special ? undefined : changeMode}
         markdown={markdown} vditor={vditor}
@@ -406,26 +403,14 @@ export default function Editor({
         backlinks={<NoteInfoToggle id={panelId} expanded={panelOpen} toggle={() => setPanelOpen(open => !open)} />}
         share={{ label: "分享", run: openShare }}
         fileActions={special ? <div className="file-actions-slot" ref={setActionHost} /> : null}
-        save={
-          special ? <span ref={setSaveHost} /> : (
-            <button
-              className="save-button"
-              disabled={busy || !base || text === saved.current}
-              onClick={() => run(save)}
-            >
-              {busy
-                ? "处理中…"
-                : !base
-                  ? "加载中"
-                  : text === saved.current
-                    ? "已保存"
-                    : "保存"}
-            </button>
-          )
-        }
+        loading={!base}
+        pluginSave={special && <span ref={setSaveHost} />}
+        save={failed => run(async () => {
+          if (text !== saved.current) await save();
+          if (phoneBack && source.current.text === saved.current) setMode("read");
+        }, failed)}
         more={
           <>
-            {phoneBack && <button disabled={busy} onClick={openShare}>分享</button>}
             {!phoneBack && <button onClick={toggleFocus}>{focused ? "退出专注" : "专注模式"}</button>}
             <button disabled={busy || !base} onClick={() => setHistoryOpen(true)}>
               历史版本

@@ -9,8 +9,8 @@ export function Field({ label, reset, children }: { label: string; reset?: () =>
     <div className="mind-field-value">{children}</div>
   </div>;
 }
-export function ColorField({ label, value, mixed = false, change }: {
-  label: string; value?: string; mixed?: boolean; change: (v: string) => void;
+export function ColorField({ label, value, mixed = false, placeholder = "随主题", change }: {
+  label: string; value?: string; mixed?: boolean; placeholder?: string; change: (v: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -28,7 +28,7 @@ export function ColorField({ label, value, mixed = false, change }: {
     getPopupContainer={target => target.closest<HTMLElement>(".mind-settings")!}
     onChangeComplete={color => change(color.toHexString())}>
     <Button aria-label={label} aria-expanded={open}><i className="mind-swatch" style={{ backgroundColor: value }} />
-      {mixed ? "多个值" : value === "transparent" ? "透明" : value || "随主题"}</Button>
+      {mixed ? "多个值" : value === "transparent" ? "透明" : value || placeholder}</Button>
   </ColorPicker>;
 }
 export function Pixels({ label, value, mixed = false, max, slider = false, change }: {

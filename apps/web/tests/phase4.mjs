@@ -55,7 +55,7 @@ try {
     '\uFEFF{"a/b":{"~key":1},"large":9007199254740993}\r\n',
   );
   const marked = await create("prefixed.txt", "WN1\n磁盘字节");
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: { width: 1360, height: 800 } });
   page.setDefaultTimeout(12000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -381,7 +381,13 @@ try {
     await page.setViewportSize({ width, height: 844 });
     const phoneHead = page.locator('.phone-document-head');
     await phoneHead.waitFor();
-    await checkHeadingOrder();
+    const actions = phoneHead.locator('.phone-document-actions').getByRole('button');
+    assert.deepEqual(await actions.evaluateAll(items => items.map(el => el.getAttribute('aria-label') || el.textContent.trim())),
+      ['文件操作', '保存', '更多操作']);
+    assert.ok((await phoneHead.boundingBox()).height <= 56, '有插件操作时也保持单行');
+    await click('更多操作');
+    for (const label of ['加星', '分享', '笔记信息']) await button(label).waitFor();
+    await page.keyboard.press('Escape');
     const more = await phoneHead.getByRole('button', {name:'更多操作'}).boundingBox();
     assert.ok(more.x + more.width <= width, `更多操作超出 ${width}px 标题栏`);
   }

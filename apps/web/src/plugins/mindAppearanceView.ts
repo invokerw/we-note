@@ -157,12 +157,17 @@ export function appearanceView(mind: MindElixir) {
     const map = appearance(mind);
     const saved = mind.theme;
     const preset = preview?.preset ?? themePreset(map.preset, saved.name);
+    const container = mind.container;
+    // Clear the manual overrides before Mind Elixir writes normal-priority theme values on iOS.
+    if (!map.background) {
+      container.style.removeProperty("--bgcolor");
+      container.style.removeProperty("--color");
+    }
     if (preset) {
       const theme = presetTheme(preset, scheme);
       mind.changeTheme({ ...saved, ...theme, cssVar: { ...saved.cssVar, ...theme.cssVar } }, false);
     } else mind.changeTheme(saved, false);
     mind.theme = saved;
-    const container = mind.container;
     container.classList.toggle("mind-preset-theme", !!preset || !!map.preset);
     if (map.background) {
       container.style.setProperty("--bgcolor", map.background, "important");
