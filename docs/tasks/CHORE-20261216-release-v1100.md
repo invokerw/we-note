@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 登记日期 | `CHORE-20261216-release-v1100` / `chore` / 2026-12-16 |
-| 状态 / 验收方式 | `IN_PROGRESS` / 任务分支验收 |
+| 状态 / 验收方式 | `DELIVERED` / 任务分支验收 |
 | 基线 | `main@f7a187a7c12f35f850e123f3f6dc9a29401c1a30` |
 | 分支 / worktree | `codex/chore-release-v1100-20261216` / `/Users/weifei/.codex/worktrees/release-v1100/we-note` |
 | 范围 | Web、Windows、macOS、Linux、Android、iPhone、服务镜像、桌面更新清单及发布说明。用独立本机实例验证，不部署生产站点。 |
@@ -29,7 +29,7 @@
 - [x] 确认远端主线包含已验收提交，发布分支和标签可追溯。
 - [x] 核对版本字段、Web 与安装版构建、发布探针、单测及浏览器回归。
 - [x] 用 v1.9.1 创建隔离数据，验证升级、低版本提示、保存重启和快照恢复。
-- [ ] 自审差异，在受测提交上推送附注标签，核对 GitHub 正式发布和三平台验收。
+- [x] 自审差异，在受测提交上推送附注标签，核对 GitHub 正式发布和三平台验收。
 - [x] 核对五个平台的安装包、签名、更新清单、双架构镜像以及本机验收入口。
 
 ## 执行记录
@@ -104,3 +104,15 @@
 `node --check apps/web/tests/phase2.mjs`、`python3 dist/release-check/search-probe.py 1200 short`、`python3 dist/release-check/search-probe.py 1200` 和 `python3 dist/release-check/search-probe.py 0` 均退出 0。正常和慢加载两组都保留查询词，非匹配计数均为 0。完整流程通过正文搜索、Markdown、图表、附件和导入导出检查。
 
 自审确认新增等待对应首次载库和检索结束两个可见状态，未放宽断言或延长时限。`python3 dist/release-check/confirm-search.py` 直接运行工作树的 `node apps/web/tests/phase2.mjs`，退出 0。`git diff --check` 和 `git diff --exit-code v1.10.0 -- . ':(exclude)docs' ':(exclude)apps/web/tests'` 均退出 0。
+
+### 正式标签验收结论
+
+[第二轮 macOS](https://github.com/invokerw/we-note/actions/runs/49765669520/attempts/2) 在 `journal-templates.mjs:106` 等待动态模板的「主持人」字段超时 6 秒，此步骤首轮通过。再用 `gh run rerun 49765669520 --failed` 复跑该平台，[第三轮](https://github.com/invokerw/we-note/actions/runs/49765669520/attempts/3) 通过整套流程。`gh run view 49765669520` 与 `gh run view 49765669303` 均返回 `completed` 和 `success`，提交均为 `887e22e6ff36a22c38f622a5aeac462ea1acc719`。Windows、Ubuntu 和 macOS 全部通过。没有重新打标签或替换发布资产。
+
+[搜索验收修订 `877f74a` 首轮](https://github.com/invokerw/we-note/actions/runs/49771177249/attempts/1) 三个平台均经过搜索和完整 Markdown 流程，Windows 作业成功。macOS 和 Ubuntu 随后分别等待撤销移动两项和一项的提示超时。`git diff --exit-code v1.9.1 -- apps/web/tests/journal-templates.mjs apps/web/tests/batch-library.mjs apps/web/src/journal` 退出 0。`python3 dist/release-check/check-unchanged.py` 使用相同的发布构建连续两次运行 `journal-templates.mjs` 和 `batch-library.mjs`，4 次均退出 0。仅复验失败的托管作业，保留所有断言和原有时间限制。
+
+`gh run rerun 49771177249 --failed` 和 `gh run watch 49771177249 --exit-status` 退出 0。[验收分支第二轮](https://github.com/invokerw/we-note/actions/runs/49771177249/attempts/2) 三平台全部成功。批量撤销在原断言下通过。
+
+## 交付
+
+2026-12-16 `DELIVERED`。正式发布提交 `887e22e`，验收分支 `codex/chore-release-v1100-20261216` 的受测提交 `877f74a`。上述两版之间只有搜索脚本及发布记录变化。正式包、镜像、更新清单、升级及回滚检查均通过。交付时主线仍为 `f7a187a`，该提交的原始验收运行失败，Vite 堆上限调整和验收脚本修订在发布分支。等待用户验收，保留工作树、分支和本机服务。
