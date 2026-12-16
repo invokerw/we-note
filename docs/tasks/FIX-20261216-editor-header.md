@@ -3,7 +3,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 任务 ID / 类型 / 日期 | `FIX-20261216-editor-header` / `bugfix` / 2026-12-16 |
-| 影响端 / 状态 | web、desktop、Android、iOS 共用界面 / `CHANGES_REQUESTED` |
+| 影响端 / 状态 | web、desktop、Android、iOS 共用界面 / `DELIVERED` |
 | 验收方式 | 任务分支验收，使用独立的本地 Web 环境和客户端构建 |
 | 基线 | `main` / `bce7861` |
 | 分支 | `codex/bugfix-editor-header-20261216` |
@@ -121,3 +121,16 @@ npm exec -- tauri android build --ci --apk --debug --target aarch64
 | 使用同一测试地址运行 `desktop-updater.mjs`、`starred-notes.mjs`、`theme.mjs`、`ios-entry.mjs` | 各退出 0。旧版本 426 升级提示由桌面入口测试覆盖，未改变最低客户端版本。 |
 
 自审覆盖本轮产品、回归代码及任务记录。仅调整顶栏内插件保存按钮和笔记信息图标的样式范围。浏览器、实际 WebView 和服务端回读的结果一致。420 dpi 竖屏中，标题可用宽度在 411px 下约 224px，在 320px 下为 176px，显示「完成」时仍有 128px。截图与测量记录在 `dist/local/android/{before,final,acceptance}`。`git diff --check`、`git diff --exit-code v1.9.1 -- services/api apps/web/src/preferences.ts` 均退出 0。未更改发布配置或数据结构，沿用前述升级、回滚计划。
+
+### Android 交付
+
+2026-12-16 `DELIVERED`。受测提交 `f64033379b0f260429d5f46d3b94130a7230108c`，沿用本记录开头的分支、工作区和本地服务。提交后标题栏聚焦回归、健康检查与安装包比对通过。验收包 `dist/local/android/packaged/isolated.apk` 的 SHA-256 为 `24d0e7cba482c8c2d7aa7a23be74992829db879d51a3e2b888fd2759bbcd0fe5`。标准包 `dist/local/android/packaged/standard.apk` 的 SHA-256 为 `8a2b00a98fb0da92eb9de26e3d9bb7af8628c8e22aeeb7dc03cb284c1b389839`。验收包另存为 `WeNote-Header-arm64-debug.apk`，与模拟器中安装的文件一致。仅保留独立包名的验收应用供用户操作。
+
+```sh
+source dist/local/android/env.sh
+adb -s emulator-5582 install -r dist/local/android/packaged/isolated.apk
+adb -s emulator-5582 reverse tcp:18976 tcp:18976
+adb -s emulator-5582 shell am start -W -n com.wenote.desktop.editorheader/com.wenote.desktop.MainActivity
+```
+
+已在带窗口的任务模拟器中用 `header@example.invalid` 登录 `http://127.0.0.1:18976`，打开 `mermaid测试.md` 的可视化编辑界面。密码随交付消息提供，电脑可用[同一示例](http://localhost:18976/?vault=shpx7ehx&note=file_f680ecbbda79ad088c6975e352e7a924)。在模拟器里点标题看全名，点「更多操作」查看收纳项，输入正文后检查「完成」和标题能同时显示。端口转发只对该模拟器生效。保留环境待验收，未合入主分支。
