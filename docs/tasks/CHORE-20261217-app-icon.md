@@ -30,15 +30,22 @@
 
 本轮采用用户点名的中文文字方案。上一轮无文字设计保留作历史参考。
 
+2026-12-17 配色反馈
+
+> 黑白不太好，你觉得是哪种颜色好点
+
+保留黑白母版，继续研究「小黑书」的配色。对比不同底色，给出推荐与理由，等待用户选择。
+
 ## 目标与范围
 
-用黑色底和一行白色「小黑书」构成图标。参考小红书图标的字重、紧凑排版和笔画切角，重点处理「黑」字密集的笔画。交付独立图稿和不同尺寸的显示预览。保持客户端图标、产品名称和构建配置不变。
+保留「小黑书」三个字的紧凑排版，加一组配色预览。用同一套墨黑字试荧光黄绿、薄荷绿与暖黄，看它们在常用桌面尺寸下的显示效果。黑白母版保留作对照。保持客户端图标、产品名称和构建配置不变。
 
 ## 验收条件
 
-- [x] 独立图标为正方形黑底，母版边长至少 1024 像素。中间一行文字准确写作「小黑书」，没有其他字、色彩、水印或装饰。
+- [x] 黑白图标为正方形黑底，母版边长至少 1024 像素。中间一行文字准确写作「小黑书」，没有其他字、水印或装饰。
 - [x] 检查三个字的字形、居中和字距。圆形与圆角裁切均保留完整字标，核对 64、48、32 和 16 像素的实际效果，并记录小尺寸限制。
-- [x] 在原任务分支交付，前两轮图稿及应用资源与上次交付一致。
+- [x] 提供三组彩色对照和首选配色，标明建议色值。保留黑白版，不把配色建议视作用户已选定的最终图标。
+- [x] 在原任务分支交付，已有图稿和应用资源保留原样。
 
 ## 兼容性与交付计划
 
@@ -58,6 +65,31 @@
 - 2026-12-17 `DELIVERED`，第二轮受测图稿提交为 `2c9e159`。`git diff --check`、`git diff --cached --check`、`cmp /private/tmp/wenote-icon-20261217/compare.png docs/assets/wenote-icon/compare.png` 均退出 0。保留原任务分支和工作区，等待设计验收。
 - 2026-12-17 `CHANGES_REQUESTED`，按照用户反馈将验收对象改为黑底白字的「小黑书」图标。
 - 2026-12-17 `IN_PROGRESS`，开始绘制三字字标并检查裁切与缩小显示。
+- 2026-12-17 `CHANGES_REQUESTED`，黑白稿受测提交为 `c11dca3`，`git diff --check` 和 `git diff --cached --check` 通过。按新增反馈研究配色。
+- 2026-12-17 `IN_PROGRESS`，比较荧光黄绿、薄荷绿和暖黄底。
+
+## 「小黑书」配色对照
+
+[查看三色对照](../assets/wenote-icon/xiaoheishu-colors.png) · [黑白母版](../assets/wenote-icon/xiaoheishu.png)
+
+建议用左侧荧光黄绿配墨黑字。字色呼应「小黑书」，底色接近荧光笔，容易联想到划重点。中间的薄荷绿更柔和，右侧暖黄像便签纸。三色图用于选色，实际图标仍待确认。下表为设计建议值，预览中的像素可能略有不同。
+
+| 位置 | 底色 | 字色 | 按建议色值计算的明暗对比度 |
+| --- | --- | --- | --- |
+| 左 | 荧光黄绿 `#CBFF38` | `#121411` | 15.79∶1 |
+| 中 | 薄荷绿 `#65EBC2` | `#121411` | 12.54∶1 |
+| 右 | 暖黄 `#FFD047` | `#121411` | 12.67∶1 |
+
+2026-12-17 在原工作区执行 `file docs/assets/wenote-icon/xiaoheishu-colors.png && test -f docs/assets/wenote-icon/xiaoheishu-colors.png`，从退出 1 到退出 0。`node /private/tmp/wenote-icon-20261217/colors.cjs` 退出 0，核对 2172 × 724 PNG 和三组建议颜色的对比度。浏览器离线缩小到每枚约 96、64、48、32 像素，逐字查看，32 像素时「黑」的横画靠得很近。`git diff --exit-code c11dca3 -- apps services scripts docs/assets/wenote-icon` 在加入新图暂存前退出 0，已有图稿和应用均未改动。
+
+<details>
+<summary>配色对照使用的内置 image_gen 提示词，参考图为本轮黑白母版</summary>
+
+```text
+Use case: precise-object-edit. Make a clean, ultra-wide 3:1 landscape brand color proof for this exact Chinese app wordmark 小黑书. The single reference is the original design. Create ONE perfectly straight horizontal row of three identical equal-sized squircle app icons on a flat, soft pale-gray background. Each app icon is a square with round continuous corners, precisely the same width and height. Narrow margins and even spacing. Straight-on, flat, no shadows. Inside every icon reproduce the reference's three chunky custom Chinese characters exactly in near-black ink #121411, optically centered in one horizontal line. The exact simplified Chinese text inside EACH icon is 小黑书. Match all the reference letterforms precisely, the four dots under 黑, the little droplet on the top right of 书, text size 77% of the icon width, generous top and bottom margin. Preserve this exact same typography, position and scale across all three, like three instances of a single component. Vary only the solid background fill of each icon. LEFT icon vivid highlighter yellow-green chartreuse lime #CBFF38. CENTER icon fresh mint jade #65EBC2. RIGHT icon rich warm sun yellow #FFD047. Only these three app icons, each with the same 小黑书 in near black. No captions or labels, no color swatches, no other words, letters, no labels or numbers, no decorative marks, no borders, no gradient, no 3D, no tilt, no mockup. Intent is a simple wide panoramic strip of the three options, neatly aligned and easy to compare.
+```
+
+</details>
 
 ## 第三轮图稿与预览
 
