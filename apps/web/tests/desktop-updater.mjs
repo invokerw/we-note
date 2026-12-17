@@ -28,6 +28,9 @@ try {
           const current = '1.4.0',
             version = '1.10.0';
           switch (cmd) {
+            case 'app_icon':
+              window.icon = args.id || window.icon || 'rainbow';
+              return { id: window.icon, platform: window.platform, partial: window.iconPartial };
             case 'desktop_update_info':
               return { current, configured: true };
             case 'desktop_update_check':
@@ -188,6 +191,24 @@ try {
     await panel.getByRole('button', { name: '设备与同步' }).click();
     const sync = await panel.getByRole('switch', { name: '前台自动同步' }).boundingBox();
     assert.ok(Math.abs(row.right - (sync.x + sync.width)) < 2 && row.height === sync.height);
+    const platform = colorScheme === 'light' ? 'windows' : 'macos';
+    await page.evaluate(os => { window.platform = os; }, platform);
+    await panel.getByRole('button', { name: '外观', exact: true }).click();
+    const icons = panel.getByRole('region', { name: '应用图标' });
+    await icons.getByRole('button', { name: '小彩书', pressed: true }).waitFor();
+    assert.match(await icons.innerText(), platform === 'windows' ? /快捷方式.*任务栏/ : /访达.*程序坞/);
+    await page.evaluate(() => { window.iconPartial = true; });
+    await icons.getByRole('button', { name: '小黄书' }).click();
+    await icons.getByRole('button', { name: '小黄书', pressed: true }).waitFor();
+    await icons.getByRole('alert').filter({hasText: /已保存/}).waitFor();
+    assert.ok(await icons.evaluate(node => node.scrollWidth <= node.clientWidth));
+    await page.evaluate(() => { window.iconPartial = false; });
+    await icons.getByRole('button', { name: '重试' }).click();
+    await icons.getByRole('alert').waitFor({state: 'hidden'});
+    await icons.getByRole('button', { name: '小黄书', pressed: true }).waitFor();
+    await icons.getByRole('button', { name: '恢复默认' }).click();
+    await icons.getByRole('button', { name: '小彩书', pressed: true }).waitFor();
+    assert.equal(await icons.getByRole('alert').count(), 0);
     await panel.getByRole('button', { name: '客户端更新' }).click();
     await toggle.press('Space');
     assert.equal(await toggle.isChecked(), false);

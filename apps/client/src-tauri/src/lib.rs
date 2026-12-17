@@ -551,6 +551,9 @@ fn is_mobile() -> bool {
 }
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    #[cfg(windows)]
+    app_icon::set_taskbar_id(&context.config().identifier);
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
     let builder = builder
@@ -629,7 +632,7 @@ pub fn run() {
             mobile::sync_android_account,
             mobile::mobile_control
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("start WeNote");
     #[cfg(target_os = "macos")]
     let _quit_delegate = {

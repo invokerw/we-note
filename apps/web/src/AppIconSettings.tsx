@@ -9,7 +9,7 @@ const icons = [
 ] as const;
 
 type Icon = (typeof icons)[number][0];
-type Selection = { id: Icon; platform: string };
+type Selection = { id: Icon; platform: string; partial?: boolean };
 const defaultIcon = "rainbow";
 const preview = (id: Icon) => new URL(
   `../../client/src-tauri/icons/variants/mipmap-xxxhdpi/ic_note_${id}.png`, import.meta.url,
@@ -43,8 +43,9 @@ export default function AppIconSettings() {
   }
   useEffect(() => { void select(); }, []);
 
-  const target = selected?.platform === "macos" ? "程序坞（Dock）"
-    : selected?.platform === "ios" || selected?.platform === "android" ? "主屏幕" : "应用窗口";
+  const hint = selected?.platform === "macos" ? "更改本机访达和程序坞中的图标。程序坞可能稍后刷新。"
+    : selected?.platform === "windows" ? "更改窗口和本机快捷方式的图标。任务栏固定项可能稍后刷新。"
+    : `仅更改本机的${selected?.platform === "ios" || selected?.platform === "android" ? "主屏幕" : "应用窗口"}图标，默认为小彩书。`;
   return (
     <section className="app-icon-settings" aria-label="应用图标" aria-busy={busy}>
       <div className="app-icon-title">
@@ -52,7 +53,7 @@ export default function AppIconSettings() {
         <Button type="link" size="small" disabled={busy || !selected || selected.id === defaultIcon}
           onClick={() => select(defaultIcon)}>恢复默认</Button>
       </div>
-      <p>{selected ? `仅更改本机的${target}图标，默认为小彩书。` : busy && "正在读取图标…"}</p>
+      <p>{selected ? hint : busy && "正在读取图标…"}</p>
       <div className="app-icon-grid">
         {icons.map(([id, label]) => (
           <Button type="text" key={id} aria-pressed={selected?.id === id}
@@ -65,6 +66,11 @@ export default function AppIconSettings() {
           </Button>
         ))}
       </div>
+      {selected?.partial && !error && <div role="alert">
+        {selected.platform === "macos" ? "选择已保存，无法更改应用文件的图标。请检查应用的写入权限。"
+          : "选择已保存，部分快捷方式未能更新。"}
+        <Button type="link" size="small" disabled={busy} onClick={() => select(selected.id)}>重试</Button>
+      </div>}
       {error && <div role="alert">{error}{!selected && <Button type="link" onClick={() => select()}>重试</Button>}</div>}
     </section>
   );
