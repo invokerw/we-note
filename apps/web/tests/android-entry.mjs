@@ -38,6 +38,14 @@ try {
       app: { onBackButtonPress: async callback => { window.androidBack = callback; return { unregister: async () => {} }; } },
       core: { invoke: async (command, args = {}) => {
         switch (command) {
+          case "app_icon": {
+            if (args.id) {
+              if (window.rejectIcon) throw new Error("图标切换失败");
+              if (window.holdIcon) await new Promise(resolve => { window.finishIcon = resolve; });
+              sessionStorage.setItem("native-icon", args.id);
+            }
+            return {id: sessionStorage.getItem("native-icon") || "rainbow", platform: "android"};
+          }
           case "set_mobile_bars": window.barStyle = args; return null;
           case "is_mobile": return true;
           case "is_android": return true;
@@ -242,9 +250,37 @@ try {
   await page.emulateMedia({colorScheme: "light"});
   await button("打开个人设置").click();
   await button("外观").click();
+  const selectedIcon = name => page.getByRole("button", {name, exact: true, pressed: true}).waitFor();
+  await selectedIcon("小彩书");
+  for (const color of "红橙黄绿青蓝紫彩") {
+    await button(`小${color}书`).locator("img").evaluate(image => image.decode());
+  }
+  assert.ok(await button("恢复默认").isDisabled());
+  await page.evaluate(() => { window.holdIcon = true; });
+  await button("小蓝书").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.finishIcon);
+  assert.ok(await button("小红书").isDisabled());
+  await selectedIcon("小彩书");
+  await page.evaluate(() => { window.finishIcon(); window.holdIcon = false; window.rejectIcon = true; });
+  await selectedIcon("小蓝书");
+  await button("小绿书").click();
+  await page.getByRole("alert").filter({hasText: /切换失败/}).waitFor();
+  await selectedIcon("小蓝书");
+  await page.evaluate(() => { window.rejectIcon = false; });
+  await button("关闭个人设置").click();
+  await button("打开个人设置").click();
+  await button("外观").click();
+  await selectedIcon("小蓝书");
+  await button("恢复默认").click();
+  await selectedIcon("小彩书");
+  assert.equal(await page.evaluate(() => sessionStorage.getItem("native-icon")), "rainbow");
   const mode = name => page.getByRole("radio", {name, exact: true});
   await mode("深色").check();
   await expectBars(true, 0x111720, false);
+  const grid = page.getByRole("region", {name:"应用图标"});
+  assert.ok(await grid.evaluate(node => node.scrollWidth <= node.clientWidth));
+  await selectedIcon("小彩书");
   await mode("浅色").check();
   await expectBars(false, 0xffffff, false);
   await mode("按时间切换").check();

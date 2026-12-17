@@ -1,0 +1,36 @@
+.app-icon-settings { border-top: 1px solid var(--line); padding-block: 16px; }
+.app-icon-title { display: flex; align-items: center; justify-content: space-between; }
+.app-icon-title .ant-btn { padding-inline: 0; }
+.app-icon-settings p { color: var(--muted); font-size: 13px; margin: 4px 0 16px; }
+.app-icon-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.app-icon-grid .ant-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  height: auto;
+  padding: 10px 2px 7px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.app-icon-grid .ant-btn[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.app-icon-preview { display: block; position: relative; width: min(56px, 80%); }
+.app-icon-preview img { display: block; width: 100%; aspect-ratio: 1; }
+.app-icon-preview .anticon {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  font-size: 16px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+.app-icon-settings [role="alert"] { color: var(--ant-color-error, #ce4343); margin-block: 10px; }
+@media (max-width: 480px) {
+  .app-icon-grid { gap: 6px; }
+  .app-icon-preview { max-width: 48px; }
+}

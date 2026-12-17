@@ -81,6 +81,7 @@ try {
       [process.execPath, ["apps/web/tests/server-picker.mjs"]],
       [process.execPath, ["apps/web/tests/desktop-storage.mjs"]],
       [process.execPath, ["apps/web/tests/macos-local-test.mjs"]],
+      [process.execPath, ["--test", "apps/web/tests/app-icons.test.mjs"]],
       [process.execPath, ["apps/web/tests/android-entry.mjs"]],
       [process.execPath, ["apps/web/tests/phase1.mjs"]],
       [process.execPath, ["apps/web/tests/recovery.mjs"]],

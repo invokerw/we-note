@@ -3,14 +3,14 @@
 | 字段 | 内容 |
 | --- | --- |
 | 任务 ID | `CHORE-20261217-app-icon` |
-| 类型与日期 | `chore` · 2026-12-17 |
-| 影响端 | web / desktop / Android / iOS 的图标设计稿 |
-| 状态 | `DELIVERED` |
-| 验收方式 | 任务分支查看设计文件，无需登录 |
+| 类型与日期 | `feature` · 2026-12-17 |
+| 影响端 | desktop / Android / iOS |
+| 状态 | `IN_PROGRESS` |
+| 验收方式 | 任务分支验收，使用独立客户端与测试服务 |
 | 基线 | `main` · `f76fb3abd80d9f020458c284abefbb43405415f1` |
 | 任务分支 | `codex/chore-app-icon-20261217` |
 | worktree | `/Users/weifei/.codex/worktrees/app-icon-20261217/we-note` |
-| 需要独立服务端 | 否 |
+| 需要独立服务端 | 无服务端改动，使用独立实例进行客户端验收 |
 
 ## 用户原始需求
 
@@ -42,23 +42,68 @@
 
 按常用的红、橙、黄、绿、青、蓝、紫排列七款单色图标，字标中间一字对应底色，第八款使用「小彩书」和多色渐变。上一轮黑字方案保留为历史稿。
 
+2026-12-17 客户端应用图标选择
+
+> 这个桌面端与移动端是否可以做成选择图标。我希望这个八个都有
+
+本轮把 `b5ddbb0` 的八色预览接入客户端。沿用原 ID、分支与工作区，任务类型转为 feature。
+
+2026-12-17 默认图标补充
+
+> 默认图标小彩书吧
+
+将小彩书设为安装包默认与恢复默认目标，保留七种单色供切换。应用名仍为 WeNote。
+
 ## 目标与范围
 
-沿用「小黑书」的粗体中文排版，用白字呈现八款不同名称和底色的图标，在一张图里按两行四列展示。优先核对「橙」「黄」「绿」「蓝」等字的笔画，黄色加深以便辨认白字。仅供比较效果，应用和配置保持不变。
+桌面和移动端从「个人设置 → 外观 → 应用图标」选择八款白字图标。图标是本机设置，不更改应用名、登录身份、同步数据或服务器配置。桌面切换运行时 Dock 或窗口图标，移动端切换主屏幕图标。更新构建时的默认图标，运行时不改写已签名安装包或固定快捷方式。浏览器版保持原状。
 
 ## 验收条件
 
-- [x] 第一行依次为红底「小红书」、橙底「小橙书」、黄底「小黄书」、绿底「小绿书」。
-- [x] 第二行依次为青底「小青书」、蓝底「小蓝书」、紫底「小紫书」、炫彩渐变底「小彩书」。
-- [x] 八款均用居中白字，圆角和留白保持一致。检查大图与缩略图可读性，保留历史方案和现有客户端图标。
+- [x] 新安装、未设置时和恢复默认均显示小彩书。小红书、小橙书、小黄书、小绿书、小青书、小蓝书、小紫书、小彩书均有预览，可切换。
+- [x] 系统确认成功才更新当前选项，失败提供提示并保留原选项，处理中阻止重复请求。重开与重启正确反映本机状态。
+- [x] 桌面运行时更新图标。iOS 注册七款备选及默认小彩书，Android 连续切换不会关闭当前窗口，切换后保留一个启动入口和原有同步与导出能力。
+- [x] 验证桌面、窄屏、浅深色、键盘与错误路径，核对各平台的资源与构建。按实际测试环境标明未验项。
 
-## 兼容性与交付计划
+## 兼容性与升级计划
 
-上一个正式版本为 `v1.11.0`。本次设计稿不进入客户端构建，不改变数据、协议、最低客户端版本或升级提示。直接打开图片验收，无需升级、数据迁移、服务、账号或安装。撤回时移除独立图稿即可，线上资源不受影响。
+以 `v1.11.0` 为基线。只增加本机图标偏好和打包资源，不触及库文件、服务数据、登录协议或最低版本 1.1.0 及升级提示。安装新包沿用原设置，没有图标偏好时显示小彩书。升级后检查默认项、切换及重开，回滚前恢复默认，换回上一版客户端即可，服务无需变更。发行时确认各端备用资源随包发布。
 
 ## 验证计划
 
-先检查目标路径的 PNG 文件和尺寸，再制作图标，检查轮廓、裁切、小尺寸表现和完整差异。使用 `file`、`sips` 和 `git diff --check` 复核。
+先运行图标清单和选择行为测试，再实现原生桥接与打包资源。沿用笔记库 ConfigProvider 下的 Ant Design 控件和 Mantine 外层布局，限客户端入口，检查键盘与手机触控。运行 `npm ci --prefix apps/web`、`npm ci --prefix apps/client`、`npm run build:desktop --prefix apps/web`、Rust 测试与桌面和移动端构建，使用 18984 本地服务及任务独立测试包。复核全部差异后提交。
+
+## 客户端验证记录
+
+- 红阶段 `node --test apps/web/tests/app-icons.test.mjs` 退出 1，旧版 Android 没有八个候选入口，iOS 未配置备选资源。`npm run build:desktop --prefix apps/web` 退出 0，`node apps/web/tests/android-entry.mjs` 退出 1，外观页等待已选「小彩书」超时。
+
+- `cargo test --locked -p wenote-desktop --lib app_icon` 退出 101，图标偏好读取尚未实现。
+
+- Android API 37 实包首测从小彩书切换到小红书后，系统回收了由旧别名启动的主窗口，连续选择到小绿书时 Playwright 断开。`node --test apps/web/tests/app-icons.test.mjs` 增加启动入口隔离回归检查后退出 1，重测时同时核对进程、界面和系统唯一入口。
+
+### 实现与自审
+
+- 八款字标出自同一轮八色图稿，统一按正方形打包，浅色和深色模式都用白字。桌面、设置预览与 Android 共用八张透明圆角 PNG，iOS 使用八张 1024 像素无透明通道的资源。默认安装图标、桌面缺省值与「恢复默认」均为小彩书。移动端直接读取系统当前选择，桌面保存在应用配置目录 `app-icon.json`。
+- 检查了界面、原生桥、资源清单、旧资源引用、完整任务差异与各端打包路径。Android 增加独立的无界面启动 Activity，避免切换别名时主窗口被一并关闭。Android 13 起批量切换，旧版先开启新入口，失败回退。修订旧登录页测试中的图标断言，将新图标清单测试接入 `tests/e2e/desktop.mjs`，移除弃用图标。
+- 客户端更新机制和服务端未变。`git diff --exit-code main -- services scripts` 退出 0。验收账号只用于本机测试库，登录、同步、重开、主题、编辑草稿与 426 更新提示回归通过。没有迁移线上数据，也未发布版本。
+
+### 本轮验证结果
+
+- `npm ci --prefix apps/web --prefer-offline --no-audit --no-fund`、`npm ci --prefix apps/client --prefer-offline --no-audit --no-fund`、`npm run build --prefix apps/web`、`npm run build:desktop --prefix apps/web` 均退出 0。根目录直接运行 Web 全套单测时，旧图标断言和 Vite 工作目录错误共导致 5 项失败。更新断言并从 `apps/web` 执行 `node --test tests/*.test.mjs` 后 96 项通过，退出 0。
+- `node --test apps/web/tests/app-icons.test.mjs`、`node apps/web/tests/android-entry.mjs`、`node apps/web/tests/ios-entry.mjs`、`node apps/web/tests/desktop-updater.mjs`、`node apps/web/tests/macos-local-test.mjs` 均退出 0。在 `WENOTE_TEST_ORIGIN=http://127.0.0.1:18984` 下执行 `node apps/web/tests/theme.mjs` 和 `node apps/web/tests/personal-settings.mjs` 均退出 0。`node dist/icon-qa/desktop.mjs` 验证浅深色、键盘 Enter 与空格、重开及草稿保留，退出 0。手机 360 像素宽界面检查通过，覆盖切换等待、失败提示、重试与恢复默认。
+- `cargo test --locked -p wenote-desktop --lib` 退出 0，10 项通过，1 项网络测试按既有设置忽略。`cargo check --locked --target aarch64-apple-ios-sim -p wenote-desktop --lib` 退出 0。测试工具链在任务目录，按需 `source dist/icon-qa/env.sh`。
+- macOS 以 `bash dist/icon-qa/final-mac.sh` 打包，`codesign --verify --deep --strict` 和安装图标 `cmp` 均退出 0。AppKit 测试程序跨进程读取并切换八款。直接比 TIFF 时因显示器配置与 sRGB 不同而失败，转到统一色彩空间后 `node dist/icon-qa/verify-variants.cjs` 退出 0，八张透明度逐像素一致，色彩最接近各自的原图。
+- Android 以 `bash dist/icon-qa/android-build.sh` 构建 ARM64 debug APK，`apksigner verify` 和安装退出 0。首次覆盖安装后立即附加 WebView 时进程正常退出，重新启动后 `bash dist/icon-qa/installed.sh` 退出 0。API 37 模拟器逐项操作八款，每次以 `adb shell cmd package query-activities` 验证只有对应入口。保持进程、强制停止后从小紫书重启并恢复小彩书均通过。
+- iOS 初次 `npm exec -- tauri ios build --ci --target aarch64-sim --debug --no-sign` 退出 1，工具未匹配本机 27.3 SDK 与 27.2 运行时。`bash dist/icon-qa/build-simulator.sh` 通过 Cargo 预编译库和临时 Xcode 工程副本构建，退出 0。检查 Info.plist 中 AppIcon 和七款备选，未更改正式工程的构建脚本。UI 测试按 WebKit 实际控件类型和系统异步确认时机调整。覆盖安装时模拟器的数据容器路径发生变化，出现笔记库重新定位提示，未验证旧库自动重连。专用模拟器全新安装后 `bash dist/icon-qa/ios-test.sh` 退出 0，XCTest 确认默认小彩书、改为小紫书、重启保留、恢复默认、再次重启均正确。
+- 未在 Windows、Linux、实体手机、Android 12 及以下版本实机验证。Windows 和 Linux 更新运行中的窗口图标。macOS 更改运行时的程序坞图标，磁盘中的安装包图标保持小彩书。桌面快捷方式与第三方启动器可能保留旧缓存。
+
+### 验收入口
+
+- 任务服务 `http://127.0.0.1:18984`，PID `75227`，日志 `dist/local/server.log`，数据 `services/api/data/`。`./scripts/local.py status`、`curl -fsS http://127.0.0.1:18984/healthz` 与登录、读取「图标验收」库均通过。账号 `icons@example.test`，密码随验收消息交付。验收期间保持运行，确认通过后从任务工作区执行 `./scripts/local.py stop`。
+- macOS 在本工作区运行 `open "dist/图标验收/WeNote Icons.app"`。使用独立标识 `com.wenote.desktop.localtest.icons`，预设本地服务。
+- Android 可用 `adb -s emulator-5584 install -r dist/图标验收/WeNote-Icons-arm64.apk`。当前专用模拟器已安装 `com.wenote.desktop.appicon`，通过 `adb -s emulator-5584 reverse tcp:18984 tcp:18984` 连接同一服务。
+- iOS 模拟器包 `dist/图标验收/WeNote-iOS-Simulator.app`。本机 `WeNote-Icons-18984` 模拟器已安装，可用 `xcrun simctl launch 8F34C5AD-C3A7-487A-8CCA-9C258888E014 com.wenote.ios` 启动。没有生成真机签名包。
+- 打开客户端并登录，进入「图标验收」库，点击头像后打开「个人设置 → 外观 → 应用图标」。先检查右下角小彩书的勾选，再点任一单色，核对系统图标和重新打开的选择，最后点击「恢复默认」。截图保留在 `dist/图标验收/`。网页端仅用于验收账号与数据，不提供原生图标切换。
 
 ## 状态记录
 
@@ -76,6 +121,9 @@
 - 2026-12-17 `CHANGES_REQUESTED`，根据用户反馈更新为七种单色与一款炫彩白字对照。
 - 2026-12-17 `IN_PROGRESS`，制作并核对两行四列的八款白字图标。
 - 2026-12-17 `DELIVERED`，八色对照受测提交为 `b5ddbb0`。`git diff --check` 和 `git diff --cached --check` 均退出 0，原分支和工作区保留供验收。
+- 2026-12-17 `CHANGES_REQUESTED`，新增客户端图标选择要求，先更新本任务范围和验收条件。
+- 2026-12-17 `IN_PROGRESS`，按八色稿实现客户端本机图标选择。
+- 2026-12-17 `IN_PROGRESS`，先将默认图标、打包资源与恢复默认验收条件修改为小彩书。
 
 ## 七种单色和一款炫彩预览
 

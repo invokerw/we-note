@@ -137,6 +137,7 @@ export default function PersonalSettings(props: {
   mcp?: ReactNode;
   audit?: ReactNode;
   shares?: ReactNode;
+  appIcon?: ReactNode;
   vaultManager?: ReactNode;
   exportPanel: ReactNode;
   journal?: JournalSettingsProps;
@@ -388,7 +389,7 @@ export default function PersonalSettings(props: {
                 )}
               </>
             )}
-            {section === "外观" && <AppearanceSettings />}
+            {section === "外观" && <><AppearanceSettings />{props.appIcon}</>}
             {section === "日历与日记" && props.journal && <JournalSettings {...props.journal} />}
             {section === "模板目录" && props.journal && <TemplateDirectorySettings {...props.journal} />}
             {section === "编辑与插件" && (

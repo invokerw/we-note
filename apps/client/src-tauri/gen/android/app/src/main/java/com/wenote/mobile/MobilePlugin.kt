@@ -5,6 +5,7 @@ import android.app.job.*
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.view.accessibility.AccessibilityManager
 import android.security.keystore.KeyGenParameterSpec
@@ -259,6 +260,44 @@ class MobilePlugin(private val host: Activity) : Plugin(host) {
                 invoke.reject(e.message ?: "同步设置失败")
             }
         }
+    }
+
+    @Command
+    fun appIcon(invoke: Invoke) = call(invoke) {
+        val manager = host.packageManager
+        val names = listOf("rainbow", "red", "orange", "yellow", "green", "cyan", "blue", "purple")
+        fun component(name: String) = ComponentName(host, "${host.packageName}.launcher.$name")
+        fun enabled(name: String) = when (manager.getComponentEnabledSetting(component(name))) {
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> name == "rainbow"
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+            else -> false
+        }
+        val requested = invoke.getArgs().optString("id", "")
+        val active = names.filter(::enabled)
+        if (requested.isNotEmpty() && active != listOf(requested)) {
+            require(requested in names)
+            val changes = listOf(requested) + (active - requested)
+            fun state(name: String) = if (name == requested) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            val flags = PackageManager.DONT_KILL_APP
+            if (Build.VERSION.SDK_INT >= 33) {
+                manager.setComponentEnabledSettings(changes.map {
+                    PackageManager.ComponentEnabledSetting(component(it), state(it), flags)
+                })
+            } else {
+                // Before Android 13 enable the new launcher first so the app stays reachable.
+                val original = changes.associateWith { manager.getComponentEnabledSetting(component(it)) }
+                try {
+                    changes.forEach { manager.setComponentEnabledSetting(component(it), state(it), flags) }
+                } catch (failure: Exception) {
+                    changes.asReversed().forEach {
+                        manager.setComponentEnabledSetting(component(it), original.getValue(it), flags)
+                    }
+                    throw failure
+                }
+            }
+        }
+        JSONObject().put("id", names.first(::enabled))
     }
 
     private fun schedule() {

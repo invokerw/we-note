@@ -1,3 +1,4 @@
+mod app_icon;
 #[cfg(target_os = "macos")]
 mod file_undo;
 #[cfg(target_os = "macos")]
@@ -576,6 +577,7 @@ pub fn run() {
         .manage(mcp::Transport::default())
         .manage(model::Requests::default())
         .invoke_handler(tauri::generate_handler![
+            app_icon::app_icon,
             webpage::read_webpage,
             model::model_stream,
             model::model_cancel,
@@ -638,6 +640,10 @@ pub fn run() {
         }
         macos_quit::install(app.handle())
     };
+    #[cfg(desktop)]
+    if let Err(error) = app_icon::desktop::restore(app.handle()) {
+        eprintln!("恢复应用图标失败: {error}");
+    }
     app.run(|_, _| {});
 }
 

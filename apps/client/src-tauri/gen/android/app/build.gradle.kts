@@ -15,6 +15,7 @@ val tauriProperties = Properties().apply {
 }
 
 android {
+    sourceSets["main"].res.srcDir("../../../icons/variants")
     compileSdk = 37
     namespace = "com.wenote.desktop"
     defaultConfig {
@@ -27,6 +28,7 @@ android {
     }
     buildTypes {
         getByName("debug") {
+            applicationIdSuffix = ".appicon"
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true

@@ -4884,6 +4884,7 @@ dependencies = [
  "anyhow",
  "axum",
  "base64 0.22.1",
+ "block2",
  "chrono",
  "ipnet",
  "jni 0.21.1",
