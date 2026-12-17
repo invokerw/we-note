@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `CHORE-20261217-release-v1120` / `chore` / 2026-12-17 |
-| 状态 / 验收方式 | `ACCEPTED` / 任务分支验收 |
+| 状态 / 验收方式 | `MERGED` / 任务分支验收 |
 | 基线 | `main@013738064dfb39ffc19f98e8b0141f2cae470112` |
 | 分支 / worktree | `codex/chore-release-v1120-20261217` / `/Users/weifei/.codex/worktrees/release-v1120/we-note` |
 | 影响端 | Web、服务镜像、macOS、Windows、Linux、Android、iOS |
@@ -71,3 +71,7 @@
 ## 验收与合并
 
 2026-12-17 15:21（北京时间）`ACCEPTED`。用户确认“验收完毕”。交付提交 `57a7913` 与正式标签 `v1.12.0@1927ee8` 之间仅调整了验收文档。`git diff --exit-code v1.12.0 HEAD -- . ":!docs"`、`python3 dist/release-check/versions.py`、`node dist/release-check/verify-updater.mjs`、`python3 dist/release-check/assets.py` 及 `python3 dist/release-check/package-icons.py` 均退出 0。复核 9 个附件、更新签名、版本与五平台图标通过，本地 `main@0137380` 可以快进。
+
+2026-12-17 15:23（北京时间）`MERGED`。在主工作区执行 `git merge --ff-only codex/chore-release-v1120-20261217`，本地 `main` 从 `0137380` 快进到 `aae155e`。`git merge-base --is-ancestor 57a7913 main`、`git merge-base --is-ancestor aae155e main` 与 `git diff --exit-code v1.12.0 main -- . ':!docs'` 均退出 0。合并后 12 项版本检查与 `node --test --test-concurrency=1 tests/*.test.mjs`（`apps/web`，96 项）全部通过。
+
+`./scripts/local.py stop` 退出 0，确认本任务的 18985 端口已释放。主工作区 `dist/v1.12.0/` 的 9 个正式附件均与发布清单的大小和 SHA-256 匹配。构建产物、验证记录、验收服务和停服后的数据已保存到 `dist/accepted/CHORE-20261217-release-v1120/`。650 个归档文件逐项比对通过，`shasum -a 256 --quiet -c SHA256SUMS` 退出 0，原库与归档 SQLite 的 `quick_check` 均为 `ok`。`git worktree remove` 和 `git branch -d` 均退出 0，已核对本地工作树与任务分支移除，保留远端发布分支和正式标签。
