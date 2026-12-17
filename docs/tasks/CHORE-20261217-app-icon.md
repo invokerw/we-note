@@ -5,11 +5,11 @@
 | 任务 ID | `CHORE-20261217-app-icon` |
 | 类型与日期 | `feature` · 2026-12-17 |
 | 影响端 | desktop / Android / iOS |
-| 状态 | `ACCEPTED` |
+| 状态 | `MERGED` |
 | 验收方式 | 任务分支验收，使用独立客户端与测试服务 |
 | 基线 | `main` · `f76fb3abd80d9f020458c284abefbb43405415f1` |
-| 任务分支 | `codex/chore-app-icon-20261217` |
-| worktree | `/Users/weifei/.codex/worktrees/app-icon-20261217/we-note` |
+| 任务分支（已删除） | `codex/chore-app-icon-20261217` |
+| 原 worktree（已清理） | `/Users/weifei/.codex/worktrees/app-icon-20261217/we-note` |
 | 需要独立服务端 | 无服务端改动，使用独立实例进行客户端验收 |
 
 ## 用户原始需求
@@ -97,7 +97,9 @@
 - iOS 初次 `npm exec -- tauri ios build --ci --target aarch64-sim --debug --no-sign` 退出 1，工具未匹配本机 27.3 SDK 与 27.2 运行时。`bash dist/icon-qa/build-simulator.sh` 通过 Cargo 预编译库和临时 Xcode 工程副本构建，退出 0。检查 Info.plist 中 AppIcon 和七款备选，未更改正式工程的构建脚本。UI 测试按 WebKit 实际控件类型和系统异步确认时机调整。覆盖安装时模拟器的数据容器路径发生变化，出现笔记库重新定位提示，未验证旧库自动重连。专用模拟器全新安装后 `bash dist/icon-qa/ios-test.sh` 退出 0，XCTest 确认默认小彩书、改为小紫书、重启保留、恢复默认、再次重启均正确。
 - 未在 Windows、Linux、实体手机、Android 12 及以下版本实机验证。Windows 和 Linux 更新运行中的窗口图标。macOS 更改运行时的程序坞图标，磁盘中的安装包图标保持小彩书。桌面快捷方式与第三方启动器可能保留旧缓存。
 
-### 验收入口
+### 验收入口（交付时）
+
+验收已结束。下列临时服务和模拟器已停止，留存包及截图见主工作区 `dist/accepted/CHORE-20261217-app-icon/`。
 
 - 任务服务 `http://127.0.0.1:18984`，PID `75227`，日志 `dist/local/server.log`，数据 `services/api/data/`。`./scripts/local.py status`、`curl -fsS http://127.0.0.1:18984/healthz` 与登录、读取「图标验收」库均通过。账号 `icons@example.test`，密码随验收消息交付。验收期间保持运行，确认通过后从任务工作区执行 `./scripts/local.py stop`。
 - macOS 在本工作区运行 `open "dist/图标验收/WeNote Icons.app"`。使用独立标识 `com.wenote.desktop.localtest.icons`，预设本地服务。
@@ -126,6 +128,9 @@
 - 2026-12-17 `IN_PROGRESS`，先将默认图标、打包资源与恢复默认验收条件修改为小彩书。
 - 2026-12-17 `DELIVERED`，受测功能提交 `5b9137e`。`git diff --check`、`git diff --cached --check` 退出 0。已从原工作区交付 `dist/图标验收/`，保留任务分支、测试服务和模拟器供验收。
 - 2026-12-17 14:10 `ACCEPTED`，用户确认「验收完毕」。受测功能提交 `5b9137e`，交付记录 `3a31a24`。复核应用代码、依赖锁和测试与受测版一致，原任务工作区无未交付改动。
+- 2026-12-17 14:12:36（北京时间）`MERGED`，本地 `main` 从 `f76fb3a` 快进至 `45da4a8`。`git merge-base --is-ancestor 5b9137e main` 与 `git merge-base --is-ancestor 45da4a8 main` 均退出 0。`git diff --exit-code 5b9137e main -- apps tests Cargo.lock` 无差异。`node --test apps/web/tests/app-icons.test.mjs apps/web/tests/auth-design.test.mjs` 四项通过。
+- 主工作区 `dist/accepted/CHORE-20261217-app-icon/` 留存 macOS、Android、iOS 模拟器包、截图、前端构建、验证记录和本地测试数据。已比对包内容和服务数据，检查 macOS 签名与 SQLite 完整性，生成 `SHA256SUMS`。归档仅在本机保存。
+- `./scripts/local.py stop` 已停止本轮 18984 服务，已核对无监听。关闭只读 Android 模拟器并保留原 AVD，删除本轮专用的 iPhone 模拟器。本任务 worktree 和本地任务分支已清理。
 
 ## 七种单色和一款炫彩预览
 
