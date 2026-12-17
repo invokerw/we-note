@@ -5,7 +5,7 @@
 | 任务 ID | `CHORE-20261217-app-icon` |
 | 类型与日期 | `chore` · 2026-12-17 |
 | 影响端 | web / desktop / Android / iOS 的图标设计稿 |
-| 状态 | `DELIVERED` |
+| 状态 | `IN_PROGRESS` |
 | 验收方式 | 任务分支查看设计文件，无需登录 |
 | 基线 | `main` · `f76fb3abd80d9f020458c284abefbb43405415f1` |
 | 任务分支 | `codex/chore-app-icon-20261217` |
@@ -16,15 +16,23 @@
 
 > 给we-not额设计一个新的图标吧。要比较炫酷的，时髦的
 
+## 需求变更记录
+
+2026-12-17 第二轮反馈
+
+> 额 你参考 notion obsidian 等等图表。不一定非要表现 we。表现note就可以
+
+上一轮用纸带折成 W。本轮参考 Notion、Obsidian 等笔记产品的图标，改用笔记本、纸页或书写动作表达笔记。取消字母造型的限制，保留时髦、有辨识度的目标。首轮图稿归档，供回看。
+
 ## 目标与范围
 
-为 WeNote 设计一枚有辨识度的应用图标。利用纸页折叠形成首字母 W，以明暗和色彩对比突出轮廓，保留与笔记的关联。交付独立图稿和实际尺寸预览。此次仅设计，不覆盖已发布的图标、调整界面或替换各端安装包资源。
+制作三种原创方向，分别尝试黑白轮廓、带有切面感的折页、暖色的翻页造型。让笔记主题从图形本身就能辨认。提供单独的图稿和同尺寸对照，供用户选择。此次只设计图标，现有客户端资源、构建和界面保持不变。
 
 ## 验收条件
 
-- [x] 有可独立使用的正方形 PNG 母版，边长至少 1024 像素，无样机、外框、说明文字或水印。
-- [x] 预览展示系统裁切下的效果，并在浅色和深色背景核对 64、32、16 像素下的轮廓。
-- [x] 检查应用和构建配置与基线一致，只交付本轮设计和任务记录。
+- [x] 三款候选均有独立的正方形 PNG 母版，边长至少 1024 像素，无字母、说明文字、水印或样机。
+- [x] 以笔记或书写为主题，三种轮廓有区别，保持原创。并排展示同尺寸预览，检查圆形和圆角裁切、深浅背景下 64、32、16 像素的辨识度。
+- [x] 复查首轮资产和应用目录与上次交付一致，在原任务分支交付本轮图稿和任务记录。
 
 ## 兼容性与交付计划
 
@@ -39,14 +47,62 @@
 - 2026-12-17 `PLANNED`，登记独立图标设计任务，按任务分支验收。
 - 2026-12-17 `IN_PROGRESS`，开始检查目标文件和设计图稿。
 - 2026-12-17 `DELIVERED`，在 `codex/chore-app-icon-20261217` 交付受测提交 `ab5e31a`，保留工作区等待图稿验收。`git diff --check`、`git diff --cached --check`、`git diff --exit-code main -- apps services scripts` 均退出 0。原图与预览分别通过 `cmp` 比对，退出 0。
+- 2026-12-17 `CHANGES_REQUESTED`，依据反馈更新图标主题、设计范围和验收条件。
+- 2026-12-17 `IN_PROGRESS`，制作三组无字母图形并检查缩小显示。
 
-## 图稿与预览
+## 第二轮图稿与预览
+
+[查看三款同尺寸对照](../assets/wenote-icon/compare.png)。上方模拟连续圆角，下方在浅色、深色背景各显示一行。每组依次为 64 像素圆形图标和 64、32、16 像素圆角图标。点击下表中的名称可查看 1254 × 1254 PNG 母版。
+
+| 图稿 | 设计思路 | 缩小后的表现 |
+| --- | --- | --- |
+| [A 随身手账](../assets/wenote-icon/journal.png) | 黑白硬皮手账，封面留白星号，配一条红书签 | 16 像素时仍容易识别黑色封面，书签变成小红点。 |
+| [B 折页笔尖](../assets/wenote-icon/facet.png) | 青绿色纸张上方翻折，下方直接收成钢笔尖 | 32 像素时能看见折角和笔孔，16 像素时尖端细缝变淡。 |
+| [C 翻飞书页](../assets/wenote-icon/pages.png) | 橙底与米白书页，利用抬起的一页表现翻动 | 主轮廓清晰，缩小时更容易联想到阅读。 |
+
+优先推荐 B。它把纸页和书写动作合成同一个轮廓。预览使用本机浏览器模拟，未替换客户端图标或在真机安装。图稿验收无需服务或账号。
+
+### 第二轮验证与自审
+
+2026-12-17 在原任务工作区执行，脚本仅用于本轮离线预览。人工检查包括独立母版、相同显示尺寸下的轮廓、圆形裁切和深浅背景缩略图。
+
+| 命令 | 退出状态 | 结果 |
+| --- | --- | --- |
+| `test -f docs/assets/wenote-icon/journal.png && test -f docs/assets/wenote-icon/facet.png && test -f docs/assets/wenote-icon/pages.png` | 1 → 0 | 改稿前只有 W 方案，改稿后三份独立资产齐全。 |
+| `sips -g format -g pixelWidth -g pixelHeight docs/assets/wenote-icon/{journal,facet,pages}.png` | 0 | 均为 1254 × 1254 PNG。目视确认没有文字或字母。 |
+| `node /private/tmp/wenote-icon-20261217/compare.cjs` | 0，两次 | 核对浅色和深色各三组实际渲染尺寸。按与背景的最大通道差至少 72 估算，三款主图距母版内切圆边界分别约 54、153、53 像素。统一标题长度后重新检查，图形没有被裁切。 |
+| `git diff --exit-code 045b636 -- apps/ services/ scripts/ docs/assets/wenote-icon/fold.png docs/assets/wenote-icon/preview.png` | 0 | 应用、服务、构建脚本和原来的 W 图稿与首轮交付一致。 |
+
+<details>
+<summary>第二轮内置 image_gen 生成提示词</summary>
+
+A 随身手账
+
+```text
+Use case: logo-brand. One exceptional, iconic app logo for an independent note-taking app. Design a graphic emblem of a CLOSED BLACK POCKET JOURNAL in a bold editorial black-and-white ink style, with one small vermilion red bookmark ribbon peeking out the bottom, cut with a fishtail notch. The front cover is a strong almost square, slightly tall, solid ink-black shape with softly rounded corners and a single generous white slightly irregular asterisk made of six chunky hand-cut rays in the center, a little spark of an idea. Exaggerated three-quarter view with a small jaunty counterclockwise tilt, the top edge slopes up to the right. The bottom edge shows one distinct thick white page block cradled in a curved black outline. Draw this like a witty, punchy two-color screenprinted brand mark by a master graphic designer. Intentionally restrained, with a little human variation to the contours, gorgeous balance of black and white, a memorable silhouette. Entirely flat ink shapes, sharp clean edges. Strong enough to read at 16px. No lighting or shadow, no surface texture. Background is uniform porcelain off-white, filling the entire square. Center the whole journal with breathing space, occupy about 66% of canvas height, include the red ribbon within this. No text or lettering anywhere, no N, no W, no monogram, no cube, no additional props, no outer tile, no rounded corners on the canvas, no layout, no watermark. One final square 1:1 icon artwork, edge to edge.
+```
+
+B 折页笔尖
+
+```text
+Use case: logo-brand. Make one original, refined, geometric app icon for a premium note-taking app. A single iconic folded paper note that is also a fountain pen nib. Visual idea: a slightly clockwise-leaning rectangular sheet with a BIG triangular dog-ear folded forward at top right. The two bottom corners of the sheet taper to a single strong pen point, with the classic round ink hole and substantial short slit cut out of it in negative space. The nib and the sheet share one continuous outer silhouette. The hole is a single perfect dark circle. A stunning luminous stone-cut origami aesthetic, with only four or five large, cleanly joined geometric planes of luminous sea-glass mint, bright jade, saturated turquoise and very deep petrol blue, giving subtle depth. The front and point are light, crisp and bright, the folded back plane is deep teal. One or two precise satin gradients. It should feel like a designer crystal folded from paper. Strong directional shape that is unmistakable at 24px. Centered, compact, slightly wider proportions, generous breathing room on all sides, the symbol fits inside the middle 66 percent of the square. A pure near-black charcoal background covering the entire square from corner to corner. Straight-on logo artwork, extremely clean, bold, striking, tactile yet very simple. No text, letters, ruled lines, initial, rock, extra pen, extra sheets, sparkles, scattering, shadows, specular lines or ornament. No rounded tile or outside frame, no screenshot. Output one final edge-to-edge square 1:1 app icon.
+```
+
+C 翻飞书页
+
+```text
+Use case: logo-brand. Design ONE beautifully simple, original app icon for creative note taking. A striking warm orange-vermilion square, the entire background is vivid solid persimmon, edge to edge. Centered in it, a bold optically balanced ivory-white icon of an open paper notebook whose two pages are lifted in the breeze like the wings of a bird taking flight. Capture a single upward, slightly asymmetrical page turn with a strong silhouette, raised right page and curved outer edge. The viewer should see an open book first, then the feeling of wings. Use just three or four broad sculpted paper planes, smooth curves that end in crisp tips, one deep warm vermilion negative space slit between the central pages, subtle apricot shading inside the fold. Beautifully designed compact angular silhouette and genuine sense of movement, quiet Japanese stationery charm, clear and memorable even at 16px. No bird body, beak or feathers. No outlines, no sparkle, no objects around it, no lines on pages, no text, no typography, absolutely no letters or monogram. It should feel like a premium bespoke brand symbol rather than a generic stock book pictogram. Generous clear orange breathing room on ALL sides, the paper is about 69 percent of the width. No outer border, mockup, drop shadow, inset tile or rounded corners. A single finished 1:1 square app icon artwork.
+```
+
+</details>
+
+## 第一轮图稿与预览
 
 [方形原图](../assets/wenote-icon/fold.png) · [深浅背景和裁切预览](../assets/wenote-icon/preview.png)
 
 一张纸连续折成 W，右端翻起的橙色小角也像笔尖。冰青和电蓝区分纸的正反面。母版为不带圆角的 1254 × 1254 RGB PNG，预览中的圆角和圆形由浏览器模拟。打开预览，按原始大小查看两行小图。32 像素下可以同时辨认 W 和橙色尖端，16 像素下以 W 为主，橙色约为一个像素。未做客户端集成或真机测试。
 
-## 验证与自审
+## 第一轮验证与自审
 
 2026-12-17 在任务工作区执行。浏览器使用本机 Chrome 离线渲染，临时脚本只用于本轮检查。
 
