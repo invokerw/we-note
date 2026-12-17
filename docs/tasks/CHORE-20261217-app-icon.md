@@ -5,7 +5,7 @@
 | 任务 ID | `CHORE-20261217-app-icon` |
 | 类型与日期 | `chore` · 2026-12-17 |
 | 影响端 | web / desktop / Android / iOS 的图标设计稿 |
-| 状态 | `IN_PROGRESS` |
+| 状态 | `DELIVERED` |
 | 验收方式 | 任务分支查看设计文件，无需登录 |
 | 基线 | `main` · `f76fb3abd80d9f020458c284abefbb43405415f1` |
 | 任务分支 | `codex/chore-app-icon-20261217` |
@@ -67,6 +67,7 @@
 - 2026-12-17 `IN_PROGRESS`，开始绘制三字字标并检查裁切与缩小显示。
 - 2026-12-17 `CHANGES_REQUESTED`，黑白稿受测提交为 `c11dca3`，`git diff --check` 和 `git diff --cached --check` 通过。按新增反馈研究配色。
 - 2026-12-17 `IN_PROGRESS`，比较荧光黄绿、薄荷绿和暖黄底。
+- 2026-12-17 `DELIVERED`，配色预览受测提交为 `160e023`。本轮 `git diff --check`、`git diff --cached --check` 均退出 0。保留任务分支与工作区，等待用户选色。
 
 ## 「小黑书」配色对照
 
