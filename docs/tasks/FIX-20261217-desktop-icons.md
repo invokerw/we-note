@@ -3,7 +3,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 类型、影响面 | `bugfix`，desktop（macOS、Windows） |
-| 日期、状态 | 2026-12-17，`IN_PROGRESS` |
+| 日期、状态 | 2026-12-17，`DELIVERED` |
 | 基线 | `main@5931aad` |
 | 分支、验收方式 | `codex/bugfix-desktop-icons-20261217`，任务分支验收 |
 | worktree | `/Users/weifei/.codex/worktrees/desktop-icons-20261217/we-note` |
@@ -77,3 +77,7 @@ v1.12.0 在「头像 → 个人设置 → 外观 → 应用图标」选小黄书
 - Apple 芯片 Mac 执行 `open 'dist/桌面图标验收/WeNote Dock Test.app'`。独立标识 `com.wenote.desktop.localtest.dock20261217`，已设置上述服务地址，使用 ad hoc 签名。将测试程序保留在程序坞。
 - Windows x64 解压 `dist/桌面图标验收/WeNote-Icons-Windows-x64.zip`。双击 `Start-Test-Server.cmd` 启动同地址的本机服务，安装 `WeNote-Icons-Setup.exe`，选择创建桌面快捷方式并将测试版固定到任务栏。安装包未签发行者证书。独立应用标识 `com.wenote.desktop.localtest.icons20261217`。客户端手动选择测试服务器，首次使用新空目录作为笔记库位置。关闭脚本窗口即可停止 Windows 测试服务。
 - 客户端登录后在「头像 → 个人设置 → 外观 → 应用图标」选小黄书，核对访达、快捷方式及固定项。完全退出再启动，检查所选图标。切到小紫书后恢复默认，确认小彩书及原有快捷方式可用。写入失败时确认选择仍保留并可重试。网页端只用于验收账号，图标切换需要客户端。
+
+## 首轮交付
+
+2026-12-17 `DELIVERED`。在原工作区交付 `codex/bugfix-desktop-icons-20261217@2be9592`，待验收，未合入 `main`。自审及 `git diff --cached --check` 通过。测试包和独立服务保留，待核对两个系统的实际固定项。Windows ZIP 的 SHA-256 为 `249f59f15245759e373e5d2d8d0e7a7537dd6956df16bbcc5cc1f3fc17c8d3ab`。
