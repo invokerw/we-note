@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `CHORE-20261217-release-v1120` / `chore` / 2026-12-17 |
-| 状态 / 验收方式 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收方式 | `ACCEPTED` / 任务分支验收 |
 | 基线 | `main@013738064dfb39ffc19f98e8b0141f2cae470112` |
 | 分支 / worktree | `codex/chore-release-v1120-20261217` / `/Users/weifei/.codex/worktrees/release-v1120/we-note` |
 | 影响端 | Web、服务镜像、macOS、Windows、Linux、Android、iOS |
@@ -67,3 +67,7 @@
 - 任务 worktree 的 `http://localhost:18985/` 使用 `release-v1120@example.invalid` 登录，已验证「应用图标验收」库和《小彩书》示例笔记。安卓模拟器访问开发机可通过 `adb reverse tcp:18985 tcp:18985` 转发到同一地址。服务 PID `95612`，日志 `dist/local/server.log`，数据 `services/api/data/`。验收完成后在任务工作区执行 `./scripts/local.py stop`。
 
 2026-12-17 `DELIVERED`。最终自审覆盖版本号、变更范围、兼容性、升级与回滚、安装包内容及验收记录。`git diff --check`、`git diff --cached --check`、`git diff --exit-code v1.12.0 -- . ":!docs"` 和任务链接检查通过。发布后仅补充任务记录和账本，无需改动发布内容。已推送验收通过的功能至 `main@0137380`。本轮发布分支与独立服务保留至用户确认。
+
+## 验收与合并
+
+2026-12-17 15:21（北京时间）`ACCEPTED`。用户确认“验收完毕”。交付提交 `57a7913` 与正式标签 `v1.12.0@1927ee8` 之间仅调整了验收文档。`git diff --exit-code v1.12.0 HEAD -- . ":!docs"`、`python3 dist/release-check/versions.py`、`node dist/release-check/verify-updater.mjs`、`python3 dist/release-check/assets.py` 及 `python3 dist/release-check/package-icons.py` 均退出 0。复核 9 个附件、更新签名、版本与五平台图标通过，本地 `main@0137380` 可以快进。
