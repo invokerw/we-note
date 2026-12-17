@@ -5,7 +5,7 @@
 | 任务 ID | `CHORE-20261217-app-icon` |
 | 类型与日期 | `chore` · 2026-12-17 |
 | 影响端 | web / desktop / Android / iOS 的图标设计稿 |
-| 状态 | `IN_PROGRESS` |
+| 状态 | `DELIVERED` |
 | 验收方式 | 任务分支查看设计文件，无需登录 |
 | 基线 | `main` · `f76fb3abd80d9f020458c284abefbb43405415f1` |
 | 任务分支 | `codex/chore-app-icon-20261217` |
@@ -49,6 +49,7 @@
 - 2026-12-17 `DELIVERED`，在 `codex/chore-app-icon-20261217` 交付受测提交 `ab5e31a`，保留工作区等待图稿验收。`git diff --check`、`git diff --cached --check`、`git diff --exit-code main -- apps services scripts` 均退出 0。原图与预览分别通过 `cmp` 比对，退出 0。
 - 2026-12-17 `CHANGES_REQUESTED`，依据反馈更新图标主题、设计范围和验收条件。
 - 2026-12-17 `IN_PROGRESS`，制作三组无字母图形并检查缩小显示。
+- 2026-12-17 `DELIVERED`，第二轮受测图稿提交为 `2c9e159`。`git diff --check`、`git diff --cached --check`、`cmp /private/tmp/wenote-icon-20261217/compare.png docs/assets/wenote-icon/compare.png` 均退出 0。保留原任务分支和工作区，等待设计验收。
 
 ## 第二轮图稿与预览
 
