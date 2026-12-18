@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `CHORE-20261218-release-v1121` / `chore` / 2026-12-18 |
-| 状态 / 验收方式 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收方式 | `ACCEPTED` / 任务分支验收 |
 | 基线 | `main@5660eefaedd0407ad50e28b2f7e14a7645a435d8` |
 | 分支 / worktree | `codex/chore-release-v1121-20261218` / `/Users/weifei/.codex/worktrees/release-v1121/we-note` |
 | 影响端 | macOS、Windows，随版本重建 Linux、Android、iOS、网页和服务镜像 |
@@ -67,3 +67,9 @@
 ## 首轮交付
 
 2026-12-18 11:24（北京时间）`DELIVERED`。已推送验收主线 `5660eef` 并从发布分支提交 `59bec31` 发布 `v1.12.1`。最终自审确认正式标签、更新签名、附件摘要、升级回滚、最低版本和验收入口。再次执行 `./scripts/local.py status`、`node dist/release-check/browser.mjs`、`python3 dist/release-check/policy.py`、`node dist/release-check/verify-updater.mjs`、线上清单 `cmp`、`git diff --check` 和 `git diff --exit-code v1.12.1 -- . ':!docs'` 均退出 0。发布后只更新账本和任务记录。保留发布工作区、任务分支及验收服务，待用户确认后再合入本地 `main`。
+
+## 验收与合并
+
+2026-12-18 11:53（北京时间）`ACCEPTED`。用户确认“验收完毕”。交付提交 `610b19d` 与正式标签 `v1.12.1@59bec31` 之间仅调整了开发账本和本任务记录。`git diff --exit-code v1.12.1 HEAD -- . ':!docs'`、`git merge-base --is-ancestor main HEAD` 与 `git diff --check main..HEAD` 均退出 0，本地 `main@5660eef` 可以快进。
+
+复跑 `python3 dist/release-check/versions.py`、`node dist/release-check/verify-updater.mjs` 及 `dist/release-check/` 下的 `assets.py`、`package-icons.py`、`publisher.py`、`policy.py`，均退出 0。12 项版本检查、两份桌面更新包签名、五平台图标和 6 种客户端升级场景均通过。`git ls-remote` 与 `gh api` 复核远端标签、正式版说明及 9 个附件的大小和 SHA-256，均与交付时一致。`cmp` 确认交付时的线上更新清单与正式附件相同。
