@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `CHORE-20261218-release-v1121` / `chore` / 2026-12-18 |
-| 状态 / 验收方式 | `ACCEPTED` / 任务分支验收 |
+| 状态 / 验收方式 | `MERGED` / 任务分支验收 |
 | 基线 | `main@5660eefaedd0407ad50e28b2f7e14a7645a435d8` |
 | 分支 / worktree | `codex/chore-release-v1121-20261218` / `/Users/weifei/.codex/worktrees/release-v1121/we-note` |
 | 影响端 | macOS、Windows，随版本重建 Linux、Android、iOS、网页和服务镜像 |
@@ -73,3 +73,9 @@
 2026-12-18 11:53（北京时间）`ACCEPTED`。用户确认“验收完毕”。交付提交 `610b19d` 与正式标签 `v1.12.1@59bec31` 之间仅调整了开发账本和本任务记录。`git diff --exit-code v1.12.1 HEAD -- . ':!docs'`、`git merge-base --is-ancestor main HEAD` 与 `git diff --check main..HEAD` 均退出 0，本地 `main@5660eef` 可以快进。
 
 复跑 `python3 dist/release-check/versions.py`、`node dist/release-check/verify-updater.mjs` 及 `dist/release-check/` 下的 `assets.py`、`package-icons.py`、`publisher.py`、`policy.py`，均退出 0。12 项版本检查、两份桌面更新包签名、五平台图标和 6 种客户端升级场景均通过。`git ls-remote` 与 `gh api` 复核远端标签、正式版说明及 9 个附件的大小和 SHA-256，均与交付时一致。`cmp` 确认交付时的线上更新清单与正式附件相同。
+
+2026-12-18 11:55（北京时间）`MERGED`。主工作区执行 `git merge --ff-only codex/chore-release-v1121-20261218`，本地 `main` 从 `5660eef` 快进至验收提交 `0a06de1`。`git merge-base --is-ancestor codex/chore-release-v1121-20261218 main`、`git merge-base --is-ancestor 610b19d main`、`git merge-base --is-ancestor 0a06de1 main` 与 `git diff --exit-code v1.12.1 main -- . ':!docs'` 均退出 0。合并后在同一提交上复跑 `python3 dist/release-check/versions.py` 和 `node --test --test-concurrency=1 tests/*.test.mjs`（`apps/web`），12 项版本检查和 96 项网页测试均通过。
+
+`./scripts/local.py stop` 退出 0，已确认本任务的 18987 端口释放。主工作区 `dist/v1.12.1/` 保留 9 个正式附件，大小和 SHA-256 均与发布清单一致。构建产物、验证记录、服务程序和停服后的数据已归档至 `dist/accepted/CHORE-20261218-release-v1121/`，与来源逐项比对一致。659 个文件通过 `shasum -a 256 --quiet -c SHA256SUMS` 校验。原库和归档库的 `PRAGMA quick_check` 均为 `ok`，`PRAGMA foreign_key_check` 均无异常。
+
+2026-12-18 11:55:33（北京时间）完成清理。`git worktree remove` 和 `git branch -d` 均退出 0，已核对本地任务工作区及分支移除。此次合并和归档仅在本地完成，远端发布分支、正式标签和线上附件保持不变。
