@@ -2,7 +2,7 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 日期、类型、状态 | 2026-12-18，`bugfix`，`DELIVERED` |
+| 日期、类型、状态 | 2026-12-18，`bugfix`，`ACCEPTED` |
 | 影响端 | desktop 仅 macOS，无服务端改动，使用独立本地服务验收 |
 | 基线 | `main@608f3f1` |
 | 分支、验收方式 | `codex/bugfix-macos-dock-size-20261218`，任务分支验收 |
@@ -73,3 +73,7 @@ v1.12.1 在「头像 → 个人设置 → 外观 → 应用图标」选择小黄
 ## 首次交付
 
 2026-12-18 `DELIVERED`。提交 `codex/bugfix-macos-dock-size-20261218@02857ed`。`git diff --cached --check`、`git diff --check main..HEAD` 退出 0，提交后 `cargo test --locked --offline -p wenote-desktop --lib app_icon` 再次通过 6 项。原工作区、验收包及 18988 验收服务保留，等待用户确认。未合入 `main` 或发布。
+
+## 验收与合并
+
+2026-12-18 15:57（北京时间）`ACCEPTED`。用户确认“验收完毕”。已核对受测提交 `02857ed` 与交付提交 `a62253d`，`git diff --exit-code 02857ed HEAD -- . ':!docs'`、`git diff --check main..HEAD` 均退出 0。`cargo test --locked --offline -p wenote-desktop --lib app_icon` 的 6 项及 `node --test apps/web/tests/app-icons.test.mjs` 的 3 项全部通过。验收包主程序 SHA-256 与交付记录一致，`codesign --verify --deep --strict --verbose=2` 退出 0。
