@@ -2,7 +2,7 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 日期、类型、状态 | 2026-12-18，`bugfix`，`ACCEPTED` |
+| 日期、类型、状态 | 2026-12-18，`bugfix`，`MERGED` |
 | 影响端 | desktop 仅 macOS，无服务端改动，使用独立本地服务验收 |
 | 基线 | `main@608f3f1` |
 | 分支、验收方式 | `codex/bugfix-macos-dock-size-20261218`，任务分支验收 |
@@ -77,3 +77,9 @@ v1.12.1 在「头像 → 个人设置 → 外观 → 应用图标」选择小黄
 ## 验收与合并
 
 2026-12-18 15:57（北京时间）`ACCEPTED`。用户确认“验收完毕”。已核对受测提交 `02857ed` 与交付提交 `a62253d`，`git diff --exit-code 02857ed HEAD -- . ':!docs'`、`git diff --check main..HEAD` 均退出 0。`cargo test --locked --offline -p wenote-desktop --lib app_icon` 的 6 项及 `node --test apps/web/tests/app-icons.test.mjs` 的 3 项全部通过。验收包主程序 SHA-256 与交付记录一致，`codesign --verify --deep --strict --verbose=2` 退出 0。
+
+2026-12-18 15:58（北京时间）`MERGED`。执行 `git merge --ff-only codex/bugfix-macos-dock-size-20261218`，本地 `main` 从 `608f3f1` 快进至 `2272981`。`git merge-base --is-ancestor 02857ed main`、`git merge-base --is-ancestor 2272981 main`、`git diff --exit-code 02857ed main -- . ':!docs'` 和 `git diff --check 608f3f1..main` 均退出 0。合并后 `node --test apps/web/tests/app-icons.test.mjs` 的 3 项全部通过。
+
+`./scripts/local.py stop`、`./scripts/local.py status` 退出 0，已确认端口 18988 释放。验收包、QA 包、桌面和网页前端、检查脚本、日志、服务程序与停服后的验收数据已归档至主工作区 `dist/accepted/FIX-20261218-macos-dock-size/`。`diff -qr` 和 `shasum -a 256 --quiet -c SHA256SUMS` 退出 0，共 827 个文件。两个 Mac 包均通过 `codesign --verify --deep --strict`。原库和归档库的 SQLite 完整性与外键检查通过。
+
+15:58 执行 `git worktree remove` 与 `git branch -d`，均退出 0。已核实本任务工作区与本地分支移除。未推送或发布。
