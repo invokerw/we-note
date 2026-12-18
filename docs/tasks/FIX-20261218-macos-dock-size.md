@@ -2,7 +2,7 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 日期、类型、状态 | 2026-12-18，`bugfix`，`IN_PROGRESS` |
+| 日期、类型、状态 | 2026-12-18，`bugfix`，`DELIVERED` |
 | 影响端 | desktop 仅 macOS，无服务端改动，使用独立本地服务验收 |
 | 基线 | `main@608f3f1` |
 | 分支、验收方式 | `codex/bugfix-macos-dock-size-20261218`，任务分支验收 |
@@ -69,3 +69,7 @@ v1.12.1 在「头像 → 个人设置 → 外观 → 应用图标」选择小黄
 - 在本机执行 `open 'dist/程序坞图标验收/WeNote Dock Size.app'`。验收标识 `com.wenote.desktop.localtest.docksize20261218` 的独立偏好已预选小黄书，可直接观察程序坞大小。安装包主程序 SHA-256 为 `8b263b41057df7eb8ce7b7352d1e091191b6cd8035030954d4b7ace3eb74544f`。
 - 测试版预连 `http://127.0.0.1:18988/`，普通账号 `dock-size@example.invalid` 已在此服务和独立 QA 客户端验证登录，密码随交付消息提供。不涉及 GM。服务 PID `65472`，日志 `dist/local/server.log`，数据 `services/api/data/`，验收通过后在任务工作区执行 `./scripts/local.py stop`。
 - 登录后打开「头像 → 个人设置 → 外观 → 应用图标」，选小紫书，再选小黄书。观察相邻图标、访达图标和退出重开后的尺寸。点击「恢复默认」确认小彩书仍保持相同大小。程序坞可能稍后刷新。
+
+## 首次交付
+
+2026-12-18 `DELIVERED`。提交 `codex/bugfix-macos-dock-size-20261218@02857ed`。`git diff --cached --check`、`git diff --check main..HEAD` 退出 0，提交后 `cargo test --locked --offline -p wenote-desktop --lib app_icon` 再次通过 6 项。原工作区、验收包及 18988 验收服务保留，等待用户确认。未合入 `main` 或发布。
