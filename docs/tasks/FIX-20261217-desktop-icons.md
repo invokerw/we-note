@@ -3,7 +3,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 类型、影响面 | `bugfix`，desktop（macOS、Windows） |
-| 日期、状态 | 2026-12-17，`ACCEPTED` |
+| 日期、状态 | 2026-12-17，`MERGED` |
 | 基线 | `main@5931aad` |
 | 分支、验收方式 | `codex/bugfix-desktop-icons-20261217`，任务分支验收 |
 | worktree | `/Users/weifei/.codex/worktrees/desktop-icons-20261217/we-note` |
@@ -85,3 +85,7 @@ v1.12.0 在「头像 → 个人设置 → 外观 → 应用图标」选小黄书
 ## 验收与合并
 
 2026-12-18 10:18（北京时间）`ACCEPTED`。用户确认“验收完毕”。受测提交 `2be9592` 至交付提交 `4317d8a` 只更新了文档。`git diff --exit-code 2be9592 HEAD -- . ':!docs'`、`git diff --check main..HEAD` 均退出 0。`cargo test --locked --offline -p wenote-desktop --lib app_icon` 通过 5 项，`node --test apps/web/tests/app-icons.test.mjs` 通过 3 项。`python3 dist/icon-check/check-pe.py`、`codesign --verify --deep --verbose=2` 和 `unzip -tq` 均退出 0，Mac 主程序与 Windows ZIP 的 SHA-256 与交付时一致。
+
+2026-12-18 10:19（北京时间）`MERGED`。主工作区执行 `git merge --ff-only codex/bugfix-desktop-icons-20261217`，本地 `main` 从 `5931aad` 快进至 `b57e458`。`git merge-base --is-ancestor 2be9592 main`、`git merge-base --is-ancestor b57e458 main` 与 `git diff --exit-code 2be9592 main -- . ':!docs'` 均退出 0。合并后 `node --test apps/web/tests/app-icons.test.mjs` 的 3 项测试全部通过。
+
+`./scripts/local.py stop` 退出 0，已确认端口 18986 释放。两端验收包、前端构建产物、测试脚本和日志、Windows 测试程序、验收服务及停服后的数据已在主工作区 `dist/accepted/FIX-20261217-desktop-icons/` 本地归档。原件与归档逐项比对一致，589 个文件通过 `shasum -a 256 --quiet -c SHA256SUMS`，两份数据库的 `PRAGMA quick_check` 均为 `ok`。归档的原始 Mac 验收包严格签名校验及 Windows ZIP 完整性检查通过。`git worktree remove`、`git branch -d` 均退出 0，已确认任务工作区和本地任务分支移除。本轮未推送或发布。
