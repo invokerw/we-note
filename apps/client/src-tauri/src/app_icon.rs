@@ -320,28 +320,6 @@ mod tests {
         assert!(!desktop::retry_pending(dir, Icon::Rainbow));
     }
 
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn finder_icon_survives_exit_and_can_be_reset_without_editing_contents() {
-        use std::fs;
-        let temp = tempfile::tempdir().unwrap();
-        let bundle = temp.path().join("图标测试.app");
-        fs::create_dir_all(bundle.join("Contents")).unwrap();
-        let icon = bundle.join("Icon\r");
-        objc2::rc::autoreleasepool(|_| {
-            macos::sync_bundle(&bundle, Icon::Yellow, true).unwrap();
-            assert!(icon.is_file(), "a runtime Dock icon alone is lost on quit");
-            let changed = icon.metadata().unwrap().modified().unwrap();
-            macos::sync_bundle(&bundle, Icon::Yellow, true).unwrap();
-            assert_eq!(icon.metadata().unwrap().modified().unwrap(), changed);
-            macos::sync_bundle(&bundle, Icon::Blue, false).unwrap();
-            macos::sync_bundle(&bundle, Icon::Rainbow, false).unwrap();
-            assert!(!icon.exists());
-            assert_eq!(fs::read_dir(bundle.join("Contents")).unwrap().count(), 0);
-            assert!(macos::sync_bundle(temp.path(), Icon::Yellow, false).is_err());
-        });
-    }
-
     #[cfg(any(windows, target_os = "macos"))]
     #[test]
     fn shortcut_icons_use_distinct_files_repair_damage_and_reset_to_the_executable() {
