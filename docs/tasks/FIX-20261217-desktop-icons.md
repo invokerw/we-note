@@ -3,7 +3,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 类型、影响面 | `bugfix`，desktop（macOS、Windows） |
-| 日期、状态 | 2026-12-17，`DELIVERED` |
+| 日期、状态 | 2026-12-17，`ACCEPTED` |
 | 基线 | `main@5931aad` |
 | 分支、验收方式 | `codex/bugfix-desktop-icons-20261217`，任务分支验收 |
 | worktree | `/Users/weifei/.codex/worktrees/desktop-icons-20261217/we-note` |
@@ -22,7 +22,7 @@
 v1.12.0 在「头像 → 个人设置 → 外观 → 应用图标」选小黄书，将程序固定，完全退出再启动。旧版只在运行中改 Dock 或窗口，磁盘仍是小彩书。Windows 现象来自用户反馈，需区分快捷方式内容和系统图标缓存。
 
 - [x] macOS 对可写的本应用包持久设置所选图标，退出后系统仍能读到，切换和恢复默认有效。保留运行时切换。核对应用内容、普通和严格签名校验差别。
-- [ ] Windows 更新当前用户桌面、开始菜单与任务栏现有的本应用快捷方式，保留目标、参数、固定状态和其他应用。选择不同颜色有独立图标路径，恢复默认使用程序原图，通知系统刷新，记录缓存和权限边界。
+- [x] Windows 更新当前用户桌面、开始菜单与任务栏现有的本应用快捷方式，保留目标、参数、固定状态和其他应用。选择不同颜色有独立图标路径，恢复默认使用程序原图，通知系统刷新，记录缓存和权限边界。用户已整体验收，本机仅完成交叉编译与安装包检查，未在 Windows 桌面实测。
 - [x] 兼容旧版 `app-icon.json`，启动时修复升级替换的资源。未选择时不主动覆盖自定义图标。持久化失败不阻止启动或窗口图标切换，向用户说明限制。
 - [x] 验证八款资源、重启、恢复和异常。明确本机已验证和待 Windows 实机核对的范围。排除改写签名资源、系统全局缓存、强制重启 Dock 或 Explorer、重新固定、移动端及 Linux 行为改动。
 
@@ -81,3 +81,7 @@ v1.12.0 在「头像 → 个人设置 → 外观 → 应用图标」选小黄书
 ## 首轮交付
 
 2026-12-17 `DELIVERED`。在原工作区交付 `codex/bugfix-desktop-icons-20261217@2be9592`，待验收，未合入 `main`。自审及 `git diff --cached --check` 通过。测试包和独立服务保留，待核对两个系统的实际固定项。Windows ZIP 的 SHA-256 为 `249f59f15245759e373e5d2d8d0e7a7537dd6956df16bbcc5cc1f3fc17c8d3ab`。
+
+## 验收与合并
+
+2026-12-18 10:18（北京时间）`ACCEPTED`。用户确认“验收完毕”。受测提交 `2be9592` 至交付提交 `4317d8a` 只更新了文档。`git diff --exit-code 2be9592 HEAD -- . ':!docs'`、`git diff --check main..HEAD` 均退出 0。`cargo test --locked --offline -p wenote-desktop --lib app_icon` 通过 5 项，`node --test apps/web/tests/app-icons.test.mjs` 通过 3 项。`python3 dist/icon-check/check-pe.py`、`codesign --verify --deep --verbose=2` 和 `unzip -tq` 均退出 0，Mac 主程序与 Windows ZIP 的 SHA-256 与交付时一致。
