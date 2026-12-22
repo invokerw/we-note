@@ -4,7 +4,7 @@
 | --- | --- |
 | 类型与日期 | feature · 2026-12-22 |
 | 影响端 | server / web / desktop / Android / iOS |
-| 状态 | `CHANGES_REQUESTED` |
+| 状态 | `DELIVERED` |
 | 验收方式 | 任务分支验收，保留独立服务 |
 | 基线 | main · `23ec5c5be3267331a2899dd620d7b02e8a236829` |
 | 任务分支 | `codex/feature-note-tags-20261222` |
@@ -78,6 +78,7 @@
 | 2026-12-22 | `CHANGES_REQUESTED` | 按用户反馈取消层级并修复可视化编辑高亮，沿用任务分支与 18982 实例 |
 | 2026-12-22 | `DELIVERED` | 受测提交 `15655e7`，原分支更新 Web 和 macOS 验收包，待复验 |
 | 2026-12-22 | `CHANGES_REQUESTED` | 调整标签显示，沿用原分支、样例和服务 |
+| 2026-12-22 | `DELIVERED` | 受测提交 `ae3a8db`，Web、macOS 调试包及手机浏览器复验完成，等待验收 |
 
 ## 第三轮 TDD 证据
 
@@ -220,3 +221,4 @@
 | --- | --- | --- |
 | 首次交付 | `codex/feature-note-tags-20261222` · `a9d8cbc84897b27942d24a877fa4150e65f14b03` | 自审后复测通过，工作区和服务保留。原生移动端限制见上表。用户反馈取消层级并补上高亮，进入第二轮 |
 | 第二次交付 | `codex/feature-note-tags-20261222` · `15655e7b8c23ec08e360170dc5695f5171fcfa35` | 单层标签与可视化高亮回归通过，验收实例和分支继续保留，尚未合入 main |
+| 第三次交付 | `codex/feature-note-tags-20261222` · `ae3a8dbba3fa67b846b24483f00581e17562d229` | 正文标签样式和编辑回归通过。保留当前工作区及 18982 验收服务，尚未合入 main |
