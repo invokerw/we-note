@@ -33,6 +33,12 @@ func (a *API) knowledge(w http.ResponseWriter, r *http.Request) {
 	case strings.HasSuffix(r.URL.Path, "/resource-urls"):
 		w.Header().Set("Cache-Control", "private, no-store")
 		data, err = a.repository.NoteResourceURLs(ctx, vault, query.Get("path"))
+	case strings.HasSuffix(r.URL.Path, "/search") && query.Get("tag_mode") == "tree":
+		w.Header().Set("Cache-Control", "private, no-store")
+		data, err = a.repository.TagSearch(ctx, vault, query.Get("q"), query["tag"])
+	case strings.HasSuffix(r.URL.Path, "/tags") && query.Get("view") == "tree":
+		w.Header().Set("Cache-Control", "private, no-store")
+		data, err = a.repository.TagTree(ctx, vault)
 	case strings.HasSuffix(r.URL.Path, "/search"):
 		data, err = a.repository.ReadingSearch(ctx, vault, query.Get("q"), query.Get("tag"))
 	case strings.HasSuffix(r.URL.Path, "/tags"):

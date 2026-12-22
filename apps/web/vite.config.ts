@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
@@ -36,12 +37,25 @@ function keepPreviousWebAssets(): Plugin {
 // Keep dependency notices with both distributions, including Vditor and Lute's host bundle.
 const license = { fileName: "static/third-party-licenses.txt" };
 
+// Remark's entity decoder exports separate DOM and worker implementations.
+// Vite otherwise bundles the browser entry, which touches document at startup.
+const worker = {
+  plugins: (): Plugin[] => [{
+    name: "wenote-worker-entities",
+    enforce: "pre",
+    resolveId(id) {
+      if (id === "decode-named-character-reference") return fileURLToPath(import.meta.resolve(id));
+    },
+  }],
+};
+
 export default defineConfig(({ mode }) =>
   mode === "desktop"
     ? {
+        worker,
         root: "../client/ui",
         base: "./",
         build: { license, outDir: "../dist", emptyOutDir: true, assetsDir: "static" },
       }
-    : { build: { license, emptyOutDir: false, assetsDir: "static" }, plugins: [keepPreviousWebAssets()] },
+    : { worker, build: { license, emptyOutDir: false, assetsDir: "static" }, plugins: [keepPreviousWebAssets()] },
 );

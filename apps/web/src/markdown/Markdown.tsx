@@ -1,3 +1,5 @@
+import { TagCompletion } from "./TagCompletion";
+import { useTags } from "../TagLibrary";
 import { TemplateInsert } from "../journal/TemplateInsert";
 import { readSurface } from "../find/dom";
 import { FindBinding, useFindMessage } from "../find/binding";
@@ -100,6 +102,8 @@ export function Document({
   preferences?: MarkdownPreferences;
   onPreferencesChange?: (patch: Partial<MarkdownPreferences>) => void;
 }) {
+  const library = useTags();
+  const previewIO = library && markdown ? { ...io, tag: library.open } : io;
   const metadataText =
     markdown && metadataHost !== null ? text : "";
   const info = useMemo(() => inspect(metadataText), [metadataText]);
@@ -257,13 +261,13 @@ export function Document({
   const inVditor = mode === "ir";
   const preview = vditor && !strokes ? (
     <Suspense fallback="正在载入预览…">
-      <VditorPreview text={text} io={io} outline={info.outline} onReady={scrollToHeading}
+      <VditorPreview text={text} io={previewIO} outline={info.outline} onReady={scrollToHeading}
         toggle={mode === "split" ? (index, count) => {
           const offset = taskOffset(text, index, count);
           if (offset !== undefined) toggle(offset);
         } : undefined} />
     </Suspense>
-  ) : <MarkdownView text={text} io={io} toggle={mode === "split" ? toggle : undefined} />;
+  ) : <MarkdownView text={text} io={previewIO} toggle={mode === "split" ? toggle : undefined} />;
   const board = !!strokes && (inVditor || mode === "crepe" || mode === "read");
   const hasTools = markdown && !!onPreferencesChange && !board;
   useLayoutEffect(() => {
@@ -295,14 +299,14 @@ export function Document({
     <>
       {!!info.outline.length && <Branches items={info.outline} jump={jump} />}
       <dl>
-        {Object.entries(info.properties).map(([k, v]) => (
+        {Object.entries(info.properties).filter(([key]) => key !== "tags" || !info.tags.length).map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
             <dd>{typeof v === "string" ? v : JSON.stringify(v)}</dd>
           </div>
         ))}
       </dl>
-      {info.tags.map((t) => (
+      {!metadataHost && info.tags.map((t) => (
         <span className="tag" key={t}>
           #{t}{" "}
         </span>
@@ -340,6 +344,7 @@ export function Document({
         })} find={openFind}
         run={command} activeMarks={marks} themeButton={themeButton} themeOpen={themeOpen} trial={themePreview}
         toggleTheme={() => themeOpen ? closeTheme() : openTheme(true)} apply={applyTheme} cancel={closeTheme} />}
+      {library && markdown && mode !== "read" && <TagCompletion key={mode + library.scope} root={root} text={text} editor={editor} writing={writing}/>}
       {templateFile && markdown && mode !== "read" && <TemplateInsert capture={() => writing?.current?.insertion() ?? captureInsertion(editor.current)} />}
       {hint && mode !== "read" && <p className="markdown-toolbar-hint" role="status">{hint}</p>}
       {link && <LinkDialog initial={link.text} insert={link.insert} close={() => {
@@ -419,6 +424,13 @@ export function Document({
           {!info.outline.length &&
             !Object.keys(info.properties).length &&
             !info.tags.length && <p>当前笔记没有标题、属性或标签。</p>}
+        </section>
+        <section className="note-tags" aria-label="本文标签">
+          <h2>本文标签</h2>
+          {info.tags.length ? info.tags.map(name => library ?
+            <button type="button" className="note-inline-tag" key={name} onClick={() => library.open(name)}>#{name}</button> :
+            <span key={name}>#{name} </span>) : <p>在正文输入 #标签 即可添加</p>}
+          {library?.dirty && <p>保存后更新标签列表</p>}
         </section>
         {outgoing.size > 0 && <section aria-label="本文链接"><h2>本文链接</h2><ul>
           {Array.from(outgoing, ([path, href]) => <li key={path}><button onClick={() => io.link?.(href, path)}>{path}</button></li>)}

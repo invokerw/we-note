@@ -1,3 +1,5 @@
+import { visit } from "unist-util-visit";
+import { closeHistory } from "@milkdown/kit/prose/history";
 import { sourceFindExtension } from "../find/sourceFind";
 import { richFindPlugin, richSurface } from "../find/richFind";
 import { FindBinding, useFindMessage } from "../find/binding";
@@ -279,9 +281,21 @@ export default function CrepeEditor(props: Props) {
       event.stopImmediatePropagation();
     };
     window.addEventListener("keydown", captureWikiKeyDown, true);
+    // Keep a literal escape visible to the editor. Otherwise parsing drops
+    // it and the next edit anywhere in the same paragraph creates a tag.
+    const bodyStart = hasHeader ? ranges[0][0] : 0;
+    let input = "", cursor = bodyStart;
+    if (initial.includes("\\#")) visit(tree, "text", node => {
+      const start = node.position!.start.offset!, end = node.position!.end.offset!;
+      if (start < cursor) return;
+      const raw = initial.slice(start, end);
+      if (!raw.includes("\\#")) return;
+      input += initial.slice(cursor, start) + raw.replace(/(?<!\\)\\#(?=[\p{L}\p{N}_])/gu, "\\\\\\#");
+      cursor = end;
+    });
     const editor = new Crepe({
       root: mount,
-      defaultValue: hasHeader ? initial.slice(ranges[0][0]) : initial,
+      defaultValue: input + initial.slice(cursor),
       featureConfigs: {
         [Crepe.Feature.CodeMirror]: {
           theme: [],
@@ -341,7 +355,11 @@ export default function CrepeEditor(props: Props) {
         if (!text) return options;
         return { ...options, handlers: { ...options.handlers,
           text(node, parent, state, info) {
-            const markdown = text(node, parent, state, info);
+            const markdown = text(node, parent, state, info)
+              // The Markdown serializer escapes a leading hash even when
+              // followed by a name, where it cannot start an ATX heading.
+              .replace(/(?<!\\)(\\{0,2})#((?:\\?_|[\p{L}\p{M}\p{N}/-])+)/gu,
+                (_, escape: string, name: string) => (escape.length === 2 ? "\\#" : "#") + name.replaceAll("\\_", "_"));
             if (parent?.type === "link" || !node.value.includes("[[")) return markdown;
             // Crepe escapes opening brackets in ordinary text. Keep complete wiki links indexable.
             return markdown.replace(/(?<!\\)\\\[\\\[(?=[^\[\]\n]+\]\])/g, "[[");
@@ -534,6 +552,11 @@ export default function CrepeEditor(props: Props) {
                   view.dispatch(tr);
                   return true;
                 }, { cancel: () => { bookmarks.delete(bookmark); } });
+              },
+              replaceTag(length, value) {
+                const { head } = view.state.selection;
+                view.dispatch(closeHistory(view.state.tr).insertText(value, head - length, head).scrollIntoView());
+                view.dispatch(closeHistory(view.state.tr));
               },
               run: (command, options) => richAction(ctx, command, options),
               selectionText: () => view.state.doc.textBetween(view.state.selection.from, view.state.selection.to, " "),

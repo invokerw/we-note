@@ -1,0 +1,141 @@
+.tag-filter,
+.tag-return,
+.tag-tree-label,
+.tag-choices [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tag-heading {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 16px 16px 0;
+  font-size: 15px;
+}
+.tag-filter {
+  padding: 10px 12px 14px;
+}
+.tag-filter .ant-btn {
+  padding-inline: 6px;
+  font-size: 13px;
+}
+.tag-tree .ant-tree {
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+}
+.tag-tree .ant-tree-treenode {
+  align-items: center;
+  width: 100%;
+}
+.tag-tree .ant-tree-node-content-wrapper {
+  flex: 1;
+  min-width: 0;
+}
+.tag-tree .ant-tree-switcher {
+  display: grid;
+  place-items: center;
+}
+.tag-tree .ant-tree-title {
+  display: block;
+}
+.tag-tree-label {
+  min-height: 35px;
+  padding: 0 6px;
+  justify-content: space-between;
+}
+.tag-tree-label > span,
+.tag-choices span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tag-tree-label small,
+.tag-choices small {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.tag-return {
+  padding: 8px 6px 0;
+}
+.tag-return + .list-search {
+  padding-top: 6px;
+}
+.tag-status {
+  color: var(--muted);
+  padding: 0 16px 7px;
+}
+.tag-choices {
+  max-height: min(36vh, 315px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tag-choices button[role="option"] {
+  width: 100%;
+  min-height: 34px;
+  height: auto;
+  font-size: 13px;
+  text-align: left;
+  justify-content: space-between;
+  color: var(--ink);
+  border-radius: 5px;
+  padding: 4px 7px;
+}
+.tag-choices button[role="option"]:is(:hover, [aria-selected="true"]) {
+  color: var(--accent);
+  background: var(--tint);
+}
+.tag-popup {
+  position: fixed;
+  z-index: 1400;
+  background: var(--paper);
+  color: var(--ink);
+  width: min(280px, calc(100vw - 12px));
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 5px;
+  box-shadow: 0 6px 22px #14264324;
+}
+.reading button.note-inline-tag,
+.note-tags button.note-inline-tag {
+  display: inline;
+  font: inherit;
+  line-height: inherit;
+  padding: 0 0.16em;
+  border-radius: 4px;
+  color: var(--md-accent, var(--accent));
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  user-select: text;
+}
+.reading button.note-inline-tag:hover,
+.note-tags button.note-inline-tag:hover {
+  text-decoration: underline;
+}
+.note-tags button.note-inline-tag {
+  display: inline-block;
+  padding: 3px 7px;
+  margin: 0 6px 6px 0;
+}
+@media (pointer: coarse), (max-width: 720px) {
+  .tag-tree .ant-tree-switcher,
+  .tag-tree-label,
+  .tag-choices button[role="option"],
+  .tag-filter button,
+  .tag-return button,
+  .note-tags button.note-inline-tag {
+    min-height: 48px;
+    min-width: 48px;
+  }
+  .tag-tree .ant-tree-switcher {
+    flex: 0 0 48px;
+  }
+  .tag-filter {
+    padding-block: 7px;
+  }
+}

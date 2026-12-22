@@ -1,17 +1,6 @@
-import { unified } from "unified";
-import remarkParse from "remark-parse";
-import gfm from "remark-gfm";
-import math from "remark-math";
-import frontmatter from "remark-frontmatter";
-
-type MarkdownNode = {
-  type: string;
-  position?: {
-    start: { offset?: number };
-    end: { offset?: number };
-  };
-  children?: MarkdownNode[];
-};
+import { bodyTags } from "../tags.ts";
+import { parseMarkdown } from "./document.ts";
+import type { Nodes } from "mdast";
 
 type Range = { start: number; end: number };
 
@@ -31,12 +20,6 @@ export const defaultMarkdownSaveFormatOptions: MarkdownSaveFormatOptions = {
   normalizeBlankLines: true,
 };
 
-const parser = unified()
-  .use(remarkParse)
-  .use(frontmatter)
-  .use(gfm)
-  .use(math);
-
 const protectedNodeTypes = new Set([
   "yaml",
   "toml",
@@ -52,14 +35,10 @@ const protectedNodeTypes = new Set([
   "imageReference",
 ]);
 
-function parse(source: string) {
-  return parser.parse(source) as unknown as MarkdownNode;
-}
-
 function protectedRanges(source: string): Range[] {
-  const ranges: Range[] = [];
-  const tree = parse(source);
-  function visit(node: MarkdownNode) {
+  const tree = parseMarkdown(source);
+  const ranges: Range[] = bodyTags(source, tree);
+  function visit(node: Nodes) {
     const start = node.position?.start.offset;
     const end = node.position?.end.offset;
     if (
@@ -70,7 +49,7 @@ function protectedRanges(source: string): Range[] {
       ranges.push({ start, end });
       return;
     }
-    for (const child of node.children || []) visit(child);
+    if ("children" in node) for (const child of node.children) visit(child);
   }
   visit(tree);
   return ranges.sort((a, b) => a.start - b.start || b.end - a.end);

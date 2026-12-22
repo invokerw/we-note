@@ -5,8 +5,9 @@ import { Formula } from "./Formula";
 import { getColorScheme } from "../../appearance";
 import { FindBinding } from "../../find/binding";
 import { readSurface } from "../../find/dom";
-import { wikiLinksIn, type Branch } from "../../markdown/document";
-import { Code, type MarkdownIO } from "../../markdown/MarkdownView";
+import { parseMarkdown, tagHref, wikiLinksIn, type Branch } from "../../markdown/document";
+import { bodyTags } from "../../tags";
+import { Code, TagLink, type MarkdownIO } from "../../markdown/MarkdownView";
 import { MermaidDiagram } from "../../markdown/MermaidDiagram";
 import { loadLute } from "./lute";
 
@@ -30,6 +31,7 @@ type Props = {
 // links, attachments and diagrams go through WeNote before the browser sees them.
 function renderPreview(fragment: DocumentFragment, { io, toggle, outline }: Props) {
   function link(href: string, label: ReactNode) {
+    if (io.tag && href.startsWith("#wenote-tag=")) return <TagLink open={io.tag}>{label}</TagLink>;
     return <a href={href} rel="noreferrer" target={href.startsWith("#") ? undefined : "_blank"}
       onClick={event => {
         if (href.startsWith("#") && !href.startsWith("#wenote-link=")) {
@@ -115,7 +117,16 @@ export default function VditorPreview(props: Props) {
       try {
         await loadLute();
         if (!active) return;
-        const html = await Vditor.md2html(text, {
+        // Lute drops source positions. Mark only validated spans in its private
+        // preview input, never in the editor or the saved Markdown.
+        let input = "", start = 0;
+        if (props.io.tag && text.includes("#")) {
+          for (const range of bodyTags(text, parseMarkdown(text))) {
+            input += text.slice(start, range.start) + "[#" + range.name.replaceAll("_", "\\_") + "](" + tagHref(range.name) + ")";
+            start = range.end;
+          }
+        }
+        const html = await Vditor.md2html(input + text.slice(start), {
           cdn: ".", mode: getColorScheme(), markdown: { sanitize: true, mark: true, inlineMath: true, imageCaption: false },
         });
         if (!active) return;

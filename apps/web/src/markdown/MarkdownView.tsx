@@ -12,10 +12,18 @@ import { visit } from "unist-util-visit";
 import katex from "rehype-katex";
 import "katex/dist/katex.min.css";
 import { boardStrokes, Whiteboard } from "./Whiteboard";
-import { extensions, noteSyntax } from "./document";
+import { extensions, noteSyntax, tagSyntax } from "./document";
 import { MermaidDiagram } from "./MermaidDiagram";
 
+export function TagLink({ children, open }: { children: ReactNode; open: (tag:string) => void }) {
+  return <button type="button" className="note-inline-tag" onClick={event => {
+    if (event.detail && !window.getSelection()?.isCollapsed) return;
+    open((event.currentTarget.textContent ?? "").slice(1));
+  }}>{children}</button>;
+}
+
 export type MarkdownIO = {
+  tag?: (tag: string) => void;
   image?: (src: string, alt: string) => ReactNode;
   link?: (href: string, label: string) => boolean;
 };
@@ -53,6 +61,7 @@ const components: Components = {
   },
   a: function Link({ href, children }) {
     const { io } = useContext(RenderContext);
+    if (io.tag && href?.startsWith("#wenote-tag=")) return <TagLink open={io.tag}>{children}</TagLink>;
     return (
       <a
         href={href}
@@ -116,7 +125,7 @@ export function MarkdownView({
   const body = useMemo(
     () => (
       <Markdown
-        remarkPlugins={[...extensions, noteSyntax]}
+        remarkPlugins={[...extensions, ...(io.tag ? [() => tagSyntax(text)] : []), noteSyntax]}
         rehypePlugins={[
           [katex, { trust: false }],
           () => (tree: Root) => {
@@ -153,7 +162,7 @@ export function MarkdownView({
         {text}
       </Markdown>
     ),
-    [text, preview],
+    [text, preview, !!io.tag],
   );
   const strokes = boardStrokes(text);
   if (strokes) return <Whiteboard strokes={strokes} />;

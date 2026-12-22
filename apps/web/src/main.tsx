@@ -1,3 +1,4 @@
+import { TagLibrary, type TagSource } from "./TagLibrary";
 import { ensureJournalFile } from "./journal/files";
 import { isTemplateFile } from "./journal/templates";
 import { TemplateDialog, useTemplateCreation } from "./journal/useTemplateCreation";
@@ -548,6 +549,15 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
       panes.setPane(next && phone ? "list" : "doc");
     }
   }
+  const tagScope = JSON.stringify([vault, reading.ready, reading.rules]);
+  const tagSource = useMemo<TagSource>(() => ({
+    async list() { return (await request(token, base + "/tags?view=tree")).json(); },
+    async search(tags, q) {
+      const args = new URLSearchParams({ tag_mode: "tree", q });
+      for (const tag of tags) args.append("tag", tag);
+      return (await request(token, base + "/search?" + args)).json();
+    },
+  }), [token, base, tagScope, files]);
   const searchContent = useCallback(async (query: string) => {
     if (!vault) return [];
     const hits: {path:string}[] = await (await request(token, base + "/search?" + new URLSearchParams({q:query}))).json();
@@ -680,6 +690,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   const shareClient = useMemo(() => webShareClient(token, vault), [token, vault]);
   const sharing = useNoteShare(shareClient, entries, reading, msg);
   return (
+    <TagLibrary scope={tagScope} source={vault && reading.ready && view === "files" ? tagSource : undefined} dirty={hasUnsavedEdits} open={panes.viewTag}>
     <WorkspaceShell switchFeedback={switching.feedback} className={phone ? "layout android-phone" : "layout"} data-pane={panes.pane} data-columns={panes.columns}>
       <LibraryPanes
         key={vault}
@@ -845,6 +856,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
       </AppShell.Main>
       <AssistantPanel readPage={async (url, signal, accept) => (await request(token, "/api/v1/me/webpage", "POST", {url, accept}, {}, signal)).json()} credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='files' && !reading.rules.some(r=>containsEntry(r.path,note?.path || '')) ? note?.path??'':''} paths={paths.filter(p=>!reading.rules.some(r=>containsEntry(r.path,p)))} openFile={openPath} accountSettings={assistantSettings}/>
     </WorkspaceShell>
+    </TagLibrary>
   );
 }
 function App() {
