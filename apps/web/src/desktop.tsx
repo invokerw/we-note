@@ -484,7 +484,7 @@ function Workspace({
       return;
     }
     if (panes.returnFromTag()) return;
-    if (panes.tree) { panes.browse(null); return; }
+    if (panes.browsingTags) { panes.browse(null); return; }
     if (panes.query) {
       panes.search("");
       return;

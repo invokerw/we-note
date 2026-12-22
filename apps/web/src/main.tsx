@@ -551,9 +551,9 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   }
   const tagScope = JSON.stringify([vault, reading.ready, reading.rules]);
   const tagSource = useMemo<TagSource>(() => ({
-    async list() { return (await request(token, base + "/tags?view=tree")).json(); },
+    async list() { return (await request(token, base + "/tags?view=list")).json(); },
     async search(tags, q) {
-      const args = new URLSearchParams({ tag_mode: "tree", q });
+      const args = new URLSearchParams({ tag_mode: "exact", q });
       for (const tag of tags) args.append("tag", tag);
       return (await request(token, base + "/search?" + args)).json();
     },

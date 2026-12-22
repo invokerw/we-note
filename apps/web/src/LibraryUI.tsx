@@ -402,16 +402,16 @@ export function usePanes() {
     chooseColumns(previous);
   }
   const [starredOnly, setStarredOnly] = useState(false);
-  const [tree, showTree] = useState(false);
-  type ReturnTo = { query: string; folder: string | null; starredOnly: boolean; pane: typeof pane; columns: number; tree: boolean; previous?: ReturnTo };
+  const [browsingTags, showTags] = useState(false);
+  type ReturnTo = { query: string; folder: string | null; starredOnly: boolean; pane: typeof pane; columns: number; browsingTags: boolean; previous?: ReturnTo };
   const [origin, setOrigin] = useState<ReturnTo>();
-  function viewTag(name: string, fromTree = false) {
-    setOrigin({ query, folder, starredOnly, pane: fromTree ? "list" : "doc", columns, tree, previous: origin });
+  function viewTag(name: string, fromTagList = false) {
+    setOrigin({ query, folder, starredOnly, pane: fromTagList ? "list" : "doc", columns, browsingTags, previous: origin });
     setFolder(null);
     setStarredOnly(false);
     if (columns === 1) setColumns(2);
     setPane("list");
-    showTree(false);
+    showTags(false);
     search("#" + name);
   }
   function returnFromTag(){
@@ -421,19 +421,19 @@ export function usePanes() {
     setPane(origin.pane);
     setColumns(origin.columns);
     search(origin.query);
-    showTree(origin.tree);
+    showTags(origin.browsingTags);
     setOrigin(origin.previous);
     return true;
   }
   function browse(dir: string | null, stars = false) {
-    showTree(false);
+    showTags(false);
     setOrigin(undefined);
     setStarredOnly(stars);
     search("");
     setFolder(dir);
     setPane("list");
   }
-  return { tree, showTree, origin, viewTag, returnFromTag, query, search, folder, starredOnly, browse, pane, setPane, columns, setColumns: chooseColumns, toggleFocus };
+  return { browsingTags, showTags, origin, viewTag, returnFromTag, query, search, folder, starredOnly, browse, pane, setPane, columns, setColumns: chooseColumns, toggleFocus };
 }
 type Panes = ReturnType<typeof usePanes>;
 type Folder = { prefix: string; children: Map<string, Folder> };
@@ -572,7 +572,7 @@ export function LibraryPanes({
   libraryTitle: string;
 }) {
   const { folder, starredOnly, pane, columns, setPane, setColumns } = panes;
-  const { query, search, tree, origin, showTree } = panes;
+  const { query, search, browsingTags, origin, showTags } = panes;
   const library = useTags();
   const scope = library?.scope;
   const lastScope = useRef(scope);
@@ -610,7 +610,7 @@ export function LibraryPanes({
       ) {
         e.preventDefault();
         if (trash.active && allNotes && !await allNotes()) return;
-        showTree(false);
+        showTags(false);
         setColumns(3);
         setPane("list");
         requestAnimationFrame(() => input.current?.focus());
@@ -697,12 +697,12 @@ export function LibraryPanes({
   const destination = q || starredOnly ? null : folder;
   const selection = useEntrySelection({
     io: entries,
-    disabled: busy || trash.active || tree,
+    disabled: busy || trash.active || browsingTags,
     paths,
     rows: shownRows,
     scope: JSON.stringify([
       historyKey,
-      tree,
+      browsingTags,
       folder,
       query,
       starredOnly,
@@ -810,7 +810,7 @@ export function LibraryPanes({
   function inheritedLabel(p: string) {
     return selection.inherited(p) && <span className="entry-status">随上级文件夹</span>;
   }
-  const listTitle = tree ? "标签" : tagged && !searching ? `搜索结果 · ${notes.length} 篇` : q ? "搜索结果" : starredOnly ? "加星" : folder === null ? "全部笔记" : entryName(folder);
+  const listTitle = browsingTags ? "标签" : tagged && !searching ? `搜索结果 · ${notes.length} 篇` : q ? "搜索结果" : starredOnly ? "加星" : folder === null ? "全部笔记" : entryName(folder);
   const emptyMessage = starredOnly
     ? "还没有加星的笔记。右键笔记或点击笔记右上角的星形按钮即可加星。"
     : "此处还没有笔记";
@@ -826,7 +826,7 @@ export function LibraryPanes({
       {!phone && <Button type="primary" icon={<PlusOutlined />} className="create-button" aria-label="新建笔记" aria-haspopup="dialog"
         disabled={busy || !entries} onClick={e => create(e.currentTarget)}>新建笔记</Button>}
       <div className="side-files">
-        <button aria-label="全部笔记" className={"all-notes" + (!trash.active && !tree && !origin && !starredOnly && folder === null ? " current" : "")}
+        <button aria-label="全部笔记" className={"all-notes" + (!trash.active && !browsingTags && !origin && !starredOnly && folder === null ? " current" : "")}
           onClick={async () => { if (!allNotes || await allNotes()) pickFolder(null); }}>
           <AppstoreOutlined />全部笔记
         </button>
@@ -835,14 +835,14 @@ export function LibraryPanes({
           onClick={async () => { if (!trash.active || !allNotes || await allNotes()) {if(onBrowse && !await onBrowse(""))return;reading?.navigate("");panes.browse(null, true);} }}>
           <StarOutlined />加星
         </button>
-        <button aria-label="标签" className={"all-notes" + ((tree || origin?.tree) && !trash.active ? " current" : "")}
-          aria-current={(tree || origin?.tree) && !trash.active ? "page" : undefined}
+        <button aria-label="标签" className={"all-notes" + ((browsingTags || origin?.browsingTags) && !trash.active ? " current" : "")}
+          aria-current={(browsingTags || origin?.browsingTags) && !trash.active ? "page" : undefined}
           disabled={!entries} onClick={async () => {
             if (trash.active && allNotes && !await allNotes()) return;
             if (onBrowse && !await onBrowse("")) return;
             reading?.navigate("");
             panes.browse(null);
-            showTree(true);
+            showTags(true);
           }}><TagsOutlined />标签</button>
         <FolderTree reading={reading} paths={paths} active={trash.active ? null : folder} select={pickFolder} />
         <button className={"sidebar-trash" + (trash.active ? " current" : "")} aria-current={trash.active ? "page" : undefined}
@@ -915,7 +915,7 @@ export function LibraryPanes({
       {phone && pane === "list" && !selection.mode && (
         <nav className="phone-tabs" aria-label="笔记库导航">
           <button
-            aria-current={!trash.active && !tree && !origin && !starredOnly && folder === null ? "page" : undefined}
+            aria-current={!trash.active && !browsingTags && !origin && !starredOnly && folder === null ? "page" : undefined}
             onClick={async () => {if(!allNotes || await allNotes()) pickFolder(null);}}
           >
             <PhoneIcon name="notes" />
@@ -968,16 +968,16 @@ export function LibraryPanes({
             <h1>
               {trash.active ? "回收站" : listTitle}
             </h1>
-            {!trash.active && !tree && selectTrigger}
+            {!trash.active && !browsingTags && selectTrigger}
             <button aria-label="打开笔记库目录" onClick={() => setPane("nav")}>
               <PhoneIcon name="folder" />
             </button>
-            {!trash.active && !tree && listMenu}
+            {!trash.active && !browsingTags && listMenu}
           </header>
         )}
-        {(tree || tagged) && !trash.active && !reading?.ready && reading?.error &&
+        {(browsingTags || tagged) && !trash.active && !reading?.ready && reading?.error &&
           <p role="alert">无法读取标签，请检查连接后重试 <Button onClick={() => reading.refresh(true)}>重试</Button></p>}
-        <TagBrowser key={scope} visible={tree && !trash.active && !!library} title={!phone} choose={name => panes.viewTag(name, true)}
+        <TagBrowser key={scope} visible={browsingTags && !trash.active && !!library} title={!phone} choose={name => panes.viewTag(name, true)}
           drawer={tablet && <button aria-label="打开目录" onClick={() => setPane("nav")}><PhoneIcon name="folder" /></button>} />
         {trash.active ? <>
           {!phone && <div className="list-title trash-list-title">
@@ -985,9 +985,9 @@ export function LibraryPanes({
             <h1>回收站</h1>
           </div>}
           {trash.list}
-        </> : tree ? null : <>
-        {origin && <div className="tag-return"><Button type="text" aria-label={origin.tree ? "返回标签" : "返回"} onClick={panes.returnFromTag}>
-          ‹ {origin.tree ? "标签" : "返回"}</Button></div>}
+        </> : browsingTags ? null : <>
+        {origin && <div className="tag-return"><Button type="text" aria-label={origin.browsingTags ? "返回标签" : "返回"} onClick={panes.returnFromTag}>
+          ‹ {origin.browsingTags ? "标签" : "返回"}</Button></div>}
         <div className={phone && selection.mode ? "list-search batch-phone-search" : "list-search"}>
           {tablet && <button aria-label="打开目录" onClick={() => setPane("nav")}><PhoneIcon name="folder" /></button>}
           <SearchField input={input} query={query} change={value => { if (value || !panes.returnFromTag()) search(value); }} folder={folder} currentOnly={currentOnly} setCurrentOnly={setCurrentOnly} starredOnly={starredOnly} history={history}/>

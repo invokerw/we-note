@@ -4,15 +4,14 @@ import { isolateHistory } from "@codemirror/commands";
 import type { EditorView } from "@codemirror/view";
 import { TagChoices } from "../TagBrowser";
 import { useTags } from "../TagLibrary";
-import { bodyTags, suggestTags, tagTokens, validTag } from "../tags";
+import { bodyTags, suggestTags, validTag } from "../tags";
+import { excluded, richEditor, useTagHighlights } from "./tagHighlights";
 import { parseMarkdown } from "./document";
 import { unclosedBacktick } from "./wikilinkCompletion";
 import type { RichWriting } from "./crepeSource";
 
 type Point = { left: number; top: number; bottom: number };
 type Menu = { term: string; position: Point; valid(): boolean; replace(value: string): void };
-const excluded =
-  'code, pre:not(.vditor-reset), a, .wenote-wiki, .crepe-wiki-syntax, .vditor-ir__marker, .vditor-ir__preview, [data-type="a"], [data-type="img"], [data-type*="math"], [data-type*="yaml"], .katex, .cm-editor';
 
 // A textarea has no DOM Range at the cursor. Mirror its wrapping only when
 // there is a tag prefix, then discard the mirror immediately.
@@ -46,7 +45,7 @@ function textareaPoint(input: HTMLTextAreaElement, pos: number) {
 function prefixAt(text: string, to: number) {
   const line = text.slice(text.lastIndexOf("\n", to - 1) + 1, to);
   const match = /#([\p{L}\p{M}\p{N}_/-]+)$/u.exec(line);
-  if (!match || !validTag(match[1].replace(/\/$/, ""))) return;
+  if (!match || !validTag(match[1])) return;
   const before = line.slice(0, match.index);
   if (
     /\[\[[^\]]*$|\[[^\]]*$|\]\([^)]*$/.test(before) ||
@@ -56,8 +55,7 @@ function prefixAt(text: string, to: number) {
     return;
   const from = to - match[0].length;
   // Validate in context, including fenced blocks, links, and front matter.
-  const probe = match[1].endsWith("/") ? text.slice(0, to) + "a" + text.slice(to) : text;
-  if (!bodyTags(probe, parseMarkdown(probe)).some((t) => t.start === from)) return;
+  if (!bodyTags(text, parseMarkdown(text)).some((t) => t.start === from)) return;
   return { from, term: match[1] };
 }
 
@@ -108,7 +106,7 @@ function atCaret(root: HTMLElement, cm: EditorView | null, writing: RichWriting 
     !selection?.isCollapsed ||
     !(node instanceof Text) ||
     !active.contains(node) ||
-    !active.matches(".ProseMirror,.vditor-ir [contenteditable=true]") ||
+    !active.matches(richEditor) ||
     node.parentElement?.closest(excluded)
   )
     return;
@@ -143,11 +141,12 @@ export function TagCompletion({
   text: string;
 }) {
   const library = useTags();
+  const highlights = useTagHighlights(root, text);
   const [menu, show] = useState<Menu>();
   const [selected, select] = useState(-1);
   const popup = useRef<HTMLDivElement>(null);
   const ensure = library?.ensure;
-  const nodes = menu && library?.nodes ? suggestTags(library.nodes, menu.term, true) : [];
+  const nodes = menu && library?.nodes ? suggestTags(library.nodes, menu.term) : [];
   const suppress = useRef(false);
   const close = () => show(undefined);
   const choose = (name: string) => {
@@ -243,40 +242,54 @@ export function TagCompletion({
     };
   });
   function click(event: MouseEvent) {
-    if (!library || !(event.metaKey || event.ctrlKey) || !(event.target instanceof Element)) return;
+    if (
+      !library ||
+      event.button !== 0 ||
+      !(event.metaKey || event.ctrlKey) ||
+      !(event.target instanceof Element)
+    )
+      return;
+    if (event.target.closest(richEditor)) {
+      // ProseMirror selects the entire block on Cmd+mousedown. Hit-test the
+      // painted text first and keep the original caret until the click lands.
+      const { clientX: x, clientY: y } = event;
+      for (const [range, name] of highlights.current) {
+        if (
+          !Array.from(range.getClientRects()).some(
+            (r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom,
+          )
+        )
+          continue;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.type === "click") library.open(name);
+        return;
+      }
+      return;
+    }
+    if (event.type !== "click") return;
     let pos: number | null = null;
     if (editor.current?.dom.contains(event.target))
       pos = editor.current.posAtCoords({ x: event.clientX, y: event.clientY });
     else if (event.target instanceof HTMLTextAreaElement) pos = event.target.selectionStart;
-    const ranges = bodyTags(text, parseMarkdown(text));
     if (pos !== null) {
+      const ranges = bodyTags(text, parseMarkdown(text));
       const range = ranges.find((t) => pos! >= t.start && pos! <= t.end);
       if (range) {
         event.preventDefault();
         library.open(range.name);
-      }
-      return;
-    }
-    if (!event.target.closest(".ProseMirror,.vditor-ir") || event.target.closest(excluded)) return;
-    const sel = window.getSelection();
-    if (!sel?.isCollapsed || !(sel.focusNode instanceof Text)) return;
-    for (const token of sel.focusNode.data.matchAll(tagTokens)) {
-      if (
-        token.index <= sel.focusOffset &&
-        token.index + token[0].length >= sel.focusOffset &&
-        ranges.some((t) => t.name === token[1])
-      ) {
-        event.preventDefault();
-        library.open(token[1]);
-        return;
       }
     }
   }
   useEffect(() => {
     const host = root.current;
     const handle = click;
+    host?.addEventListener("mousedown", handle, true);
     host?.addEventListener("click", handle, true);
-    return () => host?.removeEventListener("click", handle, true);
+    return () => {
+      host?.removeEventListener("mousedown", handle, true);
+      host?.removeEventListener("click", handle, true);
+    };
   });
   return nodes.length
     ? createPortal(

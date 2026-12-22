@@ -594,20 +594,20 @@ try {
   await page.evaluate(() => {
     window.tagReads = [];
     window.tagNotes = {
-      "工作/A.md": {hash:"a",text:"下周确认预算。#项目/WeNote #待办\n#待办"},
-      "日记/B.md": {hash:"b",text:"预算已批。#项目 #项目/wenote #项目/官网"},
-      "工作/C.md": {hash:"c",text:"---\ntags: [项目/官网, 待办]\n---\n周五发布"},
-      "资料/#项目.md": {hash:"d",text:"#项目组 `#项目`"},
+      "工作/A.md": {hash:"a",text:"下周确认预算。#项目 #WeNote #待办\n#待办"},
+      "日记/B.md": {hash:"b",text:"预算已批。#项目 #wenote #官网"},
+      "工作/C.md": {hash:"c",text:"---\ntags: [项目, 官网, 待办]\n---\n周五发布"},
+      "资料/#项目.md": {hash:"d",text:"#项目组 `#项目` #项目/官网"},
     };
     window.dispatchEvent(new CustomEvent("notebook-synced",{detail:"one"}));
   });
   await button("A.md").waitFor();
   await workspace.click();
   await button("标签").click();
-  await page.locator(".tag-tree").getByText("#项目",{exact:true}).click();
+  await page.locator(".tag-list").getByText("#项目",{exact:true}).click();
   await page.getByText("搜索结果 · 3 篇",{exact:true}).waitFor();
   const tagInput = page.getByRole("searchbox",{name:"搜索笔记"});
-  for (const query of ["#项目/官网 #待办", "#待办 #项目/官网", "#项目 #待办 预算"]) {
+  for (const query of ["#官网 #待办", "#待办 #官网", "#项目 #待办 预算"]) {
     await tagInput.fill(query);
     await tagInput.press("Enter");
     await page.getByText("搜索结果 · 1 篇",{exact:true}).waitFor();
@@ -630,7 +630,7 @@ try {
   await page.getByText("没有匹配的笔记",{exact:true}).waitFor();
   assert.deepEqual(await page.evaluate(() => window.tagReads.slice(4)),["工作/A.md"]);
   await page.evaluate(() => window.androidBack());
-  await page.locator(".tag-tree").getByText("#已完成").waitFor();
+  await page.locator(".tag-list").getByText("#已完成").waitFor();
   await page.evaluate(() => window.androidBack());
   await page.evaluate(() => {delete window.tagNotes;window.dispatchEvent(new CustomEvent("notebook-synced",{detail:"one"}));});
   await button("待整理.md").waitFor();

@@ -24,6 +24,7 @@ import "./crepe.css";
 import { crepeWikiLinks, cursorInWikiLink } from "./crepeWikiLinks";
 import type { MarkdownIO } from "./MarkdownView";
 import { parseMarkdown } from "./document";
+import { bodyTags } from "../tags";
 import { patchBlocks, type RichWriting, type Span } from "./crepeSource";
 import {
   slashWikiLinkContext,
@@ -284,15 +285,25 @@ export default function CrepeEditor(props: Props) {
     // Keep a literal escape visible to the editor. Otherwise parsing drops
     // it and the next edit anywhere in the same paragraph creates a tag.
     const bodyStart = hasHeader ? ranges[0][0] : 0;
-    let input = "", cursor = bodyStart;
+    const escapes = new Map<number, string>();
+    const bom = Number(initial.startsWith("\ufeff"));
     if (initial.includes("\\#")) visit(tree, "text", node => {
-      const start = node.position!.start.offset!, end = node.position!.end.offset!;
-      if (start < cursor) return;
-      const raw = initial.slice(start, end);
-      if (!raw.includes("\\#")) return;
-      input += initial.slice(cursor, start) + raw.replace(/(?<!\\)\\#(?=[\p{L}\p{N}_])/gu, "\\\\\\#");
-      cursor = end;
+      const start = node.position!.start.offset! + bom;
+      const raw = initial.slice(start, node.position!.end.offset! + bom);
+      for (const match of raw.matchAll(/(?<!\\)\\#(?=[\p{L}\p{N}_])/gu))
+        escapes.set(start + match.index, "\\\\");
     });
+    // A tag such as #_one_ must stay literal when Crepe parses emphasis.
+    if (initial.includes("#_")) for (const { start, name } of bodyTags(initial, tree)) {
+      if (!name.startsWith("_")) continue;
+      for (const match of name.matchAll(/_/g)) escapes.set(start + 1 + match.index, "\\");
+    }
+    let input = "", cursor = bodyStart;
+    for (const [at, extra] of [...escapes].sort(([a], [b]) => a - b)) {
+      if (at < cursor) continue;
+      input += initial.slice(cursor, at) + extra;
+      cursor = at;
+    }
     const editor = new Crepe({
       root: mount,
       defaultValue: input + initial.slice(cursor),

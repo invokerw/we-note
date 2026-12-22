@@ -8,30 +8,30 @@ for (const [index, { source, tags }] of cases.entries())
   test("tag extraction " + index, () => assert.deepEqual(inspect(source).tags, tags));
 
 test("spacing keeps compound tags intact", () => {
-  const result = formatMarkdown("发布v2 #版本v2。#项目/WeNote2", defaultMarkdownSaveFormatOptions);
-  assert.match(result.text, /发布 v 2 #版本v2。#项目\/WeNote2/);
+  const result = formatMarkdown("发布v2 #版本v2。#项目WeNote2", defaultMarkdownSaveFormatOptions);
+  assert.match(result.text, /发布 v 2 #版本v2。#项目WeNote2/);
 });
 
-test("tree and combinations use the same canonical keys offline", async () => {
-  const { tagTree, matchTags, parseSearch, suggestTags } = await import("../src/tags.ts");
+test("flat list and combinations use the same canonical keys offline", async () => {
+  const { tagList, matchTags, parseSearch, suggestTags } = await import("../src/tags.ts");
   const notes = cases.slice(0, 4).map((c) => c.tags);
-  const tree = tagTree(notes);
-  assert.equal(tree.length, 5);
+  const list = tagList(notes);
+  assert.equal(list.length, 5);
   assert.deepEqual(
-    tree.find((t) => t.name === "项目"),
-    { key: "项目", name: "项目", count: 3, directCount: 1 },
+    list.find((t) => t.name === "项目"),
+    { key: "项目", name: "项目", count: 3 },
   );
   assert.deepEqual(
-    suggestTags(tree, "we", true).map((t) => t.name),
-    ["项目/WeNote"],
+    suggestTags(list, "we").map((t) => t.name),
+    ["WeNote"],
   );
   for (const [query, indexes, q] of [
     ["tag:项目", [0, 1, 2], ""],
-    ["#项目/WENOTE", [0, 1], ""],
-    ["#待办 tag:#项目/官网", [2], ""],
-    ["#项目/官网 #待办", [2], ""],
+    ["#WENOTE", [0, 1], ""],
+    ["#待办 tag:#官网", [2], ""],
+    ["#官网 #待办", [2], ""],
     ["#项目 #待办 #待办 预算  测试", [0, 2], "预算  测试"],
-    ["#项目 #未完/", [0, 1, 2], ""],
+    ["#项目 #未完/", [0, 1, 2], "#未完/"],
     ["#待办 #", [0, 2], ""],
   ]) {
     const parsed = parseSearch(query);
@@ -41,9 +41,20 @@ test("tree and combinations use the same canonical keys offline", async () => {
       indexes,
     );
   }
-  for (const literal of ["预算 #待办", "# 标题", "C#", "#2026", "\\#项目", "\\tag:项目"]) {
+  for (const literal of [
+    "#项目/官网",
+    "#项目/",
+    "tag:#项目/官网",
+    "预算 #待办",
+    "# 标题",
+    "C#",
+    "#2026",
+    "\\#项目",
+    "\\tag:项目",
+  ]) {
     const parsed = parseSearch(literal);
     assert.deepEqual(parsed.tags, []);
+    assert.equal(parsed.candidate, undefined);
     assert.equal(parsed.q, literal.replace(/^\\/, ""));
   }
 });

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { matchTags, tagTree, type TagHit, type TagNode } from "./tags";
+import { matchTags, tagList, type TagHit, type TagNode } from "./tags";
 import "./tags.css";
 
 export type TagSource = {
@@ -82,7 +82,7 @@ export function useLocalTags(
         pending = undefined;
       },
       async list() {
-        return tagTree((await load()).values());
+        return tagList((await load()).values());
       },
       async search(wanted, q) {
         const hits: TagHit[] = [];

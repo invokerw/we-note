@@ -28,16 +28,18 @@ try {
   token = (await post("auth/login", credentials)).access_token;
   const { id } = await post("vaults", { name: "验收" });
   for (const [path, body] of [
-    ["工作/周会.md", "下周确认预算。#项目/WeNote #待办\n#待办"],
-    ["日记/周会.md", "预算已批。#项目 #项目/wenote #项目/官网"],
-    ["工作/上线.md", "---\ntags: [项目/官网, 待办]\n---\n周五发布"],
-    ["资料/#项目.md", "#项目组 `#项目`"],
+    ["工作/周会.md", "下周确认预算。#项目 #WeNote #待办\n#待办"],
+    ["日记/周会.md", "预算已批。#项目 #wenote #官网"],
+    ["工作/上线.md", "---\ntags: [项目, 官网, 待办]\n---\n周五发布"],
+    ["资料/#项目.md", "#项目组 `#项目` #项目/官网"],
+    ["长笔记.md", "#首行\n\n" + ("测试正文".repeat(60) + "\n\n").repeat(250)],
   ])
     await post(`vaults/${id}/files`, {
       path,
       content: Buffer.from(body).toString("base64"),
     });
-  const fixture = "#Dev_Tag #版本v2 \\#转义\n\n开始";
+  const fixture =
+    "#_one_ #__name__ #Dev_Tag #版本v2 \\#转义\n\n#路径/子项 `#Dev_Tag` [#Dev_Tag](https://example.com) 正文#Dev_Tag \\#Dev_Tag\n\n示例 <span> #Dev_Tag </span>\n\n开始";
   const sample = await post(`vaults/${id}/files`, {
     path: "写作.md",
     content: Buffer.from(fixture).toString("base64"),
@@ -62,13 +64,15 @@ try {
     await list.getByText("搜索结果 · " + count + " 篇", { exact: true }).waitFor();
     assert.equal(await rows.count(), count);
   };
-  await page.route("**/tags?view=tree", (route) => route.abort(), { times: 1 });
+  await page.route("**/tags?view=list", (route) => route.abort(), { times: 1 });
   await button(page, "标签").click();
   await list.getByText(/连接后重试/).waitFor();
   await button(list, "重试").click();
   const filter = list.getByPlaceholder("筛选标签");
+  await list.getByRole("button", { name: "#项目，3 篇" }).waitFor();
+  assert.equal(await list.getByRole("tree").count(), 0);
   await filter.fill("#官网");
-  await list.getByText("官网", { exact: true }).click();
+  await list.getByText("#官网", { exact: true }).click();
   await list.getByText("搜索结果 · 2 篇", { exact: true }).waitFor();
   await button(list, "返回标签").click();
   assert.equal(await filter.inputValue(), "#官网");
@@ -76,16 +80,16 @@ try {
   await list.getByText("#项目", { exact: true }).click();
   await list.getByText("搜索结果 · 3 篇", { exact: true }).waitFor();
   assert.equal(await rows.count(), 3);
-  await page.route("**/search?tag_mode=tree*", (route) => route.abort(), { times: 1 });
+  await page.route("**/search?tag_mode=exact*", (route) => route.abort(), { times: 1 });
   await input.fill("#待办");
   await input.press("Enter");
   await list.getByText(/连接后重试/).waitFor();
   assert.equal(await list.getByText("没有匹配的笔记").count(), 0);
   await button(list, "重试").click();
   await list.getByText("搜索结果 · 2 篇", { exact: true }).waitFor();
-  await expect("#项目/官网 #待办", 1);
+  await expect("#官网 #待办", 1);
   await button(list, "上线.md").waitFor();
-  await expect("#待办 #项目/官网", 1);
+  await expect("#待办 #官网", 1);
   await button(list, "上线.md").waitFor();
   await expect("#项目 #待办 预算", 1);
   await button(list, "周会.md").click();
@@ -99,7 +103,7 @@ try {
   await list.getByRole("option", { name: /WeNote/ }).waitFor();
   await input.press("ArrowDown");
   await input.press("Enter");
-  assert.equal(await input.inputValue(), "#项目/WeNote");
+  assert.equal(await input.inputValue(), "#WeNote");
   assert.ok(
     !(await page.evaluate(() =>
       Object.entries(localStorage).some(([k, v]) => k.startsWith("wenote-search:") && v.includes("#")),
@@ -114,10 +118,10 @@ try {
   await cm.click();
   await page.keyboard.press("Meta+ArrowDown");
   await page.keyboard.insertText(" #we");
-  await page.getByRole("listbox", { name: "补全标签" }).getByText("#项目/WeNote").waitFor();
+  await page.getByRole("listbox", { name: "补全标签" }).getByText("#WeNote").waitFor();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  assert.match(await cm.innerText(), / #项目\/WeNote$/);
+  assert.match(await cm.innerText(), / #WeNote$/);
   await page.keyboard.press("Meta+z");
   assert.match(await cm.innerText(), / #we$/);
   await page.keyboard.press("Meta+z");
@@ -140,6 +144,26 @@ try {
   };
   await mode("可视化编辑");
   const rich = page.locator(".ProseMirror");
+  const highlights = async (expected) => {
+    await page.waitForFunction(
+      (expected) =>
+        JSON.stringify(Array.from(CSS.highlights?.get("wenote-note-tags") ?? [], (r) => r.toString())) ===
+        JSON.stringify(expected),
+      expected,
+    );
+  };
+  const initial = ["#_one_", "#__name__", "#Dev_Tag", "#版本v2"];
+  await highlights(initial);
+  const tagPoint = await page.evaluate(() => {
+    const rect = [...CSS.highlights.get("wenote-note-tags")].at(-1).getBoundingClientRect();
+    return [rect.x + rect.width / 2, rect.y + rect.height / 2];
+  });
+  await page.keyboard.down("Meta");
+  await page.mouse.click(...tagPoint);
+  await page.keyboard.up("Meta");
+  await list.getByText("搜索结果 · 1 篇", { exact: true }).waitFor();
+  assert.equal(await input.inputValue(), "#版本v2");
+  await button(list, "返回").click();
   await rich.locator("p").first().click();
   await page.keyboard.press("End");
   await page.keyboard.insertText(" #we");
@@ -149,9 +173,17 @@ try {
   await page.keyboard.press("Tab");
   await page.keyboard.press("Meta+z");
   assert.match(await rich.innerText(), / #we/);
+  await highlights([...initial, "#we"]);
+  await page.keyboard.insertText("/");
+  await highlights(initial);
+  assert.equal(await popup.count(), 0);
+  await page.keyboard.press("Backspace");
+  await highlights([...initial, "#we"]);
   await page.keyboard.type("n", { delay: 60 });
-  await popup.getByText("#项目/WeNote").click();
+  await popup.getByText("#WeNote").click();
   await page.keyboard.insertText(" #灵感");
+  const edited = [...initial, "#WeNote", "#灵感"];
+  await highlights(edited);
   await click("笔记信息");
   const info = page.getByRole("region", { name: "本文标签" });
   await info.getByText("保存后更新标签列表").waitFor();
@@ -161,7 +193,7 @@ try {
   await button(list, "返回").click();
   await click("笔记信息");
   await save();
-  assert.equal(await content(), fixture.replace("转义", "转义 #项目/WeNote #灵感"));
+  assert.equal(await content(), fixture.replace("转义", "转义 #WeNote #灵感"));
   await expect("#灵感", 1);
   await click("打开个人设置");
   await click("编辑与插件");
@@ -169,6 +201,7 @@ try {
   await click("关闭个人设置");
   await mode("所见即所得");
   const ir = page.locator(".vditor-ir [contenteditable=true]");
+  await highlights(edited);
   await ir.locator("p").last().click();
   await page.keyboard.press("End");
   await page.keyboard.insertText(" #we");
@@ -176,16 +209,20 @@ try {
   await page.keyboard.press("Escape");
   assert.equal(await popup.count(), 0);
   await page.keyboard.type("n", { delay: 60 });
-  await popup.getByText("#项目/WeNote").click();
+  await popup.getByText("#WeNote").click();
+  await highlights([...edited, "#WeNote"]);
   await mode("分屏编辑");
+  await highlights([]);
   const sv = page.locator("textarea.vditor-sv");
-  assert.match(await sv.inputValue(), /开始 #项目\/WeNote/);
+  assert.match(await sv.inputValue(), /开始 #WeNote/);
   await sv.focus();
   await sv.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
   await page.keyboard.insertText(" #待");
   await popup.getByText("#待办").click();
   await save();
-  assert.match(await content(), /开始 #项目\/WeNote #待办/);
+  assert.match(await content(), /开始 #WeNote #待办/);
+  await mode("所见即所得");
+  await highlights([...edited, "#WeNote", "#待办"]);
   await mode("预览");
   await page.locator(".vditor-reading").getByRole("button", { name: "#待办" }).click();
   await list.getByText("搜索结果 · 3 篇", { exact: true }).waitFor();
@@ -195,7 +232,7 @@ try {
   await list.getByText("搜索结果 · 2 篇", { exact: true }).waitFor();
   assert.equal(await rows.filter({ hasText: "日记" }).count(), 0);
   await page.getByRole("radio", { name: "全部笔记" }).check();
-  await list.getByText("搜索结果 · 4 篇", { exact: true }).waitFor();
+  await list.getByText("搜索结果 · 3 篇", { exact: true }).waitFor();
   await list.locator('[data-library-path="日记/周会.md"] .entry').click();
   await button(page.locator(".document-head"), "加星").click();
   await button(page.locator(".sidebar"), "加星").click();
@@ -203,14 +240,31 @@ try {
   assert.match(await rows.innerText(), /日记/);
   await button(page.locator(".sidebar"), "全部笔记").click();
   await input.fill("#");
+  await list.getByRole("option", { name: /待办/ }).waitFor();
+  await input.fill("#项目");
   await list.getByRole("option", { name: /项目组/ }).waitFor();
   await input.press("Escape");
   assert.equal(await list.getByRole("option").count(), 0);
+  await input.fill("#项目/官网");
+  await input.press("Enter");
+  await button(list, "#项目.md").waitFor();
+  assert.equal(await rows.count(), 1);
   await input.fill("\\#项目");
   await input.press("Enter");
   await button(list, "#项目.md").waitFor();
-  await page.waitForFunction(() => document.querySelectorAll(".entry-row").length === 4);
-  console.log("标签树、组合搜索、重试、草稿、返回、保存、范围、两款编辑器补全与预览通过");
+  await page.waitForFunction(() => document.querySelectorAll(".entry-row").length === 3);
+  await input.fill("");
+  const parser = page.waitForEvent("worker", (worker) => worker.url().includes("tagIndex.worker"));
+  await button(list, "长笔记.md").click();
+  await mode("所见即所得");
+  await parser;
+  await highlights(["#首行"]);
+  await ir.locator("p").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(" #新增");
+  await page.keyboard.insertText("/忽略 #最终");
+  await highlights(["#首行", "#最终"]);
+  console.log("单层标签列表、组合搜索、重试、草稿、返回、保存、范围、两款编辑器高亮、补全与预览通过");
 } finally {
   await browser.close();
 }

@@ -1,16 +1,32 @@
 import type { Root } from "mdast";
 import { SKIP, visit } from "unist-util-visit";
 
-export type TagNode = { key: string; name: string; count: number; directCount: number };
+export type TagNode = { key: string; name: string; count: number };
 export type TagHit = { path: string; tags: string[] };
 export type TagRange = { start: number; end: number; name: string };
 export const tagKey = (name: string) => name.normalize("NFC").toLowerCase();
 export const validTag = (name: string) =>
-  /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_-]*(?:\/[\p{L}\p{N}_][\p{L}\p{M}\p{N}_-]*)*$/u.test(name) &&
-  !/^\p{N}+(?:\/|$)/u.test(name);
+  /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_-]*$/u.test(name) && !/^\p{N}+$/u.test(name);
 
 export const boundary = /[\s，。！？、：；(（[【{「『“‘"'《〈]/u;
+// Consume the whole path so a slash invalidates the tag, including its prefix.
 export const tagTokens = /#([\p{L}\p{M}\p{N}_/-]+)/gu;
+
+// Inline HTML can span several adjacent text and formatting nodes.
+export function trackInlineHTML(html: string[], raw: string) {
+  const match = /^<(\/?)([a-zA-Z][\w-]*)(?:\s[^>]*)?>$/.exec(raw);
+  if (!match) return;
+  const name = match[2].toLowerCase();
+  if (match[1]) {
+    const at = html.lastIndexOf(name);
+    if (at >= 0) html.length = at;
+  } else if (
+    !raw.endsWith("/>") &&
+    !/^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/.test(name)
+  ) {
+    html.push(name);
+  }
+}
 
 // mdast offsets exclude a leading BOM. Read the original spans rather than
 // node.value so that a backslash escape cannot turn into a real tag.
@@ -27,18 +43,7 @@ export function bodyTags(source: string, tree: Root): TagRange[] {
     if (node.type === "link" || node.type === "linkReference") return SKIP;
     if (["heading", "paragraph", "tableCell"].includes(node.type)) html.length = 0;
     if (node.type === "html") {
-      const match = /^<(\/?)([a-zA-Z][\w-]*)(?:\s[^>]*)?>$/.exec(node.value);
-      if (!match) return;
-      const name = match[2].toLowerCase();
-      if (match[1]) {
-        const at = html.lastIndexOf(name);
-        if (at >= 0) html.length = at;
-      } else if (
-        !node.value.endsWith("/>") &&
-        !/^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/.test(name)
-      ) {
-        html.push(name);
-      }
+      trackInlineHTML(html, node.value);
       return;
     }
     if (node.type !== "text" || !node.position || html.length) return;
@@ -85,49 +90,33 @@ function compareSpelling(a: string, b: string) {
   }
   return a.length - b.length;
 }
-export function tagTree(notes: Iterable<string[]>) {
-  const tree = new Map<string, TagNode>();
+export function tagList(notes: Iterable<string[]>) {
+  const items = new Map<string, TagNode>();
+  // indexedTags has already deduplicated each note by canonical key.
   for (const tags of notes) {
-    const seen = new Set<string>();
-    for (const tag of tags) {
-      for (let end = tag.length; end > 0; end = tag.lastIndexOf("/", end - 1)) {
-        const name = tag.slice(0, end),
-          key = tagKey(name);
-        const node = tree.get(key) ?? { key, name, count: 0, directCount: 0 };
+    for (const name of tags) {
+      const key = tagKey(name);
+      const node = items.get(key);
+      if (!node) items.set(key, { key, name, count: 1 });
+      else {
         if (compareSpelling(name, node.name) < 0) node.name = name;
-        if (!seen.has(key)) node.count++;
-        if (end === tag.length) node.directCount++;
-        tree.set(key, node);
-        seen.add(key);
+        node.count++;
       }
     }
   }
-  return [...tree.values()];
+  return [...items.values()];
 }
 
 export function matchTags(tags: string[], wanted: string[]) {
-  const found = new Set<string>(),
-    direct: string[] = [],
-    nested: string[] = [];
-  for (const name of tags) {
-    const key = tagKey(name);
-    let matches = false;
-    for (const t of wanted) {
-      if (key === t || key.startsWith(t + "/")) {
-        found.add(t);
-        matches = true;
-      }
-    }
-    if (matches) (wanted.includes(key) ? direct : nested).push(name);
-  }
-  return found.size === wanted.length ? direct.concat(nested) : [];
+  const matches = tags.filter((name) => wanted.includes(tagKey(name)));
+  return matches.length === wanted.length ? matches : [];
 }
 
-export function suggestTags(nodes: TagNode[], term: string, direct = false) {
+export function suggestTags(nodes: TagNode[], term: string) {
   const key = tagKey(term);
-  const rank = (s: string) => (s.startsWith(key) ? 0 : s.split("/").some((t) => t.startsWith(key)) ? 1 : 2);
+  const rank = (s: string) => (s.startsWith(key) ? 0 : 1);
   return nodes
-    .filter((t) => (!direct || t.directCount) && t.key.includes(key))
+    .filter((t) => t.key.includes(key))
     .sort((a, b) => rank(a.key) - rank(b.key) || b.count - a.count || a.key.localeCompare(b.key, "zh-CN"))
     .slice(0, 8);
 }
@@ -142,8 +131,7 @@ export function parseSearch(input: string, caret = input.length) {
     const prefix = /^(?:#|tag:#?)/i.exec(match[0]);
     const name = match[0].slice(prefix?.[0].length);
     const complete = !!prefix && validTag(name);
-    const partial =
-      !!prefix && to === input.length && (!name || (name.endsWith("/") && validTag(name.slice(0, -1))));
+    const partial = !!prefix && to === input.length && !name;
     if (!complete && !partial) {
       q = input.slice(from).trimEnd();
       if (!tags.length) q = q.replace(/^\\(?=#|tag:)/i, "");

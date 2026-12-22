@@ -1,6 +1,6 @@
 .tag-filter,
 .tag-return,
-.tag-tree-label,
+.tag-list .tag-row,
 .tag-choices [role="option"] {
   display: flex;
   align-items: center;
@@ -20,38 +20,27 @@
   padding-inline: 6px;
   font-size: 13px;
 }
-.tag-tree .ant-tree {
-  background: transparent;
+.tag-list .tag-row {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 6px;
   color: var(--ink);
   font-size: 14px;
-}
-.tag-tree .ant-tree-treenode {
-  align-items: center;
-  width: 100%;
-}
-.tag-tree .ant-tree-node-content-wrapper {
-  flex: 1;
-  min-width: 0;
-}
-.tag-tree .ant-tree-switcher {
-  display: grid;
-  place-items: center;
-}
-.tag-tree .ant-tree-title {
-  display: block;
-}
-.tag-tree-label {
-  min-height: 35px;
-  padding: 0 6px;
   justify-content: space-between;
 }
-.tag-tree-label > span,
+.tag-list .tag-row:hover,
+.tag-list .tag-row:focus-visible {
+  background: var(--tint);
+  color: var(--accent);
+}
+.tag-list .tag-row > span,
 .tag-choices span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.tag-tree-label small,
+.tag-list .tag-row small,
 .tag-choices small {
   flex: none;
   color: var(--muted);
@@ -98,6 +87,14 @@
   padding: 5px;
   box-shadow: 0 6px 22px #14264324;
 }
+.document-mode ::highlight(wenote-note-tags) {
+  color: var(--md-accent, var(--accent));
+  background-color: color-mix(in srgb, var(--md-accent, var(--accent)) 13%, transparent);
+}
+.note-find-rects.tag-rects > i {
+  background: rgb(58 108 180 / 18%);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
 .reading button.note-inline-tag,
 .note-tags button.note-inline-tag {
   display: inline;
@@ -123,17 +120,13 @@
   margin: 0 6px 6px 0;
 }
 @media (pointer: coarse), (max-width: 720px) {
-  .tag-tree .ant-tree-switcher,
-  .tag-tree-label,
+  .tag-list .tag-row,
   .tag-choices button[role="option"],
   .tag-filter button,
   .tag-return button,
   .note-tags button.note-inline-tag {
     min-height: 48px;
     min-width: 48px;
-  }
-  .tag-tree .ant-tree-switcher {
-    flex: 0 0 48px;
   }
   .tag-filter {
     padding-block: 7px;

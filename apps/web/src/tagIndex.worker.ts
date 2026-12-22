@@ -1,5 +1,7 @@
-import { indexedTags } from "./markdown/document";
+import { bodyTagNames, indexedTags } from "./markdown/document";
 
-self.onmessage = ({ data }: MessageEvent<string[]>) => {
-  self.postMessage(data.map(indexedTags));
+// A single draft needs the literal spellings in prose. Library batches use
+// canonical labels from both front matter and prose.
+self.onmessage = ({ data }: MessageEvent<string | string[]>) => {
+  self.postMessage(typeof data === "string" ? bodyTagNames(data) : data.map(indexedTags));
 };

@@ -4,7 +4,7 @@
 | --- | --- |
 | 类型与日期 | feature · 2026-12-22 |
 | 影响端 | server / web / desktop / Android / iOS |
-| 状态 | `DELIVERED` |
+| 状态 | `CHANGES_REQUESTED` |
 | 验收方式 | 任务分支验收，保留独立服务 |
 | 基线 | main · `23ec5c5be3267331a2899dd620d7b02e8a236829` |
 | 任务分支 | `codex/feature-note-tags-20261222` |
@@ -19,17 +19,27 @@
 > 多标签搜索存在兼容性风险 不用考虑旧的服务端
 >
 > 开始做吧
+>
+> 标签不需要支持这种二级的 `#项目/官网`。还有就是可视化编辑中的标签没有高亮
 
 ## 范围、变更与验收条件
 
-2026-12-22 从设计讨论转入实现。以原工作区《笔记标签设计》草案（`f41ba5aba1c9c9856c9dc786c8b8c528e1a34ce6`）为准。Web 直接使用新版接口，安装版在窗口内按可读文件建立索引。仅覆盖普通库 Markdown，排除跨库搜索、批量改名与合并、别名、配色、独立属性编辑器和分享页来源库导航。
+2026-12-22 从设计讨论转入实现。初版基于原工作区《笔记标签设计》草案（`f41ba5aba1c9c9856c9dc786c8b8c528e1a34ce6`）。本轮按验收反馈同步修订该草案（`ca9068b5ef76d6f3c7a564c76c85bf3d4c3b4311`），仍单独待验收。Web 直接使用新版接口，安装版在窗口内按可读文件建立索引。仅覆盖普通库 Markdown，排除跨库搜索、批量改名与合并、别名、配色、独立属性编辑器和分享页来源库导航。
 
-- [x] 前后端共用样例，支持层级、中文标点、YAML、NFC 和大小写归并，排除代码、公式、转义、链接、HTML、纯数字及非法路径。保存格式化保护原文。
+- [x] 前后端共用样例，支持单层标签、中文标点、YAML、NFC 和大小写归并，排除代码、公式、转义、链接、HTML、纯数字及非法路径。保存格式化保护原文。
 - [x] Markdown 和 Vditor 编辑、分屏、预览及笔记信息支持相应的补全与点击。普通编辑和撤销不受影响，草稿和已保存数据分开。
-- [x] 加星下进入标签树，支持展开、排序、过滤、返回和按不同笔记计数。四篇样例中 `#项目` 得 A/B/C，`#项目/官网 #待办` 正反顺序均仅 C，`#项目 #待办 预算` 仅 A。目录、加星、转义和未完成条件正确。
+- [x] 加星下进入平铺标签列表，支持排序、过滤、返回和按不同笔记计数。四篇样例中 `#项目` 得 A/B/C，`#官网 #待办` 正反顺序均仅 C，`#项目 #待办 预算` 仅 A。目录、加星、转义和未完成条件正确。
 - [x] 服务端生命周期与阅读权限过滤、安装版变更增量读取、查询历史过滤、失败重试和移动返回均已测试。
 - [ ] 在原生安装环境进一步验证跨端同步、弱网下切库和重新上锁时的迟到响应。
 - [x] 验证旧索引重建、现有精确搜索与双链回归，提供独立服务和客户端验收入口。
+
+### 2026-12-22 验收反馈
+
+首轮把 `#项目/官网` 识别为层级标签，用户要求取消。打开已有标签的笔记切换到可视化编辑，当前标签显示为普通文本。新要求覆盖首轮的层级设计，下文首轮记录仅作历史依据。
+
+- [x] 正文与 YAML 只接受单层标签，含斜杠的整个词保留为文字，不计入任何标签。搜索含斜杠的文字走普通搜索，补全、列表、阅读和笔记信息均遵循同一规则。
+- [x] 服务端重建旧规则索引，安装版和服务端均精确匹配，不派生父标签。保留多标签交集、文字条件和笔记去重。
+- [x] Markdown 与 Vditor 的可视化编辑能高亮已有和新输入的有效标签，切换模式、撤销、保存及重开后正确。代码、转义、链接、非法词不得染色，保存内容不混入显示标记。
 
 ## 兼容性与升级计划
 
@@ -37,10 +47,10 @@
 | --- | --- |
 | 上一个正式发布版本 | v1.12.2，当前 main 含 v1.12.1 |
 | 数据与客户端 | 保留现有文件、历史、同步协议和最低客户端策略及升级提示。保留原有单标签接口。Web 组合查询只支持配套新版服务端。 |
-| 升级 | 先部署服务端再更新 Web。通过 note_index.metadata 中的解析版本按需重建可读 Markdown 的派生索引，无需改写笔记。 |
+| 升级 | 先部署服务端再更新 Web。标签规则升级至 3。通过 note_index.metadata 中的解析版本按需重建可读 Markdown 的派生索引，无需改写笔记。 |
 | 完成标志 | 服务端测试覆盖旧元数据同版本重建，查询及跨端样例一致。 |
 | 回滚 | 升级前备份数据目录，停服回退匹配的程序和网页。可清空 note_index 后重建，必要时恢复备份。 |
-| release 说明 | 支持笔记标签、层级和交集查询。旧数字标签可用文字搜索。 |
+| release 说明 | 支持笔记标签、可视化编辑高亮和交集查询。数字和含斜杠的旧标签保留原文，可用文字搜索。 |
 
 ## 实现计划
 
@@ -55,8 +65,47 @@
 | 2026-12-22 | `PLANNED` | 在独立 worktree 登记需求和验收条件 |
 | 2026-12-22 | `IN_PROGRESS` | 用户确认开始，进入失败测试 |
 | 2026-12-22 | `DELIVERED` | 受测提交 `a9d8cbc`，独立服务与 macOS 包就绪，等待用户验收 |
+| 2026-12-22 | `CHANGES_REQUESTED` | 按用户反馈取消层级并修复可视化编辑高亮，沿用任务分支与 18982 实例 |
 
-## TDD 证据
+## 第二轮 TDD 证据
+
+| 阶段 | 命令与结果 |
+| --- | --- |
+| 红 · 可视化编辑 | 在原 18982 实例用 apps/web 的 `WENOTE_TEST_ORIGIN=http://127.0.0.1:18982 node tests/note-tags.mjs` 退出 1，打开写作笔记后等待两个有效标签的高亮超时。检查两种编辑 DOM，原文存在但没有对应高亮 |
+| 红 · 单层规则 | `node --test tests/note-tags.test.mjs` 退出 1，16 项中 7 项失败，正文、YAML 和预览仍接收含斜杠的标签。`GOCACHE=/private/tmp/wenote-tags-go-build go test -count=1 ./internal/store ./internal/httpapi -run 'TestNoteTags\|TestTagSearch'` 退出 1，5 组提取错误，平铺列表接口未支持 |
+| 绿 · 基础功能 | 复跑以上三条命令均为 0，前端 16 项。`node_modules/.bin/tsc --noEmit`、全量 Go 测试和前端 112 项单测通过。重建服务后实看两种编辑器，主题文字色和浅底可见，保存后读取原文未夹带显示标记 |
+| 红 · 自审 | 用同名标签和 HTML 内文字、`#_one_` 和 `#__name__` 补充浏览器用例后 `node tests/note-tags.mjs` 退出 1。确认两种编辑器都把成对的下划线解析成强调，导致漏标。同篇 HTML 内同名文字被误标 |
+| 自审复测 | `node tests/note-tags.mjs` 先退出 1，发现 ⌘ 点击让 ProseMirror 选择整段。改用高亮区域定位，按候选显示上限修正测试后退出 0。全部 11 组浏览器回归通过 |
+| 红 · 长笔记 | 在 Node 测量约 6 万字和 15 万字的解析耗时分别约 18 ms、35 ms。增加长笔记连续输入用例，`node tests/note-tags.mjs` 退出 1，等待后台解析超时 |
+| 绿 · 长笔记 | 重用标签 Worker 处理长文。`npm run build --prefix apps/web`、`node_modules/.bin/tsc --noEmit`、`node tests/note-tags.mjs` 均退出 0，约 6 万字连续输入后仅高亮首行和最后的有效标签 |
+| 绿 · 索引升级 | 增补无版本号和规则 2 的旧索引重建测试。服务端聚焦命令及 `go test -count=1 ./...` 退出 0 |
+
+## 第二轮实现和自审
+
+- Web 直接使用 `GET /tags?view=list` 和 `GET /search?tag_mode=exact&tag=项目&tag=待办&q=预算`。列表只返回 `key`、`name` 和 `count`。服务端和安装版复用每篇已去重的标签，移除父级推导、分段补全和展开状态。正文与 YAML 拒绝整段含斜杠的词，文件内容和版本保持不变。
+- 编辑高亮在正文 DOM 上绘制，沿用笔记内查找的范围映射和旧浏览器绘制方式。切换模式时清除。可视化编辑按住 Ctrl 或 ⌘ 点击按高亮位置查找。源码编辑、网页预览和搜索保留各自的处理方式。
+- 自审本轮完整差异，修复下划线导致的强调拆分、同名 HTML 误亮及 ⌘ 点击选择整段。正文 2 万字符起使用后台线程，最多处理一个快照，待处理草稿取最新版本。没有后台线程时回退到本地解析。复测撤销、补全、保存、同名排除、长文输入、断网索引和查找。
+- 原有测试库「标签体验」保留不动。在同一账号新建「单层标签体验」放置四篇样例。新版标签列表有 5 项，项目 3 篇，官网、待办、WeNote 各 2 篇，项目组 1 篇。
+
+## 第二轮验证与验收环境
+
+2026-12-22 从任务 worktree 验证。下表中的测试及构建均退出 0，保留首轮原生移动端构建限制。
+
+| 范围 | 命令与结果 |
+| --- | --- |
+| Go 与前端 | services/api 下 `GOCACHE=/private/tmp/wenote-tags-go-build go test -count=1 ./...`。apps/web 下 `node --test --test-concurrency=1 tests/*.test.mjs` 全部 112 项通过，`node_modules/.bin/tsc --noEmit` 通过 |
+| 浏览器回归 | apps/web 设置 `WENOTE_TEST_ORIGIN=http://127.0.0.1:18982`，逐一执行 `node tests/<名称>.mjs`。note-tags、android-entry、ios-entry、macos-local-test、starred-notes、library-search、phase2、vditor、markdown-toolbar、note-find、native-editors 共 11 个脚本在最终构建上通过。安装版入口采用模拟原生接口 |
+| Web | `npm run build --prefix apps/web`，产物 `apps/web/dist`。1380 × 810 浅色和深色核对两款编辑器，模拟缺失 Highlight 时 4 处仍有底色，切至预览后清除 |
+| Android 浏览器 | BlueStacks Android 16，Chrome 360 × 560，`127.0.0.1:6610` 反向映射 18982。实际打开周会可视化编辑，核对四处标签、列表、交集、查看上线和逐屏返回。已移除临时调试转发 |
+| 本机包 | apps/client 下按首轮命令 `npm exec -- tauri build` 重建独立调试包，`codesign --verify --deep --strict 'target/debug/bundle/macos/WeNote Tags.app'` 通过。打开用 `open 'target/debug/bundle/macos/WeNote Tags.app'`，使用 `http://127.0.0.1:18982`。未公证，未做原生 macOS 窗口手测。没有 Android NDK，未生成 APK 或 IPA |
+| 服务 | `./scripts/local.py stop` 后用 `GOCACHE=/private/tmp/wenote-tags-go-build ./scripts/local.py start --port 18982` 重建启动。`./scripts/local.py status` 报 PID `27167`，`curl -fsS http://127.0.0.1:18982/healthz` 返回 ok。独立数据 `services/api/data`，日志 `dist/local/server.log` |
+| 登录 | 在 [本地登录页](http://localhost:18982/) 复验普通账号 `tags-preview@example.invalid`。密码仅随交付消息提供。登录后打开[单层标签体验 · 周会](http://localhost:18982/?vault=t03f5vvg&note=file_764c36bd9d991c853547057ddcb8158f) |
+
+1. 在周会切换到「可视化编辑」，核对四处正文标签。输入 ` #灵感` 后追加 `/记录`，整词恢复普通文字。撤销斜杠和后续文字时高亮恢复。可切到 Vditor「所见即所得」核对同一笔记。
+2. 打开「标签」，确认平铺五项。`#官网 #待办` 只返回「工作/上线」，`#项目 #待办 预算` 只返回「工作/周会」。
+3. 按文字搜索 `#项目/官网` 可以打开「资料/#项目」，在这篇笔记中只有 `#项目组` 高亮。
+
+## 首轮 TDD 证据
 
 测试在任务 worktree 运行，Go 从 services/api，前端从 apps/web 执行。使用项目锁文件安装依赖（两端 `npm ci --prefer-offline --no-audit --no-fund` 均退出 0）。计划构建独立 Web 和安装版，使用 18982 端口验收。
 
@@ -73,14 +122,14 @@
 | 离线 | `npm run build:desktop`，`node tests/android-entry.mjs` | 构建 0，Android 模拟最初 1，Worker 的字符实体依赖误用 document。修正打包入口后 Android、ios-entry、macos-local-test 均为 0 |
 | 自审红绿 | `go test -count=1 ./internal/store ./internal/httpapi -run 'TestNoteTags\|TestTagSearch'`，`node --test tests/note-tags.test.mjs` | 新增嵌套 HTML、代码内公式分隔符、下划线、同篇不同拼写后均先为 1，修复后均为 0，前端 15 项通过。覆盖移动、删除、还原和版本恢复 |
 
-## 实现与自审
+## 首轮实现与自审
 
 - 正文按 Markdown 语法和原文位置识别，保存格式化共用解析器。笔记信息按首次出现显示，树按可读范围内的最小拼写显示。保留现有双链和笔记内查找。
 - `GET /api/v1/vaults/{vault_id}/tags?view=tree` 返回 `key、name、count、directCount` 的数组。`GET /api/v1/vaults/{vault_id}/search?tag_mode=tree&tag=项目&tag=待办&q=预算` 返回含 `file_id、path、tags` 的命中数组。只读取可读、当前、未删除的 Markdown。索引规则版本为 2，文件和历史无需迁移。
 - 左栏沿用库导航按钮和图标，中栏用 Ant Design 的 Input、Tree 和 Button，复用列表选择、目录和加星范围。预览标记只在渲染时生成。Crepe 使用独立撤销事务，源码使用 CodeMirror 或 Vditor 的输入操作。安装版按路径和哈希分批读取，在 Worker 里提取，只在当前窗口和可读范围内缓存。
 - 已自审完整变更。修复非 Markdown 的空标签导致旧接口报错、下划线被语法拆开、转义丢失、嵌套 HTML 和公式误判、同篇大小写选取及后台线程误用 DOM。去掉保存格式化中重复的解析器。列表按数据源身份和查询条件丢弃旧响应，权限变动重置标签导航，连接检查失败隐藏结果，保留查询供重试。只对已保存版本更新索引。
 
-## 最终验证
+## 首轮最终验证
 
 全部命令在本任务工作区运行，2026-12-22。除单列的 APK 构建外，以下检查退出状态均为 0。
 
@@ -95,7 +144,7 @@
 | 构建限制 | apps/client 执行 `npm exec -- tauri android build --ci --apk --debug --target aarch64 --config '{"bundle":{"android":{"debugApplicationIdSuffix":".notetags"}}}'` 退出 1。本机没有 Android NDK，未生成 APK。未构建 IPA |
 | 交付检查 | `git diff --check`、`./scripts/local.py status`、`curl -fsS http://127.0.0.1:18982/healthz` 和 `codesign --verify --deep --strict 'target/debug/bundle/macos/WeNote Tags.app'` 均通过。Vite 构建保留上游模块指令和大分包提示 |
 
-## 独立服务和客户端交付
+## 首轮独立服务和客户端交付
 
 | 项目 | 内容 |
 | --- | --- |
@@ -106,7 +155,7 @@
 | 本机包 | 在 apps/client 执行 `npm exec -- tauri build --ci --debug --bundles app --config '{"productName":"WeNote Tags","identifier":"com.wenote.desktop.localtest.tags","plugins":{"wenote-local-test":{"port":18982}}}' -- --locked`，包含 `build:desktop`。共享前端产物 `apps/client/dist` |
 | 打开 | 根目录 `open 'target/debug/bundle/macos/WeNote Tags.app'`，使用 `http://127.0.0.1:18982`。macOS 临时签名调试包，未公证，未在原生 macOS 窗口逐项手测 |
 
-## 建议验收
+## 首轮建议验收
 
 1. 登录后打开「标签」，展开「项目」，核对总数 3，官网和 WeNote 各 2，待办 2。筛选官网、点开并返回，确认筛选词还在。
 2. 输入 `#项目/官网 #待办`，仅有「工作/上线」。换序结果相同。输入 `#项目 #待办 预算`，仅有「工作/周会」。输入 `\#项目` 可看到文件名和代码命中。

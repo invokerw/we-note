@@ -17,10 +17,11 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-const tagRules = 2
+const tagRules = 3
 
+// Consume slashes so an invalid path cannot leave a valid tag prefix.
 var tagToken = regexp.MustCompile(`#[\pL\pM\pN_/-]+`)
-var tagName = regexp.MustCompile(`^[\pL\pN_][\pL\pN\pM_-]*(/[\pL\pN_][\pL\pN\pM_-]*)*$`)
+var tagName = regexp.MustCompile(`^[\pL\pN_][\pL\pN\pM_-]*$`)
 var tagNumber = regexp.MustCompile(`^\pN+$`)
 
 // Goldmark has no math or wiki syntax. Suppress those source ranges before
@@ -34,8 +35,7 @@ func tagKey(name string) string {
 }
 
 func validTag(name string) bool {
-	first, _, _ := strings.Cut(name, "/")
-	return tagName.MatchString(name) && !tagNumber.MatchString(first)
+	return tagName.MatchString(name) && !tagNumber.MatchString(name)
 }
 
 type noteTags struct {
@@ -184,10 +184,9 @@ func (tags *noteTags) collect(doc ast.Node, data []byte) {
 }
 
 type TagNode struct {
-	Key         string `json:"key"`
-	Name        string `json:"name"`
-	Count       int    `json:"count"`
-	DirectCount int    `json:"directCount"`
+	Key   string `json:"key"`
+	Name  string `json:"name"`
+	Count int    `json:"count"`
 }
 
 type TaggedNote struct {
@@ -235,30 +234,20 @@ func (r *Repository) eachTagged(ctx context.Context, vault, q string, labels boo
 	return rows.Err()
 }
 
-func (r *Repository) TagTree(ctx context.Context, vault string) ([]TagNode, error) {
+func (r *Repository) TagList(ctx context.Context, vault string) ([]TagNode, error) {
 	nodes := map[string]*TagNode{}
 	err := r.eachTagged(ctx, vault, "", true, func(_ NoteHit, names []string) {
-		seen := map[string]bool{}
+		// The indexed names are already unique per note and normalized key.
 		for _, name := range names {
-			for end := len(name); end > 0; end = strings.LastIndexByte(name[:end], '/') {
-				label := name[:end]
-				key := tagKey(label)
-				node := nodes[key]
-				if node == nil {
-					node = &TagNode{Key: key, Name: label}
-					nodes[key] = node
-				}
-				if label < node.Name {
-					node.Name = label
-				}
-				if !seen[key] {
-					node.Count++
-					seen[key] = true
-				}
-				if end == len(name) {
-					node.DirectCount++
-				}
+			key := tagKey(name)
+			node := nodes[key]
+			if node == nil {
+				node = &TagNode{Key: key, Name: name}
+				nodes[key] = node
+			} else if name < node.Name {
+				node.Name = name
 			}
+			node.Count++
 		}
 	})
 	out := make([]TagNode, 0, len(nodes))
@@ -282,25 +271,14 @@ func (r *Repository) TagSearch(ctx context.Context, vault, q string, tags []stri
 		return hits, nil
 	}
 	err := r.eachTagged(ctx, vault, q, false, func(note NoteHit, names []string) {
-		found := map[string]bool{}
-		var exact, nested []string
+		var matched []string
 		for _, name := range names {
-			key := tagKey(name)
-			matched := false
-			for t := range wanted {
-				if key == t || strings.HasPrefix(key, t+"/") {
-					found[t] = true
-					matched = true
-				}
-			}
-			if wanted[key] {
-				exact = append(exact, name)
-			} else if matched {
-				nested = append(nested, name)
+			if wanted[tagKey(name)] {
+				matched = append(matched, name)
 			}
 		}
-		if len(found) == len(wanted) {
-			hits = append(hits, TaggedNote{note, append(exact, nested...)})
+		if len(matched) == len(wanted) {
+			hits = append(hits, TaggedNote{note, matched})
 		}
 	})
 	return hits, err

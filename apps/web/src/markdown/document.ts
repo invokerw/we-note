@@ -50,6 +50,10 @@ function noteProperties(tree: Root) {
   return properties;
 }
 
+export function bodyTagNames(source: string) {
+  return new Set(bodyTags(source, parseMarkdown(source)).map(tag => tag.name));
+}
+
 export function indexedTags(source: string) {
   const tree = parseMarkdown(source);
   return noteTags(noteProperties(tree).tags, bodyTags(source, tree), true);

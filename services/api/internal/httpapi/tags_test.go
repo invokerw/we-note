@@ -34,10 +34,10 @@ func TestTagSearch(t *testing.T) {
 	}
 	base := "/api/v1/vaults/" + v.ID
 	for path, body := range map[string]string{
-		"工作/A.md":   "下周确认预算。#项目/WeNote #待办\n#待办",
-		"日记/B.md":   "预算已批。#项目 #项目/wenote #项目/官网",
-		"工作/C.md":   "---\ntags: [项目/官网, 待办, 内部/排期]\n---\n周五发布",
-		"资料/#项目.md": "#项目组 `#项目`",
+		"工作/A.md":   "下周确认预算。#项目 #WeNote #待办\n#待办",
+		"日记/B.md":   "预算已批。#项目 #wenote #官网",
+		"工作/C.md":   "---\ntags: [项目, 官网, 待办, 内部, 隐藏/排期]\n---\n周五发布",
+		"资料/#项目.md": "#项目组 `#项目` #项目/官网",
 		"D.txt":     "#项目 #待办",
 	} {
 		if _, err = repo.WriteFile(ctx, u.ID, v.ID, "", "create_file", "", store.FileWrite{Path: path, Content: []byte(body)}); err != nil {
@@ -52,24 +52,23 @@ func TestTagSearch(t *testing.T) {
 		}
 		decodeResponse(t, res, out)
 	}
-	// Simulate metadata created before tag rules were versioned, without touching the files.
+	// Both unversioned and hierarchical indices must be rebuilt without editing files.
 	var old map[string]int
 	get("/tags", &old)
-	if _, err = db.Exec(`UPDATE note_index SET metadata='{"tags":["stale"]}' WHERE format='md'`); err != nil {
-		t.Fatal(err)
-	}
-	type node struct {
-		Key, Name          string
-		Count, DirectCount int
-	}
-	var list []node
-	get("/tags?view=tree", &list)
-	byKey := map[string]node{}
-	for _, n := range list {
-		byKey[n.Key] = n
-	}
-	if len(list) != 7 || byKey["项目"].Count != 3 || byKey["项目"].DirectCount != 1 || byKey["项目/wenote"].Name != "项目/WeNote" || byKey["内部"].DirectCount != 0 || byKey["待办"].Count != 2 {
-		t.Fatal(list)
+	var list []store.TagNode
+	for _, stale := range []string{`{"tags":["stale"]}`, `{"tag_rules":2,"tags":["stale","项目/官网"]}`} {
+		if _, err = db.Exec(`UPDATE note_index SET metadata=? WHERE format='md'`, stale); err != nil {
+			t.Fatal(err)
+		}
+		get("/tags?view=list", &list)
+		byKey := map[string]store.TagNode{}
+		for _, n := range list {
+			byKey[n.Key] = n
+		}
+		if len(list) != 6 || byKey["项目"].Count != 3 || byKey["官网"].Count != 2 ||
+			byKey["wenote"].Name != "WeNote" || byKey["内部"].Count != 1 || byKey["待办"].Count != 2 {
+			t.Fatalf("after rebuilding %s: %v", stale, list)
+		}
 	}
 	check := func(query, want string) {
 		t.Helper()
@@ -77,7 +76,7 @@ func TestTagSearch(t *testing.T) {
 			Path string
 			Tags []string
 		}
-		get("/search?tag_mode=tree&"+query, &hits)
+		get("/search?tag_mode=exact&"+query, &hits)
 		var paths []string
 		for _, h := range hits {
 			if len(h.Tags) == 0 {
@@ -90,23 +89,24 @@ func TestTagSearch(t *testing.T) {
 		}
 	}
 	check("tag=项目", "工作/A.md,工作/C.md,日记/B.md")
-	check("tag=待办&tag=项目/官网", "工作/C.md")
-	check("tag=项目/官网&tag=待办", "工作/C.md")
+	check("tag=待办&tag=官网", "工作/C.md")
+	check("tag=官网&tag=待办", "工作/C.md")
 	check("tag=项目&tag=待办&q=预算", "工作/A.md")
-	check("tag=项目/WENOTE&tag=项目/wenote&q=日记", "日记/B.md")
+	check("tag=WENOTE&tag=wenote&q=日记", "日记/B.md")
 	check("tag=项目&q=资料", "")
+	check("tag=项目/官网", "")
 	var exact []store.NoteHit
 	get("/search?tag=项目", &exact)
-	if len(exact) != 1 || exact[0].Path != "日记/B.md" {
+	if len(exact) != 3 {
 		t.Fatal(exact)
 	}
-	extra, err := repo.WriteFile(ctx, u.ID, v.ID, "", "create_file", "", store.FileWrite{Path: "新建.md", Content: []byte("#travel/杭州 #Travel/杭州 #TRAVEL/杭州")})
+	extra, err := repo.WriteFile(ctx, u.ID, v.ID, "", "create_file", "", store.FileWrite{Path: "新建.md", Content: []byte("#travel #Travel #TRAVEL")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	get("/tags?view=tree", &list)
+	get("/tags?view=list", &list)
 	for _, n := range list {
-		if n.Key == "travel/杭州" && (n.Name != "TRAVEL/杭州" || n.Count != 1 || n.DirectCount != 1) {
+		if n.Key == "travel" && (n.Name != "TRAVEL" || n.Count != 1) {
 			t.Error("display spelling", n)
 		}
 	}
@@ -139,7 +139,7 @@ func TestTagSearch(t *testing.T) {
 		t.Fatal(lock.Body.String())
 	}
 	check("tag=项目", "日记/B.md")
-	get("/tags?view=tree", &list)
+	get("/tags?view=list", &list)
 	for _, n := range list {
 		if n.Count != 1 || strings.HasPrefix(n.Key, "内部") || n.Key == "待办" || strings.Contains(n.Name, "WeNote") {
 			t.Fatal(list)

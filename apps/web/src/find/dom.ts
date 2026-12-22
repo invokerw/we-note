@@ -100,7 +100,7 @@ export function revealRange(range: Range, scroller: HTMLElement) {
 type RangePaint = { range: Range; current: boolean };
 // Drawing the fallback as click-through rectangles keeps React's text nodes,
 // textarea undo, and Mind Elixir's editable labels intact on older WebViews.
-export function domHighlights(clip: HTMLElement) {
+export function domHighlights(clip: HTMLElement, fallbackClass = "") {
   let layer: HTMLElement | undefined,
     frame = 0,
     resize: ResizeObserver | undefined;
@@ -175,7 +175,7 @@ export function domHighlights(clip: HTMLElement) {
     paint(ranges: () => Iterable<RangePaint>) {
       if (!layer) {
         layer = document.createElement("div");
-        layer.className = "note-find-rects" + (native ? " native" : "");
+        layer.className = "note-find-rects" + (native ? " native" : " " + fallbackClass);
         layer.setAttribute("aria-hidden", "true");
         document.body.appendChild(layer);
         window.addEventListener("scroll", schedule, true);
