@@ -31,7 +31,6 @@ type Props = {
 // links, attachments and diagrams go through WeNote before the browser sees them.
 function renderPreview(fragment: DocumentFragment, { io, toggle, outline }: Props) {
   function link(href: string, label: ReactNode) {
-    if (io.tag && href.startsWith("#wenote-tag=")) return <TagLink open={io.tag}>{label}</TagLink>;
     return <a href={href} rel="noreferrer" target={href.startsWith("#") ? undefined : "_blank"}
       onClick={event => {
         if (href.startsWith("#") && !href.startsWith("#wenote-link=")) {
@@ -76,6 +75,8 @@ function renderPreview(fragment: DocumentFragment, { io, toggle, outline }: Prop
     if (tag === "code") return <Code className={el.className.match(/\blanguage-[\w+#.-]+/)?.[0]}>{el.textContent}</Code>;
     if (tag === "a") {
       const href = safeURL(el.getAttribute("href"));
+      if (io.tag && href?.startsWith("#wenote-tag=") && el.textContent?.startsWith("#"))
+        return <TagLink open={io.tag} name={el.textContent.slice(1)} />;
       return href ? link(href, children(el, false)) : children(el, false);
     }
     if (tag === "img") {

@@ -20,7 +20,7 @@ import { useOpenNoteFind } from "../find/NoteFind";
 import type { ActionId, ActionOptions, MarkId } from "./toolbar";
 import "./toolbar.css";
 import { EditorView } from "@codemirror/view";
-import { MarkdownView, type MarkdownIO } from "./MarkdownView";
+import { MarkdownView, TagLink, type MarkdownIO } from "./MarkdownView";
 import { MarkdownToolbar } from "./MarkdownToolbar";
 import type { MarkdownTheme } from "./themes";
 import {
@@ -428,7 +428,7 @@ export function Document({
         <section className="note-tags" aria-label="本文标签">
           <h2>本文标签</h2>
           {info.tags.length ? info.tags.map(name => library ?
-            <button type="button" className="note-inline-tag" key={name} onClick={() => library.open(name)}>#{name}</button> :
+            <TagLink key={name} name={name} open={library.open} /> :
             <span key={name}>#{name} </span>) : <p>在正文输入 #标签 即可添加</p>}
           {library?.dirty && <p>保存后更新标签列表</p>}
         </section>

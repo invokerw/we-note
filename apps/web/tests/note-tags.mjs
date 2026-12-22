@@ -39,7 +39,7 @@ try {
       content: Buffer.from(body).toString("base64"),
     });
   const fixture =
-    "#_one_ #__name__ #Dev_Tag #版本v2 \\#转义\n\n#路径/子项 `#Dev_Tag` [#Dev_Tag](https://example.com) 正文#Dev_Tag \\#Dev_Tag\n\n示例 <span> #Dev_Tag </span>\n\n开始";
+    "#_one_ #__name__ #Dev_Tag #版本v2 \\#转义\n\n#路径/子项 `#Dev_Tag` [#Dev_Tag](https://example.com) 正文#Dev_Tag **相邻**#Dev_Tag [链接](https://example.com)#Dev_Tag \\#Dev_Tag\n\n示例 <span> #Dev_Tag </span>\n\n开始";
   const sample = await post(`vaults/${id}/files`, {
     path: "写作.md",
     content: Buffer.from(fixture).toString("base64"),
@@ -56,7 +56,8 @@ try {
   const list = page.getByRole("region", { name: "笔记列表" }),
     input = list.getByRole("searchbox"),
     button = (scope, name) => scope.getByRole("button", { name, exact: true });
-  page.on("pageerror", (error) => console.error(error));
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
   const rows = list.locator(".entry-row");
   const expect = async (term, count) => {
     await input.fill(term);
@@ -95,7 +96,24 @@ try {
   await button(list, "周会.md").click();
   await button(page, "编辑模式").click();
   await button(page, "预览").click();
-  await page.locator(".reading").getByText("#待办", { exact: true }).first().click();
+  const checkPill = async (locator) => {
+    const style = await locator.evaluate((element) => {
+      const css = getComputedStyle(element);
+      return {
+        radius: parseFloat(css.borderTopLeftRadius),
+        padding: parseFloat(css.paddingInlineStart),
+        background: css.backgroundColor,
+      };
+    });
+    assert.ok(style.radius >= 6 && style.padding >= 4, "标签应有圆角和字形两侧留白");
+    assert.notEqual(style.background, "rgba(0, 0, 0, 0)");
+    return style;
+  };
+  const previewTag = page.locator(".reading").getByText("#待办", { exact: true }).first();
+  const previewStyle = await checkPill(previewTag);
+  await previewTag.hover();
+  assert.notEqual((await checkPill(previewTag)).background, previewStyle.background);
+  await previewTag.click();
   await list.getByText("搜索结果 · 2 篇", { exact: true }).waitFor();
   await button(list, "返回").click();
   assert.equal(await input.inputValue(), "#项目 #待办 预算");
@@ -110,7 +128,7 @@ try {
     )),
   );
   await button(page, "笔记信息").click();
-  await page.getByRole("region", { name: "本文标签" }).getByText("#待办").waitFor();
+  await checkPill(page.getByRole("region", { name: "本文标签" }).getByText("#待办"));
   await button(page, "笔记信息").click();
   await button(page, "编辑模式").click();
   await button(page, "分屏编辑").click();
@@ -152,7 +170,100 @@ try {
       expected,
     );
   };
+  const checkEditorTags = async (editor, expected) => {
+    const tags = editor.locator(".note-inline-tag");
+    assert.deepEqual(await tags.allTextContents(), expected);
+    await checkPill(tags.first());
+    const boxes = await tags.evaluateAll((tags) => tags.map((t) => t.getBoundingClientRect()));
+    for (let i = 1; i < boxes.length; i++) {
+      if (Math.abs(boxes[i].top - boxes[i - 1].top) < 2)
+        assert.ok(boxes[i].left - boxes[i - 1].right >= 3, "连续标签不能粘在一起");
+    }
+    const hashes = await editor.evaluate((root) => {
+      const label = getComputedStyle(root, "::highlight(wenote-note-tags)");
+      const prefix = getComputedStyle(root, "::highlight(wenote-tag-prefix)");
+      return {
+        text: Array.from(CSS.highlights.get("wenote-tag-prefix") ?? [], (r) => r.toString()),
+        distinct: prefix.color !== label.color,
+        background: label.backgroundColor,
+      };
+    });
+    assert.deepEqual(
+      hashes.text,
+      expected.map(() => "#"),
+    );
+    assert.ok(hashes.distinct);
+    assert.equal(hashes.background, "rgba(0, 0, 0, 0)");
+    await tags.filter({ hasText: "#Dev_Tag" }).click();
+    await page.keyboard.press("Home");
+    assert.equal(
+      await editor
+        .locator("p")
+        .first()
+        .evaluate((p) => {
+          const before = document.createRange();
+          before.selectNodeContents(p);
+          before.setEnd(getSelection().focusNode, getSelection().focusOffset);
+          return before.toString();
+        }),
+      "",
+      "在标签中按 Home 应移到行首",
+    );
+    await page.keyboard.press("Shift+End");
+    assert.match(
+      await page.evaluate(() => getSelection().toString()),
+      /#Dev_Tag #版本v2/,
+      "选区要能跨过相邻标签",
+    );
+    await page.keyboard.press("ArrowRight");
+  };
   const initial = ["#_one_", "#__name__", "#Dev_Tag", "#版本v2"];
+  await highlights(initial);
+  await checkEditorTags(rich, initial);
+  const desktopSize = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 700 });
+  await page.getByRole("button", { name: "返回笔记列表" }).waitFor();
+  await highlights(initial);
+  assert.ok(
+    await rich
+      .locator(".note-inline-tag")
+      .evaluateAll(
+        (tags) =>
+          tags.length > 0 &&
+          tags.every((t) => t.getClientRects().length === 1 && t.getBoundingClientRect().right <= innerWidth),
+      ),
+    "窄屏短标签应整体换行，井号不能落单",
+  );
+  await mode("预览");
+  const phoneTag = page.locator(".reading .note-inline-tag").first();
+  await phoneTag.hover();
+  assert.ok(
+    await phoneTag.evaluate(
+      (el) =>
+        el.offsetHeight >= 48 &&
+        el.offsetWidth >= 48 &&
+        getComputedStyle(el).backgroundClip === "padding-box",
+    ),
+    "手机预览的标签着色不应铺满触控区",
+  );
+  await mode("可视化编辑");
+  await highlights(initial);
+  await page.setViewportSize(desktopSize);
+  await button(page, "笔记信息").waitFor();
+  await page.keyboard.press("Control+f");
+  const find = page.getByRole("search", { name: "笔记内查找" }).getByRole("textbox");
+  await find.fill("#版本v2");
+  const match = rich.locator(".note-find-current");
+  assert.ok(
+    await match.evaluate((el) => {
+      const style = getComputedStyle(el);
+      const reference = document.createElement("span");
+      reference.style.backgroundColor = style.getPropertyValue("--find-current");
+      return style.backgroundColor === reference.style.backgroundColor;
+    }),
+    "查找命中应优先显示查找底色",
+  );
+  await click("关闭查找");
   await highlights(initial);
   const tagPoint = await page.evaluate(() => {
     const rect = [...CSS.highlights.get("wenote-note-tags")].at(-1).getBoundingClientRect();
@@ -202,6 +313,7 @@ try {
   await mode("所见即所得");
   const ir = page.locator(".vditor-ir [contenteditable=true]");
   await highlights(edited);
+  await checkEditorTags(ir, edited);
   await ir.locator("p").last().click();
   await page.keyboard.press("End");
   await page.keyboard.insertText(" #we");
@@ -213,8 +325,9 @@ try {
   await highlights([...edited, "#WeNote"]);
   await mode("分屏编辑");
   await highlights([]);
+  assert.ok(await page.evaluate(() => !CSS.highlights.has("wenote-tag-prefix")));
   const sv = page.locator("textarea.vditor-sv");
-  assert.match(await sv.inputValue(), /开始 #WeNote/);
+  assert.equal(await sv.inputValue(), fixture.replace("转义", "转义 #WeNote #灵感") + " #WeNote");
   await sv.focus();
   await sv.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
   await page.keyboard.insertText(" #待");
@@ -264,6 +377,7 @@ try {
   await page.keyboard.insertText(" #新增");
   await page.keyboard.insertText("/忽略 #最终");
   await highlights(["#首行", "#最终"]);
+  assert.deepEqual(errors, []);
   console.log("单层标签列表、组合搜索、重试、草稿、返回、保存、范围、两款编辑器高亮、补全与预览通过");
 } finally {
   await browser.close();

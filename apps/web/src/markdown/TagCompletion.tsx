@@ -100,27 +100,26 @@ function atCaret(root: HTMLElement, cm: EditorView | null, writing: RichWriting 
       },
     };
   }
-  const selection = window.getSelection(),
-    node = selection?.focusNode;
-  if (
-    !selection?.isCollapsed ||
-    !(node instanceof Text) ||
-    !active.contains(node) ||
-    !active.matches(richEditor) ||
-    node.parentElement?.closest(excluded)
-  )
-    return;
-  const head = selection.focusOffset;
+  const selection = window.getSelection();
+  if (!selection?.isCollapsed || !selection.focusNode || !active.matches(richEditor)) return;
+  const { focusNode, focusOffset } = selection;
+  // After a Vditor re-render the caret can be just outside the tag span.
+  const before = focusNode.childNodes[focusOffset - 1];
+  const node = before instanceof Element && before.matches(".tag-candidate") ? before.lastChild : focusNode;
+  if (!(node instanceof Text) || !active.contains(node) || node.parentElement?.closest(excluded)) return;
+  const head = node === focusNode ? focusOffset : node.length;
   const prefix = prefixAt(node.data, head);
   if (!prefix) return;
+  const caret = new Range();
+  caret.setStart(node, head);
   return {
     ...prefix,
-    position: selection.getRangeAt(0).getBoundingClientRect(),
+    position: caret.getBoundingClientRect(),
     valid: () =>
       node.isConnected &&
       selection.isCollapsed &&
-      selection.focusNode === node &&
-      selection.focusOffset === head,
+      selection.focusNode === focusNode &&
+      selection.focusOffset === focusOffset,
     replace(value) {
       if (writing?.replaceTag) return writing.replaceTag(head - prefix.from, value);
       selection.setBaseAndExtent(node, prefix.from, node, head);
@@ -141,7 +140,7 @@ export function TagCompletion({
   text: string;
 }) {
   const library = useTags();
-  const highlights = useTagHighlights(root, text);
+  const highlights = useTagHighlights(root, text, writing);
   const [menu, show] = useState<Menu>();
   const [selected, select] = useState(-1);
   const popup = useRef<HTMLDivElement>(null);
@@ -223,7 +222,8 @@ export function TagCompletion({
       e.stopPropagation();
     }
     const check = () => {
-      if (!menu.valid()) close();
+      // A selectionchange for the previous prefix can follow the next input.
+      if (!menu.valid()) show((current) => (current === menu ? undefined : current));
     };
     const back = (e: Event) => {
       if (nodes.length) e.preventDefault();

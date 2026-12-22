@@ -21,6 +21,7 @@ import { $prose } from "@milkdown/kit/utils";
 import "@milkdown/crepe/theme/common/style.css";
 import "@milkdown/crepe/theme/frame.css";
 import "./crepe.css";
+import { crepeTags, paintCrepeTags } from "./crepeTags";
 import { crepeWikiLinks, cursorInWikiLink } from "./crepeWikiLinks";
 import type { MarkdownIO } from "./MarkdownView";
 import { parseMarkdown } from "./document";
@@ -379,6 +380,7 @@ export default function CrepeEditor(props: Props) {
       });
     });
     editor.editor.use($prose(() => crepeWikiLinks((href, label) => latest.current.openLink?.(href, label))));
+    editor.editor.use($prose(() => crepeTags));
     if (find) editor.editor.use($prose(() => richFindPlugin));
     editor.editor.use(
       $prose(
@@ -564,6 +566,7 @@ export default function CrepeEditor(props: Props) {
                   return true;
                 }, { cancel: () => { bookmarks.delete(bookmark); } });
               },
+              paintTags: ranges => paintCrepeTags(view, ranges),
               replaceTag(length, value) {
                 const { head } = view.state.selection;
                 view.dispatch(closeHistory(view.state.tr).insertText(value, head - length, head).scrollIntoView());

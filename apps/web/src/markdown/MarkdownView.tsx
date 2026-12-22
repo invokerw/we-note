@@ -15,11 +15,11 @@ import { boardStrokes, Whiteboard } from "./Whiteboard";
 import { extensions, noteSyntax, tagSyntax } from "./document";
 import { MermaidDiagram } from "./MermaidDiagram";
 
-export function TagLink({ children, open }: { children: ReactNode; open: (tag:string) => void }) {
+export function TagLink({ name, open }: { name: string; open: (tag: string) => void }) {
   return <button type="button" className="note-inline-tag" onClick={event => {
     if (event.detail && !window.getSelection()?.isCollapsed) return;
-    open((event.currentTarget.textContent ?? "").slice(1));
-  }}>{children}</button>;
+    open(name);
+  }}><span className="note-tag-prefix">#</span>{name}</button>;
 }
 
 export type MarkdownIO = {
@@ -61,7 +61,8 @@ const components: Components = {
   },
   a: function Link({ href, children }) {
     const { io } = useContext(RenderContext);
-    if (io.tag && href?.startsWith("#wenote-tag=")) return <TagLink open={io.tag}>{children}</TagLink>;
+    if (io.tag && href?.startsWith("#wenote-tag=") && typeof children === "string" && children.startsWith("#"))
+      return <TagLink open={io.tag} name={children.slice(1)} />;
     return (
       <a
         href={href}
