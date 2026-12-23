@@ -55,3 +55,12 @@
 
 - `git diff --cached --check` 和 `python3 dist/release-check/preflight.py` 对照 13 个文件。临时预检首次对旧锁文件中的第三方 `bytes 1.12.2` 也做了版本替换，断言退出 1。改为反向还原项目版本后逐字节比较，复检退出 0，第三方依赖保持不变。完整复核新增文档链接、升级顺序、标签范围、工作流及正式包名称。
 - 主线 [Windows 首轮](https://github.com/invokerw/we-note/actions/runs/51281621028/job/158410472500) 在 `note-heading.mjs:135` 打开长标题时超过 6 秒。上一正式版也曾在此处超时。`git diff --exit-code v1.12.2 HEAD -- apps/web/tests/note-heading.mjs` 和 `python3 dist/release-check/heading-recheck.py` 退出 0，本机不改断言和超时连续通过三轮。单独跟进线上复测。
+
+### 发布与跨平台验证补充
+
+- 2026-12-23 16:14（北京时间），`git commit`、`git tag -a v1.13.0`、`git push --atomic --set-upstream origin`（限定任务分支和标签）与 `git ls-remote origin` 退出 0。核对远端标签对象 `2496c11`，解析到受测提交 `1dbea0e0729adf62e047ea9003699b6211978adc`。[发布工作流](https://github.com/invokerw/we-note/actions/runs/51284189793)已触发。
+- [主线 Linux 作业](https://github.com/invokerw/we-note/actions/runs/51281621028/job/158410471734) 在 `apps/web/tests/note-tags.mjs:191` 报错。分屏补全后脚本在 Linux 发送 Meta+Z，仍显示 `#WeNote`，期望撤销回 `#we`。CodeMirror 和 ProseMirror 在非 Mac 平台使用 Control。将复验范围补充为三平台快捷键，先复现，再只校正同一任务分支中的验收脚本。保留原有断言、应用代码、版本、标签与发布流程。
+- [ ] 校验三端文末定位、标签补全、撤销和点击导航，复查发布提交与复测提交的产品文件一致性。保留原始 CI 结果，单列修订脚本后的验证结论。
+- `python3 dist/release-check/job-log.py 158410471734` 退出 0，取得失败断言。只改浏览器平台标识时本机原生撤销依然成功，`EDITOR_KEY_EVENT=1 python3 dist/release-check/tag-platform.py 'Linux x86_64'` 直接验证编辑器的键盘事件，退出 1，复现 Linux 的实际值和期望值。分屏编辑器未消费 Meta+Z。
+- 仅在 `apps/web/tests/note-tags.mjs` 将文末、撤销和点击标签的修饰键改用项目既有的 Playwright `ControlOrMeta`。第一次模拟 Linux 时，两个撤销事件通过，Mac 把 Control 点击当作右键，测试退出 1。临时验证脚本对非 Mac 使用模拟的鼠标与键盘事件，未修改仓库断言。`EDITOR_KEY_EVENT=1 python3 dist/release-check/tag-platform.py 'Linux x86_64' Win32 Mac` 退出 0，前两轮模拟和第三轮本机原生浏览器均完成全部标签验证。模拟结果与 GitHub 实际三平台作业分开记录。
+- `node --test apps/web/tests/note-tags.test.mjs` 通过 16 项。`git diff --check` 与对比 `v1.13.0` 的产品文件检查退出 0。自审本轮只改测试用的 6 行按键和本记录，无产品代码、移动资源或构建配置变化，不需要重新打包。复跑发布分支三平台验收。

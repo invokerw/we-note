@@ -181,15 +181,15 @@ try {
   await button(page, "分屏编辑").click();
   const cm = page.locator(".cm-content").first();
   await cm.click();
-  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.insertText(" #we");
   await page.getByRole("listbox", { name: "补全标签" }).getByText("#WeNote").waitFor();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   assert.match(await cm.innerText(), / #WeNote$/);
-  await page.keyboard.press("Meta+z");
+  await page.keyboard.press("ControlOrMeta+z");
   assert.match(await cm.innerText(), / #we$/);
-  await page.keyboard.press("Meta+z");
+  await page.keyboard.press("ControlOrMeta+z");
   const click = (name) => button(page, name).click();
   const mode = async (name) => {
     await click("编辑模式");
@@ -379,9 +379,9 @@ try {
     const rect = [...CSS.highlights.get("wenote-note-tags")].at(-1).getBoundingClientRect();
     return [rect.x + rect.width / 2, rect.y + rect.height / 2];
   });
-  await page.keyboard.down("Meta");
+  await page.keyboard.down("ControlOrMeta");
   await page.mouse.click(...tagPoint);
-  await page.keyboard.up("Meta");
+  await page.keyboard.up("ControlOrMeta");
   await list.getByText("搜索结果 · 1 篇", { exact: true }).waitFor();
   assert.equal(await input.inputValue(), "#版本v2");
   await button(list, "返回").click();
@@ -392,7 +392,7 @@ try {
   assert.equal(await popup.getByRole("option", { selected: true }).count(), 0);
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Tab");
-  await page.keyboard.press("Meta+z");
+  await page.keyboard.press("ControlOrMeta+z");
   assert.match(await rich.innerText(), / #we/);
   await highlights([...initial, "#we"]);
   await page.keyboard.insertText("/");
