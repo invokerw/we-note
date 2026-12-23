@@ -2144,11 +2144,14 @@ body:has(.auth.auth-style-night) {
 .theme-preview .reading > :last-child {
   margin-bottom: 0;
 }
-.document-mode[data-markdown-theme] {
+/* The note metadata portal shares the palette without the editor layout. */
+[data-markdown-theme] {
   --md-bg: var(--paper);
+}
+.document-mode[data-markdown-theme] {
   background: var(--md-bg);
 }
-.document-mode[data-markdown-theme="clean"] {
+[data-markdown-theme="clean"] {
   --md-leading: 1.75;
   --md-paragraph-gap: .8em;
   --md-ink: #293446;
@@ -2167,7 +2170,7 @@ body:has(.auth.auth-style-night) {
   --md-comment: #495d70;
   --md-cursor: #172033;
 }
-.document-mode[data-markdown-theme="paper"] {
+[data-markdown-theme="paper"] {
   --md-font: var(--serif);
   --md-leading: 1.95;
   --md-paragraph-gap: 1em;
@@ -2187,7 +2190,7 @@ body:has(.auth.auth-style-night) {
   --md-comment: #5b5147;
   --md-cursor: #35251d;
 }
-.document-mode[data-markdown-theme="developer"] {
+[data-markdown-theme="developer"] {
   --md-leading: 1.55;
   --md-paragraph-gap: .55em;
   --md-ink: #24324a;
@@ -2534,7 +2537,7 @@ body:has(.auth.auth-style-night) {
 .document-mode[data-markdown-theme] .source .cm-editor {
   background: var(--md-bg);
 }
-[data-color-scheme="dark"] .document-mode[data-markdown-theme="clean"] {
+[data-color-scheme="dark"] [data-markdown-theme="clean"] {
   --md-ink: #dbe5f2;
   --md-heading: #eef5ff;
   --md-accent: #8ab4ff;
@@ -2551,7 +2554,7 @@ body:has(.auth.auth-style-night) {
   --md-comment: #a5b4c5;
   --md-cursor: #ffffff;
 }
-[data-color-scheme="dark"] .document-mode[data-markdown-theme="paper"] {
+[data-color-scheme="dark"] [data-markdown-theme="paper"] {
   --md-ink: #eadfd5;
   --md-heading: #fff0e2;
   --md-accent: #e5a273;
@@ -2568,7 +2571,7 @@ body:has(.auth.auth-style-night) {
   --md-comment: #c4b4a8;
   --md-cursor: #fff5eb;
 }
-[data-color-scheme="dark"] .document-mode[data-markdown-theme="developer"] {
+[data-color-scheme="dark"] [data-markdown-theme="developer"] {
   --md-ink: #dce7fb;
   --md-heading: #b9caff;
   --md-accent: #ae91ff;

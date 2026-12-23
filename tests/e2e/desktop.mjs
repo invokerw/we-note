@@ -96,6 +96,7 @@ try {
       [process.execPath, ["apps/web/tests/phase4.mjs"]],
       [process.execPath, ["apps/web/tests/vditor.mjs"]],
       [process.execPath, ["apps/web/tests/note-find.mjs"]],
+      [process.execPath, ["apps/web/tests/note-tags.mjs"]],
       [process.execPath, ["apps/web/tests/phase5.mjs"]],
     );
   if (process.argv.includes("--images")) {

@@ -7,11 +7,11 @@ import (
 	"net/url"
 	"path"
 	"regexp"
-	"sort"
 	"strings"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/text"
 	"go.yaml.in/yaml/v3"
 )
@@ -21,6 +21,8 @@ type Heading struct {
 	Title string `json:"title"`
 }
 type Metadata struct {
+	TagLabels  []string       `json:"tag_labels,omitempty"`
+	TagRules   int            `json:"tag_rules,omitempty"`
 	Headings   []Heading      `json:"headings"`
 	Tags       []string       `json:"tags"`
 	Properties map[string]any `json:"properties"`
@@ -28,45 +30,33 @@ type Metadata struct {
 }
 
 var wikiPattern = regexp.MustCompile(`\[\[([^\[\]\n|]+)(?:\|[^\[\]\n]*)?\]\]`)
-var tagPattern = regexp.MustCompile(`(?:^|[\s(])#([\pL\pN_][\pL\pN_/-]*)`)
+var knowledgeParser = goldmark.New(goldmark.WithExtensions(extension.Table)).Parser()
 var frontPattern = regexp.MustCompile(`(?s)^---[ \t]*\n(.*?)\n(?:---|\.\.\.)[ \t]*(?:\n|$)`)
 
 func metadata(data []byte) Metadata {
-	m := Metadata{Headings: []Heading{}, Tags: []string{}, Properties: map[string]any{}, Links: []string{}}
-	tags := map[string]bool{}
+	m := Metadata{Headings: []Heading{}, Properties: map[string]any{}, Links: []string{}, TagRules: tagRules}
+	tags := noteTags{names: []string{}, seen: map[string]int{}}
 	data = bytes.ReplaceAll(bytes.TrimPrefix(data, []byte("\uFEFF")), []byte("\r\n"), []byte("\n"))
 	if bounds := frontPattern.FindSubmatchIndex(data); bounds != nil {
 		var props map[string]any
-		if yaml.Unmarshal(data[bounds[2]:bounds[3]], &props) == nil && props != nil {
+		var front yaml.Node
+		if yaml.Unmarshal(data[bounds[2]:bounds[3]], &front) == nil && front.Decode(&props) == nil && props != nil {
 			// Only expose YAML values representable by the JSON API.
 			if _, err := json.Marshal(props); err == nil {
 				m.Properties = props
 			}
-			switch v := props["tags"].(type) {
-			case string:
-				for _, t := range strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == ' ' }) {
-					tags[strings.TrimPrefix(t, "#")] = true
-				}
-			case []any:
-				for _, t := range v {
-					if s, ok := t.(string); ok {
-						tags[strings.TrimPrefix(s, "#")] = true
-					}
-				}
-			}
+			tags.declared(&front)
 		}
 		data = data[bounds[1]:]
 	}
-	doc := goldmark.DefaultParser().Parse(text.NewReader(data))
+	doc := knowledgeParser.Parse(text.NewReader(data))
+	tags.collect(doc, data)
 	var plain strings.Builder
 	flush := func() {
 		s := plain.String()
 		plain.Reset()
 		for _, v := range wikiPattern.FindAllStringSubmatch(s, -1) {
 			m.Links = append(m.Links, v[1])
-		}
-		for _, v := range tagPattern.FindAllStringSubmatch(s, -1) {
-			tags[v[1]] = true
 		}
 	}
 	ast.Walk(doc, func(n ast.Node, enter bool) (ast.WalkStatus, error) {
@@ -95,12 +85,7 @@ func metadata(data []byte) Metadata {
 		return ast.WalkContinue, nil
 	})
 	flush()
-	for t := range tags {
-		if t != "" {
-			m.Tags = append(m.Tags, t)
-		}
-	}
-	sort.Strings(m.Tags)
+	m.Tags, m.TagLabels = tags.names, tags.labels
 	return m
 }
 
@@ -110,7 +95,7 @@ func (r *Repository) refreshIndex(ctx context.Context, vault string) error {
 	if e != nil {
 		return e
 	}
-	rows, err := r.db.QueryContext(ctx, activeFileQuery+` AND f.current_version_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM note_index i WHERE i.file_id=f.id AND i.version_id=f.current_version_id AND i.format=f.format)`, vault)
+	rows, err := r.db.QueryContext(ctx, activeFileQuery+` AND f.current_version_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM note_index i WHERE i.file_id=f.id AND i.version_id=f.current_version_id AND i.format=f.format AND (f.format!='md' OR json_extract(i.metadata,'$.tag_rules')=?))`, vault, tagRules)
 	if err != nil {
 		return err
 	}
@@ -194,7 +179,7 @@ func (r *Repository) Tags(ctx context.Context, vault string) (map[string]int, er
 	if err != nil {
 		return nil, err
 	}
-	rows, e := r.db.QueryContext(ctx, `SELECT t.value,count(*) FROM files f JOIN note_index i ON i.file_id=f.id AND i.version_id=f.current_version_id AND i.format=f.format JOIN json_each(i.metadata,'$.tags') t WHERE f.vault_id=? AND f.is_deleted=0 AND `+readableIndexedPath+` GROUP BY t.value`, vault, rules.lockedJSON())
+	rows, e := r.db.QueryContext(ctx, `SELECT t.value,count(*) FROM files f JOIN note_index i ON i.file_id=f.id AND i.version_id=f.current_version_id AND i.format=f.format JOIN json_each(i.metadata,'$.tags') t WHERE f.vault_id=? AND f.is_deleted=0 AND f.format='md' AND `+readableIndexedPath+` GROUP BY t.value`, vault, rules.lockedJSON())
 	if e != nil {
 		return nil, e
 	}

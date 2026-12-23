@@ -5,8 +5,9 @@ import { Formula } from "./Formula";
 import { getColorScheme } from "../../appearance";
 import { FindBinding } from "../../find/binding";
 import { readSurface } from "../../find/dom";
-import { wikiLinksIn, type Branch } from "../../markdown/document";
-import { Code, type MarkdownIO } from "../../markdown/MarkdownView";
+import { parseMarkdown, tagHref, wikiLinksIn, type Branch } from "../../markdown/document";
+import { bodyTags } from "../../tags";
+import { Code, TagLink, type MarkdownIO } from "../../markdown/MarkdownView";
 import { MermaidDiagram } from "../../markdown/MermaidDiagram";
 import { loadLute } from "./lute";
 
@@ -74,6 +75,8 @@ function renderPreview(fragment: DocumentFragment, { io, toggle, outline }: Prop
     if (tag === "code") return <Code className={el.className.match(/\blanguage-[\w+#.-]+/)?.[0]}>{el.textContent}</Code>;
     if (tag === "a") {
       const href = safeURL(el.getAttribute("href"));
+      if (io.tag && href?.startsWith("#wenote-tag=") && el.textContent?.startsWith("#"))
+        return <TagLink open={io.tag} name={el.textContent.slice(1)} />;
       return href ? link(href, children(el, false)) : children(el, false);
     }
     if (tag === "img") {
@@ -115,7 +118,16 @@ export default function VditorPreview(props: Props) {
       try {
         await loadLute();
         if (!active) return;
-        const html = await Vditor.md2html(text, {
+        // Lute drops source positions. Mark only validated spans in its private
+        // preview input, never in the editor or the saved Markdown.
+        let input = "", start = 0;
+        if (props.io.tag && text.includes("#")) {
+          for (const range of bodyTags(text, parseMarkdown(text))) {
+            input += text.slice(start, range.start) + "[#" + range.name.replaceAll("_", "\\_") + "](" + tagHref(range.name) + ")";
+            start = range.end;
+          }
+        }
+        const html = await Vditor.md2html(input + text.slice(start), {
           cdn: ".", mode: getColorScheme(), markdown: { sanitize: true, mark: true, inlineMath: true, imageCaption: false },
         });
         if (!active) return;

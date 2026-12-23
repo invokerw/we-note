@@ -1,3 +1,4 @@
+import { TagLibrary, useLocalTags } from "./TagLibrary";
 import { MermaidOutput } from "./markdown/mermaidImage";
 import { ensureJournalFile } from "./journal/files";
 import { isTemplateFile } from "./journal/templates";
@@ -482,6 +483,8 @@ function Workspace({
       panes.setPane("list");
       return;
     }
+    if (panes.returnFromTag()) return;
+    if (panes.browsingTags) { panes.browse(null); return; }
     if (panes.query) {
       panes.search("");
       return;
@@ -544,6 +547,12 @@ function Workspace({
   );
   const [conflictsOpen, setConflictsOpen] = useState(false);
   const conflictAction = useCallback(<T,>(action:string, args?:Record<string, unknown>) => local<T>(vault, action, args),[vault]);
+  const tagScope = JSON.stringify([origin, binding.owner, vault, reading.ready, reading.rules]);
+  const readableMarkdown = useMemo(
+    () => diskFiles.filter(p => /\.md$/i.test(p) && revisions[p] && !reading.blocker(p)),
+    [diskFiles, revisions, tagScope],
+  );
+  const tagSource = useLocalTags(tagScope, vault, local, revisions, readableMarkdown);
   const searchContent = useCallback((query: string) => local<string[]>(vault,"search_notes",{query,paths:files.filter(p=>!p.endsWith("/"))}),[vault,files]);
   const loadBacklinks = useCallback(async (): Promise<Hit[]> => {
     const id = await local<string | null>(vault, "file_id", { path });
@@ -1042,6 +1051,7 @@ function Workspace({
     </>
   );
   return <MermaidOutput.Provider value={output}>
+    <TagLibrary scope={tagScope} source={reading.ready && view === "笔记" ? tagSource : undefined} dirty={dirty} open={panes.viewTag}>
     <WorkspaceShell switchFeedback={switching.feedback}
       className={"layout local-layout" + (phone ? " android-phone" : "")}
       data-pane={panes.pane}
@@ -1281,6 +1291,7 @@ function Workspace({
       </AppShell.Main>
       <AssistantPanel readPage={readNativePage} credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='笔记' && !reading.rules.some(r=>containsEntry(r.path,path))?path:''} paths={files.filter(p=>!reading.rules.some(r=>containsEntry(r.path,p)))} openFile={p=>void run(()=>open(p))} accountSettings={assistantSettings}/>
     </WorkspaceShell>
+    </TagLibrary>
   </MermaidOutput.Provider>;
 }
 void catalogVersion();

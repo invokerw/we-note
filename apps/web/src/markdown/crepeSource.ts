@@ -21,6 +21,8 @@ export type RichWriting = {
   focusedView(): Pick<EditorView, "dom" | "root" | "focus" | "composing"> | undefined;
   compositionEnd(): Promise<void>;
   insertion(): ((markdown: string) => boolean) & { cancel?: () => void };
+  paintTags?(ranges: Iterable<Range>): boolean;
+  replaceTag?(length: number, value: string): void;
   run?(command: ActionId, options?: ActionOptions): void;
   selectionText(): string;
   focus(): void;

@@ -1,3 +1,6 @@
+import { useTags } from "./TagLibrary";
+import { TagChoices } from "./TagBrowser";
+import { parseSearch, suggestTags } from "./tags";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { literalPattern } from "./find/matches";
@@ -65,11 +68,15 @@ export function useDocumentMatches(query: string, active: string) {
 }
 export function useRecentSearches(key: string) {
   const storageKey = "wenote-search:" + key;
+  function isTagQuery(value: string) {
+    const { tags, candidate } = parseSearch(value);
+    return !!tags.length || !!candidate;
+  }
   const [recent, setRecent] = useState<string[]>(() => {
     try {
       const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
       return Array.isArray(stored)
-        ? stored.filter((v) => typeof v === "string").slice(0, 8)
+        ? stored.filter((v) => typeof v === "string" && !isTagQuery(v)).slice(0, 8)
         : [];
     } catch {
       return [];
@@ -84,6 +91,7 @@ export function useRecentSearches(key: string) {
     }
   }
   function remember(value: string) {
+    if (isTagQuery(value)) return;
     const term = value.trim();
     if (term)
       save(
@@ -116,6 +124,28 @@ export function SearchField({
 }) {
   const [shown, show] = useState(false);
   const field = useRef<HTMLDivElement>(null);
+  const tags = useTags();
+  const [caret, move] = useState(query.length);
+  const [selected, select] = useState(-1);
+  const candidate = shown && parseSearch(query, caret).candidate;
+  useEffect(() => { select(-1); }, [shown, caret]);
+  const ensure = tags?.ensure;
+  useEffect(() => { if (candidate) ensure?.(); }, [!!candidate, ensure]);
+  useEffect(() => {
+    if (!shown) return;
+    const close = (e: Event) => { e.preventDefault(); show(false); };
+    window.addEventListener("wenote-choice-back", close);
+    return () => window.removeEventListener("wenote-choice-back", close);
+  }, [shown]);
+  const choices = candidate && tags?.nodes ? suggestTags(tags.nodes, candidate.term) : [];
+  function choose(name: string) {
+    if (!candidate) return;
+    change(query.slice(0, candidate.from) + "#" + name + query.slice(candidate.to));
+    const pos = candidate.from + 1 + name.length;
+    show(false);
+    select(-1);
+    requestAnimationFrame(() => input.current?.setSelectionRange(pos, pos));
+  }
   useEffect(() => {
     if (!shown) return;
     const outside = (event: MouseEvent) => {
@@ -157,13 +187,22 @@ export function SearchField({
           title="搜索笔记（Ctrl / ⌘ + Shift + F）"
           value={query}
           onFocus={() => show(true)}
+          onSelect={e => move(e.currentTarget.selectionStart ?? query.length)}
           onClick={() => show(true)}
           onChange={(e) => {
+            move(e.target.selectionStart ?? e.target.value.length);
+            select(-1);
             change(e.target.value);
             show(true);
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+            if (e.nativeEvent.isComposing) return;
+            if (choices.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+              e.preventDefault();
+              select(e.key === "ArrowDown" ? (selected + 1) % choices.length : selected <= 0 ? choices.length - 1 : selected - 1);
+            }
+            if (e.key === "Enter") {
+              if (choices[selected]) { e.preventDefault(); choose(choices[selected].name); return; }
               history.remember(query);
               show(false);
             }
@@ -172,7 +211,13 @@ export function SearchField({
       </div>
       {shown && (
         <div className="note-search-options">
-          <div className="recent-heading">
+          {candidate ? <>
+            {tags?.error ? <p role="alert">{tags.error} <button onClick={tags.retry}>重试</button></p>
+              : !tags?.nodes ? <small role="status">正在整理标签…</small>
+              : choices.length ? <TagChoices nodes={choices} selected={selected} choose={choose} label="搜索标签" />
+              : <small>没有匹配的标签</small>}
+            <small>空格后再输入 # 可同时筛选多个标签</small>
+          </> : <><div className="recent-heading">
             最近搜索
             {history.recent.length > 0 && (
               <button
@@ -204,6 +249,7 @@ export function SearchField({
           ) : (
             <small>暂无记录</small>
           )}
+          </>}
           <fieldset>
             <legend>搜索范围</legend>
             {folder && (

@@ -1,3 +1,5 @@
+import { visit } from "unist-util-visit";
+import { closeHistory } from "@milkdown/kit/prose/history";
 import { sourceFindExtension } from "../find/sourceFind";
 import { richFindPlugin, richSurface } from "../find/richFind";
 import { FindBinding, useFindMessage } from "../find/binding";
@@ -19,9 +21,11 @@ import { $prose } from "@milkdown/kit/utils";
 import "@milkdown/crepe/theme/common/style.css";
 import "@milkdown/crepe/theme/frame.css";
 import "./crepe.css";
+import { crepeTags, paintCrepeTags } from "./crepeTags";
 import { crepeWikiLinks, cursorInWikiLink } from "./crepeWikiLinks";
 import type { MarkdownIO } from "./MarkdownView";
 import { parseMarkdown } from "./document";
+import { bodyTags } from "../tags";
 import { patchBlocks, type RichWriting, type Span } from "./crepeSource";
 import {
   slashWikiLinkContext,
@@ -279,9 +283,31 @@ export default function CrepeEditor(props: Props) {
       event.stopImmediatePropagation();
     };
     window.addEventListener("keydown", captureWikiKeyDown, true);
+    // Keep a literal escape visible to the editor. Otherwise parsing drops
+    // it and the next edit anywhere in the same paragraph creates a tag.
+    const bodyStart = hasHeader ? ranges[0][0] : 0;
+    const escapes = new Map<number, string>();
+    const bom = Number(initial.startsWith("\ufeff"));
+    if (initial.includes("\\#")) visit(tree, "text", node => {
+      const start = node.position!.start.offset! + bom;
+      const raw = initial.slice(start, node.position!.end.offset! + bom);
+      for (const match of raw.matchAll(/(?<!\\)\\#(?=[\p{L}\p{N}_])/gu))
+        escapes.set(start + match.index, "\\\\");
+    });
+    // A tag such as #_one_ must stay literal when Crepe parses emphasis.
+    if (initial.includes("#_")) for (const { start, name } of bodyTags(initial, tree)) {
+      if (!name.startsWith("_")) continue;
+      for (const match of name.matchAll(/_/g)) escapes.set(start + 1 + match.index, "\\");
+    }
+    let input = "", cursor = bodyStart;
+    for (const [at, extra] of [...escapes].sort(([a], [b]) => a - b)) {
+      if (at < cursor) continue;
+      input += initial.slice(cursor, at) + extra;
+      cursor = at;
+    }
     const editor = new Crepe({
       root: mount,
-      defaultValue: hasHeader ? initial.slice(ranges[0][0]) : initial,
+      defaultValue: input + initial.slice(cursor),
       featureConfigs: {
         [Crepe.Feature.CodeMirror]: {
           theme: [],
@@ -341,7 +367,11 @@ export default function CrepeEditor(props: Props) {
         if (!text) return options;
         return { ...options, handlers: { ...options.handlers,
           text(node, parent, state, info) {
-            const markdown = text(node, parent, state, info);
+            const markdown = text(node, parent, state, info)
+              // The Markdown serializer escapes a leading hash even when
+              // followed by a name, where it cannot start an ATX heading.
+              .replace(/(?<!\\)(\\{0,2})#((?:\\?_|[\p{L}\p{M}\p{N}/-])+)/gu,
+                (_, escape: string, name: string) => (escape.length === 2 ? "\\#" : "#") + name.replaceAll("\\_", "_"));
             if (parent?.type === "link" || !node.value.includes("[[")) return markdown;
             // Crepe escapes opening brackets in ordinary text. Keep complete wiki links indexable.
             return markdown.replace(/(?<!\\)\\\[\\\[(?=[^\[\]\n]+\]\])/g, "[[");
@@ -350,6 +380,7 @@ export default function CrepeEditor(props: Props) {
       });
     });
     editor.editor.use($prose(() => crepeWikiLinks((href, label) => latest.current.openLink?.(href, label))));
+    editor.editor.use($prose(() => crepeTags));
     if (find) editor.editor.use($prose(() => richFindPlugin));
     editor.editor.use(
       $prose(
@@ -534,6 +565,12 @@ export default function CrepeEditor(props: Props) {
                   view.dispatch(tr);
                   return true;
                 }, { cancel: () => { bookmarks.delete(bookmark); } });
+              },
+              paintTags: ranges => paintCrepeTags(view, ranges),
+              replaceTag(length, value) {
+                const { head } = view.state.selection;
+                view.dispatch(closeHistory(view.state.tr).insertText(value, head - length, head).scrollIntoView());
+                view.dispatch(closeHistory(view.state.tr));
               },
               run: (command, options) => richAction(ctx, command, options),
               selectionText: () => view.state.doc.textBetween(view.state.selection.from, view.state.selection.to, " "),

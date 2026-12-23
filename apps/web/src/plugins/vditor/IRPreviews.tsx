@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Code } from "../../markdown/MarkdownView";
 import { MermaidDiagram } from "../../markdown/MermaidDiagram";
 import { Formula } from "./Formula";
+import { editorRanges, wrapEditorTag } from "../../markdown/tagHighlights";
 import { renderWikiLinks } from "./wikiLinks";
 
 // Search only one representation of the text. Diagrams have no text in the
@@ -17,7 +18,8 @@ export const irFindExcluded = [
 // generated contents from Markdown, including during incremental parsing.
 export function prepareIR(html: string) {
   const wiki = html.includes("[[") || html.includes("[<wbr>[");
-  if (!wiki && !html.includes("vditor-ir__preview")) return html;
+  const tags = html.includes("#");
+  if (!wiki && !tags && !html.includes("vditor-ir__preview")) return html;
   const template = document.createElement("template");
   template.innerHTML = html;
   for (const preview of template.content.querySelectorAll<HTMLElement>(
@@ -29,6 +31,19 @@ export function prepareIR(html: string) {
     preview.replaceChildren();
   }
   if (wiki) renderWikiLinks(template.content);
+  // Wrap in the detached IR fragment so Lute keeps caret markers and reads
+  // the same text on serialization. Only confirmed tags get visible styles.
+  if (tags) for (const [range, name] of Array.from(editorRanges(template.content)).reverse()) {
+    if (range.endContainer.parentNode !== range.startContainer.parentNode) {
+      // #_one_ can end in a nested emphasis marker. Only include whole elements.
+      const end = range.endContainer.parentElement?.closest('[data-type="em"],[data-type="strong"]');
+      if (!end || end.parentNode !== range.startContainer.parentNode || !name.endsWith(end.textContent ?? "")) continue;
+      range.setEndAfter(end);
+    }
+    const span = document.createElement("span");
+    span.className = wrapEditorTag(name.length + 1) ? "tag-candidate note-tag-wrap" : "tag-candidate";
+    range.surroundContents(span);
+  }
   return template.innerHTML;
 }
 

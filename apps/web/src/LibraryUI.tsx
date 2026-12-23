@@ -1,3 +1,6 @@
+import { TagBrowser } from "./TagBrowser";
+import { useTags, tagError, type TagSource } from "./TagLibrary";
+import { parseSearch } from "./tags";
 import type { JournalPreferences } from "./journal/preferences";
 import { FindMenuItem } from "./find/NoteFind";
 import { useEntrySelection } from "./useEntrySelection";
@@ -5,7 +8,7 @@ import "./batchEntries.css";
 import { ReadingGate, LockMark, type Reading } from "./ReadingPassword";
 import { Button, Popover } from "antd";
 import { AssistantButtonContext } from "./WorkspaceShell";
-import { AppstoreOutlined, EditOutlined, EyeOutlined, HighlightOutlined, PlusOutlined, StarOutlined } from "@ant-design/icons";
+import { TagsOutlined, AppstoreOutlined, EditOutlined, EyeOutlined, HighlightOutlined, PlusOutlined, StarOutlined } from "@ant-design/icons";
 import type { NoteStars } from "./StarredNotes";
 import { MatchText, SearchField, useDocumentMatches, useRecentSearches } from "./LibrarySearch";
 import { markdownModes, vditorModes, type DocumentMode } from "./markdown/modes";
@@ -399,13 +402,38 @@ export function usePanes() {
     chooseColumns(previous);
   }
   const [starredOnly, setStarredOnly] = useState(false);
+  const [browsingTags, showTags] = useState(false);
+  type ReturnTo = { query: string; folder: string | null; starredOnly: boolean; pane: typeof pane; columns: number; browsingTags: boolean; previous?: ReturnTo };
+  const [origin, setOrigin] = useState<ReturnTo>();
+  function viewTag(name: string, fromTagList = false) {
+    setOrigin({ query, folder, starredOnly, pane: fromTagList ? "list" : "doc", columns, browsingTags, previous: origin });
+    setFolder(null);
+    setStarredOnly(false);
+    if (columns === 1) setColumns(2);
+    setPane("list");
+    showTags(false);
+    search("#" + name);
+  }
+  function returnFromTag(){
+    if (!origin) return false;
+    setFolder(origin.folder);
+    setStarredOnly(origin.starredOnly);
+    setPane(origin.pane);
+    setColumns(origin.columns);
+    search(origin.query);
+    showTags(origin.browsingTags);
+    setOrigin(origin.previous);
+    return true;
+  }
   function browse(dir: string | null, stars = false) {
+    showTags(false);
+    setOrigin(undefined);
     setStarredOnly(stars);
     search("");
     setFolder(dir);
     setPane("list");
   }
-  return { query, search, folder, starredOnly, browse, pane, setPane, columns, setColumns: chooseColumns, toggleFocus };
+  return { browsingTags, showTags, origin, viewTag, returnFromTag, query, search, folder, starredOnly, browse, pane, setPane, columns, setColumns: chooseColumns, toggleFocus };
 }
 type Panes = ReturnType<typeof usePanes>;
 type Folder = { prefix: string; children: Map<string, Folder> };
@@ -544,7 +572,19 @@ export function LibraryPanes({
   libraryTitle: string;
 }) {
   const { folder, starredOnly, pane, columns, setPane, setColumns } = panes;
-  const { query, search } = panes;
+  const { query, search, browsingTags, origin, showTags } = panes;
+  const library = useTags();
+  const scope = library?.scope;
+  const lastScope = useRef(scope);
+  useLayoutEffect(() => {
+    // A failed connectivity check hides all results. Retain the typed query
+    // until the next successful access check can compare the actual rules.
+    if (reading?.error && !reading.ready) return;
+    if (lastScope.current !== scope && (panes.origin || parseSearch(query).tags.length || parseSearch(query).candidate)) {
+      panes.browse(null);
+    }
+    lastScope.current = scope;
+  }, [scope, reading?.error]);
   const tablet = useMediaQuery("(min-width: 721px) and (max-width: 1023px)") && !phone;
   const drawer = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -570,6 +610,7 @@ export function LibraryPanes({
       ) {
         e.preventDefault();
         if (trash.active && allNotes && !await allNotes()) return;
+        showTags(false);
         setColumns(3);
         setPane("list");
         requestAnimationFrame(() => input.current?.focus());
@@ -578,20 +619,35 @@ export function LibraryPanes({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [setColumns, setPane, allNotes, trash.active]);
-  const q = query.trim().toLocaleLowerCase();
+  const parsed = useMemo(() => parseSearch(query), [query]);
+  const tagged = parsed.tags.length > 0;
+  const term = parsed.q.toLowerCase();
+  const q = tagged ? query.trim() : term;
   const history = useRecentSearches(historyKey);
   const [currentOnly, setCurrentOnly] = useState(false);
-  const [result, setResult] = useState<{ query: string; hits: Set<string>; error?: string }>();
-  useDocumentMatches(query,active);
+  const [attempt, retry] = useState(0);
+  const [response, setResult] = useState<{ query: string; source?: TagSource; hits: Map<string, string[]>; error?: string }>();
+  const source = tagged ? library?.source : undefined;
+  const result = response?.source === source && response?.query === q ? response : undefined;
+  useDocumentMatches(term, active);
   useEffect(() => {
-    if (!q) {setResult(undefined);return;}
+    if (!q || (tagged && !source)) { setResult(undefined); return; }
     let live = true;
     const timer = setTimeout(async () => {
-      try {const paths = await searchContent(q); if (live) setResult({query:q,hits:new Set(paths)});}
-      catch(e) {if(live) setResult({query:q,hits:new Set(),error:String(e)});}
-    },150);
-    return () => {live = false;clearTimeout(timer);};
-  },[q,searchContent]);
+      try {
+        const hits = new Map<string, string[]>();
+        if (source) {
+          for (const hit of await source.search(parsed.tags, term)) hits.set(hit.path, hit.tags);
+        } else {
+          for (const path of await searchContent(term)) hits.set(path, []);
+        }
+        if (live) setResult({ query: q, hits, source });
+      } catch(e) {
+        if (live) setResult({query: q, hits: new Map(), source, error: source ? tagError(source) : String(e)});
+      }
+    }, 150);
+    return () => { live = false; clearTimeout(timer); };
+  }, [q, searchContent, source, parsed, term, tagged, attempt]);
   const { directories, notes } = useMemo(() => {
     const counts = new Map<string, number>();
     const notes: string[] = [];
@@ -599,6 +655,10 @@ export function LibraryPanes({
       if (starredOnly && (isFolder(path) || !stars.has(path))) continue;
       if (q) {
         if (currentOnly && folder && !path.startsWith(folder)) continue;
+        if (tagged) {
+          if (result?.hits.has(path) && !reading?.blocker(path)) notes.push(path);
+          continue;
+        }
         const lowerPath = path.toLocaleLowerCase();
         if (!isFolder(path) && (lowerPath.includes(q) || (result?.query === q && result.hits.has(path)))) notes.push(path);
         if (starredOnly) continue;
@@ -628,7 +688,7 @@ export function LibraryPanes({
       directories: Array.from(counts).sort(([a], [b]) => compare(a, b)),
       notes: notes.sort(compare),
     };
-  }, [paths, q, folder, reverse, currentOnly, result, starredOnly, stars]);
+  }, [paths, q, folder, reverse, currentOnly, result, starredOnly, stars, tagged]);
   const shownRows = useMemo(
     () => [...directories.map(([p]) => p), ...notes],
     [directories, notes],
@@ -637,11 +697,12 @@ export function LibraryPanes({
   const destination = q || starredOnly ? null : folder;
   const selection = useEntrySelection({
     io: entries,
-    disabled: busy || trash.active,
+    disabled: busy || trash.active || browsingTags,
     paths,
     rows: shownRows,
     scope: JSON.stringify([
       historyKey,
+      browsingTags,
       folder,
       query,
       starredOnly,
@@ -749,7 +810,7 @@ export function LibraryPanes({
   function inheritedLabel(p: string) {
     return selection.inherited(p) && <span className="entry-status">随上级文件夹</span>;
   }
-  const listTitle = q ? "搜索结果" : starredOnly ? "加星" : folder === null ? "全部笔记" : entryName(folder);
+  const listTitle = browsingTags ? "标签" : tagged && !searching ? `搜索结果 · ${notes.length} 篇` : q ? "搜索结果" : starredOnly ? "加星" : folder === null ? "全部笔记" : entryName(folder);
   const emptyMessage = starredOnly
     ? "还没有加星的笔记。右键笔记或点击笔记右上角的星形按钮即可加星。"
     : "此处还没有笔记";
@@ -765,7 +826,7 @@ export function LibraryPanes({
       {!phone && <Button type="primary" icon={<PlusOutlined />} className="create-button" aria-label="新建笔记" aria-haspopup="dialog"
         disabled={busy || !entries} onClick={e => create(e.currentTarget)}>新建笔记</Button>}
       <div className="side-files">
-        <button aria-label="全部笔记" className={"all-notes" + (!trash.active && !starredOnly && folder === null ? " current" : "")}
+        <button aria-label="全部笔记" className={"all-notes" + (!trash.active && !browsingTags && !origin && !starredOnly && folder === null ? " current" : "")}
           onClick={async () => { if (!allNotes || await allNotes()) pickFolder(null); }}>
           <AppstoreOutlined />全部笔记
         </button>
@@ -774,6 +835,15 @@ export function LibraryPanes({
           onClick={async () => { if (!trash.active || !allNotes || await allNotes()) {if(onBrowse && !await onBrowse(""))return;reading?.navigate("");panes.browse(null, true);} }}>
           <StarOutlined />加星
         </button>
+        <button aria-label="标签" className={"all-notes" + ((browsingTags || origin?.browsingTags) && !trash.active ? " current" : "")}
+          aria-current={(browsingTags || origin?.browsingTags) && !trash.active ? "page" : undefined}
+          disabled={!entries} onClick={async () => {
+            if (trash.active && allNotes && !await allNotes()) return;
+            if (onBrowse && !await onBrowse("")) return;
+            reading?.navigate("");
+            panes.browse(null);
+            showTags(true);
+          }}><TagsOutlined />标签</button>
         <FolderTree reading={reading} paths={paths} active={trash.active ? null : folder} select={pickFolder} />
         <button className={"sidebar-trash" + (trash.active ? " current" : "")} aria-current={trash.active ? "page" : undefined}
           disabled={trash.disabled} onClick={trash.open}><PhoneIcon name="trash" />回收站</button>
@@ -845,7 +915,7 @@ export function LibraryPanes({
       {phone && pane === "list" && !selection.mode && (
         <nav className="phone-tabs" aria-label="笔记库导航">
           <button
-            aria-current={!trash.active && !starredOnly && folder === null ? "page" : undefined}
+            aria-current={!trash.active && !browsingTags && !origin && !starredOnly && folder === null ? "page" : undefined}
             onClick={async () => {if(!allNotes || await allNotes()) pickFolder(null);}}
           >
             <PhoneIcon name="notes" />
@@ -898,22 +968,29 @@ export function LibraryPanes({
             <h1>
               {trash.active ? "回收站" : listTitle}
             </h1>
-            {!trash.active && selectTrigger}
+            {!trash.active && !browsingTags && selectTrigger}
             <button aria-label="打开笔记库目录" onClick={() => setPane("nav")}>
               <PhoneIcon name="folder" />
             </button>
-            {!trash.active && listMenu}
+            {!trash.active && !browsingTags && listMenu}
           </header>
         )}
+        {(browsingTags || tagged) && !trash.active && !reading?.ready && reading?.error &&
+          <p role="alert">无法读取标签，请检查连接后重试 <Button onClick={() => reading.refresh(true)}>重试</Button></p>}
+        <TagBrowser key={scope} visible={browsingTags && !trash.active && !!library} title={!phone} choose={name => panes.viewTag(name, true)}
+          drawer={tablet && <button aria-label="打开目录" onClick={() => setPane("nav")}><PhoneIcon name="folder" /></button>} />
         {trash.active ? <>
           {!phone && <div className="list-title trash-list-title">
             {tablet && <button aria-label="打开目录" onClick={() => setPane("nav")}><PhoneIcon name="folder" /></button>}
             <h1>回收站</h1>
           </div>}
           {trash.list}
-        </> : <><div className={phone && selection.mode ? "list-search batch-phone-search" : "list-search"}>
+        </> : browsingTags ? null : <>
+        {origin && <div className="tag-return"><Button type="text" aria-label={origin.browsingTags ? "返回标签" : "返回"} onClick={panes.returnFromTag}>
+          ‹ {origin.browsingTags ? "标签" : "返回"}</Button></div>}
+        <div className={phone && selection.mode ? "list-search batch-phone-search" : "list-search"}>
           {tablet && <button aria-label="打开目录" onClick={() => setPane("nav")}><PhoneIcon name="folder" /></button>}
-          <SearchField input={input} query={query} change={search} folder={folder} currentOnly={currentOnly} setCurrentOnly={setCurrentOnly} starredOnly={starredOnly} history={history}/>
+          <SearchField input={input} query={query} change={value => { if (value || !panes.returnFromTag()) search(value); }} folder={folder} currentOnly={currentOnly} setCurrentOnly={setCurrentOnly} starredOnly={starredOnly} history={history}/>
           <button
             title={reverse ? "切换为名称升序" : "切换为名称降序"}
             aria-label="切换排序"
@@ -942,7 +1019,11 @@ export function LibraryPanes({
         {!q && folder && reading?.blocker(folder) ? <ReadingGate key={reading.blocker(folder)!.path} path={reading.blocker(folder)!.path} reading={reading}/> : <>
         {toolbar}
         {selection.dragLabel && <span className="batch-drag-label" role="status">{selection.dragLabel}</span>}
-        {q && result?.query!==q && <small role="status">正在搜索…</small>}
+        {tagged && <small className="tag-status" role="status">
+          {starredOnly ? "加星" : currentOnly && folder ? folder.slice(0,-1) : "全部笔记"} · {searching ? "尚未完成" : notes.length + " 篇"}
+        </small>}
+        {q && (!tagged || library) && result?.query!==q && <small role="status">{tagged ? "正在整理标签…" : "正在搜索…"}</small>}
+        {tagged && result?.error && <p role="alert">{result.error} <Button onClick={() => { setResult(undefined); retry(n => n + 1); }}>重试</Button></p>}
         <div ref={selection.list} onPointerDown={selection.marquee} data-virtual={destination===null || undefined}
           className="list-scroll"
           data-library-path={folder || ""}
@@ -955,7 +1036,7 @@ export function LibraryPanes({
               <button className="entry" {...selectionButtonProps(dir)} onClick={e => selection.click(dir,e,()=>{history.remember(query);pickFolder(dir);})}>
                 <span>
                   <i className="folder-icon" />
-                  <MatchText text={entryName(dir)} term={q}/>
+                  <MatchText text={entryName(dir)} term={term}/>
                   {reading?.rules.some(r => r.path === dir) && <LockMark/>}
                   {inheritedLabel(dir)}
                 </span>
@@ -980,15 +1061,17 @@ export function LibraryPanes({
                   <i className="file-icon" aria-hidden="true">
                     {path.split(".").at(-1)?.slice(0, 1).toUpperCase()}
                   </i>
-                  <MatchText text={entryName(path)} term={q}/>
+                  <MatchText text={entryName(path)} term={term}/>
                   {reading?.rules.some(r => r.path === path) && <LockMark/>}
                   {selection.mode && active === path && <span className="entry-status">阅读中</span>}
                   {inheritedLabel(path)}
                 </span>
-                {phone ? (
+                {tagged ? (
+                  <small title={path}>{parentFolder(path).slice(0,-1) || libraryTitle} · {result?.hits.get(path)?.map(tag => "#" + tag).join(" ")}</small>
+                ) : phone ? (
                   (q || folder === null) &&
                   parentFolder(path) && (
-                    <small><MatchText text={parentFolder(path).slice(0,-1)} term={q}/></small>
+                    <small><MatchText text={parentFolder(path).slice(0,-1)} term={term}/></small>
                   )
                 ) : (
                   <small>
@@ -996,7 +1079,7 @@ export function LibraryPanes({
                       libraryTitle}
                     {sizes?.get(path) !== undefined && `　${formatSize(sizes.get(path)!)}`}
                     {(q || folder === null) && path.includes("/")
-                      ? <> · <MatchText text={parentFolder(path).slice(0,-1)} term={q}/></>
+                      ? <> · <MatchText text={parentFolder(path).slice(0,-1)} term={term}/></>
                       : ""}
                   </small>
                 )}
@@ -1004,7 +1087,7 @@ export function LibraryPanes({
               {entries && <EntryMore name={path} />}
             </div>
           ))}
-          {!notes.length && !directories.length && (
+          {!notes.length && !directories.length && !(tagged && searching) && (
             <p className="list-empty">
               {q ? (result?.query !== q ? "正在搜索…" : result.error || "没有匹配的笔记") : emptyMessage}
             </p>

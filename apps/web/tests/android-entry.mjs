@@ -113,6 +113,21 @@ try {
           case "devices": return {devices: args.remove ? [{id:"android", name:"手机"}] : [{id:"android", name:"手机"}, {id:"other", name:"平板"}]};
           case "notebook": {
             const { action, body, operation } = args.operation;
+            if (window.tagNotes && args.vault === "one") {
+              const docs = window.tagNotes;
+              const path = args.operation.path;
+              if (action === "library") return Object.fromEntries(Object.entries(docs).map(([p,d]) => [p,d.hash]));
+              if (action === "read") {
+                window.tagReads.push(path);
+                if (!docs[path]) throw Error("不可读路径");
+                return docs[path];
+              }
+              if (action === "search_notes") {
+                window.tagSearchPaths = args.operation.paths;
+                return args.operation.paths.filter(p => docs[p].text.includes(args.operation.query));
+              }
+              if (action === "read_bytes") return {hash:docs[path].hash,data:btoa(unescape(encodeURIComponent(docs[path].text)))};
+            }
             if (window.protectedFolder) {
               const offline = window.offlineReadingFile;
               const grant = offline ? "offline_android_test" : "read_android_test";
@@ -576,6 +591,49 @@ try {
   await page.reload();
   await workspace.waitFor();
   assert.deepEqual(await page.evaluate(() => window.syncs), [], "restore opens the local notebook offline");
+  await page.evaluate(() => {
+    window.tagReads = [];
+    window.tagNotes = {
+      "工作/A.md": {hash:"a",text:"下周确认预算。#项目 #WeNote #待办\n#待办"},
+      "日记/B.md": {hash:"b",text:"预算已批。#项目 #wenote #官网"},
+      "工作/C.md": {hash:"c",text:"---\ntags: [项目, 官网, 待办]\n---\n周五发布"},
+      "资料/#项目.md": {hash:"d",text:"#项目组 `#项目` #项目/官网"},
+    };
+    window.dispatchEvent(new CustomEvent("notebook-synced",{detail:"one"}));
+  });
+  await button("A.md").waitFor();
+  await workspace.click();
+  await button("标签").click();
+  await page.locator(".tag-list").getByText("#项目",{exact:true}).click();
+  await page.getByText("搜索结果 · 3 篇",{exact:true}).waitFor();
+  const tagInput = page.getByRole("searchbox",{name:"搜索笔记"});
+  for (const query of ["#官网 #待办", "#待办 #官网", "#项目 #待办 预算"]) {
+    await tagInput.fill(query);
+    await tagInput.press("Enter");
+    await page.getByText("搜索结果 · 1 篇",{exact:true}).waitFor();
+    await button(query.endsWith("预算") ? "A.md" : "C.md").waitFor();
+  }
+  assert.deepEqual(await page.evaluate(() => window.tagSearchPaths.sort()),["工作/A.md","工作/C.md"]);
+  assert.equal(await page.evaluate(() => window.tagReads.length),4);
+  await button("A.md").click();
+  await page.locator(".reading").getByText("#待办",{exact:true}).first().click();
+  await page.getByText("搜索结果 · 2 篇",{exact:true}).waitFor();
+  await page.evaluate(() => window.androidBack());
+  await page.locator(".reading").waitFor();
+  await page.evaluate(() => window.androidBack());
+  await tagInput.waitFor();
+  assert.equal(await tagInput.inputValue(),"#项目 #待办 预算");
+  await page.evaluate(() => {
+    window.tagNotes["工作/A.md"] = {hash:"new",text:"#已完成"};
+    window.dispatchEvent(new CustomEvent("notebook-synced",{detail:"one"}));
+  });
+  await page.getByText("没有匹配的笔记",{exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.tagReads.slice(4)),["工作/A.md"]);
+  await page.evaluate(() => window.androidBack());
+  await page.locator(".tag-list").getByText("#已完成").waitFor();
+  await page.evaluate(() => window.androidBack());
+  await page.evaluate(() => {delete window.tagNotes;window.dispatchEvent(new CustomEvent("notebook-synced",{detail:"one"}));});
+  await button("待整理.md").waitFor();
   await settings();
   assert.equal(await page.evaluate(() => window.syncs.length), 0);
   await button("返回设置分类").click();

@@ -13,7 +13,7 @@ export function MarkdownThemeCards({ value, trial, onSelect }: {
         aria-pressed={theme.id === (trial ?? value)} onClick={() => onSelect(theme.id)}>
         <span className="document-mode markdown-card-sample" data-markdown-theme={theme.id} aria-hidden="true">
           <strong>读书笔记</strong>
-          <span>整理本周摘录。</span>
+          <span>本周摘录 <span className="note-inline-tag"><span className="note-tag-prefix">#</span>论语</span></span>
           <q>温故而知新</q>
           <span><em>阅读清单</em> · <code>index</code></span>
         </span>

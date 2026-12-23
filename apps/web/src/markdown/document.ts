@@ -1,3 +1,4 @@
+import { bodyTags, noteTags } from "../tags.ts";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import gfm from "remark-gfm";
@@ -34,12 +35,34 @@ export type Branch = {
   offset: number;
   children: Branch[];
 };
+function noteProperties(tree: Root) {
+  let properties: Record<string, unknown> = {};
+  const front = tree.children[0];
+  if (front?.type === "yaml") {
+    try {
+      const value = parse(front.value);
+      if (value && typeof value === "object" && !Array.isArray(value))
+        properties = JSON.parse(JSON.stringify(value));
+    } catch {
+      /* Invalid YAML remains editable as source. */
+    }
+  }
+  return properties;
+}
+
+export function bodyTagNames(source: string) {
+  return new Set(bodyTags(source, parseMarkdown(source)).map(tag => tag.name));
+}
+
+export function indexedTags(source: string) {
+  const tree = parseMarkdown(source);
+  return noteTags(noteProperties(tree).tags, bodyTags(source, tree), true);
+}
+
 export function inspect(source: string) {
   const tree = parser.parse(source),
     outline: Branch[] = [],
     stack: Branch[] = [];
-  let properties: Record<string, unknown> = {};
-  const tags = new Set<string>();
   visit(tree, "heading", (node) => {
     const h = {
       title: toString(node),
@@ -51,29 +74,8 @@ export function inspect(source: string) {
     (stack.at(-1)?.children ?? outline).push(h);
     stack.push(h);
   });
-  const front = tree.children[0];
-  if (front?.type === "yaml") {
-    try {
-      const value = parse(front.value);
-      if (value && typeof value === "object" && !Array.isArray(value))
-        properties = JSON.parse(JSON.stringify(value));
-    } catch {
-      /* Invalid YAML remains editable as source. */
-    }
-  }
-  const declared = properties.tags;
-  for (const tag of Array.isArray(declared)
-    ? declared
-    : typeof declared === "string"
-      ? declared.split(/[,\s]+/)
-      : [])
-    if (typeof tag === "string" && tag) tags.add(tag.replace(/^#/, ""));
-  visit(tree, "text", (node) => {
-    for (const tag of node.value.matchAll(
-      /(?:^|[\s(])#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/gu,
-    ))
-      tags.add(tag[1]);
-  });
+  const properties = noteProperties(tree);
+  const tags = noteTags(properties.tags, bodyTags(source, tree));
   // Resolve reference links and wiki links using the same syntax as the preview.
   noteSyntax()(tree);
   const definitions = new Map<string, string>();
@@ -87,8 +89,48 @@ export function inspect(source: string) {
     const raw = linkTarget(href);
     if (raw && !/^(?:#|[\w+.-]+:|\/\/)/.test(raw)) links.add(href);
   });
-  return { outline, properties, tags: [...tags].sort(), links: [...links] };
+  return { outline, properties, tags, links: [...links] };
 }
+// Split only preview text nodes. Keep positions on the original tree so task
+// checkboxes, heading navigation and source offsets remain unchanged.
+export function tagSyntax(source: string) {
+  return (tree: Root) => {
+    const ranges = new Map(bodyTags(source, tree).map(r => [r.start, r]));
+    if (!ranges.size) return;
+    const bom = Number(source.startsWith("\ufeff"));
+    visit(tree, "text", (node, index, parent) => {
+      if (!parent || index === undefined || !node.position || !node.value.includes("#")) return;
+      const start = node.position.start.offset! + bom;
+      const raw = source.slice(start, node.position.end.offset! + bom);
+      let cursor = 0, from = 0, consume = 1;
+      const values: PhrasingContent[] = [];
+      for (const hash of raw.matchAll(/#/g)) {
+        const at = node.value.indexOf("#", cursor);
+        if (at < 0) break;
+        cursor = at + 1;
+        const tag = ranges.get(start + hash.index);
+        if (!tag) continue;
+        // An underscore-delimited name can be parsed as adjacent emphasis.
+        // Consume only siblings wholly covered by the validated source span.
+        if (!node.value.startsWith(tag.name, cursor)) {
+          while ((parent.children[index + consume]?.position?.end.offset ?? Infinity) + bom <= tag.end) consume++;
+          if (consume === 1) continue;
+        }
+        values.push({ type: "text", value: node.value.slice(from, at) }, {
+          type: "link", url: tagHref(tag.name), children: [{ type: "text", value: "#" + tag.name }],
+        });
+        from = cursor + tag.name.length;
+      }
+      if (values.length) {
+        values.push({ type: "text", value: node.value.slice(from) });
+        parent.children.splice(index, consume, ...values);
+        return index + values.length;
+      }
+    });
+  };
+}
+export const tagHref = (name: string) => "#wenote-tag=" + encodeURIComponent(name);
+
 const wikiPrefix = "#wenote-link=";
 export function* wikiLinksIn(text: string) {
   for (const match of text.matchAll(/\[\[([^\[\]\n|]+)(?:\|([^\[\]\n]+))?\]\]/g)) {
