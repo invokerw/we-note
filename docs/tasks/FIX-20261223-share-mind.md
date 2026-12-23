@@ -5,7 +5,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 类型 / 登记日期 | bugfix / 2026-12-23 |
-| 影响端 / 状态 | server、web / `DELIVERED` |
+| 影响端 / 状态 | server、web / `ACCEPTED` |
 | 基线 | `main` 的 `23ec5c5` |
 | 验收方式 / 分支 | 任务分支验收，`codex/bugfix-share-mind-20261223` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/FIX-20261223-share-mind` |
@@ -54,6 +54,7 @@
 - 2026-12-23 `PLANNED`，已从主工作区干净基线建立独立 worktree，保留主工作区的文档改动。
 - 2026-12-23 `IN_PROGRESS`，使用 macOS、Chrome、Node 和 Go，计划执行 `npm ci --prefix apps/web`、`npm run build --prefix apps/web`、`./scripts/local.py start --port 19323` 及 Playwright 分享回归，交付本地访客链接。
 - 2026-12-23 `DELIVERED`，首轮修复 `39f9478`，集成后受测提交 `582415c`。保留独立工作区等待用户验收，未发布。
+- 2026-12-23 `ACCEPTED`，用户回复「验收完毕」。核对交付提交 `7629ba7` 相对受测提交 `582415c` 仅更新账本和任务记录，`git diff --exit-code 582415c HEAD -- . ':(exclude)docs/**'` 和 `git diff --check main..HEAD` 均退出 0。
 
 ## TDD 证据
 
