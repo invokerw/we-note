@@ -4,7 +4,7 @@
 | --- | --- |
 | 类型与日期 | feature · 2026-12-22 |
 | 影响端 | server / web / desktop / Android / iOS |
-| 状态 | `DELIVERED` |
+| 状态 | `ACCEPTED` |
 | 验收方式 | 任务分支验收，保留独立服务 |
 | 基线 | main · `23ec5c5be3267331a2899dd620d7b02e8a236829` |
 | 任务分支 | `codex/feature-note-tags-20261222` |
@@ -96,6 +96,7 @@
 | 2026-12-22 | `DELIVERED` | 受测提交 `ae3a8db`，Web、macOS 调试包及手机浏览器复验完成，等待验收 |
 | 2026-12-23 | `CHANGES_REQUESTED` | 按最新指示保留原任务分支，主题适配后等待验收，尚未合并 |
 | 2026-12-23 | `DELIVERED` | 受测提交 `cbc3521`，三套 Markdown 主题明暗适配及手机复验完成，保留原服务等待验收 |
+| 2026-12-23 | `ACCEPTED` | 用户确认“验收完毕”，第四次交付的单层标签和 Markdown 主题适配通过验收 |
 
 ## 第四轮 TDD 证据
 
@@ -277,4 +278,8 @@
 | 首次交付 | `codex/feature-note-tags-20261222` · `a9d8cbc84897b27942d24a877fa4150e65f14b03` | 自审后复测通过，工作区和服务保留。原生移动端限制见上表。用户反馈取消层级并补上高亮，进入第二轮 |
 | 第二次交付 | `codex/feature-note-tags-20261222` · `15655e7b8c23ec08e360170dc5695f5171fcfa35` | 单层标签与可视化高亮回归通过，验收实例和分支继续保留，尚未合入 main |
 | 第三次交付 | `codex/feature-note-tags-20261222` · `ae3a8dbba3fa67b846b24483f00581e17562d229` | 正文标签样式和编辑回归通过。保留当前工作区及 18982 验收服务，尚未合入 main |
-| 第四次交付 | `codex/feature-note-tags-20261222` · `cbc352159ab6538ac97c2a84ec49e86aecb26139` | 标签主题适配、样式试用及手机操作回归通过。原 worktree、Web 18982 和 macOS 调试包已就绪，等待用户验收，尚未合入 main |
+| 第四次交付 | `codex/feature-note-tags-20261222` · `cbc352159ab6538ac97c2a84ec49e86aecb26139` | 标签主题适配、样式试用及手机操作回归通过。2026-12-23 用户确认验收完毕 |
+
+## 验收与合并
+
+2026-12-23 用户确认“验收完毕”。核对受测提交 `cbc3521` 与交付提交 `595c8ed`，`git diff --exit-code cbc3521 HEAD -- . ':!docs'` 和 `git diff --check main..HEAD` 均退出 0。`node --test apps/web/tests/note-tags.test.mjs` 通过 16 项。services/api 下 `GOCACHE=/private/tmp/wenote-tags-go-build go test -count=1 ./internal/store ./internal/httpapi -run 'TestNoteTags|TestTagSearch'` 两个包均通过。`codesign --verify --deep --strict 'target/debug/bundle/macos/WeNote Tags.app'` 退出 0。
