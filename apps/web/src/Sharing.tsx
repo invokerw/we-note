@@ -1,3 +1,8 @@
+import { Button, type ButtonProps } from "antd";
+import {
+  BranchesOutlined, CloseOutlined, DownloadOutlined, FileTextOutlined, FileZipOutlined,
+  FolderOpenOutlined, FullscreenExitOutlined, FullscreenOutlined, SaveOutlined,
+} from "@ant-design/icons";
 import { askAction } from "./actionDialog";
 import Choice from "./Choice";
 import { download } from "./Resources";
@@ -7,6 +12,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "rea
 import { request, type Vault } from "./api";
 import type { ShareClient, ShareLink } from "./NoteShare";
 import { isMindMap } from "./plugins/mindFile";
+import { WorkspaceTheme } from "./WorkspaceShell";
 
 const MindCanvas = lazy(() => import("./plugins/MindCanvas"));
 
@@ -166,6 +172,48 @@ type Manifest = {
   allow_import: boolean;
   allow_download: boolean;
 };
+
+function useShareFullscreen() {
+  const reader = useRef<HTMLElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  function sync() {
+    setFullscreen(document.fullscreenElement === reader.current);
+  }
+  function exit() {
+    if (document.fullscreenElement === reader.current) void document.exitFullscreen().catch(sync);
+    else setFullscreen(false);
+  }
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]")) exit();
+    };
+    document.addEventListener("fullscreenchange", sync);
+    window.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      window.removeEventListener("keydown", escape);
+    };
+  }, []);
+  async function toggleFullscreen() {
+    if (fullscreen) return exit();
+    try {
+      await reader.current!.requestFullscreen();
+    } catch {
+      // Some mobile browsers and embedded pages only support in-page fullscreen.
+      setFullscreen(true);
+    }
+  }
+  return { reader, fullscreen, toggleFullscreen };
+}
+
+function ShareCommand({ label, ...props }: ButtonProps & { label: string }) {
+  return (
+    <Button type="text" {...props} aria-label={label} title={label}>
+      <span className="share-label">{label}</span>
+    </Button>
+  );
+}
+
 export function PublicShare({
   entry,
   token,
@@ -253,168 +301,192 @@ export function PublicShare({
       live = false;
     };
   }, [version, canPreview, path]);
-  const attachments = useRef<HTMLDetailsElement>(null);
-  const assetFor = (url: string) =>
-    snap?.assets.find(
-      (a) => a.canonical_url === url || a.reference_urls?.includes(url),
-    );
+  const { reader, fullscreen, toggleFullscreen } = useShareFullscreen();
+  const name = file?.path.split("/").at(-1) || "分享笔记";
+  const mind = !!file && isMindMap(file.path);
+  const fullscreenLabel = fullscreen ? "退出全屏" : "全屏";
+  const content = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // The document itself no longer scrolls. Let Page Up/Down reach the reading pane.
+    const active = document.activeElement;
+    if (!mind && (active === document.body || active === reader.current || active?.classList.contains("share-fullscreen")))
+      content.current?.focus({ preventScroll: true });
+  }, [version, mind, fullscreen]);
   return (
-    <main className="public-share security-panel">
-      <h1>{file?.path.split("/").at(-1) || "分享笔记"}</h1>
-      {locked && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run(() => unlock(password).catch(report));
-          }}
-        >
-          <label>
-            分享密码
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
-          <button disabled={busy}>打开分享</button>
-        </form>
-      )}
-      {snap && (
-        <>
-          {snap.files.length > 1 && (
-            <label>
-              分享中的文件
+    <WorkspaceTheme>
+      <main ref={reader} className="public-share" data-fullscreen={fullscreen || undefined}>
+        <header className="share-topbar">
+          <div className="share-title">
+            {mind ? <BranchesOutlined aria-hidden /> : <FileTextOutlined aria-hidden />}
+            {snap && snap.files.length > 1 ? (
               <Choice aria-label="分享中的文件" value={version}
                 options={snap.files.map(f => ({ value: f.version_id, label: f.path }))}
                 onChange={setSelected} />
-            </label>
-          )}
-          <div className="share-actions">
-            {snap.allow_import && !savedURL && (
-              <button className="primary" onClick={() => setSaving(true)}>
-                保存到我的笔记
-              </button>
-            )}
-            {snap.allow_download && file && (
-              <button
-                disabled={busy}
-                onClick={() =>
-                  run(() =>
-                    download(
-                      "",
-                      path + "files/" + file.version_id + "/download",
-                      file.path.split("/").at(-1)!,
-                      "POST",
-                    ).catch(report),
-                  )
-                }
-              >
-                下载源文件
-              </button>
-            )}
-            {snap.allow_download && snap.files.length !== 1 && (
-              <form method="post" action={path + "download"}>
-                <button>下载快照 ZIP</button>
-              </form>
+            ) : (
+              <h1 title={file?.path}>{name}</h1>
             )}
           </div>
-          {saving && snap.allow_import && (
-            <ShareSaveDialog
-              token={token}
-              login={login}
-              importPath={path + "import"}
-              close={() => setSaving(false)}
-              saved={(vault, files, folder) => {
-                if (files[0])
-                  setSavedURL(
-                    "/?" +
-                      new URLSearchParams({ vault, note: files[0].file_id }),
-                  );
-                setSaving(false);
-                const previous =
-                  snap.files.length === 1 &&
-                  files[0] &&
-                  files[0].path !==
-                    [folder, file?.path.split("/").at(-1)]
-                      .filter(Boolean)
-                      .join("/");
-                setMessage(
-                  previous
-                    ? `此笔记已保存过，首次保存位置为 ${files[0].path}`
-                    : "已保存到我的笔记",
-                );
-              }}
-            />
-          )}
-          {file && !canPreview && <p>此格式暂不支持在线预览。</p>}
-          {file &&
-            preview?.version === file.version_id &&
-            (isMindMap(file.path) ? (
-              <Suspense fallback="正在载入导图…">
-                <MindCanvas source={preview.text} shared />
-              </Suspense>
-            ) : /\.md$/i.test(file.path) ? (
-              <MarkdownView
-                text={preview.text}
-                io={{
-                  image: (url, alt) => {
-                    const asset = assetFor(url);
-                    return asset ? (
-                      <img src={path + "assets/" + asset.asset_id} alt={alt} />
-                    ) : (
-                      <span>{alt}</span>
-                    );
-                  },
-                  link: (href) => {
-                    const asset = assetFor(href);
-                    if (asset) {
-                      if (attachments.current) attachments.current.open = true;
-                      document.getElementById(asset.asset_id)?.scrollIntoView();
-                      return true;
-                    }
-                    return !/^https?:\/\//.test(href);
-                  },
-                }}
-              />
-            ) : (
-              <pre>{preview.text}</pre>
-            ))}
-          {snap.assets.length > 0 && (
-            <details ref={attachments}>
-              <summary>随笔记分享的文件（{snap.assets.length}）</summary>
-              {snap.assets.map((a) => (
-                <figure key={a.asset_id} id={a.asset_id}>
-                  <figcaption>{a.name}</figcaption>
-                  {[
-                    "image/png",
-                    "image/jpeg",
-                    "image/gif",
-                    "image/webp",
-                  ].includes(a.media_type) && (
-                    <img
-                      loading="lazy"
-                      src={path + "assets/" + a.asset_id}
-                      alt={a.name}
-                    />
-                  )}
-                </figure>
-              ))}
-              {snap.allow_download && snap.files.length === 1 && (
+          {snap && (
+            <div className="share-commands">
+              {savedURL ? (
+                <ShareCommand href={savedURL} type="primary" label="打开已保存的笔记" icon={<FolderOpenOutlined />} />
+              ) : snap.allow_import && (
+                <ShareCommand type="primary" label="保存到我的笔记" icon={<SaveOutlined />} onClick={() => setSaving(true)} />
+              )}
+              {snap.allow_download && file && (
+                <ShareCommand label="下载源文件" icon={<DownloadOutlined />} loading={busy}
+                  onClick={() => run(() => download(
+                    "", path + "files/" + file.version_id + "/download", name, "POST",
+                  ).catch(report))} />
+              )}
+              {snap.allow_download && snap.files.length !== 1 && (
                 <form method="post" action={path + "download"}>
-                  <button>下载快照 ZIP</button>
+                  <ShareCommand htmlType="submit" label="下载快照 ZIP" icon={<FileZipOutlined />} />
                 </form>
               )}
-            </details>
+            </div>
           )}
-        </>
+          {(canPreview || fullscreen) && (
+            <Button className="share-fullscreen" type={fullscreen ? "default" : "text"}
+              title={fullscreenLabel} aria-label={fullscreenLabel} onClick={toggleFullscreen}
+              icon={fullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />} />
+          )}
+        </header>
+        {!snap && (
+          <section className="security-panel share-gate">
+            {locked && (
+              <form onSubmit={(e) => {
+                e.preventDefault();
+                void run(() => unlock(password).catch(report));
+              }}>
+                <label>
+                  分享密码
+                  <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                </label>
+                <Button type="primary" htmlType="submit" loading={busy}>打开分享</Button>
+              </form>
+            )}
+            <p role="status">{message || (busy ? "正在打开分享…" : "")}</p>
+          </section>
+        )}
+        {snap && (
+          <>
+            {message && (
+              <div className="share-notice" role="status">
+                <span>{message}</span>
+                <Button type="text" size="small" icon={<CloseOutlined />} aria-label="关闭提示" onClick={() => setMessage("")} />
+              </div>
+            )}
+            <section key={version} ref={content} className="share-content document-mode" aria-label="分享正文"
+              tabIndex={mind ? undefined : -1} data-markdown-theme={mind ? undefined : "clean"}>
+              <div className={mind ? "share-map" : "share-article"}>
+                {file && !canPreview && <p>此格式暂不支持在线预览。</p>}
+                <SharePreview snap={snap} path={path} file={file} text={preview?.version === version ? preview?.text : undefined} />
+              </div>
+            </section>
+            {saving && snap.allow_import && (
+              <ShareSaveDialog
+                token={token}
+                login={login}
+                importPath={path + "import"}
+                close={() => setSaving(false)}
+                saved={(vault, files, folder) => {
+                  if (files[0])
+                    setSavedURL(
+                      "/?" +
+                        new URLSearchParams({ vault, note: files[0].file_id }),
+                    );
+                  setSaving(false);
+                  const previous =
+                    snap.files.length === 1 &&
+                    files[0] &&
+                    files[0].path !== [folder, name].filter(Boolean).join("/");
+                  setMessage(
+                    previous
+                      ? `此笔记已保存过，首次保存位置为 ${files[0].path}`
+                      : "已保存到我的笔记",
+                  );
+                }}
+              />
+            )}
+          </>
+        )}
+      </main>
+    </WorkspaceTheme>
+  );
+}
+
+function SharePreview({ snap, path, file, text }: {
+  snap: Manifest;
+  path: string;
+  file?: Manifest["files"][number];
+  text?: string;
+}) {
+  const attachments = useRef<HTMLDetailsElement>(null);
+  const assetFor = (url: string) =>
+    snap.assets.find(
+      (a) => a.canonical_url === url || a.reference_urls?.includes(url),
+    );
+  return (
+    <>
+      {file && text !== undefined &&
+        (isMindMap(file.path) ? (
+          <Suspense fallback="正在载入导图…">
+            <MindCanvas source={text} shared />
+          </Suspense>
+        ) : /\.md$/i.test(file.path) ? (
+          <MarkdownView
+            text={text}
+            io={{
+              image: (url, alt) => {
+                const asset = assetFor(url);
+                return asset ? (
+                  <img src={path + "assets/" + asset.asset_id} alt={alt} />
+                ) : (
+                  <span>{alt}</span>
+                );
+              },
+              link: (href) => {
+                const asset = assetFor(href);
+                if (asset) {
+                  if (attachments.current) attachments.current.open = true;
+                  document.getElementById(asset.asset_id)?.scrollIntoView();
+                  return true;
+                }
+                return !/^https?:\/\//.test(href);
+              },
+            }}
+          />
+        ) : (
+          <pre>{text}</pre>
+        ))}
+      {snap.assets.length > 0 && (
+        <details ref={attachments}>
+          <summary>随笔记分享的文件（{snap.assets.length}）</summary>
+          {snap.assets.map((a) => (
+            <figure key={a.asset_id} id={a.asset_id}>
+              <figcaption>{a.name}</figcaption>
+              {[
+                "image/png",
+                "image/jpeg",
+                "image/gif",
+                "image/webp",
+              ].includes(a.media_type) && (
+                <img
+                  loading="lazy"
+                  src={path + "assets/" + a.asset_id}
+                  alt={a.name}
+                />
+              )}
+            </figure>
+          ))}
+          {snap.allow_download && snap.files.length === 1 && (
+            <form method="post" action={path + "download"}>
+              <Button htmlType="submit" icon={<FileZipOutlined />}>下载快照 ZIP</Button>
+            </form>
+          )}
+        </details>
       )}
-      <p role="status">{message || (busy && !snap ? "正在打开分享…" : "")}</p>
-      {savedURL && (
-        <p>
-          <a href={savedURL}>打开已保存的笔记</a>
-        </p>
-      )}
-    </main>
+    </>
   );
 }

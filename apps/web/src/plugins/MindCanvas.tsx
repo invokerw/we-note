@@ -1,7 +1,7 @@
 import { FindBinding, useFindMessage } from "../find/binding";
 import { createPortal } from "react-dom";
 import { Button, Tabs, Typography } from "antd";
-import { CloseOutlined } from "@ant-design/icons";
+import { AimOutlined, CloseOutlined, MinusOutlined, PlusOutlined } from "@ant-design/icons";
 import { mindSurface, type MindNote } from "../find/mindFind";
 import { useContext, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import MindElixir from "mind-elixir";
@@ -42,6 +42,12 @@ export default function MindCanvas({
   const findView = useRef<ReturnType<typeof mindSurface> | null>(null);
   useLayoutEffect(() => { findView.current?.notesReady(); }, [notes]);
   const canvas = useRef<MindElixir | null>(null);
+  const autoFit = useRef(false);
+  function fitSharedMap(mind: MindElixir) {
+    mind.scaleFit();
+    // scaleFit emits the same scale event as a manual zoom.
+    autoFit.current = true;
+  }
   const [view, setView] = useState<AppearanceView | null>(null);
   const [tab, setTab] = useState<PanelTab | null>(null);
   const [compact, setCompact] = useState(false);
@@ -138,7 +144,7 @@ export default function MindCanvas({
         editable,
         keypress: editable,
         contextMenu: false,
-        toolBar: true,
+        toolBar: !shared,
         allowUndo: editable,
         newTopicName: "新主题",
       });
@@ -149,12 +155,19 @@ export default function MindCanvas({
       if (failure) throw failure;
       canvas.current = mind;
       const settings = appearanceView(mind);
-      if (shared || mount.clientWidth < 640) mind.scaleFit();
+      if (shared) {
+        const keepView = () => { autoFit.current = false; };
+        mind.bus.addListener("scale", keepView);
+        mind.bus.addListener("move", keepView);
+        fitSharedMap(mind);
+      } else if (mount.clientWidth < 640) mind.scaleFit();
       const unsubscribe = mind.historyStack?.subscribe(redraw);
       let width = mount.clientWidth, height = mount.clientHeight;
       const resize = new ResizeObserver(() => {
         const nextWidth = mount.clientWidth, nextHeight = mount.clientHeight;
-        if (width && height && nextWidth && nextHeight) mind.move((nextWidth - width) / 2, (nextHeight - height) / 2);
+        if (nextWidth === width && nextHeight === height) return;
+        if (shared && autoFit.current && nextWidth && nextHeight) fitSharedMap(mind);
+        else if (width && height && nextWidth && nextHeight) mind.move((nextWidth - width) / 2, (nextHeight - height) / 2);
         width = nextWidth; height = nextHeight;
       });
       resize.observe(mount);
@@ -246,6 +259,13 @@ export default function MindCanvas({
         </div>
       )}
       <div className="mind-canvas-column" inert={!!tab && drawer}>
+      {shared && mind && (
+        <div className="share-map-tools" role="group" aria-label="导图缩放">
+          <Button type="text" aria-label="适应画布" title="适应画布" icon={<AimOutlined />} onClick={() => fitSharedMap(mind)} />
+          <Button type="text" aria-label="缩小" title="缩小" icon={<MinusOutlined />} onClick={() => mind.scale(mind.scaleVal - mind.scaleSensitivity)} />
+          <Button type="text" aria-label="放大" title="放大" icon={<PlusOutlined />} onClick={() => mind.scale(mind.scaleVal + mind.scaleSensitivity)} />
+        </div>
+      )}
       {editable && view && <MindToolbar mind={view.mind} tab={tab} compact={compact}
         toggle={next => tab === next ? closeSettings() : openSettings(next)}
         details={(node, kind) => setDetail({ node, kind })} />}
