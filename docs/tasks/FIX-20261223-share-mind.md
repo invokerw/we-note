@@ -5,7 +5,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 类型 / 登记日期 | bugfix / 2026-12-23 |
-| 影响端 / 状态 | server、web / `IN_PROGRESS` |
+| 影响端 / 状态 | server、web / `DELIVERED` |
 | 基线 | `main` 的 `23ec5c5` |
 | 验收方式 / 分支 | 任务分支验收，`codex/bugfix-share-mind-20261223` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/FIX-20261223-share-mind` |
@@ -53,6 +53,7 @@
 
 - 2026-12-23 `PLANNED`，已从主工作区干净基线建立独立 worktree，保留主工作区的文档改动。
 - 2026-12-23 `IN_PROGRESS`，使用 macOS、Chrome、Node 和 Go，计划执行 `npm ci --prefix apps/web`、`npm run build --prefix apps/web`、`./scripts/local.py start --port 19323` 及 Playwright 分享回归，交付本地访客链接。
+- 2026-12-23 `DELIVERED`，首轮修复 `39f9478`，集成后受测提交 `582415c`。保留独立工作区等待用户验收，未发布。
 
 ## TDD 证据
 
@@ -86,12 +87,20 @@
 - 临时 Node 与 Playwright 内存复验退出 0。用户链接在原站的客户端会话、清单、预览依次为 204、200、200，以本地修复版的访客页呈现，两个视口均 37 个可见节点、0 个越界节点、0 个页面异常。额外拦下的请求是 Web 启动时的版本检查，脑图没有请求站外资源。未将分享凭据发往其他域名，未将线上正文写入验收库。未实测手机真机、未改动或部署线上环境。
 - 复查完整差异，分享路径改用 Go 标准库校验请求来源，下载与导入仍需原授权。预览复用内置只读画布，访客字段过滤不影响原笔记编辑和原始文件。检查 `gofmt -l` 无输出，`git diff --check` 退出 0。
 
+### 任务分支集成与交付
+
+开发期间本地 main 前进到 `5ab6841`。在任务分支执行 `git merge --no-commit 5ab6841` 退出 1，仅开发账本同一位置新增行冲突。分别保留笔记标签和本条修复记录。检查共用样式的自动合并结果，相对 main 只为分享导图增加三行样式。未携带主工作区未提交更改。
+
+- 在同一 worktree 使用上文停止、启动、状态和健康检查命令重建并复验，均退出 0，运行 PID 16258。临时代理回归再次通过，同一份 v1.12.2 样例能够建立会话、加载、下载、保存到接收方。原账号也已重新登录确认。
+- services/api 的 `go test ./... -count=1`、apps/web 的 `node --test --test-concurrency=1 tests/*.test.mjs` 均退出 0，Web 共 113 项通过。设置上述 WENOTE_TEST_ORIGIN 后，按 `node apps/web/tests/<名称>.mjs` 运行 phase1、phase5、entry-menu、theme、phase4 和 note-tags，6 组全部退出 0。
+- `git diff --cached --check`、`git diff --cached --check 5ab6841`、`git diff --check main..HEAD`、`git merge-base --is-ancestor 5ab6841 HEAD` 均退出 0。交付分支 `codex/bugfix-share-mind-20261223`，受测提交 `582415c`。
+
 ## 独立服务与客户端验收
 
 | 项目 | 内容 |
 | --- | --- |
 | 启动与停止 | 在本 worktree 运行 `WENOTE_PUBLIC_URL=http://127.0.0.1:19323 ./scripts/local.py start --port 19323` 和 `./scripts/local.py stop` |
-| 地址 / PID | http://127.0.0.1:19323/ ，14790 |
+| 地址 / PID | `http://127.0.0.1:19323/`，16258 |
 | 日志 / 数据 | `dist/local/server.log`、`services/api/data/` |
 | 构建 / 产物 | `npm run build --prefix apps/web`，`apps/web/dist/`、`dist/local/wenote-api` |
 | 验收账号 | 普通用户 `share-map@example.invalid` 已在 Chrome 登录并打开「分享验收」库中的「读书会.mind.json」。密码仅随交付消息提供。 |
