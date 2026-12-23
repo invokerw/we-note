@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `CHORE-20261223-release-v1130` / `chore` / 2026-12-23 |
-| 状态 / 验收方式 | `DELIVERED` / 任务分支验收 |
+| 状态 / 验收方式 | `ACCEPTED` / 任务分支验收 |
 | 基线 | `main@1472d796ba73e01ab7c0deba340944da3f321901` |
 | 分支 / worktree | `codex/chore-release-v1130-20261223` / `/Users/weifei/code/we-note/.worktrees/CHORE-20261223-release-v1130` |
 | 影响端 | server / web / desktop / Android / iOS |
@@ -97,3 +97,9 @@
 2026-12-23 `DELIVERED`。远端主线为 `1472d79`，正式标签为 `v1.13.0@1dbea0e`。任务分支在 `8fea607` 上完成脚本复测。最终执行 `gh run view 51284189793`、`python3 dist/release-check/download.py`、`python3 dist/release-check/versions.py`、`./scripts/local.py status`、`curl -fsS http://127.0.0.1:18993/healthz`、`node dist/release-check/search-login.mjs` 和 `git diff --check main` 均退出 0。
 
 自审覆盖主线以来全部 14 个文件。再次以 `git diff --exit-code v1.13.0` 排除任务记录、账本和 `apps/web/tests/note-tags.mjs` 后退出 0。发布后仅更新该验收脚本和两份任务文档。保留工作区、验收实例与任务分支，待用户验收。本次未部署生产环境。
+
+## 验收与合并
+
+2026-12-23 17:04（北京时间）`ACCEPTED`。用户确认“验收完毕”。本次验收对应交付提交 `8512fe1`，正式标签 `v1.13.0@1dbea0e`，测试脚本修订提交 `8fea607`。`git merge-base --is-ancestor main HEAD`、`git diff --check main..HEAD` 和 `git diff --exit-code v1.13.0 HEAD`（仅排除本记录、账本和 `apps/web/tests/note-tags.mjs`）均退出 0。本地 `main@1472d79` 可以直接快进。前述独立验收工作流的结果和覆盖限制保持原记录。
+
+验收后复跑 `python3 dist/release-check/versions.py`、`node dist/release-check/verify-updater.mjs`、`python3 dist/release-check/assets.py` 和 `python3 dist/release-check/policy.py`，均退出 0。通过 12 处版本、两份更新包签名、五平台产物及 6 种升级响应检查。`git ls-remote origin` 与 `gh api repos/invokerw/we-note/releases/tags/v1.13.0` 退出 0，远端标签未变化，9 份附件的 SHA-256 和发布说明与本机一致。
