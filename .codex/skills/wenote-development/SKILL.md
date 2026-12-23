@@ -20,7 +20,7 @@ description: 在 WeNote 仓库处理新功能、Bug 修复和其他开发需求�
 - `docs` 用于产品、接口、开发和运维文档。
 - `chore` 用于构建、依赖、脚本、配置和其他工程维护。
 
-任务 ID 使用 `<TYPE>-YYYYMMDD-<short-name>`。类型可以用大写或小写，账本中的类型保持统一。影响面至少标记 `server`、`web`、`desktop`、`android` 之一。
+任务 ID 使用 `<TYPE>-YYYYMMDD-<short-name>`。类型可以用大写或小写，账本中的类型保持统一。影响面至少标记 `server`、`web`、`desktop`、`android`、`ios` 之一。
 
 ## 开始任务
 
@@ -71,7 +71,15 @@ npm ci --prefix apps/web
 npm run build --prefix apps/web
 ```
 
-桌面和 Android 客户端按任务目标构建，并记录产物路径、安装或启动命令、服务端地址以及已验证的功能路径。客户端验收期间不要从主工作区构建。
+桌面和移动客户端从任务 worktree 构建，并记录产物路径、安装或启动命令、服务端地址以及已验证的功能路径。客户端验收期间不要从主工作区构建。
+
+每轮改动涉及 APK 或 IPA 时，必须按受影响平台执行[移动端本地打包测试](../../../docs/开发工作流.md#移动端本地打包测试)。判断影响范围时也要检查共享前端、原生代码、资源和构建配置。
+
+- 影响 Android 且本机安装了 Android Studio，打包并校验 APK。
+- 影响 iOS 且本机安装了 Xcode，打包并校验 IPA。
+- 两端都受影响时，有哪个测哪个，两个都有就都测。某端缺少工具或打包失败时，记录原因并继续测试另一端。
+
+没有可用设备也要打包。需要运行验收时使用 Android Studio 的 Android Emulator、Xcode 的 iOS Simulator 或真机，禁止使用 MuMu 和 BlueStacks。打包结果和设备实测结果分开记录。
 
 ## 测试通过后自审
 
