@@ -5,11 +5,11 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务 / 类型 / 日期 | `CHORE-20261223-release-v1130` / `chore` / 2026-12-23 |
-| 状态 / 验收方式 | `ACCEPTED` / 任务分支验收 |
+| 状态 / 验收方式 | `MERGED` / 任务分支验收 |
 | 基线 | `main@1472d796ba73e01ab7c0deba340944da3f321901` |
 | 分支 / worktree | `codex/chore-release-v1130-20261223` / `/Users/weifei/code/we-note/.worktrees/CHORE-20261223-release-v1130` |
 | 影响端 | server / web / desktop / Android / iOS |
-| 独立验收服务 | 127.0.0.1:18993，任务工作区内的 `services/api/data/` 与 `dist/local/` |
+| 独立验收服务 | 已停止，127.0.0.1:18993，任务工作区内的 `services/api/data/` 与 `dist/local/` |
 
 ## 范围和验收条件
 
@@ -86,7 +86,7 @@
 - 发布分支 [Windows 第二轮](https://github.com/invokerw/we-note/actions/runs/51285359193/job/158437809952) 在 `journal-calendar.mjs:255` 等待跨年日记标题超时。该步骤在主线重跑及发布分支首轮 Windows 作业都已通过。`git diff --exit-code v1.12.2 v1.13.0 -- apps/web/tests/journal-calendar.mjs` 和 `python3 dist/release-check/journal-recheck.py` 均退出 0，本机原样连续三轮通过。两个 Windows 复测作业均在标签用例之前退出，未能在真实 Windows 上验证修订后的快捷键。未更改断言或延长超时。
 - [macOS 第二轮](https://github.com/invokerw/we-note/actions/runs/51285359193/job/158437810443) 再次因 GitHub 执行器容量不足取消。`gh api repos/invokerw/we-note/check-runs/158437810443/annotations` 退出 0，确认未分配到执行器。独立验收工作流仍有失败记录，已区分 GitHub 作业与本机验证结果。
 
-### 验收入口
+### 验收入口（本机验收已结束）
 
 - [发布页](https://github.com/invokerw/we-note/releases/tag/v1.13.0)与主工作区 `dist/v1.13.0/` 提供正式安装包。Mac 打开 `WeNote-v1.13.0-macos-universal.dmg` 并复制到「应用程序」，Windows 运行 x64 安装器，Linux x64 用 `sudo apt install ./WeNote-v1.13.0-linux-x64.deb`。Android ARM64 选择正式 APK，iPhone 先自行签名再安装。桌面自动更新入口在「个人设置 → 客户端更新」。
 - 在运行任务服务的电脑打开 [本机验收站点](http://localhost:18993/)，使用 `release-v1130@example.invalid` 登录，密码仅在交付消息提供。服务仅绑定本机，桌面版可填写 `http://localhost:18993`。打开《周会.md》，查看正文中高亮的「项目」和「待办」标签。在笔记列表搜索 `#项目 #待办 预算` 应只显示《周会.md》。
@@ -103,3 +103,9 @@
 2026-12-23 17:04（北京时间）`ACCEPTED`。用户确认“验收完毕”。本次验收对应交付提交 `8512fe1`，正式标签 `v1.13.0@1dbea0e`，测试脚本修订提交 `8fea607`。`git merge-base --is-ancestor main HEAD`、`git diff --check main..HEAD` 和 `git diff --exit-code v1.13.0 HEAD`（仅排除本记录、账本和 `apps/web/tests/note-tags.mjs`）均退出 0。本地 `main@1472d79` 可以直接快进。前述独立验收工作流的结果和覆盖限制保持原记录。
 
 验收后复跑 `python3 dist/release-check/versions.py`、`node dist/release-check/verify-updater.mjs`、`python3 dist/release-check/assets.py` 和 `python3 dist/release-check/policy.py`，均退出 0。通过 12 处版本、两份更新包签名、五平台产物及 6 种升级响应检查。`git ls-remote origin` 与 `gh api repos/invokerw/we-note/releases/tags/v1.13.0` 退出 0，远端标签未变化，9 份附件的 SHA-256 和发布说明与本机一致。
+
+2026-12-23 17:06（北京时间）`MERGED`。主工作区执行 `git merge --ff-only codex/chore-release-v1130-20261223`，本地 `main` 从 `1472d79` 快进至 `0b1bbd5`。对交付提交 `8512fe1` 和任务分支分别执行 `git merge-base --is-ancestor`，以及 `git diff --check 1472d79..main`，均退出 0。合入版本与交付提交之间仅更新任务记录和账本。合并后在相同提交的任务工作区复跑版本、更新签名校验及 `apps/web` 的 `node --test --test-concurrency=1 tests/*.test.mjs`，均退出 0，113 项网页测试全部通过。
+
+17:05（北京时间）在任务工作区执行 `./scripts/local.py stop` 和 `./scripts/local.py status` 均退出 0，确认 PID 21217 退出，端口 18993 可重新绑定。9 份正式附件保留在主工作区 `dist/v1.13.0/`。本地构建包、网页、服务程序、停服后的验收数据与校验记录保存在 `dist/accepted/CHORE-20261223-release-v1130/`。831 个文件逐一与来源比对一致，归档目录内执行 `shasum -a 256 --quiet -c SHA256SUMS` 退出 0。源库与归档库的 SQLite 完整性及外键检查通过。
+
+17:06:39（北京时间）完成本地清理。`git worktree remove`、`git branch --unset-upstream` 和 `git branch -d` 均退出 0，已复核任务目录和本地分支移除。原有两份未提交设计文档的 SHA-256 未变。保留远端发布分支与正式标签，本轮合并和归档只在本地完成。
