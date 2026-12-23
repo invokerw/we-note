@@ -186,6 +186,7 @@ export function domHighlights(clip: HTMLElement, fallbackClass = "") {
       source = ranges;
       cancelAnimationFrame(frame);
       draw();
+      return layer;
     },
   };
 }

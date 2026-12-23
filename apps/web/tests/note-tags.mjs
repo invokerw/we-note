@@ -28,7 +28,7 @@ try {
   token = (await post("auth/login", credentials)).access_token;
   const { id } = await post("vaults", { name: "验收" });
   for (const [path, body] of [
-    ["工作/周会.md", "下周确认预算。#项目 #WeNote #待办\n#待办"],
+    ["工作/周会.md", "下周确认预算。#项目 #WeNote #待办\n> #待办"],
     ["日记/周会.md", "预算已批。#项目 #wenote #官网"],
     ["工作/上线.md", "---\ntags: [项目, 官网, 待办]\n---\n周五发布"],
     ["资料/#项目.md", "#项目组 `#项目` #项目/官网"],
@@ -109,6 +109,53 @@ try {
     assert.notEqual(style.background, "rgba(0, 0, 0, 0)");
     return style;
   };
+  const tagColors = (tag) =>
+    tag.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const hash = element.querySelector(".note-tag-prefix");
+      return {
+        name: hash ? style.color : getComputedStyle(element, "::highlight(wenote-note-tags)").color,
+        prefix: hash
+          ? getComputedStyle(hash).color
+          : getComputedStyle(element, "::highlight(wenote-tag-prefix)").color,
+        fill: style.backgroundColor,
+      };
+    });
+  // Resolve CSS colors and any transparency against the surrounding background.
+  const textContrast = (target) =>
+    target.evaluate(async (el) => {
+      await Promise.allSettled(el.getAnimations().map((a) => a.finished));
+      const style = getComputedStyle(el);
+      const prefix = el.querySelector(".note-tag-prefix");
+      const colors = [style.color];
+      if (prefix) colors.push(getComputedStyle(prefix).color);
+      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const luminance = (color) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, (v) => {
+          const n = v / 255;
+          return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+      };
+      const surface = el.closest(".metadata-panel, blockquote, .markdown-toolbar, .document-mode");
+      luminance(getComputedStyle(surface).backgroundColor);
+      const background = luminance(style.backgroundColor);
+      return Math.min(
+        ...colors.map((color) => {
+          const ink = luminance(color);
+          return Math.max(ink / background, background / ink);
+        }),
+      );
+    });
+  await button(page, "正文样式").click();
+  await button(page, "书刊").click();
+  const quotedTag = page.locator(".reading blockquote .note-inline-tag");
+  await quotedTag.hover();
+  const quoteRatio = await textContrast(quotedTag);
+  assert.ok(quoteRatio >= 4.5, "书刊引用中悬停标签的文字对比度 " + quoteRatio);
+  await button(page, "取消").click();
   const previewTag = page.locator(".reading").getByText("#待办", { exact: true }).first();
   const previewStyle = await checkPill(previewTag);
   await previewTag.hover();
@@ -217,9 +264,61 @@ try {
     );
     await page.keyboard.press("ArrowRight");
   };
+  const setScheme = async (colorScheme) => {
+    await page.emulateMedia({ colorScheme });
+    await page.waitForFunction((s) => document.documentElement.dataset.colorScheme === s, colorScheme);
+  };
+  const checkTagThemes = async (editor, editMode) => {
+    const tag = (root) => root.locator(".note-inline-tag").filter({ hasText: "#Dev_Tag" }).first();
+    const body = tag(editor);
+    const metadata = tag(page.locator(".note-tags"));
+    await click("笔记信息");
+    const original = await tagColors(body);
+    await click("正文样式");
+    await click("书刊");
+    assert.notDeepEqual(await tagColors(body), original);
+    assert.deepEqual(await tagColors(metadata), await tagColors(body), "试用书刊时本文标签应与编辑器同色");
+    await click("取消");
+    assert.deepEqual(await tagColors(metadata), original, "取消试用应恢复标签配色");
+
+    const palettes = new Set();
+    for (const theme of ["书刊", "开发者", "简洁"]) {
+      await click("正文样式");
+      await click(theme);
+      const sample = page.locator('.markdown-theme-card[aria-pressed="true"] .note-inline-tag');
+      assert.equal(await sample.count(), 1, "主题样例应显示一个标签");
+      assert.deepEqual(await tagColors(sample), await tagColors(body), theme + " 样例与试用正文");
+      await click("应用");
+      const colors = new Map();
+      for (const colorScheme of ["dark", "light"]) {
+        await setScheme(colorScheme);
+        const palette = await tagColors(body);
+        assert.notEqual(palette.prefix, palette.name);
+        assert.deepEqual(await tagColors(metadata), palette, theme + " " + colorScheme + " 本文标签");
+        const ratio = await textContrast(metadata);
+        assert.ok(ratio >= 4.5, theme + " " + colorScheme + " 标签文字对比度 " + ratio);
+        colors.set(colorScheme, palette);
+        palettes.add(palette.fill);
+      }
+      for (const view of ["预览", "分屏编辑"]) {
+        await mode(view);
+        const preview = tag(page.locator(".reading"));
+        for (const [colorScheme, palette] of colors) {
+          await setScheme(colorScheme);
+          assert.deepEqual(await tagColors(preview), palette, theme + " " + colorScheme + " " + view);
+        }
+      }
+      await mode(editMode);
+      await body.waitFor();
+    }
+    assert.equal(palettes.size, 6, "三套正文样式的明暗标签底色应各自跟随主题");
+    await click("笔记信息");
+  };
   const initial = ["#_one_", "#__name__", "#Dev_Tag", "#版本v2"];
   await highlights(initial);
   await checkEditorTags(rich, initial);
+  await checkTagThemes(rich, "可视化编辑");
+  await highlights(initial);
   const desktopSize = page.viewportSize();
   await page.setViewportSize({ width: 360, height: 700 });
   await page.getByRole("button", { name: "返回笔记列表" }).waitFor();
@@ -236,6 +335,17 @@ try {
   );
   await mode("预览");
   const phoneTag = page.locator(".reading .note-inline-tag").first();
+  const originalPhone = await tagColors(phoneTag);
+  await click("正文样式");
+  await click("书刊");
+  assert.notDeepEqual(await tagColors(phoneTag), originalPhone);
+  for (const scheme of ["dark", "light"]) {
+    await setScheme(scheme);
+    const ratio = await textContrast(button(page, "应用"));
+    assert.ok(ratio >= 4.5, scheme + " 手机试用时应用按钮对比度 " + ratio);
+  }
+  await click("取消");
+  assert.deepEqual(await tagColors(phoneTag), originalPhone);
   await phoneTag.hover();
   assert.ok(
     await phoneTag.evaluate(
@@ -314,6 +424,8 @@ try {
   const ir = page.locator(".vditor-ir [contenteditable=true]");
   await highlights(edited);
   await checkEditorTags(ir, edited);
+  await checkTagThemes(ir, "所见即所得");
+  await highlights(edited);
   await ir.locator("p").last().click();
   await page.keyboard.press("End");
   await page.keyboard.insertText(" #we");
@@ -377,8 +489,29 @@ try {
   await page.keyboard.insertText(" #新增");
   await page.keyboard.insertText("/忽略 #最终");
   await highlights(["#首行", "#最终"]);
+  // Simulate an older WebView with an unwrapped text range in Vditor.
+  await mode("预览");
+  await page.locator(".vditor-reading").waitFor();
+  await page.evaluate(() => delete window.Highlight);
+  await mode("所见即所得");
+  await ir
+    .locator(".note-inline-tag")
+    .first()
+    .evaluate((tag) => tag.replaceWith(...tag.childNodes));
+  const rect = page.locator(".tag-rects i").first();
+  const fill = () => rect.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const original = await fill();
+  await click("正文样式");
+  await click("书刊");
+  await page.waitForFunction((before) => {
+    const mark = document.querySelector(".tag-rects i");
+    return mark && getComputedStyle(mark).backgroundColor !== before;
+  }, original);
+  await click("取消");
   assert.deepEqual(errors, []);
-  console.log("单层标签列表、组合搜索、重试、草稿、返回、保存、范围、两款编辑器高亮、补全与预览通过");
+  console.log(
+    "单层标签列表、组合搜索、重试、草稿、返回、保存、范围、两款编辑器高亮、三套明暗主题、补全与预览通过",
+  );
 } finally {
   await browser.close();
 }

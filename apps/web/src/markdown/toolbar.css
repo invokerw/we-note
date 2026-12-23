@@ -23,7 +23,8 @@
 }
 .markdown-toolbar-group { display: inline-flex; gap: 1px; align-items: center; }
 .markdown-toolbar-group + .markdown-toolbar-group { border-inline-start: 1px solid var(--line); padding-inline-start: 5px; margin-inline-start: 2px; }
-.markdown-toolbar .ant-btn { height: 32px; padding-inline: 7px; color: var(--muted); }
+.markdown-toolbar .ant-btn { height: 32px; padding-inline: 7px; }
+.markdown-toolbar .ant-btn:where(:not(.ant-btn-primary)) { color: var(--muted); }
 .markdown-toolbar .ant-btn-icon-only { width: 32px; }
 .markdown-toolbar .ant-btn[aria-pressed="true"] { color: var(--accent); background: var(--tint); }
 .markdown-toolbar-more { margin-inline-start: auto; }

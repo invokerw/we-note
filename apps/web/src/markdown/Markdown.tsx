@@ -109,6 +109,7 @@ export function Document({
   const info = useMemo(() => inspect(metadataText), [metadataText]);
   const root = useRef<HTMLDivElement>(null);
   const [themePreview, setThemePreview] = useState<MarkdownTheme | null>(null);
+  const theme = markdown ? themePreview ?? preferences.theme : undefined;
   const [themeOpen, openTheme] = useState(false);
   const shell = useRef<HTMLDivElement>(null), themeButton = useRef<HTMLButtonElement | HTMLAnchorElement>(null);
   const [width, setWidth] = useState(0);
@@ -317,7 +318,7 @@ export function Document({
     <div
       ref={root}
       className={"document-mode mode-" + mode}
-      data-markdown-theme={markdown ? themePreview ?? preferences.theme : undefined}
+      data-markdown-theme={theme}
       data-markdown-font-size={markdown ? preferences.fontSize : undefined}
       onKeyDownCapture={(e) => {
         if (
@@ -425,7 +426,7 @@ export function Document({
             !Object.keys(info.properties).length &&
             !info.tags.length && <p>当前笔记没有标题、属性或标签。</p>}
         </section>
-        <section className="note-tags" aria-label="本文标签">
+        <section className="note-tags" data-markdown-theme={theme} aria-label="本文标签">
           <h2>本文标签</h2>
           {info.tags.length ? info.tags.map(name => library ?
             <TagLink key={name} name={name} open={library.open} /> :

@@ -4,7 +4,7 @@
 | --- | --- |
 | 类型与日期 | feature · 2026-12-22 |
 | 影响端 | server / web / desktop / Android / iOS |
-| 状态 | `DELIVERED` |
+| 状态 | `CHANGES_REQUESTED` |
 | 验收方式 | 任务分支验收，保留独立服务 |
 | 基线 | main · `23ec5c5be3267331a2899dd620d7b02e8a236829` |
 | 任务分支 | `codex/feature-note-tags-20261222` |
@@ -23,6 +23,12 @@
 > 标签不需要支持这种二级的 `#项目/官网`。还有就是可视化编辑中的标签没有高亮
 >
 > 现在这个tag的高亮有点丑。能否优化下美观一点。
+>
+> 注意标签需要适配Markdown的各个主题吧。
+>
+> 验收完毕 先合并吧
+>
+> 主题适配还是在这个分支是吗。那就继续干吧。干完等我验收
 
 ## 范围、变更与验收条件
 
@@ -50,6 +56,15 @@
 - [x] 两款可视化编辑器使用浅色圆角底，弱化井号，以柔和的主题色突出名称。相邻标签边界清楚，不遮挡文字、光标或查找结果。
 - [x] 阅读模式与笔记信息中的标签有圆角、合适的内边距和可感知的悬停与键盘焦点。保持原有点击、补全、逐字编辑、撤销和复制行为。
 - [x] 在浅色、深色及手机宽度检查中英文混排、连续标签与换行。复测编辑与模式切换，重建 Web 及安装版共享界面，保留原验收入口。
+
+### 第四轮验收反馈 · Markdown 主题
+
+2026-12-23 用户确认在原分支继续主题适配，完成后重新验收，暂不合并。打开包含标签的 Markdown，试用「书刊」或「开发者」，对照正文和笔记信息里的同一标签。检查主题切换时独立渲染的标签与可视化编辑的高亮是否同步。本轮只调整显示，保留标签语法、搜索、编辑与保存规则。
+
+- [x] 「简洁」「书刊」「开发者」的浅色与深色模式都使用对应主题色。标签名、井号和浅底在两种编辑器、预览和笔记信息中协调可辨。
+- [x] 试用主题即时更新，取消恢复原样，应用后切换模式仍保持。保留悬停、键盘焦点、查找和窄屏显示。手机试用时「应用」按钮应清晰可读。
+- [x] 在「正文样式」卡片展示标签示例，核对和正文一致。提高浅色标签井号的对比度，同时检查缺少原生高亮能力时的后备色。
+- [x] 复测共享前端并更新原 Web 与 macOS 调试包。标签列表和搜索界面继续使用应用配色。
 
 ## 兼容性与升级计划
 
@@ -79,6 +94,45 @@
 | 2026-12-22 | `DELIVERED` | 受测提交 `15655e7`，原分支更新 Web 和 macOS 验收包，待复验 |
 | 2026-12-22 | `CHANGES_REQUESTED` | 调整标签显示，沿用原分支、样例和服务 |
 | 2026-12-22 | `DELIVERED` | 受测提交 `ae3a8db`，Web、macOS 调试包及手机浏览器复验完成，等待验收 |
+| 2026-12-23 | `CHANGES_REQUESTED` | 按最新指示保留原任务分支，主题适配后等待验收，尚未合并 |
+
+## 第四轮 TDD 证据
+
+| 阶段 | 命令与结果 |
+| --- | --- |
+| 红 · 试用 | 原实例已停止，初次探针连接被拒，`GOCACHE=/private/tmp/wenote-tags-go-build ./scripts/local.py start --port 18982` 退出 0。使用临时笔记核对三套样式后，在 apps/web 下运行 `WENOTE_TEST_ORIGIN=http://127.0.0.1:18982 node tests/note-tags.mjs`，退出 1。试用书刊时正文使用 `#9a5b38`，「本文标签」仍使用应用蓝色 `#5b89fe`，名称、井号与底色均不匹配 |
+| 绿 · 主题切换 | `npm run build --prefix apps/web` 和同一标签浏览器脚本均退出 0。两款编辑器分别试用书刊、取消并应用三套样式，在明暗两种外观下比较编辑、预览和本文标签的名称、井号与底色。六种配色均匹配，后续正文变更及保存断言通过 |
+| 红 · 可读性与降级 | 同一脚本增加实际底色合成检查后退出 1，浅色简洁的井号在信息面板上对比度仅 2.72。Chrome `node --input-type=module` 临时用例停用 Highlight，模拟 Vditor 未能包裹的文字，试用书刊后仍为蓝色，断言退出 1。样式面板原卡片仅展示标题、正文、引用、链接与代码 |
+| 红 · 样式卡片 | `WENOTE_TEST_ORIGIN=http://127.0.0.1:18982 node tests/note-tags.mjs` 退出 1。选中的主题卡片中标签数为 0，预期 1 |
+| 绿 · 可读性与降级 | `npm run build --prefix apps/web`、`WENOTE_TEST_ORIGIN=http://127.0.0.1:18982 node tests/note-tags.mjs` 和 `node --test --test-concurrency=1 tests/*.test.mjs` 均退出 0。卡片和实际标签同色，六种信息面板配色下井号与名称的对比度均至少 4.5∶1。模拟缺少 Highlight 的浏览器，试用书刊时未包裹的高亮也更新 |
+| 红 · 自审引用块 | 自审对照《Markdown 主题设计》的对比度要求。在书刊引用中测得井号对比度 4.34∶1，悬停后 4.07∶1。`node --input-type=module` 临时探针和 `WENOTE_TEST_ORIGIN=http://127.0.0.1:18982 node tests/note-tags.mjs` 均退出 1，复现引用底色透过标签后对比度不足 |
+| 绿 · 引用与分屏 | 标签底色改用正文纸色与主题强调色混合。`npm run build --prefix apps/web` 和原标签脚本均退出 0，书刊引用悬停达到 4.70∶1，分屏预览也与编辑和本文标签同色 |
+| 红 · 手机试用 | Android Chrome 实看试用操作时发现按钮灰字压在蓝底上。添加 360 像素宽度下「书刊」试用、取消和明暗切换检查，`WENOTE_TEST_ORIGIN=http://127.0.0.1:18982 node tests/note-tags.mjs` 退出 1，深色下「应用」文字对比度为 2.69∶1 |
+| 绿 · 手机试用 | 限定工具栏次要文字配色的作用范围，主按钮使用 Ant Design 自带前景色。`npm run build --prefix apps/web` 和同一标签脚本均退出 0，按钮在浅色及深色下分别达到 5.33∶1 和 6.50∶1。取消试用恢复原色 |
+
+## 第四轮实现与自审
+
+- 在 `codex/feature-note-tags-20261222` 复查本轮全部差异。正文与「本文标签」共用试用或已应用的主题。信息面板只复用配色变量，保持原有排版。样式卡片增加静态的 `#论语` 样例，整张卡片仍是一个按钮。标签列表、搜索和其他应用控件沿用应用配色。
+- 可视化编辑、高亮、预览与信息面板从正文强调色、文字色和纸色计算标签配色。后备高亮层位于正文之外，仅在缺少原生 Highlight 时跟踪主题属性变化。自审修复了引用块悬停时的低对比度及手机试用按钮的文字颜色。原生编辑器渲染流程、选区、查找优先级与保存逻辑不变。标签回归加入 `tests/e2e/desktop.mjs --browser`。
+- 本轮在原工作区同步需求草案 `576db90098caaa3aa16364946b34c789bceb3789`，仍单独待验收。对照 v1.12.2 复查，本轮只改共享前端和测试，不新增迁移、接口或最低客户端版本要求。整体功能仍按上表升级、回滚和发布，未发布新版本。
+
+## 第四轮验证与验收环境
+
+2026-12-23 从任务 worktree `.worktrees/FEAT-20261222-note-tags` 重建。下列验证的最终退出码均为 0。自动化使用独立测试账号，验收账号仅试用主题并取消，保留「周会」原文和设置。
+
+| 范围 | 命令与结果 |
+| --- | --- |
+| Web | `npm run build --prefix apps/web` 完成类型检查并生成 `apps/web/dist`。apps/web 下 `node --test --test-concurrency=1 tests/*.test.mjs` 通过 112 项。`node --check apps/web/tests/note-tags.mjs`、`node --check tests/e2e/desktop.mjs`、`git diff --check` 通过。Vite 有上游模块指令和大分包警告 |
+| 浏览器 | 中断后恢复服务，最终版本的 13 组回归全部通过。apps/web 下 `WENOTE_TEST_ORIGIN=http://127.0.0.1:18982 node tests/<名称>.mjs`，覆盖 note-tags、android-entry、ios-entry、macos-local-test、starred-notes、library-search、phase2、phase4、theme、vditor、markdown-toolbar、note-find、native-editors。原生入口使用模拟接口 |
+| Chrome | `node --input-type=module` 核对三套主题明暗六种组合，井号与标签名在常态下最低 5.06∶1，书刊引用悬停 4.70∶1。用验收账号登录，核对周会五处标签、卡片配色和取消恢复。键盘聚焦「本文标签」后有 2px 主题色轮廓。截图保存在 `dist/local/tag-themes-light.png` 和 `dist/local/tag-themes-dark.png` |
+| Android | BlueStacks Android 16 启动前 ADB 首次连接退出 20，启动后重连成功。临时 Chrome 脚本初次等到了隐藏的页头，退出 1，改用可见元素后复验通过。视口 360 × 560，五处标签完整显示，书刊、开发者试用与取消正确，明暗两种外观下「应用」均为白字。已关闭临时页面并移除调试转发，保留 `adb -s 127.0.0.1:6610 reverse tcp:18982 tcp:18982` |
+| 安装版 | 在 apps/client 按首轮完整的 `npm exec -- tauri build` 命令重建 `apps/client/dist` 和 `target/debug/bundle/macos/WeNote Tags.app`。`codesign --verify --deep --strict 'target/debug/bundle/macos/WeNote Tags.app'` 通过。可用 `open 'target/debug/bundle/macos/WeNote Tags.app'` 连接 `http://127.0.0.1:18982`。本机临时签名，未公证，未手测原生 macOS 窗口。本机未安装 Android NDK，未生成 APK 或 IPA |
+| 服务 | `./scripts/local.py stop` 后执行 `GOCACHE=/private/tmp/wenote-tags-go-build ./scripts/local.py start --port 18982`。`./scripts/local.py status` 显示 PID `11386`，`curl -fsS http://127.0.0.1:18982/healthz` 返回 ok。实例数据 `services/api/data`，日志 `dist/local/server.log`，停止命令 `./scripts/local.py stop` |
+| 登录 | [本地登录页](http://localhost:18982/) 已验证普通账号 `tags-preview@example.invalid`，密码仅随交付消息提供。可直接打开[周会](http://localhost:18982/?vault=t03f5vvg&note=file_764c36bd9d991c853547057ddcb8158f) |
+
+1. 刷新周会，在「正文样式」试用书刊、开发者，核对卡片与正文中的标签。取消后应恢复原色，应用后切换编辑或预览仍应保持。
+2. 切换应用深浅外观，在「可视化编辑」「所见即所得」、预览、分屏右侧与「笔记信息」核对井号和名称，简洁偏蓝、书刊偏棕、开发者偏紫。预览中点击 `#项目` 应进入三篇结果。
+3. 手机上试用一种主题，检查短标签完整换行和「应用」按钮的可读性。取消后回到原配色。
 
 ## 第三轮 TDD 证据
 

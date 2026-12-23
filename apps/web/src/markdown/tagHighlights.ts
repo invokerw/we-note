@@ -142,12 +142,14 @@ export function useTagHighlights(
         }
       }
       if (fallback) {
-        fallback.paint(function* () {
+        const layer = fallback.paint(function* () {
           for (const range of marks.current.keys()) {
             if (!range.startContainer.parentElement?.closest(".note-inline-tag"))
               yield { range, current: false };
           }
         });
+        // The fallback lives on document.body, outside the editor's theme scope.
+        layer.dataset.markdownTheme = host!.dataset.markdownTheme;
       } else {
         const highlight = new Highlight();
         const prefixes = new Highlight();
@@ -167,7 +169,12 @@ export function useTagHighlights(
     // Both editors mount asynchronously and can redraw without changing Markdown.
     const observer = new MutationObserver(schedule);
     host.addEventListener("compositionend", schedule);
-    observer.observe(host, { childList: true, characterData: true, subtree: true });
+    observer.observe(host, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+      attributeFilter: fallback ? ["data-markdown-theme"] : undefined,
+    });
     update.current = (value) => {
       source = value;
       schedule();
