@@ -4,8 +4,8 @@
 | --- | --- |
 | 类型与日期 | feature · 2026-12-22 |
 | 影响端 | server / web / desktop / Android / iOS |
-| 状态 | `ACCEPTED` |
-| 验收方式 | 任务分支验收，保留独立服务 |
+| 状态 | `MERGED` |
+| 验收方式 | 任务分支验收通过，独立服务已停止 |
 | 基线 | main · `23ec5c5be3267331a2899dd620d7b02e8a236829` |
 | 任务分支 | `codex/feature-note-tags-20261222` |
 | worktree | `.worktrees/FEAT-20261222-note-tags` |
@@ -97,6 +97,7 @@
 | 2026-12-23 | `CHANGES_REQUESTED` | 按最新指示保留原任务分支，主题适配后等待验收，尚未合并 |
 | 2026-12-23 | `DELIVERED` | 受测提交 `cbc3521`，三套 Markdown 主题明暗适配及手机复验完成，保留原服务等待验收 |
 | 2026-12-23 | `ACCEPTED` | 用户确认“验收完毕”，第四次交付的单层标签和 Markdown 主题适配通过验收 |
+| 2026-12-23 | `MERGED` | 本地 main 快进到 `fa88649`，合并后复测通过，归档并清理任务环境 |
 
 ## 第四轮 TDD 证据
 
@@ -283,3 +284,11 @@
 ## 验收与合并
 
 2026-12-23 用户确认“验收完毕”。核对受测提交 `cbc3521` 与交付提交 `595c8ed`，`git diff --exit-code cbc3521 HEAD -- . ':!docs'` 和 `git diff --check main..HEAD` 均退出 0。`node --test apps/web/tests/note-tags.test.mjs` 通过 16 项。services/api 下 `GOCACHE=/private/tmp/wenote-tags-go-build go test -count=1 ./internal/store ./internal/httpapi -run 'TestNoteTags|TestTagSearch'` 两个包均通过。`codesign --verify --deep --strict 'target/debug/bundle/macos/WeNote Tags.app'` 退出 0。
+
+2026-12-23 执行 `git merge --ff-only codex/feature-note-tags-20261222`，本地 `main` 从 `23ec5c5` 快进至 `fa88649`。`git merge-base --is-ancestor fa88649 main`、`git merge-base --is-ancestor cbc3521 main`、`git diff --exit-code cbc3521 main -- . ':!docs'`、`git diff --check 23ec5c5..main` 均退出 0。合并后重跑上述前端 16 项及 Go 两个包的标签测试，均通过。主工作区的两份独立设计文档改动仍保留，未纳入合并。
+
+任务工作区执行 `./scripts/local.py stop` 和 `./scripts/local.py status`，均退出 0。`lsof` 复核 18982 无监听。执行 `adb reverse --remove tcp:18982` 时模拟器离线，重连被拒，随后 `adb devices -l` 确认已无设备连接，未能在设备端复核转发状态。
+
+Web、桌面前端、macOS 调试包、截图、服务程序、日志和停服后的数据均已保存至主工作区 `dist/accepted/FEAT-20261222-note-tags/`，该目录由 Git 忽略。`diff -qr`、`shasum -a 256 --quiet -c SHA256SUMS` 和归档包 `codesign --verify --deep --strict` 均退出 0。归档共 3260 个文件，原数据库和归档数据库均通过 SQLite 完整性与外键检查。
+
+2026-12-23 15:23:46（北京时间）执行 `git worktree remove .worktrees/FEAT-20261222-note-tags` 和 `git branch -d codex/feature-note-tags-20261222`，均退出 0。已确认此工作区和分支均已移除。未推送或发布。
