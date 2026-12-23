@@ -73,18 +73,66 @@ try {
   const asset = await upload("说明.png");
 
   const bytes = (s) => Buffer.from(s).toString("base64");
-  const body = "初稿 " + asset.canonical_url;
-  await api(a.token, files, "POST", {
-      path: "项目/记录.md",
-      content: bytes(body),
+  async function share(path, content, options = {}) {
+    await api(a.token, files, "POST", { path, content: bytes(content) });
+    const secret = randomBytes(32).toString("base64url");
+    const { id } = await (await api(a.token, "/api/v1/share-links", "POST", {
+      vault_id: a.vault, paths: [path], token_hash: createHash("sha256").update(secret).digest("hex"),
+      expires: Math.floor(Date.now() / 1000) + 3600, ...options,
+    })).json();
+    return `${origin}/#share=${id}.${secret}`;
+  }
+  const map = JSON.stringify({
+    nodeData: {
+      id: "root", topic: "项目计划",
+      children: [{
+        id: "child", topic: "讨论", image: { url: "https://outside.invalid/a.png", width: 32, height: 32 },
+        children: [{ id: "details", topic: "活动详情", style: { width: "1500px" } }],
+      }],
+    },
   });
-  const secret = randomBytes(32).toString("base64url");
-  const {id} = await (await api(a.token, "/api/v1/share-links", "POST", {
-    vault_id: a.vault, paths: ["项目/记录.md"], token_hash: createHash("sha256").update(secret).digest("hex"),
-    password: "phase5-link", expires: Math.floor(Date.now()/1000) + 3600,
-    allow_import: true, allow_download: true,
-  })).json();
-  const link = `${origin}/#share=${id}.${secret}`;
+  const mindLink = await share("项目/计划.mind.json", map, { allow_download: true, allow_import: true });
+  const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const outside = [];
+  await guest.route("https://outside.invalid/**", route => {
+    outside.push(route.request().url());
+    return route.abort();
+  });
+  await guest.goto(mindLink);
+  const canvas = guest.getByRole("region", { name: "导图预览" });
+  await canvas.or(guest.locator(".public-share pre")).waitFor();
+  assert.ok(await canvas.isVisible(), "访客应看到只读导图，而非 JSON 源文");
+  await canvas.getByText("讨论", { exact: true }).waitFor();
+  assert.equal(await canvas.locator(".mind-tools, [contenteditable=true]").count(), 0);
+  assert.equal(await button(guest, "保存到我的笔记").isVisible(), true);
+  assert.equal(await button(guest, "下载源文件").isVisible(), true);
+  await guest.setViewportSize({ width: 1280, height: 800 });
+  await guest.reload();
+  await canvas.getByText("项目计划", { exact: true }).waitFor();
+  assert.ok((await canvas.boundingBox()).width > 1000, "宽屏导图应使用页面可用宽度");
+  assert.ok(await canvas.locator(".mind-host").evaluate(host => {
+    const frame = host.getBoundingClientRect();
+    return [...host.querySelectorAll(".me-tpc")].every(node => {
+      const box = node.getBoundingClientRect();
+      return box.left >= frame.left - 1 && box.right <= frame.right + 1;
+    });
+  }), "初次打开时所有可见分支应在画布内");
+  const topic = canvas.getByText("项目计划", { exact: true });
+  const previousWidth = (await topic.boundingBox()).width;
+  await canvas.locator("#zoomin").click();
+  assert.ok((await topic.boundingBox()).width > previousWidth, "只读模式仍可放大分支");
+  assert.deepEqual(outside, [], "访客预览不应请求快照外图片");
+  await guest.goto(await share("损坏.mind.json", "{}"));
+  await guest.getByRole("alert").filter({ hasText: "导图" }).waitFor();
+  assert.equal(await button(guest, "下载源文件").count(), 0);
+  await guest.goto(await share("普通.json", "{}"));
+  await guest.locator(".public-share pre").filter({ hasText: "{}" }).waitFor();
+  await guest.goto(await share("其他.xmind", "PK"));
+  await guest.getByText("此格式暂不支持在线预览。", { exact: true }).waitFor();
+  await guest.close();
+
+  const body = "初稿 " + asset.canonical_url;
+  const link = await share("项目/记录.md", body, { password: "phase5-link", allow_import: true, allow_download: true });
   await b.page.goto(link);
   await b.page.getByLabel("分享密码", {exact:true}).fill("phase5-link");
   await button(b.page, "打开分享").click();
@@ -135,7 +183,7 @@ try {
   await p.getByRole("heading",{name:"账户审计日志"}).waitFor();
   await button(p,"关闭个人设置").click();
   for (const name of ["笔记库菜单", "加密笔记库", "批量分享"]) assert.equal(await p.getByLabel(name).count(), 0);
-  console.log("通过单篇分享、密码、附件复制、重复访问及账户活动验收。");
+  console.log("通过单篇分享、只读导图、密码、附件复制、重复访问及账户活动验收。");
 } finally {
   await browser.close();
 }

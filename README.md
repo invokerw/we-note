@@ -115,6 +115,8 @@ curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:8080/healthz
 
 默认数据库和本地 Blob 保存在 API 进程工作目录的 `data/` 下。跨设备部署时，用 `-public-url` 指定所有设备都能访问的 HTTPS 源站。可在反向代理终止 TLS，也可给 API 传入 `-tls-cert` 和 `-tls-key`。该源站用于生成稳定的 `/assets/YYYY/MM/DD/<sha256>` 地址。资源网关验证账户访问权限。网页端在本地开发时也能预览私有附件。
 
+如果分享页能加载，但建立分享会话时返回 `403 INVALID_ORIGIN`，请检查反向代理是否原样转发浏览器的 `Sec-Fetch-Site` 和 `Origin`。旧浏览器可能不发送 `Sec-Fetch-Site`，此时服务会比对 `Origin` 与 `Host`，代理需要保留原始主机名和非默认端口。不要把 `Sec-Fetch-Site` 固定为 `same-origin`，否则会破坏跨源检查。
+
 指定 `-s3-bucket` 即可使用 S3。`-s3-region` 选择区域，`-s3-prefix` 指定对象前缀。MinIO 等兼容服务可通过 `-s3-endpoint` 配置地址。凭据由 AWS SDK 的默认凭据链提供。应将 SQLite 数据库与对应的 Blob 存储一同备份。
 
 在 GM 的「存储配置 → 存储位置」中，可以添加、命名和编辑多个本地目录、S3 或 WebDAV 位置，再从「用途分配」中分别为在线内容和备份选择位置。两种用途可以共用同一位置。切换备份位置只影响新备份。旧配置会自动出现在列表中。在线内容包括笔记正文、历史版本、附件、历史加密库密文和导出文件。选择本地目录、S3 或 WebDAV 后，确认迁移，服务器会暂停访问、复制并读回校验，成功后启用新位置。数据库和搜索索引继续保存在 SQLite 中。WebDAV 地址应指向已有目录，S3 使用已创建的桶和可选的对象前缀。

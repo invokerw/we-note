@@ -69,8 +69,15 @@ func TestLinkLifetimeScopeAndDownloadLimit(t *testing.T) {
 		t.Fatal(e)
 	}
 	path := "/s/" + link.ID + "/"
+	// TLS terminates at the proxy, which forwards the request to a local HTTP server.
+	proxy := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Host = "127.0.0.1:8080"
+		r.Header.Set("Origin", "https://notes.example.test:2333")
+		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		mux.ServeHTTP(w, r)
+	})
 	exchange := func(p string) *httptest.ResponseRecorder {
-		return requestJSON(t, mux, "POST", path+"session", "", map[string]string{"token": secret, "password": p})
+		return requestJSON(t, proxy, "POST", path+"session", "", map[string]string{"token": secret, "password": p})
 	}
 	if r := exchange("different"); r.Code != 403 {
 		t.Fatal(r.Code)
@@ -79,6 +86,9 @@ func TestLinkLifetimeScopeAndDownloadLimit(t *testing.T) {
 	cookies := r.Result().Cookies()
 	if r.Code != 204 || len(cookies) != 1 || !cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteStrictMode || cookies[0].Path != path {
 		t.Fatalf("session %d", r.Code)
+	}
+	if !cookies[0].Secure {
+		t.Fatal("missing Secure on the HTTPS share cookie behind a reverse proxy")
 	}
 	get := func(method, tail string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, path+tail, nil)

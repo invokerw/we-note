@@ -23,12 +23,14 @@ import "./mindAppearance.css";
 
 type Props = FileActions & {
   source: string;
+  shared?: boolean;
   images?: MindImages;
   change?: (source: string) => void;
   select?: (id: string) => void;
 };
 export default function MindCanvas({
   source,
+  shared = false,
   images,
   change,
   select,
@@ -125,7 +127,7 @@ export default function MindCanvas({
     host.current!.replaceChildren(mount);
     const imageURLs = new Map<string, string>();
     async function open() {
-      const data = readMindMap(source);
+      const data = readMindMap(source, { shared });
       if (callbacks.current.images) await resolveMindImages(data, callbacks.current.images, imageURLs).catch(() => {});
       if (!active) return;
       const mind = new MindElixir({
@@ -145,9 +147,9 @@ export default function MindCanvas({
       const failure = await mind.init(data);
       if (!active) return;
       if (failure) throw failure;
-      if (mount.clientWidth < 640) mind.scaleFit();
       canvas.current = mind;
       const settings = appearanceView(mind);
+      if (shared || mount.clientWidth < 640) mind.scaleFit();
       const unsubscribe = mind.historyStack?.subscribe(redraw);
       let width = mount.clientWidth, height = mount.clientHeight;
       const resize = new ResizeObserver(() => {
@@ -223,7 +225,7 @@ export default function MindCanvas({
         for (const url of imageURLs.values()) if (url.startsWith("blob:")) URL.revokeObjectURL(url);
       });
     };
-  }, [source, editable]);
+  }, [source, editable, shared]);
   const mind = canvas.current;
   return (
     <section

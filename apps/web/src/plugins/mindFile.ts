@@ -6,7 +6,33 @@ export function isMindMap(path: string) {
   return path.toLowerCase().endsWith(mindSuffix);
 }
 
-export function readMindMap(source: string): MindData {
+// Mind Elixir applies styles directly to DOM elements. Public previews only
+// need literal formatting and inline images, never arbitrary CSS or remote URLs.
+const sharedStyles = new Set([
+  "fontSize", "fontFamily", "fontWeight", "color", "background", "width", "border", "textDecoration",
+  "stroke", "strokeWidth", "strokeDasharray", "opacity", "labelColor",
+]);
+function styleLiteral(value: unknown) {
+  return typeof value === "number" || (typeof value === "string" &&
+    /^(?:[\w#.,% -]+|rgba?\([\d.,% ]+\))$/i.test(value));
+}
+
+function sharedField(key: string, value: unknown) {
+  if (key === "className") return undefined;
+  if (key === "image") {
+    const url = (value as { url?: unknown } | null)?.url;
+    if (typeof url !== "string" || !/^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(url)) return undefined;
+  }
+  if ((key === "style" || key === "cssVar") && value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).filter(([name, v]) =>
+      (key === "cssVar" ? /^--[a-z-]+$/.test(name) : sharedStyles.has(name)) && styleLiteral(v)));
+  }
+  if ((key === "background" || key === "branchColor") && !styleLiteral(value)) return undefined;
+  if (key === "palette" && Array.isArray(value)) return value.filter(styleLiteral);
+  return value;
+}
+
+export function readMindMap(source: string, { shared = false } = {}): MindData {
   const data = JSON.parse(source.replace(/^\uFEFF/, ""), (key, value) => {
     if (
       ["dangerouslySetInnerHTML", "__proto__"].includes(key) ||
@@ -19,7 +45,7 @@ export function readMindMap(source: string): MindData {
       !/^(https?:\/\/|mailto:|#)/i.test(value)
     )
       throw Error("导图链接地址无效");
-    return value;
+    return shared ? sharedField(key, value) : value;
   });
   const seen = new Set<string>();
   function check(node: MindData["nodeData"], depth: number) {

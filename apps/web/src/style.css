@@ -788,6 +788,9 @@ body:has(.auth.auth-style-night) {
   background: white;
   min-height: 100vh;
 }
+.public-share:has(> .native-mind) {
+  max-width: 96rem;
+}
 /* Library navigation, directory contents and the active document each scroll independently. */
 .layout {
   --accent: #4f7ef0;

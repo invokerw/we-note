@@ -3,9 +3,12 @@ import Choice from "./Choice";
 import { download } from "./Resources";
 import { ShareSaveDialog } from "./ShareSaveDialog";
 import { MarkdownView } from "./markdown/Markdown";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { request, type Vault } from "./api";
 import type { ShareClient, ShareLink } from "./NoteShare";
+import { isMindMap } from "./plugins/mindFile";
+
+const MindCanvas = lazy(() => import("./plugins/MindCanvas"));
 
 type Asset = {
   canonical_url: string;
@@ -347,7 +350,11 @@ export function PublicShare({
           {file && !canPreview && <p>此格式暂不支持在线预览。</p>}
           {file &&
             preview?.version === file.version_id &&
-            (/\.md$/i.test(file.path) ? (
+            (isMindMap(file.path) ? (
+              <Suspense fallback="正在载入导图…">
+                <MindCanvas source={preview.text} shared />
+              </Suspense>
+            ) : /\.md$/i.test(file.path) ? (
               <MarkdownView
                 text={preview.text}
                 io={{

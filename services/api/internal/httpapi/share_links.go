@@ -10,6 +10,10 @@ import (
 	"github.com/weifei/we-note/services/api/internal/store"
 )
 
+// A reverse proxy may rewrite Host or drop the public port. Prefer the
+// browser's Sec-Fetch-Site and fall back to Origin/Host for older clients.
+var shareOriginProtection http.CrossOriginProtection
+
 func (a *API) linkRoutes(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/share-links", a.manageLinks)
 	m.HandleFunc("GET /api/v1/share-links", a.manageLinks)
@@ -63,19 +67,9 @@ func (a *API) publicLink(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	if r.Method == "POST" {
-		origin := r.Header.Get("Origin")
-		if origin != "" {
-			u, e := url.Parse(origin)
-			if e != nil || !strings.EqualFold(u.Host, r.Host) {
-				writeError(w, 403, "INVALID_ORIGIN", "cross-origin submission denied")
-				return
-			}
-		}
-		if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
-			writeError(w, 403, "INVALID_ORIGIN", "cross-site submission denied")
-			return
-		}
+	if shareOriginProtection.Check(r) != nil {
+		writeError(w, http.StatusForbidden, "INVALID_ORIGIN", "cross-origin submission denied")
+		return
 	}
 	if r.Pattern == "POST /s/{id}/session" {
 		var q struct{ Token, Password string }
@@ -89,7 +83,8 @@ func (a *API) publicLink(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		host := (&url.URL{Host: r.Host}).Hostname()
-		secure := r.TLS != nil || (host != "localhost" && host != "127.0.0.1" && host != "::1")
+		local := host == "localhost" || host == "127.0.0.1" || host == "::1"
+		secure := !local || r.TLS != nil || strings.HasPrefix(r.Header.Get("Origin"), "https://")
 		http.SetCookie(w, &http.Cookie{Name: "wenote_share", Value: session, Path: "/s/" + id + "/", HttpOnly: true, Secure: secure, SameSite: http.SameSiteStrictMode, MaxAge: store.LinkSessionSeconds})
 		w.WriteHeader(204)
 		return
