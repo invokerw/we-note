@@ -5,7 +5,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 类型 / 登记日期 | feature / 2026-12-23 |
-| 影响端 / 状态 | web / `IN_PROGRESS` |
+| 影响端 / 状态 | web / `DELIVERED` |
 | 基线 | `main` 的 `3f430f3` |
 | 验收方式 / 分支 | 任务分支验收，`codex/feature-share-viewport-20261223` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/share-viewport-20261223` |
@@ -40,6 +40,8 @@
 
 - 2026-12-23 `PLANNED`，从 main 创建独立 worktree，主工作区的文档改动未带入。
 - 2026-12-23 `IN_PROGRESS`，按用户要求实施。使用 macOS、Node、Chrome、Go，在端口 19324 构建旧版样例，先为 `apps/web/tests/phase5.mjs` 加入真实页面尺寸和交互断言，再调整公开阅读入口并复验。
+
+- 2026-12-23 `DELIVERED`，任务分支 `codex/feature-share-viewport-20261223` 的受测提交为 `adb2553`。`git diff --cached --check` 退出 0。交付记录仅补充账本和本文，保留验收环境，等待用户确认后再合入。
 
 ## 实现与验证计划
 
