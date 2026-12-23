@@ -5,7 +5,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 类型 / 登记日期 | bugfix / 2026-12-23 |
-| 影响端 / 状态 | server、web / `ACCEPTED` |
+| 影响端 / 状态 | server、web / `MERGED` |
 | 基线 | `main` 的 `23ec5c5` |
 | 验收方式 / 分支 | 任务分支验收，`codex/bugfix-share-mind-20261223` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/FIX-20261223-share-mind` |
@@ -55,6 +55,7 @@
 - 2026-12-23 `IN_PROGRESS`，使用 macOS、Chrome、Node 和 Go，计划执行 `npm ci --prefix apps/web`、`npm run build --prefix apps/web`、`./scripts/local.py start --port 19323` 及 Playwright 分享回归，交付本地访客链接。
 - 2026-12-23 `DELIVERED`，首轮修复 `39f9478`，集成后受测提交 `582415c`。保留独立工作区等待用户验收，未发布。
 - 2026-12-23 `ACCEPTED`，用户回复「验收完毕」。核对交付提交 `7629ba7` 相对受测提交 `582415c` 仅更新账本和任务记录，`git diff --exit-code 582415c HEAD -- . ':(exclude)docs/**'` 和 `git diff --check main..HEAD` 均退出 0。
+- 2026-12-23 15:41（北京时间）`MERGED`，本地 `main` 从 `5ab6841` 快进至验收记录提交 `99116aa`，已清理验收环境，未推送或部署。
 
 ## TDD 证据
 
@@ -84,7 +85,7 @@
 - `go test ./internal/httpapi -run 'Test(LinkLifetimeScopeAndDownloadLimit|ShareSubmissionOrigin)' -count=1`、`go test ./... -count=1` 均退出 0。HTTPS 代理到 HTTP 回环地址时仍用 Secure，密码错误、无会话、下载上限、撤销、过期以及跨站请求均被拦截。只修改公开分享路由，未放宽附件访问检查。
 - `./scripts/local.py stop`、`WENOTE_PUBLIC_URL=http://127.0.0.1:19323 ./scripts/local.py start --port 19323`、`./scripts/local.py status` 和 `curl -fsS http://127.0.0.1:19323/healthz` 全部退出 0。正式构建的 Vite 体积提示保留，导图组件按需加载。
 - 在任务根目录设置 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19323` 后，按 `node apps/web/tests/<名称>.mjs` 跑 phase1、phase5、entry-menu、theme、phase4，全部退出 0。追加普通 JSON 和 .xmind 回归后单跑 phase5 再次通过。宽屏只为导图扩展画布，首屏适配全部分支，仍可放大，损坏文件有提示，未知格式保持原有行为。
-- `node dist/baseline/check-proxy.mjs` 最终退出 0。复用 v1.12.2 的真实测试库、合成脑图和分享会话入口，Chrome 通过改写 Host 的代理验证 13 个节点、刷新、下载字节、登录后另存与打开副本。验收素材为 [宽屏浅色](../../dist/local/wide.png)、[窄屏深色](../../dist/local/narrow.png)，均仅含合成数据。
+- `node dist/baseline/check-proxy.mjs` 最终退出 0。复用 v1.12.2 的真实测试库、合成脑图和分享会话入口，Chrome 通过改写 Host 的代理验证 13 个节点、刷新、下载字节、登录后另存与打开副本。本地归档的 [宽屏浅色](../../dist/acceptance/FIX-20261223-share-mind-582415c/wide.png)、[窄屏深色](../../dist/acceptance/FIX-20261223-share-mind-582415c/narrow.png) 截图均仅含合成数据。
 - 临时 Node 与 Playwright 内存复验退出 0。用户链接在原站的客户端会话、清单、预览依次为 204、200、200，以本地修复版的访客页呈现，两个视口均 37 个可见节点、0 个越界节点、0 个页面异常。额外拦下的请求是 Web 启动时的版本检查，脑图没有请求站外资源。未将分享凭据发往其他域名，未将线上正文写入验收库。未实测手机真机、未改动或部署线上环境。
 - 复查完整差异，分享路径改用 Go 标准库校验请求来源，下载与导入仍需原授权。预览复用内置只读画布，访客字段过滤不影响原笔记编辑和原始文件。检查 `gofmt -l` 无输出，`git diff --check` 退出 0。
 
@@ -96,7 +97,7 @@
 - services/api 的 `go test ./... -count=1`、apps/web 的 `node --test --test-concurrency=1 tests/*.test.mjs` 均退出 0，Web 共 113 项通过。设置上述 WENOTE_TEST_ORIGIN 后，按 `node apps/web/tests/<名称>.mjs` 运行 phase1、phase5、entry-menu、theme、phase4 和 note-tags，6 组全部退出 0。
 - `git diff --cached --check`、`git diff --cached --check 5ab6841`、`git diff --check main..HEAD`、`git merge-base --is-ancestor 5ab6841 HEAD` 均退出 0。交付分支 `codex/bugfix-share-mind-20261223`，受测提交 `582415c`。
 
-## 独立服务与客户端验收
+## 独立服务与客户端验收（已结束）
 
 | 项目 | 内容 |
 | --- | --- |
@@ -108,4 +109,9 @@
 
 1. 访客打开交付消息中的本地示例链接，无需登录即可看到中心主题「周末读书会」，尝试拖动、放大、刷新和下载。双击节点不会进入编辑。
 2. 登录验收账号，在「分享验收」库中打开示例，可自行生成新链接并在无痕窗口查看。在个人设置的「我的分享」停止新生成的链接后，重新打开应提示失效。
-3. 保留任务 worktree、分支和独立实例供验收，待用户确认后再合并、清理。
+
+## 合并与清理
+
+- `git merge --ff-only codex/bugfix-share-mind-20261223`、`git merge-base --is-ancestor 582415c main`、`git diff --exit-code 582415c main -- . ':(exclude)docs/**'` 和 `git diff --check 5ab6841..main` 均退出 0。受测代码与合入版本一致。
+- 两张合成截图已复制到主工作区的本地归档目录，逐一执行 `cmp` 均退出 0。任务实例执行 `./scripts/local.py stop` 和 `./scripts/local.py status` 均退出 0，确认 PID 16258 已停止，端口 19323 无监听。
+- `git worktree remove .worktrees/FIX-20261223-share-mind` 和 `git branch -d codex/bugfix-share-mind-20261223` 均退出 0，已复核任务目录和本地分支均已移除。
