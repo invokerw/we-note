@@ -121,6 +121,8 @@ export async function checkPullSearch(browser, url, token) {
   await page.locator(".native-mind").getByText("起点", { exact: true }).first().waitFor();
   const canvas = await start(page.locator(".native-mind"), 190);
   await canvas(100);
+  // Hold the finger still before lifting so a fling cannot consume the next tap.
+  await page.waitForTimeout(150);
   await finishDrag();
   assert.ok(!(await palette.isVisible()), "the canvas owns its drag");
   await button("返回笔记列表").tap();

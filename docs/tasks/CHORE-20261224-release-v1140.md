@@ -18,8 +18,8 @@
 
 - [x] 快进推送主线已提交的 14 个提交，核对远端引用。
 - [x] 同步版本和说明，复测网页、API、安装版与升级兼容性，按本机工具链构建并校验移动包。
-- [ ] 自审后推送发布分支和附注标签。确认 Release 公开、五端包、桌面更新签名、清单和双架构镜像。
-- [ ] 复核公开产物、升级和恢复路径，交付下载入口和独立验收服务，记录测试边界。
+- [x] 自审后推送发布分支和附注标签。确认 Release 公开、五端包、桌面更新签名、清单和双架构镜像。
+- [x] 复核公开产物、升级和恢复路径，交付下载入口和独立验收服务，记录测试边界。
 
 ## 兼容性和升级计划
 
@@ -84,3 +84,23 @@
 - `python3 dist/release-check/job-log.py 159164839515` 退出 0。[Linux 修订分支复测](https://github.com/invokerw/we-note/actions/runs/51502677309/job/159164839515)再次在 `quick-search-pull.mjs:124` 超时，三轮均停在脑图拖动后立即点返回、再打开目录的步骤。测试对列表和正文已有等待浏览器处理松手的逻辑，脑图未复用。按此前补充的范围，在脑图上复用同一段等待，保留画布拖动、快捷搜索不出现、触屏返回、目录与回收站断言。用本机降速复测和线上浏览器验收验证效果。
 - `python3 dist/release-check/job-log.py 159164838852` 退出 0。`80535f7` 的 [Windows 作业](https://github.com/invokerw/we-note/actions/runs/51502677309/job/159164838852)已通过长标题，随后在 `assistant-search-settings.mjs:104` 的 390 像素选项边界断言失败，尚未执行快捷搜索。`git diff --exit-code v1.13.0..v1.14.0 -- apps/web/tests/assistant-search-settings.mjs` 退出 0。本次不改助手功能或放宽断言。
 - `python3 dist/release-check/touch-repro.py pull 4 5`、`python3 dist/release-check/quick-platform.py win32 linux darwin` 和 `node --test apps/web/tests/quick-search.test.mjs` 均退出 0。放慢执行后连续 5 轮触屏用例、三组按键和 5 项单元测试通过。自审对照 `git diff main`，将既有松手步骤提取为 `finishDrag`，保留不触发搜索的断言与 4 秒超时。`git diff --check main` 及排除两份快捷搜索测试与任务记录后的 `git diff --exit-code v1.14.0` 退出 0，本轮仅涉及自动验收和记录。
+- `git commit`、`git push origin HEAD:refs/heads/codex/chore-release-v1140-20261224` 和 `git ls-remote origin` 退出 0。[本轮浏览器验收](https://github.com/invokerw/we-note/actions/runs/51504971321)基于 `fddda8e`，产品文件与正式标签完全相同。前一轮 `80535f7` 的 macOS 作业没有取得执行器，`gh api` 查到容量不足。首个发布分支的 macOS 已通过。
+- `python3 dist/release-check/job-log.py 159167632293` 退出 0。主线 Linux 重跑已通过长标题和快捷键，停在原脚本的 `quick-search-pull.mjs:124`。主线与发布标签没有包含上述两次验收脚本修订。
+- `python3 dist/release-check/job-log.py 159160584443` 退出 0。[正式标签的独立 macOS 验收](https://github.com/invokerw/we-note/actions/runs/51501395742/job/159160584443)在 `vditor.mjs:159` 点击「分屏编辑」时按钮被移出页面，等待超时。`git diff --exit-code v1.13.0..v1.14.0 -- apps/web/tests/vditor.mjs` 退出 0。相同提交的发布分支 macOS 作业已通过。
+- 在 `fddda8e` 复跑 `CARGO_NET_OFFLINE=true WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 退出 0。本机三次完整浏览器回归均通过，包含窄屏助手设置和触控用例。
+- `python3 dist/release-check/job-log.py 159172368296 159172369751` 分别读取 [Linux](https://github.com/invokerw/we-note/actions/runs/51504971321/job/159172368296) 和 [Windows](https://github.com/invokerw/we-note/actions/runs/51504971321/job/159172369751) 日志，均退出 0。两者已通过长标题、助手窄屏与草稿重做，在脑图返回后等待目录按钮仍超时。两帧等待未解决问题。
+- `python3 dist/release-check/touch-trace.py pull 1 1` 退出 0。记录到本机 360 × 640 视口中脚本 26 毫秒完成 100 像素拖动，松手后 84 毫秒点返回。本机产生了点击事件并出现目录按钮。线上日志只显示目录按钮没有出现，尚不能断言原因。补充验证拖到终点、手指停稳、松开后单次轻触返回的操作。保留拖动距离、原有目录和回收站断言、4 秒超时与点击次数，不改产品和标签。
+- 在 `touchEnd` 之前让触点停留 150 毫秒，模拟拖动后停住再抬手。`python3 dist/release-check/touch-trace.py pull 1 2`、`python3 dist/release-check/touch-trace.py pull 4 3`、`python3 dist/release-check/quick-platform.py win32 linux darwin` 以及 `node --test apps/web/tests/quick-search.test.mjs` 退出 0。5 轮事件轨迹均看到单次轻触触发返回并显示目录，三组快捷键和 5 项单元测试通过。复查 `git diff --check main` 以及 `git diff --exit-code v1.14.0` 排除两份快捷搜索验收和本记录后均退出 0。除记录外本次只改变手指抬起时机。
+
+### 正式发布与下载核验
+
+- 2026-12-24 12:03:37（北京时间）公开 [WeNote v1.14.0](https://github.com/invokerw/we-note/releases/tag/v1.14.0)。[原工作流第二次运行](https://github.com/invokerw/we-note/actions/runs/51501395689/attempts/2) 7 个作业全部成功，提交 `3c3776d`。`gh api repos/invokerw/we-note/releases/latest` 退出 0，最新正式版为 v1.14.0，非草稿、非预发布。`curl -fsSL` 访问 `/releases/latest` 返回 200，跳转至正式标签页。
+- `python3 dist/release-check/auto-verify.py public` 退出 0。主工作区 `dist/v1.14.0/` 已下载全部 9 份附件，共 102,158,794 字节，与 GitHub 提供的大小、SHA-256、发布说明和固定版本链接逐项一致。用既有公钥校验 macOS 和 Windows 两个更新包的 Minisign 签名和版本，线上 [latest.json](https://github.com/invokerw/we-note/releases/latest/download/latest.json) 与发布清单逐字节一致。
+- `publisher.py`、`compare-mac.py 1.14.0` 和 `package-icons.py` 退出 0。macOS 通用 DMG 与更新包内应用文件完全一致，Intel 和 Apple 芯片切片的 ad hoc 签名验证通过，未使用开发者发行签名。Windows x64 EXE 没有 Authenticode 发行者签名。Android ARM64 使用上版证书，v2、v3 签名和 16 KB 对齐通过，版本码 1013000 → 1014000。iPhone 为 ARM64 未签名包，Linux 为 amd64。五平台应用图标检查通过。未在移动真机安装验证。
+- 发布后 `bash dist/release-check/post-check.sh` 退出 0。重测服务、网页、登录和六组版本策略，复跑从 v1.13.0 升级、拒绝低版本写入、新版保存、重启、回退和备份恢复。SQLite 完整性和外键检查通过。1440 与 390 像素宽度的登录、笔记深链、快捷搜索、组合标签、正文定位和两种访客全屏分享均通过。
+
+## 人工验收
+
+1. 在本机打开[验收笔记](http://localhost:19040/?vault=6cp4s75e&note=file_e18a7dd473de8f04adfabe9656614386)，用 `release-v1140@example.invalid` 登录。密码仅随交付消息提供。Mac 按 ⌘P，Windows 或 Linux 按 Ctrl+P。窄屏可下拉列表或笔记标题栏。搜索 `#项目 #待办 预算` 应只显示《周会.md》，打开正文结果应定位到「预算」。
+2. 从验收库分享 Markdown 或脑图，用独立访客窗口打开链接，进入全屏后退出。脑图应只读，可拖动后点「适应画布」查看全图。
+3. 从[正式发布页](https://github.com/invokerw/we-note/releases/tag/v1.14.0)或主工作区 `dist/v1.14.0/` 取得安装包。macOS 打开通用 DMG 并将应用拖到「应用程序」，Windows 运行 x64 EXE，Linux x64 在下载目录执行 `sudo apt install ./WeNote-v1.14.0-linux-x64.deb`。Android ARM64 打开正式 APK，iPhone 需先自行签名。桌面更新入口为「个人设置 → 客户端更新」。同机桌面版可连接 `http://localhost:19040`，此实例仅监听本机。
