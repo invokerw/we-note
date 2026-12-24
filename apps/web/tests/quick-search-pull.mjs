@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { contrast } from "./contrast.mjs";
 import { devices } from "playwright-core";
 
 // Drive the touch pipeline so native scrolling, click synthesis and pointer handlers participate.
@@ -22,6 +23,15 @@ export async function checkPullSearch(browser, url, token) {
   const palette = page.getByRole("dialog", { name: "快捷搜索" });
   const input = palette.getByRole("combobox");
   const hint = (text) => page.getByText(text, { exact: true }).filter({ visible: true });
+  const readyHint = async () => {
+    const pill = hint("松开搜索");
+    await pill.waitFor();
+    const [color, background] = await pill.evaluate((el) => {
+      const css = getComputedStyle(el);
+      return [css.color, css.backgroundColor];
+    });
+    assert.ok(contrast(color, background) >= 4.5, `松开搜索 contrast: ${color} on ${background}`);
+  };
   const cdp = await page.context().newCDPSession(page);
   const touch = (type, ...touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
   const start = async (el, offset = 30) => {
@@ -59,7 +69,7 @@ export async function checkPullSearch(browser, url, token) {
   await pull(32);
   await hint("下拉搜索").waitFor();
   await pull(60);
-  await hint("松开搜索").waitFor();
+  await readyHint();
   assert.ok(!(await palette.isVisible()), "wait for release");
   await pull(40);
   await hint("下拉搜索").waitFor();
@@ -69,22 +79,24 @@ export async function checkPullSearch(browser, url, token) {
   await close();
   await skip(list, 59);
   assert.equal(await page.evaluate(() => window.pulses), 1, "short pulls stay silent");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.locator('html[data-color-scheme="dark"]').waitFor({ state: "attached" });
   const retract = await start(list);
   await retract(90);
-  await hint("松开搜索").waitFor();
+  await readyHint();
   await retract(28);
   await touch("touchEnd");
   assert.ok(!(await palette.isVisible()));
   const cancel = await start(list);
   await cancel(80);
-  await hint("松开搜索").waitFor();
+  await readyHint();
   await touch("touchCancel");
   await hint("松开搜索").waitFor({ state: "hidden" });
   assert.ok(!(await palette.isVisible()));
   // An external keyboard may open the dialog while a touch is still in progress.
   const interrupted = await start(list);
   await interrupted(80);
-  await hint("松开搜索").waitFor();
+  await readyHint();
   await page.keyboard.press("ControlOrMeta+p");
   await input.waitFor();
   await hint("松开搜索").waitFor({ state: "hidden" });

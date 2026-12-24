@@ -1,3 +1,4 @@
+import { contrast } from './contrast.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
@@ -41,14 +42,6 @@ async function open(t, dark = false, width = 1280) {
 }
 const button = (page,name) => page.getByRole('button',{name,exact:true});
 const color = (locator,key) => locator.evaluate((el,key) => getComputedStyle(el)[key],key);
-function contrast(a,b) {
-  const luminance = rgb => rgb.match(/\d+/g).slice(0,3).map(Number).reduce((sum, v, i) => {
-    const c = v/255;
-    return sum + [0.2126,0.7152,0.0722][i]*(c<=0.04045 ? c/12.92 : ((c+0.055)/1.055)**2.4);
-  },0);
-  const [low,high] = [luminance(a),luminance(b)].sort((x,y)=>x-y);
-  return (high+0.05)/(low+0.05);
-}
 test('新建笔记与命名弹窗使用相同的主按钮', async t => {
   const page=await open(t);
   const create=button(page,'新建笔记');

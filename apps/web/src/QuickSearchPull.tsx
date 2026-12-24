@@ -98,9 +98,9 @@ export function QuickSearchPull() {
       data-pulling={distance > 0 || undefined}
       aria-hidden="true"
       style={{
-        background: token.colorBgElevated,
+        background: ready ? "var(--tint)" : token.colorBgElevated,
         boxShadow: token.boxShadowSecondary,
-        color: ready ? token.colorPrimary : token.colorTextSecondary,
+        color: ready ? "var(--navy)" : token.colorTextSecondary,
         opacity: Math.min(1, distance / 40),
         transform: `translate(-50%, ${distance * 0.4 - 12}px)`,
       }}

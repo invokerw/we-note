@@ -32,7 +32,7 @@
 >
 > 好，开始做吧
 
-- [x] 手机 Web、Android 和 iOS 在笔记列表或文件夹列表顶部单指下拉，逐渐显示搜索图标和「下拉搜索」。达到 60 CSS px 时改为「松开搜索」，支持触觉反馈的设备轻触反馈一次。松手只打开一次现有快捷搜索并聚焦输入框，软键盘可用。
+- [x] 手机 Web、Android 和 iOS 在笔记列表或文件夹列表顶部单指下拉，逐渐显示搜索图标和「下拉搜索」。达到 60 CSS px 时改为「松开搜索」，支持触觉反馈的设备轻振一次。松手只打开一次现有快捷搜索并聚焦输入框，软键盘可用。
 - [x] 正文仅从顶部标题栏下拉生效。列表未到顶、普通滚动、横滑、短拉、拉回、系统取消、多指、批量选择、弹窗、回收站、编辑区及脑图画布不触发。保留 iOS 双指多选、原有菜单和电脑快捷键。
 - [x] 关闭后原位置、目录、筛选和草稿不变。文件夹内搜索整个当前库。浅深色、窄屏、触屏和键盘回归通过，区分模拟器与真机验证。
 
@@ -98,7 +98,7 @@
 | 项目 | 记录 |
 | --- | --- |
 | 登录 | [打开「工作」库的周会](http://127.0.0.1:19026/?vault=prkngf9n&note=file_8143cc7ca7f00076e51169385bc3a904) · 仅本机验收账号 `search@example.com`，密码随交付消息提供。Web、Android、iOS 均已登录。 |
-| 服务 | `./scripts/local.py start --port 19026` · `http://127.0.0.1:19026` · PID `1253` |
+| 服务 | `./scripts/local.py start --port 19026` · `http://127.0.0.1:19026` · PID `5028` |
 | 检查 | `./scripts/local.py status` 和 `curl -fsS http://127.0.0.1:19026/healthz` 退出 0，状态为 `ok` |
 | 数据和进程 | `services/api/data` · `dist/local/wenote-api` · `dist/local/server.log` · `dist/local/server.pid` |
 | 停止 | 用户验收后在本 worktree 执行 `./scripts/local.py stop` |
@@ -131,7 +131,7 @@ adb -s emulator-5592 install -r apps/client/src-tauri/gen/android/app/build/outp
 adb -s emulator-5592 shell am start -W -n com.wenote.desktop/.MainActivity
 ```
 
-iOS 另测 iPhone 18 Pro 模拟器、iOS 27.2。`tauri ios build --ci --target aarch64-sim` 未识别本机 SDK，退出 1。原工程直接运行 `xcodebuild` 因缺 Tauri 构建上下文退出 65。改用 `cargo build --offline --locked --manifest-path apps/client/src-tauri/Cargo.toml --lib --release --target aarch64-apple-ios-sim`，在 `dist/check/ios-project` 的工程副本中链接已编译的模拟器库，再由 `xcodebuild` 构建，原工程保持不变。XCUITest 首轮遇到控件类型和覆盖安装后的存储位置选择，补齐操作后 `bash dist/check/ios-ui/run.sh` 退出 0。已从列表打开搜索，输入 `txt` 命中 `联系人.txt` 并关闭。中文软键盘显示时两个按钮均在 402 pt 宽度内，截图为 `dist/check/ios-quick.png`。模拟器已关闭并保留，原有任务机可用下列命令启动。
+iOS 另测 iPhone 18 Pro 模拟器、iOS 27.2。`tauri ios build --ci --target aarch64-sim` 未识别本机 SDK，退出 1。原工程直接运行 `xcodebuild` 因缺 Tauri 构建上下文退出 65。改用 `cargo build --offline --locked --manifest-path apps/client/src-tauri/Cargo.toml --lib --release --target aarch64-apple-ios-sim`，在 `dist/check/ios-project` 的工程副本中链接已编译的模拟器库，再由 `xcodebuild` 构建，原工程保持不变。XCUITest 首轮遇到控件类型和覆盖安装后的存储位置选择，补齐操作后 `bash dist/check/ios-ui/run.sh` 退出 0。已从列表打开搜索，输入 `txt` 命中 `联系人.txt` 并关闭。中文软键盘显示时两个按钮均在 402 pt 宽度内，截图为 `dist/check/ios-quick.png`。本轮下拉截图见下方记录。模拟器已关闭并保留，原有任务机可用下列命令启动。
 
 ```sh
 sim=$(cat dist/check/ios-device)
@@ -159,7 +159,7 @@ xcrun simctl launch "$sim" com.wenote.ios
 ## 第二轮 · 移动端下拉搜索
 
 - 2026-12-24 `CHANGES_REQUESTED`。用户确认增加单指下拉入口，保留原有菜单，不新增常驻按钮。沿用 `QuickSearch`、Ant Design 搜索图标及 `WorkspaceTheme`，原 Mantine 分栏保持不变。快捷搜索范围、API、索引、最低客户端版本和原有升级回滚方案均不变。
-- 2026-12-24 `IN_PROGRESS`。原分支已包含 `main` 的全部提交。计划先用 Playwright 触摸事件复现入口缺失，再实现手势和触觉反馈，重测 Web 与安装版、重建验收环境。已确认 macOS、Android Studio、Xcode 27.3 以及独立服务 `19026` 可用。
+- 2026-12-24 `IN_PROGRESS`。开始返工时原分支已包含当时 `main` 的全部提交。计划先用 Playwright 触摸事件复现入口缺失，再实现手势和触觉反馈，重测 Web 与安装版、重建验收环境。已确认 macOS、Android Studio、Xcode 27.3 以及独立服务 `19026` 可用。
 - 红阶段。`WENOTE_TEST_ORIGIN=http://127.0.0.1:19026 node apps/web/tests/quick-search.mjs` 退出 1。桌面流程完成后，Chrome 触屏模式从列表顶部向下拖 32 px，等候「下拉搜索」4 秒超时。旧版没有手势入口。
 - 原生入口红阶段。`node apps/web/tests/ios-entry.mjs` 对首版安装包的 Web 资源退出 1，单次下拉跨过阈值两次，原生轻触调用实际 0、期望 1。测试用桥接替身计数，设备是否实际振动须由真机确认。
 - 聚焦和打断回归。`npm run build --prefix apps/web` 退出 0。初版触屏用例退出 1，定位到同屏保留的两个提示节点及弹窗首帧聚焦关闭按钮。限定可见节点，并在 `touchend` 内同步挂载弹窗、聚焦输入框后，`node dist/check/pull-only.mjs` 退出 0。追加外接键盘打断用例后该命令再次退出 1，按快捷键时「松开搜索」一直留在遮罩下。手势绑定随搜索状态更新时一并清空进度。
@@ -173,3 +173,13 @@ xcrun simctl launch "$sim" com.wenote.ios
 - `bash dist/check/final-packages.sh` 依次执行上方 macOS、APK、IPA 打包和校验，退出 0。Android 仅在启动时没有其他控件拥有原生焦点时让 WebView 接受焦点。`bash dist/check/packages.sh android` 重新打包及验签退出 0，`adb install -r` 覆盖安装后 `python3 tests/e2e/android-pull-search.py` 连续 3 次退出 0。`node dist/check/pull-android.mjs` 在断网模拟器中以 ADB 滑动列表和标题栏，未点击输入框，两次均验证输入焦点与 `mInputShown=true`，七项排序、补全、组合标签、正文定位、系统返回及轻触原生桥调用退出 0。
 - iOS 采用上方同一独立工程方案。`bash dist/check/sim-repeat.sh` 退出 0。`bash dist/check/ios-ui/run.sh` 首次退出 0，重新覆盖安装后恢复到上篇笔记，脚本过早查找列表导致退出 65。等待恢复并按需返回列表后重跑退出 0。XCUITest 从列表和标题栏下拉，均在未点输入框时看到软键盘，输入 `txt` 找到「联系人.txt」。构建、启动、触摸验证和物理振感分别记录。两端模拟器无法确认真机振感。
 - `git diff --check` 和 `rustfmt --edition 2021 --check apps/client/src-tauri/src/haptics.rs` 退出 0。已自审本轮变更，修正首帧焦点、打断残留和冷启动系统焦点。打包改写的版本号和调试后缀逐字节核对后还原。Android 使用系统触觉开关，iOS 使用轻触反馈，手机网页仅在浏览器提供振动接口时调用。旧版服务器数据、备份、升级、版本门槛与回滚沿用上方方案。
+- 2026-12-24 分支集成。实现提交 `c190f9f` 后，本地 `main` 已有分享页与脑图更新。仅在任务分支同步 `9b0c5c6`，两条账本记录都保留，其他集成文件与来源逐一比对一致。`node apps/web/tests/quick-search.mjs`、`node apps/web/tests/phase5.mjs`、各端打包与 iOS 模拟器复测均退出 0，集成提交 `bb2b45a`。未修改主工作区。并行重跑综合浏览器用例时恰逢安装版构建清空 `apps/client/dist`，读 `index.html` 失败退出 1，后续避开重建窗口再跑完整入口。
+- 深色外观红阶段。`node dist/check/phone-preview.mjs` 在 360 × 640 触摸窗口抓取验收账号截图，发现「松开搜索」蓝字与深底过近。复用已有列表 UI 测试的对比度算法，`node dist/check/pull-only.mjs` 退出 1，确认 `rgb(48,90,178)` 与 `rgb(31,31,31)` 对比度低于 4.5。
+
+### 本轮交付复查
+
+- 将「松开搜索」改为工作区随主题切换的文字和底色，保留提示出现时的透明度变化及减弱动画设置。`node dist/check/phone-light.mjs` 和 `node dist/check/phone-preview.mjs` 分别用验收账号登录，均退出 0。浅色提示对比度为 10.59，深色从 2.54 提升至 7.40。截图为 `dist/check/pull-light-preview-ready.png` 和 `dist/check/merged-preview-ready.png`。原列表测试与快捷搜索共用 `apps/web/tests/contrast.mjs`，两种主题均检查对比度不低于 4.5。
+- 在本 worktree 执行 `./scripts/local.py stop` 及 `GOCACHE=/private/tmp/wenote-quick-search-go ./scripts/local.py start --port 19026` 重建 Web 和独立 API，`./scripts/local.py status`、`curl -fsS http://127.0.0.1:19026/healthz` 以及 `node dist/check/accept.mjs` 退出 0。复用旧数据和文件 ID，核对标签、浅深色和键盘缩小视口。`node --test apps/web/tests/library-ui.mjs` 18 项、`node apps/web/tests/quick-search.mjs`、Web 单测 118 项和 API 全量测试均退出 0。独立网页用例使用 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19026`。
+- `bash dist/check/pull-delivery-packages.sh` 从任务分支重建上表 macOS、Android、iOS 和模拟器产物并校验，退出 0。`bash dist/check/check-android-again.sh` 断网覆盖安装后验证列表与标题栏，`bash dist/check/ios-ui/run.sh` 验证两处下拉和键盘，均退出 0。Android 的最后一次 APK 冷启动测试累计 3 次通过。安卓与 iOS 截图为 `dist/check/pull-android.png` 和 `dist/check/pull-ios.png`。iOS 模拟器的 Rust 构建日志有 `rust-objcopy` 无法加载 `libLLVM.dylib` 的调试符号剥离警告，链接、模拟器运行及单独打包的 iPhoneOS 产物校验通过。APK 为调试签名，IPA 未签名，macOS 调试包未公证。压缩文件完整性检查通过，校验值见 `dist/check/pull-verified.sha256`。
+- 已移除本轮 ADB 调试转发，恢复测试机网络，关闭并保留两台任务模拟器。任务服务继续运行。未使用手机真机，物理振感、读屏播报和中文组词沿用上方人工验收步骤。
+- 安装版资源全部就绪后执行 `WENOTE_API="$PWD/dist/local/wenote-api" node tests/e2e/desktop.mjs --browser`，完整入口退出 0。快捷搜索、手机拖动、原有多选、编辑器、分享脑图与全屏阅读均通过，原配置跳过系统 WebView 日记同步一项。用 `git diff main -- apps/web/src/Sharing.tsx apps/web/src/plugins/MindCanvas.tsx apps/web/src/style.css apps/web/tests/phase5.mjs` 确认上述分享页文件与 `main` 完全相同。已自审深浅色截图和新增测试，Prettier、`git diff --cached --check`、`shasum -a 256 -c dist/check/pull-verified.sha256` 均退出 0。

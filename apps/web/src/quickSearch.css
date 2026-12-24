@@ -239,6 +239,7 @@
   align-items: center;
   gap: 6px;
   padding: 6px 14px;
+  outline: 1px solid var(--line);
   border-radius: 20px;
   font-size: 14px;
   font-weight: 500;
