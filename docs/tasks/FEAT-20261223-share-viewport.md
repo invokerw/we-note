@@ -5,7 +5,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 类型 / 登记日期 | feature / 2026-12-23 |
-| 影响端 / 状态 | web / `ACCEPTED` |
+| 影响端 / 状态 | web / `MERGED` |
 | 基线 | `main` 的 `3f430f3` |
 | 验收方式 / 分支 | 任务分支验收，`codex/feature-share-viewport-20261223` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/share-viewport-20261223` |
@@ -42,6 +42,7 @@
 - 2026-12-23 `IN_PROGRESS`，按用户要求实施。使用 macOS、Node、Chrome、Go，在端口 19324 构建旧版样例，先为 `apps/web/tests/phase5.mjs` 加入真实页面尺寸和交互断言，再调整公开阅读入口并复验。
 - 2026-12-23 `DELIVERED`，任务分支 `codex/feature-share-viewport-20261223` 的受测提交为 `adb2553`。`git diff --cached --check` 退出 0。交付记录仅补充账本和本文，保留验收环境，等待用户确认后再合入。
 - 2026-12-24 10:11（北京时间）`ACCEPTED`，用户回复「验收完毕」。受测提交为 `adb2553`，交付记录为 `58556c6`。
+- 2026-12-24 10:12:56（北京时间）`MERGED`，本地 `main` 从 `00c0939` 快进到 `e4c8b01`，10:13:47 完成清理。
 
 ## 实现与验证计划
 
@@ -77,7 +78,7 @@
 - 自审逐项核对分享授权、密码、失效提示、加载和错误状态、保存后的跳转和附件查找。单独的 `SharePreview` 持有附件引用，`ShareCommand` 共用按钮名称。公开预览通过 `WorkspaceTheme` 使用通用主题，分享样式限定到阅读页。其他画布保留原工具栏，未变更编辑数据、工作区或安装版的用户行为。此次只验收网页分享，不涉及 APK / IPA 交付。
 - `git diff --exit-code v1.13.0 3f430f3 -- services/api apps/web/src apps/web/package.json apps/web/package-lock.json`、`git diff --check`、`./scripts/local.py status`、`curl -fsS http://127.0.0.1:19324/healthz` 均退出 0。未部署或操作线上数据。
 
-## 交付与人工验收
+## 交付与人工验收（已结束）
 
 | 项目 | 内容 |
 | --- | --- |
@@ -91,3 +92,12 @@
 1. 访客打开交付消息中的「海边书店开业计划」链接。在 1586 × 934 的窗口中核对 60px 顶栏和 1586 × 874 的画布。缩小窗口，分支保持在画布内。拖动、放大后切换全屏，视角保留。点右下角「适应画布」恢复全图。
 2. 打开「海边书店周末手记」，向下阅读后点右上角全屏。宽屏正文上限为 760px，列居中，文字左对齐。按 PageDown 翻页，按 Esc 或点右上角退出。窄屏左右各留 18px，滚动时右上角按钮不压住正文。
 3. 检查两条链接的下载，在访客页点「保存到我的笔记」打开登录弹窗。也可登录上面的普通账号，从笔记库查看样例或另建分享。
+
+## 合并与清理
+
+- 在任务分支提交验收记录 `70c3c99`，执行 `git merge main` 同步 `00c0939`，退出 0。仅新增快捷搜索设计文档。复查 `git diff --stat main..HEAD` 和 `git diff --check main..HEAD`，均退出 0，本次差异限于分享页、画布、样式、浏览器回归和两份任务文档。
+- 原验收实例已停止，`curl -fsS --max-time 3 http://127.0.0.1:19324/healthz` 退出 7。用 `WENOTE_PUBLIC_URL=http://127.0.0.1:19324 ./scripts/local.py start --port 19324` 在任务工作区重新构建并启动复测实例（PID 93681），启动命令、`./scripts/local.py status` 和 `curl -fsS http://127.0.0.1:19324/healthz` 均退出 0。
+- 在 `apps/web` 下运行 `node --test --test-concurrency=1 tests/*.test.mjs`，退出 0，113 项全部通过。在任务根目录运行 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19324 node apps/web/tests/phase5.mjs`，退出 0，分享与全屏阅读回归通过。
+- 主工作区执行 `git merge --ff-only codex/feature-share-viewport-20261223`，退出 0。`git merge-base --is-ancestor adb2553 main`、`git merge-base --is-ancestor e4c8b01 main`、`git diff --exit-code adb2553 main -- . ':(exclude)docs/**'` 和 `git diff --check 00c0939..main` 均退出 0，受测代码与合入版本一致。
+- 25 张合成样例截图归档在主工作区 `dist/accepted/FEAT-20261223-share-viewport/`，逐张 `cmp` 均退出 0。任务工作区执行 `./scripts/local.py stop`、`./scripts/local.py status` 均退出 0，复测实例已停止，端口 19324 无监听。
+- 2026-12-24 10:13:47（北京时间），`git worktree remove .worktrees/share-viewport-20261223` 和 `git branch -d codex/feature-share-viewport-20261223` 均退出 0。已核对任务目录和本地分支均已移除，保留恢复提交 `e4c8b01`。未推送或部署。
