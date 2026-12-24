@@ -4,7 +4,7 @@
 | --- | --- |
 | 类型与登记日期 | `feature` · 2026-12-24 |
 | 影响端 | web / desktop / Android / iOS |
-| 状态与验收方式 | `DELIVERED` · 任务分支验收 |
+| 状态与验收方式 | `ACCEPTED` · 任务分支验收 |
 | 基线 | `main` · `4b0622fd2268e2dd8829dc6acc1d0e176b0e7891` |
 | 分支 | `codex/feature-empty-trash-20261224` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/empty-trash` |
@@ -80,4 +80,5 @@
 ## 首次交付与用户验收
 
 - 2026-12-24 `DELIVERED`。分支 `codex/feature-empty-trash-20261224`，受测提交 `da189ae0a064e242d30b5d5ea252f7d4912c7743`。`git diff --cached --check` 和 `git diff --check main..HEAD` 退出 0。提交后复跑 `cargo test --offline --locked -p wenote-sync --lib empty_trash`、`node apps/web/tests/local-trash.mjs`、`WENOTE_TEST_ORIGIN=http://127.0.0.1:19047 node apps/web/tests/trash.mjs`、`node dist/check/seed.mjs`、`./scripts/local.py status`、`curl -fsS http://127.0.0.1:19047/healthz`、`shasum -a 256 -c dist/check/SHA256SUMS`，全部退出 0。宽屏和手机网页验收账号登录成功，取消后两项样例保留。交付记录提交仅更新账本和本文。
-- 待用户验收。当前保留分支、worktree 和验收服务，未合入 `main`，未发布。用户确认后再登记验收结果、合并验证、服务停止和工作区清理时间。
+- 2026-12-24 15:25:25（北京时间）`ACCEPTED`。用户确认「验收完毕」。验收版本为 `da189ae0a064e242d30b5d5ea252f7d4912c7743`，交付提交 `0f4aea4a9ed6bc8599f709c6c6dd8750fa5b89a3` 仅更新账本和任务记录。原任务工作区干净，`git rev-list --left-right --count main...HEAD` 返回 `0 2`，可以快进合并。
+- 合并前在原工作区执行 `./scripts/local.py status`、`curl --max-time 4 -fsS http://127.0.0.1:19047/healthz`、`shasum -a 256 -c dist/check/SHA256SUMS`、`cargo test --offline --locked -p wenote-sync --lib empty_trash`、`node apps/web/tests/local-trash.mjs` 和 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19047 node apps/web/tests/trash.mjs` 均退出 0。回收站锁定保护、取消、重试、空态和网页权限回归通过，三个验收包的校验值与交付时一致。
