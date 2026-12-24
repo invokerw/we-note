@@ -784,12 +784,141 @@ body:has(.auth.auth-style-night) {
   text-align: left;
   border-bottom: 1px solid var(--line);
 }
+/* Public links use a viewport-sized reader. Only prose gets a line-length limit. */
 .public-share {
-  background: white;
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--paper);
 }
-.public-share:has(> .native-mind) {
-  max-width: 96rem;
+:root:not([data-color-scheme="dark"]) .public-share { --paper: #fff; }
+.share-topbar,
+.share-title,
+.share-commands,
+.share-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.share-topbar {
+  flex: none;
+  min-height: 60px;
+  padding: 6px clamp(16px, 2vw, 28px);
+  border-bottom: 1px solid var(--line);
+}
+.share-title {
+  flex: 1;
+  min-width: 0;
+}
+.share-title > .anticon { color: var(--accent); font-size: 21px; }
+.share-title h1 {
+  margin: 0;
+  line-height: 1.4;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.share-title .wenote-choice { min-width: 0; width: min(100%, 28rem); }
+.share-commands:empty { display: none; }
+.share-commands:has(+ .share-fullscreen)::after {
+  content: "";
+  height: 18px;
+  border-right: 1px solid var(--line);
+}
+.share-topbar .ant-btn .anticon { font-size: 16px; }
+.share-gate { width: min(100%, 34rem); overflow: auto; }
+.share-notice {
+  padding: 6px 16px;
+  justify-content: center;
+  overflow-wrap: anywhere;
+  background: var(--tint);
+}
+.share-content { min-height: 0; }
+.share-content[tabindex="-1"]:focus { outline: none; }
+.share-article {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: clamp(22px, 4vw, 44px) clamp(18px, 4vw, 30px) 64px;
+  overflow-wrap: anywhere;
+}
+.share-article > pre { margin: 0; }
+.share-article > details {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.share-content details img { max-width: 100%; max-height: 22rem; }
+.share-map { position: relative; height: 100%; }
+.share-map .native-mind,
+.share-map .native-mind :is(.mind-surface, .mind-host) { height: 100%; }
+.share-map-tools {
+  display: flex;
+  position: absolute;
+  z-index: 1;
+  right: 18px;
+  bottom: 18px;
+  padding: 3px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: 0 2px 8px #1626400f;
+}
+.share-map > details {
+  position: absolute;
+  left: 12px;
+  bottom: 18px;
+  max-width: calc(100% - 144px);
+  max-height: 65%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+}
+.public-share[data-fullscreen] .share-topbar {
+  position: absolute;
+  z-index: 1;
+  top: 14px;
+  right: 16px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+.public-share[data-fullscreen] :is(.share-title, .share-commands, .share-notice) { display: none; }
+@media (max-width: 940px) {
+  .public-share[data-fullscreen]:has(.share-article) .share-topbar {
+    position: static;
+    align-self: flex-end;
+    padding: 8px 8px 0;
+  }
+  .public-share[data-fullscreen] .share-article { padding-top: 8px; }
+}
+@media (max-width: 640px) {
+  .share-topbar { padding: 3px 8px 3px 14px; min-height: 56px; gap: 2px; }
+  .share-title { gap: 7px; margin-right: 6px; }
+  .share-title h1 { font-size: 16px; }
+  .share-title > .anticon { font-size: 18px; }
+  .share-commands { gap: 2px; }
+  .share-commands:has(+ .share-fullscreen)::after,
+  .share-commands .share-label { display: none; }
+  .share-map-tools { right: 10px; bottom: 10px; }
+  .share-map > details { max-width: calc(100% - 184px); }
+  .share-topbar .ant-btn, .share-map-tools .ant-btn { width: 48px; height: 48px; padding: 0; }
+  .share-topbar .ant-btn .anticon { font-size: 19px; }
+  .public-share[data-fullscreen] .share-topbar { top: 8px; right: 8px; }
+}
+@media print {
+  .public-share { height: auto; }
+  .public-share .share-content { flex: none; overflow: visible; }
+  .share-topbar { border: none; }
+  .public-share :is(.share-commands, .share-fullscreen, .share-map-tools, .share-notice) { display: none; }
+  .share-map { height: 90vh; }
 }
 /* Library navigation, directory contents and the active document each scroll independently. */
 .layout {
@@ -2378,7 +2507,6 @@ body:has(.auth.auth-style-night) {
   color: #9bbcff;
 }
 [data-color-scheme="dark"] .auth,
-[data-color-scheme="dark"] .public-share,
 [data-color-scheme="dark"] .entry-dialog,
 [data-color-scheme="dark"] .print-sheet {
   background: #151d28;

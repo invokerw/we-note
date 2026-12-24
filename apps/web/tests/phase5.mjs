@@ -91,7 +91,8 @@ try {
       }],
     },
   });
-  const mindLink = await share("项目/计划.mind.json", map, { allow_download: true, allow_import: true });
+  const mapName = "跨团队项目讨论与实施计划的详细安排及注意事项.mind.json";
+  const mindLink = await share("项目/" + mapName, map, { allow_download: true, allow_import: true });
   const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const outside = [];
   await guest.route("https://outside.invalid/**", route => {
@@ -106,21 +107,61 @@ try {
   assert.equal(await canvas.locator(".mind-tools, [contenteditable=true]").count(), 0);
   assert.equal(await button(guest, "保存到我的笔记").isVisible(), true);
   assert.equal(await button(guest, "下载源文件").isVisible(), true);
-  await guest.setViewportSize({ width: 1280, height: 800 });
+  async function checkMapLayout(fullscreen = false) {
+    const { width, height } = guest.viewportSize();
+    const frame = await canvas.locator(".mind-host").boundingBox();
+    assert.ok(frame.x === 0 && frame.width === width && frame.y + frame.height === height,
+      `导图应贴合视口两侧与底边，实际为 ${JSON.stringify(frame)}`);
+    if (fullscreen) {
+      assert.equal(frame.y, 0, "全屏时画布应覆盖原顶栏");
+      return;
+    }
+    const title = await guest.getByRole("heading", { name: mapName }).boundingBox();
+    assert.ok(frame.y <= 72 && title.width > 80 && title.y + title.height <= frame.y);
+    for (const name of ["保存到我的笔记", "下载源文件", "全屏"]) {
+      const box = await button(guest, name).boundingBox();
+      assert.ok(box && box.x >= title.x + title.width && box.x + box.width <= width &&
+        Math.abs(box.y + box.height / 2 - title.y - title.height / 2) <= 1, `${name} 应和标题并排`);
+    }
+  }
+  await checkMapLayout();
+  await guest.setViewportSize({ width: 1586, height: 934 });
   await guest.reload();
   await canvas.getByText("项目计划", { exact: true }).waitFor();
-  assert.ok((await canvas.boundingBox()).width > 1000, "宽屏导图应使用页面可用宽度");
-  assert.ok(await canvas.locator(".mind-host").evaluate(host => {
-    const frame = host.getBoundingClientRect();
-    return [...host.querySelectorAll(".me-tpc")].every(node => {
-      const box = node.getBoundingClientRect();
-      return box.left >= frame.left - 1 && box.right <= frame.right + 1;
-    });
-  }), "初次打开时所有可见分支应在画布内");
+  await checkMapLayout();
+  async function checkMapFit() {
+    assert.ok(await canvas.locator(".mind-host").evaluate(async host => {
+      // Wait for the canvas ResizeObserver to process a change of orientation.
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const frame = host.getBoundingClientRect();
+      return [...host.querySelectorAll(".me-tpc")].every(node => {
+        const box = node.getBoundingClientRect();
+        return box.left >= frame.left - 1 && box.right <= frame.right + 1 &&
+          box.top >= frame.top - 1 && box.bottom <= frame.bottom + 1;
+      });
+    }), "初次打开和调整窗口后所有可见分支都应在画布内");
+  }
+  await checkMapFit();
   const topic = canvas.getByText("项目计划", { exact: true });
-  const previousWidth = (await topic.boundingBox()).width;
-  await canvas.locator("#zoomin").click();
-  assert.ok((await topic.boundingBox()).width > previousWidth, "只读模式仍可放大分支");
+  const wideWidth = (await topic.boundingBox()).width;
+  await guest.setViewportSize({ width: 390, height: 844 });
+  await checkMapFit();
+  await guest.setViewportSize({ width: 1586, height: 934 });
+  await checkMapFit();
+  assert.equal((await topic.boundingBox()).width, wideWidth, "恢复宽屏后应重新利用可用空间");
+  await button(canvas, "放大").click();
+  const zoomed = (await topic.boundingBox()).width;
+  assert.ok(zoomed > wideWidth, "只读模式仍可放大分支");
+  await button(guest, "全屏").click();
+  await button(guest, "退出全屏").waitFor();
+  await checkMapLayout(true);
+  await button(guest, "退出全屏").click();
+  await button(guest, "全屏").waitFor();
+  await checkMapLayout();
+  assert.equal((await topic.boundingBox()).width, zoomed, "切换全屏应保留当前缩放");
+  await button(canvas, "适应画布").click();
+  await checkMapFit();
+  assert.equal((await topic.boundingBox()).width, wideWidth);
   assert.deepEqual(outside, [], "访客预览不应请求快照外图片");
   await guest.goto(await share("损坏.mind.json", "{}"));
   await guest.getByRole("alert").filter({ hasText: "导图" }).waitFor();
@@ -129,6 +170,46 @@ try {
   await guest.locator(".public-share pre").filter({ hasText: "{}" }).waitFor();
   await guest.goto(await share("其他.xmind", "PK"));
   await guest.getByText("此格式暂不支持在线预览。", { exact: true }).waitFor();
+
+  const article = ["# 行程记录", ...Array.from({ length: 45 }, (_, i) => `第 ${i + 1} 段的内容`)].join("\n\n");
+  await guest.goto(await share("行程.md", article));
+  const content = guest.getByRole("region", { name: "分享正文" });
+  const paragraph = guest.getByText("第 1 段的内容", { exact: true });
+  await paragraph.waitFor();
+  async function checkReadingColumn() {
+    const box = await paragraph.boundingBox(), width = await content.evaluate(el => el.clientWidth);
+    assert.ok(Math.abs(box.x * 2 + box.width - width) <= 2, "Markdown 阅读列应水平居中");
+    assert.ok(box.width >= Math.min(640, width - 48) && box.width <= Math.min(860, width - 28),
+      "宽屏限制行宽，窄屏只留阅读边距");
+    assert.notEqual(await paragraph.evaluate(el => getComputedStyle(el).textAlign), "center");
+  }
+  await checkReadingColumn();
+  const middle = guest.getByText("第 25 段的内容", { exact: true });
+  await middle.evaluate(el => el.scrollIntoView({ block: "center" }));
+  const position = (await middle.boundingBox()).y;
+  assert.ok((await button(guest, "全屏").boundingBox()).y >= 0, "滚动长文时顶栏保持可用");
+  await button(guest, "全屏").click();
+  await button(guest, "退出全屏").waitFor();
+  await checkReadingColumn();
+  assert.ok(Math.abs((await middle.boundingBox()).y - position) <= 72, "全屏不应回到文首");
+  await guest.keyboard.press("Escape");
+  await button(guest, "全屏").waitFor({ timeout: 2500 });
+  assert.ok(Math.abs((await middle.boundingBox()).y - position) <= 1, "退出后应回到原阅读位置");
+  await guest.setViewportSize({ width: 390, height: 844 });
+  await checkReadingColumn();
+  await guest.evaluate(() => { HTMLElement.prototype.requestFullscreen = undefined; });
+  await button(guest, "全屏").click();
+  await button(guest, "退出全屏").waitFor();
+  await checkReadingColumn();
+  const exit = await button(guest, "退出全屏").boundingBox();
+  const scrollArea = await content.boundingBox();
+  assert.ok(exit.y + exit.height <= scrollArea.y, "手机全屏阅读时退出按钮不能覆盖滚动的正文");
+  const beforePageDown = await content.evaluate(el => el.scrollTop);
+  await guest.keyboard.press("PageDown");
+  await guest.waitForFunction(previous => document.querySelector(".share-content").scrollTop > previous,
+    beforePageDown, { timeout: 2500 });
+  await guest.keyboard.press("Escape");
+  await button(guest, "全屏").waitFor();
   await guest.close();
 
   const body = "初稿 " + asset.canonical_url;
@@ -183,7 +264,7 @@ try {
   await p.getByRole("heading",{name:"账户审计日志"}).waitFor();
   await button(p,"关闭个人设置").click();
   for (const name of ["笔记库菜单", "加密笔记库", "批量分享"]) assert.equal(await p.getByLabel(name).count(), 0);
-  console.log("通过单篇分享、只读导图、密码、附件复制、重复访问及账户活动验收。");
+  console.log("通过单篇分享、只读导图、全屏阅读、密码、附件复制、重复访问及账户活动验收。");
 } finally {
   await browser.close();
 }
