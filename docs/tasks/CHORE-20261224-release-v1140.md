@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务、类型与日期 | `CHORE-20261224-release-v1140` / `chore` / 2026-12-24 |
-| 状态与验收方式 | `DELIVERED` / 任务分支验收 |
+| 状态与验收方式 | `ACCEPTED` / 任务分支验收 |
 | 基线 | `main@e00055b1c2cea461ad94a4d1f5ae2bae684f62e6` |
 | 分支 | `codex/chore-release-v1140-20261224` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/CHORE-20261224-release-v1140` |
@@ -118,3 +118,9 @@
 交付自审覆盖主线以来全部 15 个文件。`python3 dist/release-check/delivery-check.py`、`python3 dist/release-check/versions.py`、`node dist/release-check/verify-updater.mjs`、`git diff --check main` 及排除上述四份文件后的 `git diff --exit-code v1.14.0` 均退出 0。复核版本、链接、账本范围、签名、9 个附件摘要与线上清单。无需再修改应用或发布配置。
 
 `gh run view 51501395689`、`gh run view 51507522177` 和 `python3 dist/release-check/job-log.py 159190945409` 退出 0，确认发布和最终三平台验收成功，Windows 日志覆盖相同的触屏与分享流程。再次执行 `./scripts/local.py status`、`curl -fsS http://127.0.0.1:19040/healthz`、`node dist/release-check/browser.mjs` 和 `python3 dist/release-check/registry.py`，均退出 0。独立实例仍为 PID `13107`，验收账号与访客链接可用，镜像摘要未变。
+
+## 验收与合并
+
+2026-12-24 14:12（北京时间）`ACCEPTED`。用户确认“验收完成，合并吧”。验收对应交付提交 `32c0892`，三平台受测提交 `c948dd1`，正式标签 `v1.14.0@3c3776d`。任务工作区干净。`git rev-list --left-right --count main...HEAD` 返回 `0 5`，`git merge-base --is-ancestor main HEAD` 与 `git diff --check main..HEAD` 均退出 0。本地 `main@e00055b` 可直接快进。交付提交与受测提交仅相差任务记录和账本，正式标签之后的两份快捷搜索测试未改变应用代码。
+
+验收时执行 `python3 dist/release-check/delivery-check.py`、`python3 dist/release-check/versions.py`、`node dist/release-check/verify-updater.mjs`、`python3 dist/release-check/assets.py`、`python3 dist/release-check/policy.py` 以及验收库 `PRAGMA integrity_check` 和 `PRAGMA foreign_key_check`，均退出 0。12 处版本、两份桌面更新签名、五平台安装包、6 组升级响应和 SQLite 完整性通过。`git ls-remote origin`、`gh api repos/invokerw/we-note/releases/tags/v1.14.0` 退出 0。远端标签和交付分支未变，9 份附件的大小、SHA-256、下载地址和发布说明与交付记录一致。
