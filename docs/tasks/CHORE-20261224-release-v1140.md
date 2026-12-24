@@ -60,3 +60,12 @@
 
 - 核对相对 `main` 的全部版本字段、README、[本次发布说明](../releases/v1.14.0.md)、账本和本记录。说明补充了首次快捷搜索的按需索引行为，并按实际按钮修订「只搜内容」操作。原工作流、依赖和最低版本不变。两个本地移动包只用于验证。正式附件由标签工作流生成。
 - `git diff --cached --check`、`python3 dist/release-check/preflight.py` 和 `git diff --exit-code` 均退出 0。逐字节核对 9 个仅升版本的文件，校验 4 份文档、链接和 13 个暂存文件范围。`python3 dist/release-check/versions.py` 复跑通过。
+
+### 发布与跨平台验收补充
+
+- 2026-12-24 11:33（北京时间）`git commit`、`git tag -a v1.14.0`、`git push --atomic --set-upstream origin` 和 `git ls-remote origin` 均退出 0。远端附注标签对象 `20be4bf` 指向发布分支受测提交 `3c3776db489f71720aeaa5df465bc0dfa20c549f`。[Release 工作流](https://github.com/invokerw/we-note/actions/runs/51501395689)已启动。主线 [桌面安装升级](https://github.com/invokerw/we-note/actions/runs/51499383287)三项均成功。
+- [主线 Windows 作业](https://github.com/invokerw/we-note/actions/runs/51499383341/job/159153999982)在 `quick-search.mjs:219` 等待「保存」按钮超时。`python3 dist/release-check/job-log.py 159153999982` 退出 0，前一步撤销通过，随后脚本发出 Ctrl+Shift+Z。在已锁定的 CodeMirror `historyKeymap` 中，Windows 默认重做键为 Ctrl+Y。
+- 补充范围与验收条件。复现 Windows 上取消切换、撤销后无法通过测试脚本重做的问题。仅校正测试中重做的按键，保持所有应用逻辑、断言、超时时限、正式标签和工作流不变。用同一套正式版产品文件核对三平台快捷键、保存和正文定位并复跑线上验收。
+- `python3 dist/release-check/quick-platform.py win32` 退出 1。模拟 Win32 平台的 CodeMirror 事件，撤销后 Ctrl+Shift+Z 没有恢复「草稿独有」，等待保存按钮 6 秒后超时，复现主线失败。沿用 `phase4.mjs` 与 `markdown-toolbar.mjs` 的平台选择，macOS 使用 ⌘⇧Z，Windows 与 Linux 使用 Ctrl+Y。
+- `python3 dist/release-check/quick-platform.py win32 linux darwin` 退出 0。前两轮在 Chrome 模拟平台与编辑器事件，最后一轮在本机直接执行仓库脚本。重做恢复草稿，保存后从快捷搜索打开并定位到正文，完整快捷搜索和手机下拉场景均通过。`node --test apps/web/tests/quick-search.test.mjs` 退出 0，5 项全过。
+- 复审 `git diff v1.14.0`，仅更改这条浏览器按键和任务记录。`git diff --check` 及排除这两个文件后的 `git diff --exit-code v1.14.0` 退出 0。无产品文件或移动构建输入变化，无需重新打包。修订提交在原分支复跑三平台验收。正式标签固定为 `3c3776d`。

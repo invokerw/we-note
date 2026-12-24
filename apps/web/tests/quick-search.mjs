@@ -215,7 +215,7 @@ try {
   assert.equal(await page.evaluate(() => getSelection().toString()), "独有");
   await source.press("ControlOrMeta+z");
   await button(page, "已保存").waitFor();
-  await source.press("ControlOrMeta+Shift+z");
+  await source.press(process.platform === "darwin" ? "Meta+Shift+z" : "Control+y");
   await button(page, "保存").click();
   await page.getByText("已保存新版本").waitFor();
   await key();
