@@ -44,14 +44,17 @@ export async function checkPullSearch(browser, url, token) {
     await touch("touchStart", point);
     return (dy, dx = 0) => touch("touchMove", { ...point, y: point.y + dy, x: point.x + dx });
   };
-  const skip = async (el, dy, dx = 0) => {
-    const move = await start(el);
-    await move(dy, dx);
+  const finishDrag = async () => {
     await touch("touchEnd");
     // Let the compositor finish the native scroll before starting a distinct touch.
     await page.evaluate(
       () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
     );
+  };
+  const skip = async (el, dy, dx = 0) => {
+    const move = await start(el);
+    await move(dy, dx);
+    await finishDrag();
     assert.ok(!(await palette.isVisible()));
     assert.ok(!(await hint("松开搜索").isVisible()));
   };
@@ -118,7 +121,7 @@ export async function checkPullSearch(browser, url, token) {
   await page.locator(".native-mind").getByText("起点", { exact: true }).first().waitFor();
   const canvas = await start(page.locator(".native-mind"), 190);
   await canvas(100);
-  await touch("touchEnd");
+  await finishDrag();
   assert.ok(!(await palette.isVisible()), "the canvas owns its drag");
   await button("返回笔记列表").tap();
   await button("打开笔记库目录").tap();

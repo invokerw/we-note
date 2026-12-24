@@ -69,3 +69,18 @@
 - `python3 dist/release-check/quick-platform.py win32` 退出 1。模拟 Win32 平台的 CodeMirror 事件，撤销后 Ctrl+Shift+Z 没有恢复「草稿独有」，等待保存按钮 6 秒后超时，复现主线失败。沿用 `phase4.mjs` 与 `markdown-toolbar.mjs` 的平台选择，macOS 使用 ⌘⇧Z，Windows 与 Linux 使用 Ctrl+Y。
 - `python3 dist/release-check/quick-platform.py win32 linux darwin` 退出 0。前两轮在 Chrome 模拟平台与编辑器事件，最后一轮在本机直接执行仓库脚本。重做恢复草稿，保存后从快捷搜索打开并定位到正文，完整快捷搜索和手机下拉场景均通过。`node --test apps/web/tests/quick-search.test.mjs` 退出 0，5 项全过。
 - 复审 `git diff v1.14.0`，仅更改这条浏览器按键和任务记录。`git diff --check` 及排除这两个文件后的 `git diff --exit-code v1.14.0` 退出 0。无产品文件或移动构建输入变化，无需重新打包。修订提交在原分支复跑三平台验收。正式标签固定为 `3c3776d`。
+- 2026-12-24 11:42 推送测试修订提交 `80535f7` 后，[三平台验收](https://github.com/invokerw/we-note/actions/runs/51502677309)已启动。`git ls-remote origin` 确认正式标签与主线均未变化。发布提交的[桌面更新安装](https://github.com/invokerw/we-note/actions/runs/51501394965)在 Windows、Intel Mac 和 Apple 芯片 Mac 均成功。
+- `python3 dist/release-check/job-log.py 159160584002 159160584598 159160581599 159160582236` 退出 0。[标签](https://github.com/invokerw/we-note/actions/runs/51501395742)与[最初发布分支](https://github.com/invokerw/we-note/actions/runs/51501395008)的 Windows 均在 `note-heading.mjs:135` 等待长标题超时，Linux 均在 `quick-search-pull.mjs:124` 拖动画布并返回后等待目录按钮超时。补充验收范围，复核拖动画布后返回、保存重试后打开长标题的触摸操作。若需调整时序，只改验收脚本，保留触屏输入、原断言、原超时与正式标签。
+- `80535f7` 在本机复跑 `CARGO_NET_OFFLINE=true WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 退出 0。临时诊断脚本 `python3 dist/release-check/touch-repro.py pull 4 5` 和 `python3 dist/release-check/touch-repro.py heading 4 5` 均退出 0。在隔离实例将 Chrome CPU 降速 4 倍，分别记录触摸事件并重复 5 轮。脑图返回目录和保存重试后打开长标题均通过。`gh run rerun 51499383341 --job 159153999690` 退出 0，单独复跑主线 Linux 作业。
+
+### 公开构建与镜像
+
+- `python3 dist/release-check/auto-verify.py registry` 退出 0。工作流已启动并检查两种架构的 API 及内置网页。回读 `ghcr.io/invokerw/we-note:v1.14.0`，索引摘要 `sha256:85f813d76646d6f24260c99c0ff6e508c15711cab8567c6d09985a870ccf62c0`。`linux/amd64` 和 `linux/arm64` 清单及配置摘要、提交 `3c3776d`、版本 1.14.0、最低版本 1.1.0 与升级地址均正确。
+- 11:51（北京时间）[iPhone 首次构建](https://github.com/invokerw/we-note/actions/runs/51501395689/job/159160584803)未分配到 GitHub 托管执行器，排队后取消。`gh api` 查询作业注解及待批准环境均退出 0，提示 macOS ARM64 执行器容量不足，无待审批项。在同轮 macOS 任务尚在排队时执行 `gh run rerun 51501395689 --job 159160584803` 退出 1，GitHub 此时不接受重跑。
+- 11:54 [macOS 首次构建](https://github.com/invokerw/we-note/actions/runs/51501395689/job/159160584569)同样未分配到执行器。首轮发布跳过，下载验证脚本按预期退出 1，没有取用旧版本。`gh run rerun 51501395689 --failed` 退出 0，复用了已完成的四项任务。11:55 第二轮两个苹果任务均开始构建。
+
+### 触摸验收复测
+
+- `python3 dist/release-check/job-log.py 159164839515` 退出 0。[Linux 修订分支复测](https://github.com/invokerw/we-note/actions/runs/51502677309/job/159164839515)再次在 `quick-search-pull.mjs:124` 超时，三轮均停在脑图拖动后立即点返回、再打开目录的步骤。测试对列表和正文已有等待浏览器处理松手的逻辑，脑图未复用。按此前补充的范围，在脑图上复用同一段等待，保留画布拖动、快捷搜索不出现、触屏返回、目录与回收站断言。用本机降速复测和线上浏览器验收验证效果。
+- `python3 dist/release-check/job-log.py 159164838852` 退出 0。`80535f7` 的 [Windows 作业](https://github.com/invokerw/we-note/actions/runs/51502677309/job/159164838852)已通过长标题，随后在 `assistant-search-settings.mjs:104` 的 390 像素选项边界断言失败，尚未执行快捷搜索。`git diff --exit-code v1.13.0..v1.14.0 -- apps/web/tests/assistant-search-settings.mjs` 退出 0。本次不改助手功能或放宽断言。
+- `python3 dist/release-check/touch-repro.py pull 4 5`、`python3 dist/release-check/quick-platform.py win32 linux darwin` 和 `node --test apps/web/tests/quick-search.test.mjs` 均退出 0。放慢执行后连续 5 轮触屏用例、三组按键和 5 项单元测试通过。自审对照 `git diff main`，将既有松手步骤提取为 `finishDrag`，保留不触发搜索的断言与 4 秒超时。`git diff --check main` 及排除两份快捷搜索测试与任务记录后的 `git diff --exit-code v1.14.0` 退出 0，本轮仅涉及自动验收和记录。
