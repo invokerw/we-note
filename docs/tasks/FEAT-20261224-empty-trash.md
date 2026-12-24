@@ -4,7 +4,7 @@
 | --- | --- |
 | 类型与登记日期 | `feature` · 2026-12-24 |
 | 影响端 | web / desktop / Android / iOS |
-| 状态与验收方式 | `IN_PROGRESS` · 任务分支验收 |
+| 状态与验收方式 | `DELIVERED` · 任务分支验收 |
 | 基线 | `main` · `4b0622fd2268e2dd8829dc6acc1d0e176b0e7891` |
 | 分支 | `codex/feature-empty-trash-20261224` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/empty-trash` |
@@ -76,3 +76,8 @@
 1. 用交付消息中的普通账号 `trash-check@example.invalid` 登录 `http://127.0.0.1:19047/`，进入「清空验收」。`node dist/check/seed.mjs --create` 建立样例，随后用同一账号运行 `node dist/check/seed.mjs`，均通过环境变量传入密码，退出 0。已用 Chrome 在 1280 px 和 390 px 下登录、取消清空并确认两项仍在。
 2. 在安装版登录同一账号并打开该库，待同步后将「示例一.md」和「示例二.md」移入回收站。打开笔记库目录 → 回收站，点列表底部「清空回收站」，核对本机范围、库名和两项数量。先取消，确认仍可预览，再确认清空。重开后本机回收站为空，「保留笔记.md」仍在。
 3. 在网页版以库所有者身份打开回收站，可直接用预置的「过期草稿.md」「网页旧版.txt」试验取消和清空。网页清空作用于云端，仍在引用中或未解锁的内容按原规则保留。清空不可撤销，请仅使用测试数据。
+
+## 首次交付与用户验收
+
+- 2026-12-24 `DELIVERED`。分支 `codex/feature-empty-trash-20261224`，受测提交 `da189ae0a064e242d30b5d5ea252f7d4912c7743`。`git diff --cached --check` 和 `git diff --check main..HEAD` 退出 0。提交后复跑 `cargo test --offline --locked -p wenote-sync --lib empty_trash`、`node apps/web/tests/local-trash.mjs`、`WENOTE_TEST_ORIGIN=http://127.0.0.1:19047 node apps/web/tests/trash.mjs`、`node dist/check/seed.mjs`、`./scripts/local.py status`、`curl -fsS http://127.0.0.1:19047/healthz`、`shasum -a 256 -c dist/check/SHA256SUMS`，全部退出 0。宽屏和手机网页验收账号登录成功，取消后两项样例保留。交付记录提交仅更新账本和本文。
+- 待用户验收。当前保留分支、worktree 和验收服务，未合入 `main`，未发布。用户确认后再登记验收结果、合并验证、服务停止和工作区清理时间。
