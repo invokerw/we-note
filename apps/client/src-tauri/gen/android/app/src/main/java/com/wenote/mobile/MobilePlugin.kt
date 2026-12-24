@@ -184,6 +184,10 @@ class MobilePlugin(private val host: Activity) : Plugin(host) {
 
     override fun load(webView: android.webkit.WebView) {
         noteWebView = webView
+        // A swipe can focus an HTML input before the first tap gives WebView native focus.
+        webView.post {
+            if (host.currentFocus == null) webView.requestFocus()
+        }
     }
 
     @Command
@@ -218,6 +222,14 @@ class MobilePlugin(private val host: Activity) : Plugin(host) {
             result.put("value", String(cipher.doFinal(bytes, 12, bytes.size - 12), Charsets.UTF_8))
         }
         result
+    }
+
+    @Command
+    fun lightHaptic(invoke: Invoke) {
+        host.runOnUiThread {
+            noteWebView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+            invoke.resolve()
+        }
     }
 
     @Command

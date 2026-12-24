@@ -34,7 +34,7 @@ const browser = await chromium.launch({
   channel: process.env.CHROME_PATH ? undefined : "chrome",
 });
 try {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
   page.setDefaultTimeout(8000);
   await page.route("https://ios.test/**", (route) =>
     route.fulfill({
@@ -51,6 +51,7 @@ try {
     const books = [{ id: "one", name: "工作笔记" }, { id: "two", name: "读书笔记" }];
     let bound = false;
     window.__opened = 0;
+    window.pulses = 0;
     window.__binding = null;
     window.addEventListener("open-notebook", (event) => {
       window.__opened++;
@@ -60,6 +61,7 @@ try {
       core: {
         invoke: async (command, args = {}) => {
           switch (command) {
+            case "light_haptic": window.pulses++; return null;
             case "set_mobile_bars": window.barStyle = args; return null;
             case "account_storage_available":
               return true;
@@ -152,6 +154,18 @@ try {
   await quickInput.focus();
   const size = await quickInput.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   assert.ok(size >= 16, `Avoid iOS focus zoom clipping the quick search controls (${size}px)`);
+  await page.getByRole("button", { name: "关闭快捷搜索" }).click();
+  const cdp = await page.context().newCDPSession(page);
+  const list = await page.locator(".list-scroll").boundingBox();
+  const point = { x: 120, y: Math.round(list.y + 25) };
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+  for (const delta of [65, 35, 90]) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...point, y: point.y + delta }] });
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  assert.equal(await page.evaluate(() => window.pulses), 1, "one native haptic per pull");
+  await quickInput.waitFor();
+  assert.ok(await quickInput.evaluate((el) => document.activeElement === el));
   await page.getByRole("button", { name: "关闭快捷搜索" }).click();
   await page.getByRole("button", { name: "打开笔记库目录" }).click();
   const picker = page.locator(".ant-select").filter({ has: page.getByRole("combobox", { name: "切换笔记库" }) });

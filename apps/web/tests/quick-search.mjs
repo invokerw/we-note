@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { chromium } from "playwright-core";
+import { checkPullSearch } from "./quick-search-pull.mjs";
 import { choose } from "./choices.mjs";
 
 const origin = process.env.WENOTE_TEST_ORIGIN;
@@ -334,6 +335,7 @@ try {
   await palette.getByText("没有匹配的笔记").waitFor();
   assert.equal(await rows.count(), 0);
   assert.deepEqual(errors, []);
+  await checkPullSearch(browser, `${origin}/?vault=${id}`, token);
   console.log("快捷搜索排序、补全、筛选、正文定位、回跳、切库隔离和两处菜单通过");
 } finally {
   await browser.close();

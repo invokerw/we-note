@@ -4,6 +4,8 @@ mod file_undo;
 #[cfg(target_os = "macos")]
 mod macos_quit;
 mod bars;
+#[cfg(mobile)]
+mod haptics;
 mod cleanup;
 mod mcp;
 mod model;
@@ -621,6 +623,8 @@ pub fn run() {
             is_mobile,
             #[cfg(mobile)]
             bars::set_mobile_bars,
+            #[cfg(mobile)]
+            haptics::light_haptic,
             mcp_desktop_available,
             print_note,
             #[cfg(target_os = "macos")]

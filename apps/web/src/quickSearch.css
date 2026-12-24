@@ -226,3 +226,34 @@
     display: none;
   }
 }
+.android-phone .list-scroll,
+.phone-document-head {
+  position: relative;
+}
+.quick-pull {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.quick-pull:not([data-pulling]) {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .quick-pull:not([data-pulling]) {
+    transition:
+      transform 150ms ease-out,
+      opacity 150ms ease-out,
+      visibility 150ms;
+  }
+}

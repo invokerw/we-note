@@ -1,3 +1,4 @@
+import { QuickSearchPull } from "./QuickSearchPull";
 import { QuickMenuItem } from "./QuickSearchDialog";
 import { TagBrowser } from "./TagBrowser";
 import { useTags, tagError, type TagSource } from "./TagLibrary";
@@ -327,6 +328,7 @@ export function NoteHeading({
   return (
     <>
     <header ref={header} className={`${headerClass} note-heading${compact ? " compact-heading" : ""}`}>
+      {phone && !busy && !loading && !sheet && <QuickSearchPull key={path} />}
       {handset && <button aria-label="返回笔记列表" onClick={handset.back}><PhoneIcon name="back" /></button>}
       <NoteTitle key={headerClass} path={path} phone={phone} />
       <div className={handset ? "phone-document-actions" : "head-actions"}>
@@ -1033,6 +1035,8 @@ export function LibraryPanes({
           data-library-background
           tabIndex={0}
         >
+          {phone && pane === "list" && !selection.mode && !busy && !commands.busy && !options &&
+            <QuickSearchPull key={folder} />}
           {directories.map(([dir, count]) => (
             <div className="entry-row" key={dir} data-library-path={dir} {...rowProps(dir)}>
               {selection.checkbox(dir)}

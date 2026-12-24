@@ -44,7 +44,7 @@ windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell", 
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "0.6"
 block2 = "0.6"
-objc2-ui-kit = { version = "0.3", default-features = false, features = ["UIApplication", "UIViewController", "UIView", "UIWindow", "UIInterface", "UITraitCollection", "UIDocumentPickerViewController", "block2"] }
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["UIApplication", "UIFeedbackGenerator", "UIImpactFeedbackGenerator", "UIViewController", "UIView", "UIWindow", "UIInterface", "UITraitCollection", "UIDocumentPickerViewController", "block2"] }
 
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
 tauri-plugin-updater = "2.14.1"

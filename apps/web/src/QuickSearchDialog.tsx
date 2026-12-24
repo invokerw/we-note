@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { Button, Input, Modal, theme, type InputRef } from "antd";
 import {
   CloseOutlined,
@@ -30,12 +31,19 @@ import "./quickSearch.css";
 
 type Target = { path: string; term: string; heading: boolean };
 const Navigation = createContext<{
-  open?: () => void;
+  open?: (source?: "pull") => void;
   ready(path: string): void;
   target?: Target;
   consume(): void;
 } | null>(null);
 export const useQuickNavigation = () => useContext(Navigation);
+export function quickSearchBlocked(target: EventTarget | null) {
+  return Boolean(
+    document.querySelector('dialog[open],.ant-modal-wrap:not([style*="display: none"]),.mind-settings') ||
+    (target instanceof Element && target.closest("[role=dialog],input[type=password],[inert]")) ||
+    (CSS.supports("selector(:popover-open)") && document.querySelector(":popover-open")),
+  );
+}
 export function QuickMenuItem({ phone, close }: { phone?: boolean; close?: () => void }) {
   const open = useQuickNavigation()?.open;
   return open ? (
@@ -99,26 +107,33 @@ export function QuickSearch({
     if (!visible) show(undefined);
     if (target && (!library || target.path !== active || reading.blocker(active))) consume();
   }, [visible, target, scope, active]);
-  const open = useCallback(() => {
-    if (visible) {
-      input.current?.focus({ cursor: "all" });
-      return;
-    }
-    const focused = document.activeElement as HTMLElement | null;
-    const el = focused?.closest(".popup")?.querySelector<HTMLElement>("button[aria-expanded]") ?? focused;
-    const selection = window.getSelection();
-    const range =
-      selection?.rangeCount && el?.isContentEditable ? selection.getRangeAt(0).cloneRange() : null;
-    restore.current = () => {
-      if (!el?.isConnected || document.querySelector(".quick-panel")) return;
-      el.focus({ preventScroll: true });
-      if (range?.startContainer.isConnected && el.contains(range.startContainer)) {
-        selection?.removeAllRanges();
-        selection?.addRange(range);
+  const open = useCallback(
+    (source?: "pull") => {
+      if (visible) {
+        input.current?.focus({ cursor: "all" });
+        return;
       }
-    };
-    show(scope);
-  }, [scope, visible]);
+      const focused = document.activeElement as HTMLElement | null;
+      const el = focused?.closest(".popup")?.querySelector<HTMLElement>("button[aria-expanded]") ?? focused;
+      const selection = window.getSelection();
+      const range =
+        selection?.rangeCount && el?.isContentEditable ? selection.getRangeAt(0).cloneRange() : null;
+      restore.current = () => {
+        if (!el?.isConnected || document.querySelector(".quick-panel")) return;
+        el.focus({ preventScroll: true });
+        if (range?.startContainer.isConnected && el.contains(range.startContainer)) {
+          selection?.removeAllRanges();
+          selection?.addRange(range);
+        }
+      };
+      if (source === "pull") {
+        // Keep focus inside touchend. Waiting for the modal animation loses WebKit's user activation.
+        flushSync(() => show(scope));
+        input.current?.focus({ preventScroll: true });
+      } else show(scope);
+    },
+    [scope, visible],
+  );
   const enabled = !!library && !disabled;
   useLayoutEffect(() => {
     if (!enabled && !visible) return;
@@ -133,15 +148,7 @@ export function QuickSearch({
         e.defaultPrevented
       )
         return;
-      if (
-        document.querySelector("dialog[open]") ||
-        (!visible &&
-          (document.querySelector('.ant-modal-wrap:not([style*="display: none"]),.mind-settings') ||
-            (e.target instanceof Element &&
-              e.target.closest("[role=dialog],input[type=password],[inert]")) ||
-            (CSS.supports("selector(:popover-open)") && document.querySelector(":popover-open"))))
-      )
-        return;
+      if (visible ? document.querySelector("dialog[open]") : quickSearchBlocked(e.target)) return;
       e.preventDefault();
       e.stopPropagation();
       open();
