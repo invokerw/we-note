@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务、类型与日期 | `CHORE-20261224-release-v1140` / `chore` / 2026-12-24 |
-| 状态与验收方式 | `IN_PROGRESS` / 任务分支验收 |
+| 状态与验收方式 | `DELIVERED` / 任务分支验收 |
 | 基线 | `main@e00055b1c2cea461ad94a4d1f5ae2bae684f62e6` |
 | 分支 | `codex/chore-release-v1140-20261224` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/CHORE-20261224-release-v1140` |
@@ -91,6 +91,12 @@
 - `python3 dist/release-check/job-log.py 159172368296 159172369751` 分别读取 [Linux](https://github.com/invokerw/we-note/actions/runs/51504971321/job/159172368296) 和 [Windows](https://github.com/invokerw/we-note/actions/runs/51504971321/job/159172369751) 日志，均退出 0。两者已通过长标题、助手窄屏与草稿重做，在脑图返回后等待目录按钮仍超时。两帧等待未解决问题。
 - `python3 dist/release-check/touch-trace.py pull 1 1` 退出 0。记录到本机 360 × 640 视口中脚本 26 毫秒完成 100 像素拖动，松手后 84 毫秒点返回。本机产生了点击事件并出现目录按钮。线上日志只显示目录按钮没有出现，尚不能断言原因。补充验证拖到终点、手指停稳、松开后单次轻触返回的操作。保留拖动距离、原有目录和回收站断言、4 秒超时与点击次数，不改产品和标签。
 - 在 `touchEnd` 之前让触点停留 150 毫秒，模拟拖动后停住再抬手。`python3 dist/release-check/touch-trace.py pull 1 2`、`python3 dist/release-check/touch-trace.py pull 4 3`、`python3 dist/release-check/quick-platform.py win32 linux darwin` 以及 `node --test apps/web/tests/quick-search.test.mjs` 退出 0。5 轮事件轨迹均看到单次轻触触发返回并显示目录，三组快捷键和 5 项单元测试通过。复查 `git diff --check main` 以及 `git diff --exit-code v1.14.0` 排除两份快捷搜索验收和本记录后均退出 0。除记录外本次只改变手指抬起时机。
+- [上一轮 macOS 验收](https://github.com/invokerw/we-note/actions/runs/51504971321/job/159172368714)成功。`git commit`、`git push origin HEAD:refs/heads/codex/chore-release-v1140-20261224`、`git ls-remote origin` 退出 0，最后一轮触摸脚本修订为 `c948dd11f332a2aac054b1d9ff51df9a6b748521`。[三平台复测](https://github.com/invokerw/we-note/actions/runs/51507522177)使用这份脚本和正式标签的产品代码。
+- 在 `c948dd1` 复跑 `CARGO_NET_OFFLINE=true WENOTE_API=dist/local/wenote-api node tests/e2e/desktop.mjs --browser` 退出 0。最终验收脚本在本机完整通过，覆盖下拉、脑图、目录、回收站、正文结果定位和访客全屏阅读。主工作区的 `docs/产品与技术设计.md` 和 `docs/笔记标签设计.md` 用 `shasum -a 256` 复核，与开始前的摘要完全一致。
+- `python3 dist/release-check/job-log.py 159180719663 159180719696` 退出 0。`c948dd1` 首轮 [Windows](https://github.com/invokerw/we-note/actions/runs/51507522177/job/159180719663) 在 `note-heading.mjs:135` 打开长标题超时，[Linux](https://github.com/invokerw/we-note/actions/runs/51507522177/job/159180719696) 在 `batch-library.mjs:326` 等待「已撤销移动 1 项」超时，均未执行到脑图用例。`git diff --exit-code v1.13.0..v1.14.0 -- apps/web/tests/note-heading.mjs apps/web/tests/batch-library.mjs` 退出 0。两个脚本与上版相同，保持原断言并在同一提交复跑失败作业。
+- `python3 dist/release-check/heading-batch-recheck.py` 退出 0，独立数据目录和端口下交替重跑原始标题与批量脚本各 3 次，6 次全通过。[macOS 作业](https://github.com/invokerw/we-note/actions/runs/51507522177/job/159180719301)整套通过，包含脑图拖动后返回和快捷搜索。
+- `gh run rerun 51507522177 --failed` 退出 0，第二次运行保留 macOS 通过结果。`python3 dist/release-check/job-log.py 159190945062 159180719301` 退出 0。[Linux 复测](https://github.com/invokerw/we-note/actions/runs/51507522177/job/159190945062)和 macOS 的日志均确认实际执行并通过长标题、批量撤销、脑图触摸、目录切换、快捷搜索与分享全屏用例。
+- 12:54:03（北京时间）[Windows 复测](https://github.com/invokerw/we-note/actions/runs/51507522177/job/159190945409)通过，[本轮独立验收](https://github.com/invokerw/we-note/actions/runs/51507522177/attempts/2)在 Windows、Linux、macOS 三个平台均成功。原主线、标签及早期独立验收的失败保留在运行历史中。修订只涉及测试和交付记录，未重新打包或移动标签。
 
 ### 正式发布与下载核验
 
@@ -104,3 +110,11 @@
 1. 在本机打开[验收笔记](http://localhost:19040/?vault=6cp4s75e&note=file_e18a7dd473de8f04adfabe9656614386)，用 `release-v1140@example.invalid` 登录。密码仅随交付消息提供。Mac 按 ⌘P，Windows 或 Linux 按 Ctrl+P。窄屏可下拉列表或笔记标题栏。搜索 `#项目 #待办 预算` 应只显示《周会.md》，打开正文结果应定位到「预算」。
 2. 从验收库分享 Markdown 或脑图，用独立访客窗口打开链接，进入全屏后退出。脑图应只读，可拖动后点「适应画布」查看全图。
 3. 从[正式发布页](https://github.com/invokerw/we-note/releases/tag/v1.14.0)或主工作区 `dist/v1.14.0/` 取得安装包。macOS 打开通用 DMG 并将应用拖到「应用程序」，Windows 运行 x64 EXE，Linux x64 在下载目录执行 `sudo apt install ./WeNote-v1.14.0-linux-x64.deb`。Android ARM64 打开正式 APK，iPhone 需先自行签名。桌面更新入口为「个人设置 → 客户端更新」。同机桌面版可连接 `http://localhost:19040`，此实例仅监听本机。
+
+## 交付记录
+
+2026-12-24 `DELIVERED`。已推送主线 `e00055b`，正式版本 `v1.14.0@3c3776d`。在 `codex/chore-release-v1140-20261224` 的 `c948dd1` 完成三平台验收。发布后只修改两份快捷搜索验收脚本、开发账本和本记录。独立服务、工作区、任务分支和正式附件保留供验收。未合并发布分支，未部署生产环境。
+
+交付自审覆盖主线以来全部 15 个文件。`python3 dist/release-check/delivery-check.py`、`python3 dist/release-check/versions.py`、`node dist/release-check/verify-updater.mjs`、`git diff --check main` 及排除上述四份文件后的 `git diff --exit-code v1.14.0` 均退出 0。复核版本、链接、账本范围、签名、9 个附件摘要与线上清单。无需再修改应用或发布配置。
+
+`gh run view 51501395689`、`gh run view 51507522177` 和 `python3 dist/release-check/job-log.py 159190945409` 退出 0，确认发布和最终三平台验收成功，Windows 日志覆盖相同的触屏与分享流程。再次执行 `./scripts/local.py status`、`curl -fsS http://127.0.0.1:19040/healthz`、`node dist/release-check/browser.mjs` 和 `python3 dist/release-check/registry.py`，均退出 0。独立实例仍为 PID `13107`，验收账号与访客链接可用，镜像摘要未变。
