@@ -4,7 +4,7 @@
 | --- | --- |
 | 类型与日期 | feature · 2026-12-23 |
 | 影响端 | server / web / desktop / Android / iOS |
-| 状态 | `ACCEPTED` · 快捷搜索与手机下拉入口已通过用户验收 |
+| 状态 | `MERGED` · 已验收并合入本地 `main`，验收环境已清理 |
 | 受测提交 | `0838aa53a677f9c2e7a037502a59860c26534b79` |
 | 验收 | 任务分支验收，需独立服务端 |
 | 基线与已验收需求 | main · `00c09399233db90b08c80e637bd91680a74dc312` · [笔记快捷搜索设计](../笔记快捷搜索设计.md) |
@@ -93,7 +93,7 @@
 
 ## 独立服务与登录
 
-以下命令均从任务 worktree 执行，所有相对路径以其根目录为准。验收期间保持服务可用。
+以下为验收期间的记录，相对路径以原任务 worktree 为准。服务已停止，原登录链接和任务目录已失效。留存产物见文末的[合并与归档](#合并与归档)。
 
 | 项目 | 记录 |
 | --- | --- |
@@ -101,7 +101,7 @@
 | 服务 | `./scripts/local.py start --port 19026` · `http://127.0.0.1:19026` · PID `5028` |
 | 检查 | `./scripts/local.py status` 和 `curl -fsS http://127.0.0.1:19026/healthz` 退出 0，状态为 `ok` |
 | 数据和进程 | `services/api/data` · `dist/local/wenote-api` · `dist/local/server.log` · `dist/local/server.pid` |
-| 停止 | 用户验收后在本 worktree 执行 `./scripts/local.py stop` |
+| 停止 | 验收后已在原任务 worktree 执行 `./scripts/local.py stop` |
 
 ## 客户端交付
 
@@ -193,3 +193,10 @@ xcrun simctl launch "$sim" com.wenote.ios
 2026-12-24 `ACCEPTED`。用户确认「验收完毕」，通过居中快捷搜索与手机下拉入口。受测提交 `0838aa53a677f9c2e7a037502a59860c26534b79` 至交付提交 `c1a5a46` 仅更新账本和任务记录。任务工作区干净，`git rev-list --left-right --count main...HEAD` 返回 `0 6`，本地 `main` 位于 `9b0c5c6`，可以快进合并。
 
 合并前在原任务工作区复跑 `node --test apps/web/tests/quick-search.test.mjs`，5 项全部通过。在 `services/api` 下执行 `GOCACHE=/private/tmp/wenote-quick-search-go go test -count=1 ./internal/httpapi -run 'TestQuickSearch|TestClientVersionGate'` 通过。独立服务的 `/healthz` 返回 `ok`，`shasum -a 256 -c dist/check/pull-verified.sha256` 确认四份客户端产物均与交付时一致。
+
+### 合并与归档
+
+- 2026-12-24 `MERGED`。主工作区执行 `git merge --ff-only codex/feature-quick-search-20261223`，本地 `main` 从 `9b0c5c6` 快进至验收记录 `a6f0b16`。对受测提交 `0838aa5`、交付记录 `c1a5a46` 和验收记录 `a6f0b16` 逐一运行 `git merge-base --is-ancestor`，确认均已合入。`git diff --exit-code 0838aa5 main -- . ':!docs'` 与 `git diff --check 9b0c5c6..main` 均退出 0，合入代码与验收版本一致。
+- 主工作区 `dist/accepted/FEAT-20261223-quick-search/` 留存 macOS 调试包、Android 调试 APK、未签名 IPA、iOS 模拟器包、`WeNote-web.zip`、`wenote-api` 和 11 张截图。四份客户端产物已比对交付时的校验值。在归档目录执行 `shasum -a 256 -c SHA256SUMS`，17 个文件全部通过。
+- 在任务 worktree 执行 `./scripts/local.py stop` 和 `./scripts/local.py status`，确认独立服务已停止。`lsof` 未发现端口 19026 监听，访问 `/healthz` 的 `curl` 退出 7。停服后将验收实例数据单独备份至主工作区 `dist/acceptance-data/FEAT-20261223-quick-search/`，目录权限 `0700`，逐文件比对通过。产物与数据仅保存在本机，均由 Git 忽略。
+- 2026-12-24 11:15:38（北京时间），确认原工作区无待提交改动。已清理任务专用模拟器，`git worktree remove .worktrees/FEAT-20261223-quick-search` 与 `git branch -d codex/feature-quick-search-20261223` 均退出 0，复核工作区和本地任务分支已移除。未推送或部署。
