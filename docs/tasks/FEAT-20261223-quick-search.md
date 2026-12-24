@@ -4,8 +4,8 @@
 | --- | --- |
 | 类型与日期 | feature · 2026-12-23 |
 | 影响端 | server / web / desktop / Android / iOS |
-| 状态 | `IN_PROGRESS` · 移动端下拉搜索 |
-| 受测提交 | `938bfcb8568a08faddf3ed1ef801a831bdff6e17` |
+| 状态 | `DELIVERED` · 手机下拉搜索，等待用户验收 |
+| 受测提交 | `0838aa53a677f9c2e7a037502a59860c26534b79` |
 | 验收 | 任务分支验收，需独立服务端 |
 | 基线与已验收需求 | main · `00c09399233db90b08c80e637bd91680a74dc312` · [笔记快捷搜索设计](../笔记快捷搜索设计.md) |
 | 分支 | `codex/feature-quick-search-20261223` |
@@ -97,7 +97,7 @@
 
 | 项目 | 记录 |
 | --- | --- |
-| 登录 | [打开「工作」库的周会](http://127.0.0.1:19026/?vault=prkngf9n&note=file_8143cc7ca7f00076e51169385bc3a904) · 仅本机验收账号 `search@example.com`，密码随交付消息提供。Web、Android、iOS 均已登录。 |
+| 登录 | [打开「工作」库列表](http://127.0.0.1:19026/?vault=prkngf9n) · [打开「工作」库的周会](http://127.0.0.1:19026/?vault=prkngf9n&note=file_8143cc7ca7f00076e51169385bc3a904) · 仅本机验收账号 `search@example.com`，密码随交付消息提供。Web、Android、iOS 均已登录。 |
 | 服务 | `./scripts/local.py start --port 19026` · `http://127.0.0.1:19026` · PID `5028` |
 | 检查 | `./scripts/local.py status` 和 `curl -fsS http://127.0.0.1:19026/healthz` 退出 0，状态为 `ok` |
 | 数据和进程 | `services/api/data` · `dist/local/wenote-api` · `dist/local/server.log` · `dist/local/server.pid` |
@@ -183,3 +183,7 @@ xcrun simctl launch "$sim" com.wenote.ios
 - `bash dist/check/pull-delivery-packages.sh` 从任务分支重建上表 macOS、Android、iOS 和模拟器产物并校验，退出 0。`bash dist/check/check-android-again.sh` 断网覆盖安装后验证列表与标题栏，`bash dist/check/ios-ui/run.sh` 验证两处下拉和键盘，均退出 0。Android 的最后一次 APK 冷启动测试累计 3 次通过。安卓与 iOS 截图为 `dist/check/pull-android.png` 和 `dist/check/pull-ios.png`。iOS 模拟器的 Rust 构建日志有 `rust-objcopy` 无法加载 `libLLVM.dylib` 的调试符号剥离警告，链接、模拟器运行及单独打包的 iPhoneOS 产物校验通过。APK 为调试签名，IPA 未签名，macOS 调试包未公证。压缩文件完整性检查通过，校验值见 `dist/check/pull-verified.sha256`。
 - 已移除本轮 ADB 调试转发，恢复测试机网络，关闭并保留两台任务模拟器。任务服务继续运行。未使用手机真机，物理振感、读屏播报和中文组词沿用上方人工验收步骤。
 - 安装版资源全部就绪后执行 `WENOTE_API="$PWD/dist/local/wenote-api" node tests/e2e/desktop.mjs --browser`，完整入口退出 0。快捷搜索、手机拖动、原有多选、编辑器、分享脑图与全屏阅读均通过，原配置跳过系统 WebView 日记同步一项。用 `git diff main -- apps/web/src/Sharing.tsx apps/web/src/plugins/MindCanvas.tsx apps/web/src/style.css apps/web/tests/phase5.mjs` 确认上述分享页文件与 `main` 完全相同。已自审深浅色截图和新增测试，Prettier、`git diff --cached --check`、`shasum -a 256 -c dist/check/pull-verified.sha256` 均退出 0。
+
+### 第二轮交付
+
+2026-12-24 `DELIVERED`。受测提交 `0838aa53a677f9c2e7a037502a59860c26534b79`，验收分支 `codex/feature-quick-search-20261223`。提交后重跑 `node --test apps/web/tests/quick-search.test.mjs`（5 项）、`WENOTE_TEST_ORIGIN=http://127.0.0.1:19026 node apps/web/tests/quick-search.mjs`、`node dist/check/phone-preview.mjs` 和 `node dist/check/pull-direct.mjs`，均退出 0。已从上方列表链接实际登录，下拉后直接输入「预算」得到七项，关闭回到原列表。`./scripts/local.py status`、`/healthz`、`shasum -a 256 -c dist/check/pull-verified.sha256` 均通过。此后仅提交账本和交付记录，任务 worktree、独立服务和产物保留，等待用户确认。
