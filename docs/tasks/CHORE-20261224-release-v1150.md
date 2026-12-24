@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务编号、类型与日期 | `CHORE-20261224-release-v1150` / `chore` / 2026-12-24 |
-| 状态与验收方式 | `DELIVERED` / 任务分支验收 |
+| 状态与验收方式 | `ACCEPTED` / 任务分支验收 |
 | 基线 | `main@666767fa9edd1b51d0e26803be0e87631a675db7` |
 | 分支 | `codex/chore-release-v1150-20261224` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/CHORE-20261224-release-v1150` |
@@ -100,3 +100,11 @@
 1. 打开[本机验收笔记](http://localhost:19050/?vault=4ev1j4qs&note=file_dcff7b22344633cdd586e102ec41ed08)，用 `release-v1150@example.invalid` 登录。打开回收站，先取消，确认仍有两项，再用测试数据清空。实际删除不可恢复。
 2. 在 macOS 本机验收包中登录同一账号。同步后删除「示例一.md」和「示例二.md」，核对清空确认中的库名、本机范围和数量。确认后应保留「保留笔记.md」。
 3. [正式下载页](https://github.com/invokerw/we-note/releases/tag/v1.15.0)提供各端安装包，macOS 和 Windows 也可在「个人设置 → 客户端更新」检查版本。自托管升级、最低版本及回滚步骤见[发布说明](../releases/v1.15.0.md)。
+
+## 验收与合并
+
+2026-12-24 18:13:18（北京时间）`ACCEPTED`。用户确认「验收完毕」，验收通过的交付提交为 `db79b63935ead116e78c771dbe0c37d70efad619`。`git diff --check main..HEAD` 通过。与正式标签 `v1.15.0` 对比，除本任务记录和开发账本外，所有文件与受测发布提交 `463921c` 一致。
+
+验收时执行 `git ls-remote origin`、`python3 dist/release-check/anonymous.py` 和 `python3 dist/release-check/registry.py`，均退出 0。远端标签和交付分支未变。GitHub 最新正式版的 9 份附件均可匿名访问，SHA-256、发布说明和更新清单与本地一致。GHCR 的 `linux/amd64` 和 `linux/arm64` 均指向本次受测提交，镜像摘要与交付时一致。
+
+`versions.py`、`assets.py`、`verify-updater.mjs`、`shasum -a 256 -c dist/release-check/local-sha256` 和 `policy.py` 均退出 0。12 处版本、五平台安装包、两份桌面更新签名、三份本机验收包和 6 组升级响应复核通过。19050 端口的 `/healthz` 返回正常，验收库通过 SQLite 完整性和外键检查。
