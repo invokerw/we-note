@@ -4,7 +4,7 @@
 | --- | --- |
 | 类型与登记日期 | `feature` · 2026-12-24 |
 | 影响端 | web / desktop / Android / iOS |
-| 状态与验收方式 | `ACCEPTED` · 任务分支验收 |
+| 状态与验收方式 | `MERGED` · 任务分支验收 |
 | 基线 | `main` · `4b0622fd2268e2dd8829dc6acc1d0e176b0e7891` |
 | 分支 | `codex/feature-empty-trash-20261224` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/empty-trash` |
@@ -82,3 +82,10 @@
 - 2026-12-24 `DELIVERED`。分支 `codex/feature-empty-trash-20261224`，受测提交 `da189ae0a064e242d30b5d5ea252f7d4912c7743`。`git diff --cached --check` 和 `git diff --check main..HEAD` 退出 0。提交后复跑 `cargo test --offline --locked -p wenote-sync --lib empty_trash`、`node apps/web/tests/local-trash.mjs`、`WENOTE_TEST_ORIGIN=http://127.0.0.1:19047 node apps/web/tests/trash.mjs`、`node dist/check/seed.mjs`、`./scripts/local.py status`、`curl -fsS http://127.0.0.1:19047/healthz`、`shasum -a 256 -c dist/check/SHA256SUMS`，全部退出 0。宽屏和手机网页验收账号登录成功，取消后两项样例保留。交付记录提交仅更新账本和本文。
 - 2026-12-24 15:25:25（北京时间）`ACCEPTED`。用户确认「验收完毕」。验收版本为 `da189ae0a064e242d30b5d5ea252f7d4912c7743`，交付提交 `0f4aea4a9ed6bc8599f709c6c6dd8750fa5b89a3` 仅更新账本和任务记录。原任务工作区干净，`git rev-list --left-right --count main...HEAD` 返回 `0 2`，可以快进合并。
 - 合并前在原工作区执行 `./scripts/local.py status`、`curl --max-time 4 -fsS http://127.0.0.1:19047/healthz`、`shasum -a 256 -c dist/check/SHA256SUMS`、`cargo test --offline --locked -p wenote-sync --lib empty_trash`、`node apps/web/tests/local-trash.mjs` 和 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19047 node apps/web/tests/trash.mjs` 均退出 0。回收站锁定保护、取消、重试、空态和网页权限回归通过，三个验收包的校验值与交付时一致。
+
+## 合并与清理
+
+- 2026-12-24 15:25:59（北京时间）`MERGED`。主工作区执行 `git merge --ff-only codex/feature-empty-trash-20261224`，本地 `main` 从 `4b0622f` 快进至验收记录 `76741dc591e5fde739d73e918464acba74bf7364`。`git merge-base --is-ancestor` 确认受测提交 `da189ae`、交付提交 `0f4aea4` 和验收提交 `76741dc` 全部合入。`git diff --exit-code da189ae main -- . ':(exclude)docs/**'` 和 `git diff --check 4b0622f..main` 均退出 0，代码与验收版本一致。
+- 主工作区 `dist/accepted/FEAT-20261224-empty-trash/` 留存 macOS 调试包、Android 调试 APK、未签名 IPA、网页包、服务程序和 9 张验收截图。`unzip -tq` 校验两个 ZIP，`cmp` 比对原程序及移动包，`shasum -a 256 -c SHA256SUMS` 核对 14 份归档文件，均退出 0。
+- 15:26:43 在原任务工作区执行 `./scripts/local.py stop` 和 `./scripts/local.py status`，均退出 0。`lsof` 确认端口 19047 无监听，访问 `/healthz` 的 `curl` 退出 7。停服后把验收数据备份到主工作区 `dist/acceptance-data/FEAT-20261224-empty-trash/`，目录仅当前用户可访问。`diff -qr` 与 158 份文件的 SHA-256 校验通过，SQLite 只读 `PRAGMA quick_check` 返回 `ok`。产物与数据仅在本机保留，Git 忽略这两个目录。
+- 15:27:23 确认任务工作区干净并保留恢复提交 `76741dc`。`git worktree remove .worktrees/empty-trash` 和 `git branch -d codex/feature-empty-trash-20261224` 均退出 0，已核对目录、工作区登记和本地分支均已清理。未推送或发布。
