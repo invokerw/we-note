@@ -469,9 +469,9 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   const readTrash = useCallback(async (entry: TrashEntry) => new Uint8Array(await
     (await request(token,`${base}/trash/files/${entry.key}/content`)).arrayBuffer()),[token,base]);
   async function changeTrash(operation: 'restore' | 'purge' | 'empty', entry?: TrashEntry) {
-    if (trashBusy || !trash) return;
-    if (operation === 'empty' && !(await askAction('彻底清空这个笔记库的回收站？仍被引用的项目将保留。', "清空回收站"))) return;
+    if (trashBusy || !trash || (operation === 'empty' && !trash.can_manage)) return;
     if (operation === 'purge' && entry && !(await askAction(`永久删除「${entryName(entry.path)}」及其内容？`, "永久删除"))) return;
+    setTrashError('');
     setTrashBusy(true);
     try {
       const file = entry && trash.files.find(f => f.file_id === entry.key);
@@ -484,10 +484,15 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         const result = await (await request(token,base + '/trash','POST',{
           operation,kind:file ? 'file' : entry?.kind,id:entry?.key.replace(/^folder:/,''),
         })).json();
-        if (result.retained) msg(`${result.retained} 个项目仍被引用，已保留。`);
+        if (activeVault.current !== vault) return;
+        if (operation === 'empty') setTrash(undefined);
+        if (result.retained) setTrashError(`已保留 ${result.retained} 个仍被引用或未解锁的项目。`);
       }
       if (!entry || entry.key === trashSelected) {setTrashSelected('');panes.setPane('list');}
       await list();
+    } catch (error) {
+      if (operation !== 'empty') throw error;
+      if (activeVault.current === vault) setTrashError(error instanceof Error ? error.message : String(error));
     } finally {
       refreshTrash(n => n+1);
       setTrashBusy(false);
@@ -761,7 +766,10 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         trash={{active:view === 'trash',disabled:!vault,open:openTrash,list:<TrashList phone={phone}
           entries={trashEntries} error={trashError} selected={trashSelected} action={trashAction} busy={trashBusy} canPurge={!!trash?.can_manage}
           select={entry => {reading.navigate(entry.path);setTrashSelected(entry.key);panes.setPane(entry.kind === 'file' || reading.trashBlocker(entry.path) ? 'doc' : 'list');}}
-          footer={!!trashEntries?.length && trash?.can_manage && <button disabled={trashBusy} onClick={() => run(() => changeTrash('empty'))}>清空回收站</button>}/>}}
+          empty={{
+            confirmation: '确定清空当前笔记库的回收站？永久删除后无法恢复。仍被引用或未解锁的项目将保留。',
+            submit: () => run(() => changeTrash('empty')),
+          }}/>}}
         allNotes={() => { if (view === 'trash') setView('files'); return true; }}
         listActions={
           <button disabled={!vault} onClick={() => picker.current?.click()}>

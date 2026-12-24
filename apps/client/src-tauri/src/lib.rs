@@ -273,6 +273,9 @@ enum LocalAction {
     PurgeTrash {
         item: wenote_sync::notebook::TrashedFile,
     },
+    EmptyTrash {
+        items: Vec<wenote_sync::notebook::TrashedFile>,
+    },
     RestoreFile {
         item: wenote_sync::notebook::TrashedFile,
     },
@@ -459,6 +462,7 @@ async fn notebook(
             Trash => book.trash_files().map(|items| serde_json::json!(items)),
             ReadTrash { item } => book.read_trash(&item),
             PurgeTrash { item } => book.purge_trash(&item).map(|()| serde_json::Value::Null),
+            EmptyTrash { items } => book.empty_trash(&items).map(|()| serde_json::Value::Null),
             RestoreFile { item } => book.restore_file(&item).map(|()| serde_json::Value::Null),
             SearchNotes { query, paths } => book
                 .search_notes(&query, &paths)

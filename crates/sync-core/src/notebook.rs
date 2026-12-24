@@ -8,7 +8,7 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use fs2::FileExt;
 use serde_json::{json, Value};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
     fs,
     path::{Path, PathBuf},
 };
@@ -20,7 +20,7 @@ fn fold_path(path: &str) -> String {
 
 pub(crate) const DRAFT_PREFIX: &str = "https://wenote-draft.invalid/assets/";
 
-#[derive(Debug, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Eq, Hash, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct TrashedFile {
     pub external: bool,
     pub batch: uuid::Uuid,
@@ -158,6 +158,7 @@ impl Notebook {
     }
     pub fn trash_files(&self) -> Result<Vec<TrashedFile>> {
         let mut files = Vec::new();
+        let policy = self.local_policy()?;
         for external in [false, true] {
             let Some(root) = self.trash_root(external)? else {
                 continue;
@@ -172,7 +173,8 @@ impl Notebook {
                 }
                 let dir = entry.path();
                 if let Some(folder) = Self::trashed_folder(&dir)? {
-                    if disk::local_path(&dir, &folder)?.is_dir() {
+                    let source = disk::local_path(&dir, &folder)?;
+                    if source.is_dir() && !self.folder_blocked(&policy, &dir, &source)? {
                         files.push(TrashedFile {
                             external,
                             batch,
@@ -202,9 +204,31 @@ impl Notebook {
             }
         }
         files.sort_by(|a, b| a.path.cmp(&b.path).then(a.batch.cmp(&b.batch)));
-        let policy = self.local_policy()?;
         files.retain(|f| self.blocker(&policy, &f.path).is_none());
         Ok(files)
+    }
+    // A trashed folder is one row, but a rule can also protect a descendant.
+    fn folder_blocked(&self, policy: &Value, root: &Path, folder: &Path) -> Result<bool> {
+        if !["scopes", "deferred"].iter().any(|key| {
+            policy[*key].as_object().is_some_and(|s| !s.is_empty())
+        }) {
+            return Ok(false);
+        }
+        for entry in walkdir::WalkDir::new(folder) {
+            let entry = entry?;
+            let mut relative = entry
+                .path()
+                .strip_prefix(root)?
+                .to_string_lossy()
+                .replace(std::path::MAIN_SEPARATOR, "/");
+            if entry.file_type().is_dir() {
+                relative.push('/');
+            }
+            if self.blocker(policy, &relative).is_some() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
     fn trashed_folder(batch: &Path) -> Result<Option<String>> {
         let meta = batch.join(".wenote");
@@ -335,6 +359,21 @@ impl Notebook {
     }
     pub fn purge_trash(&self, item: &TrashedFile) -> Result<()> {
         let _lock = self.trash_lock()?;
+        self.purge_trash_locked(item)
+    }
+    pub fn empty_trash(&self, confirmed: &[TrashedFile]) -> Result<()> {
+        let _lock = self.trash_lock()?;
+        // Validate the entire selection before deleting. Later batches stay in the trash.
+        let mut visible: HashSet<_> = self.trash_files()?.into_iter().collect();
+        if !confirmed.iter().all(|item| visible.remove(item)) {
+            bail!("回收站项目已变化，请核对后重试")
+        }
+        for item in confirmed {
+            self.purge_trash_locked(item)?;
+        }
+        Ok(())
+    }
+    fn purge_trash_locked(&self, item: &TrashedFile) -> Result<()> {
         let source = self.trashed_path(item)?;
         if item.path.ends_with('/') {
             fs::remove_dir_all(source)?;
@@ -404,24 +443,12 @@ impl Notebook {
         self.check_reading(source)?;
         self.check_reading(destination)?;
         let name = source.strip_suffix('/').unwrap_or(source);
-        let policy = self.local_policy()?;
-        if policy["scopes"].as_object().is_some_and(|s| !s.is_empty()) && folder {
-            for entry in
-                walkdir::WalkDir::new(disk::local_path(&self.root, name)?).follow_links(false)
-            {
-                let entry = entry?;
-                let relative = entry
-                    .path()
-                    .strip_prefix(&self.root)?
-                    .to_string_lossy()
-                    .replace(std::path::MAIN_SEPARATOR, "/");
-                if self.blocker(&policy, &relative).is_some() {
-                    bail!("请先解锁目录中的受保护项目")
-                }
-            }
-        }
         let from = if folder {
-            disk::local_path(&self.root, name)?
+            let from = disk::local_path(&self.root, name)?;
+            if self.folder_blocked(&self.local_policy()?, &self.root, &from)? {
+                bail!("请先解锁目录中的受保护项目")
+            }
+            from
         } else {
             self.path(name)?
         };
@@ -884,6 +911,71 @@ impl Notebook {
 #[cfg(test)]
 mod entry_tests {
     use super::*;
+
+    #[test]
+    fn empty_trash_only_purges_confirmed_readable_items_under_lock() -> Result<()> {
+        let data = tempfile::tempdir()?;
+        let book = Notebook {
+            completed_syncs_at_open: 0,
+            grants: String::new(),
+            root: data.path().join("notes"),
+            state_dir: data.path().join("state"),
+            vault: "test".into(),
+            origin: String::new(),
+        };
+        fs::create_dir_all(&book.state_dir)?;
+        fs::File::create(book.state_dir.join("lock"))?;
+        book.save("folder/nested/note.md", None, "old")?;
+        book.change_entry("delete", "folder/", "", &book.library()?)?;
+        let external = book
+            .root
+            .join(".wenote/trash")
+            .join(uuid::Uuid::new_v4().to_string());
+        fs::create_dir_all(&external)?;
+        fs::write(external.join("note.md"), "deleted")?;
+        fs::write(external.join("locked.md"), "protected")?;
+        let policy = book.state_dir.join("reading-policy.json");
+        let protect = |path: &str| {
+            fs::write(
+                &policy,
+                json!({"scopes": { (crate::reading::scope_key(path)): 1 }}).to_string(),
+            )
+        };
+        protect("locked.md")?;
+        let confirmed = book.trash_files()?;
+        assert_eq!(confirmed.len(), 2);
+
+        // A new batch with the same path and an active replacement are outside the confirmation.
+        book.save("note.md", None, "later")?;
+        book.change_entry("delete", "note.md", "", &book.library()?)?;
+        book.save("note.md", None, "active")?;
+        let lock = book.trash_lock()?;
+        assert!(book.empty_trash(&confirmed).is_err());
+        drop(lock);
+        protect("note.md")?;
+        assert!(book.empty_trash(&confirmed).is_err());
+        assert!(book.trashed_path(&confirmed[0])?.is_dir());
+        assert!(external.join("note.md").is_file());
+
+        protect("folder/nested/note.md")?;
+        assert!(book.empty_trash(&confirmed).is_err());
+        assert!(external.join("note.md").is_file());
+
+        protect("locked.md")?;
+        book.empty_trash(&confirmed)?;
+        let remaining = book.trash_files()?;
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(
+            book.read_trash(&remaining[0])?,
+            json!(STANDARD.encode(b"later"))
+        );
+        assert_eq!(fs::read(book.root.join("note.md"))?, b"active");
+        assert_eq!(fs::read(external.join("locked.md"))?, b"protected");
+        assert!(!external.join("note.md").exists());
+        book.empty_trash(&remaining)?;
+        assert!(book.trash_files()?.is_empty());
+        Ok(())
+    }
 
     #[test]
     fn search_saved_text_without_a_server() -> Result<()> {

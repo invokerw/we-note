@@ -296,6 +296,7 @@ function Workspace({
   const [saveHost, setSaveHost] = useState<HTMLSpanElement | null>(null);
   const [localHandler, setLocalHandler] = useState("");
   const [trash, setTrash] = useState<TrashedFile[]>([]);
+  const [trashError, setTrashError] = useState("");
   const [trashKey, setTrashKey] = useState('');
   const trashRows = useMemo(() => trash.map(item => ({key:JSON.stringify([item.external,item.batch,item.path]),
     kind:item.path.endsWith('/') ? 'folder' as const : 'file' as const,path:item.path,item})),[trash]);
@@ -309,10 +310,27 @@ function Workspace({
     const row = trashRows.find(row => row.key === entry.key);
     if (!row || (op === 'purge' && !(await askAction(`永久删除「${row.path}」及其内容？`, "永久删除")))) return;
     await local(binding.vault,op === 'purge' ? 'purge_trash' : 'restore_file',{item:row.item});
+    setTrashError("");
     if (trashKey === row.key) {setTrashKey('');panes.setPane('list');}
     setTrash(await local<TrashedFile[]>(binding.vault,'trash'));
     await load();
   });
+  async function emptyTrash() {
+    setTrashError("");
+    try {
+      await local(binding.vault, "empty_trash", { items: trash });
+    } finally {
+      // A filesystem error can leave a partly emptied trash. Read back the remaining rows.
+      setTrashKey("");
+      panes.setPane("list");
+      try {
+        setTrash(await local<TrashedFile[]>(binding.vault, "trash"));
+      } catch (error) {
+        setTrash([]);
+        throw Error(`无法刷新列表，请重新打开回收站。${String(error)}`);
+      }
+    }
+  }
   const [view, setView] = useState("笔记");
   const [pluginBytes, setPluginBytes] = useState<Uint8Array | null>(null),
     [pluginDirty, setPluginDirty] = useState(false);
@@ -1150,11 +1168,15 @@ function Workspace({
         trash={{ active: view === "回收站", disabled: busy, open: () => run(async () => {
           if (!await leave()) return;
           setTrash(await local<TrashedFile[]>(vault, "trash"));
+          setTrashError("");
           choose(""); setPluginBytes(null); setPluginDirty(false); setSaved(text);
           setView("回收站"); setTrashKey(''); panes.browse(null);
         }), list:<TrashList phone={phone} entries={trashRows} selected={trashKey} select={entry => {
           setTrashKey(entry.key);panes.setPane(entry.kind === 'file' ? 'doc' : 'list');
-        }} action={trashAction} canPurge busy={busy}/> }}
+        }} action={trashAction} canPurge busy={busy} error={trashError} empty={{
+          confirmation: `确定永久删除「${binding.name || "当前笔记库"}」本机回收站中的 ${trash.length} 项及其内容？清空后无法恢复。`,
+          submit: () => run(emptyTrash, setTrashError),
+        }}/> }}
         listActions={
           <>
             {" "}

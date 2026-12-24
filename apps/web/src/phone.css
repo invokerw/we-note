@@ -20,6 +20,7 @@
 .android-phone button,
 .android-phone .file-action,
 .phone-sheet button,
+body:has(.android-phone) .action-dialog button,
 body:has(.android-phone) .entry-dialog :is(button, input, select),
 body:has(.android-phone) .sync-conflicts-dialog .ant-btn {
   min-height: 48px;

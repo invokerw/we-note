@@ -342,8 +342,9 @@
   .recovery-columns[data-side=local] > [data-side=remote], .recovery-columns[data-side=remote] > [data-side=local] { display: none; }
 }
 
-.danger-action { color: var(--danger, #a33439); }
-[data-color-scheme="dark"] .danger-action { color: #ffabae; }
+.danger-action,
+.note-list-pane footer .danger-action:enabled { color: var(--danger, #a33439); }
+[data-color-scheme="dark"] .danger-action { --danger: #ffabae; }
 
 .wenote-choice { min-width: 5em; max-width: 100%; }
 .settings-detail .wenote-choice, .assistant-reference-options .wenote-choice { width: 100%; }

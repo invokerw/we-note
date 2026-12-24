@@ -53,7 +53,10 @@ async function deleteFolder() {
 await make("工作/资料/一.md");
 await make("工作/二.md");
 await deleteFolder();
-const chrome = await chromium.launch({ channel: "chrome" });
+const chrome = await chromium.launch({
+  channel: process.env.CHROME_PATH ? undefined : "chrome",
+  executablePath: process.env.CHROME_PATH,
+});
 try {
   const page = await chrome.newPage();
   page.setDefaultTimeout(6000);
@@ -144,9 +147,40 @@ try {
   await button(preview, "恢复").click();
   assert.equal((await restore).status(), 409);
   assert.ok((await api(base + "/trash")).items.some((i) => i.id === conflict.file_id));
+  const empty = button(list, "清空回收站");
+  await empty.click();
+  const confirm = page.getByRole("dialog", { name: "清空回收站" });
+  assert.match(await confirm.innerText(), /无法恢复/);
+  await page.keyboard.press("Escape");
+  await confirm.waitFor({ state: "hidden" });
+  assert.equal((await api(base + "/trash")).items.length, 1);
+  await page.route("**/trash", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), can_manage: false } });
+  });
+  await button(page, "回收站").click();
+  await button(list, "笔记.md").waitFor();
+  assert.equal(await empty.count(), 0);
+  await page.unroute("**/trash");
+  await button(page, "回收站").click();
+  await empty.waitFor();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.route("**/trash", route => route.fulfill({
+    status: 503, json: { message: "服务暂时不可用" },
+  }), { times: 1 });
+  await empty.click();
+  await button(confirm, "清空回收站").click();
+  await list.getByRole("alert").filter({ hasText: "服务暂时不可用" }).waitFor();
+  assert.equal((await api(base + "/trash")).items.length, 1);
+  await empty.click();
+  await button(confirm, "清空回收站").click();
+  await list.getByText("回收站为空。").waitFor();
+  assert.equal(await list.getByRole("alert").count(), 0);
+  assert.equal(await empty.count(), 0);
+  assert.equal((await api(base + "/trash")).items.length, 0);
   assert.deepEqual(dialogs, []);
   console.log(
-    "通过回收站笔记只读预览、目录留白、按批恢复与永久删除、单篇一键恢复、同名冲突验收。",
+    "回收站通过预览、单篇及目录恢复、永久删除、同名冲突、清空权限、取消与手机重试验收。",
   );
 } finally {
   await chrome.close();

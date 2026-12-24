@@ -1,14 +1,9 @@
 import type { MarkdownTheme } from "./markdown/themes";
+import { Button } from "antd";
+import { askAction } from "./actionDialog";
 import { PhoneSheet } from "./PhoneUI";
 import { decodeText } from "./plugins/archive";
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { entryName } from "./libraryEntries";
 import { MarkdownView, type MarkdownIO } from "./markdown/MarkdownView";
@@ -35,17 +30,28 @@ export function TrashList({
   action,
   canPurge,
   busy,
-  footer,
+  empty,
   phone,
   error,
 }: Actions & {
   entries?: TrashEntry[];
   selected: string;
   select: (entry: TrashEntry) => void;
-  footer?: ReactNode;
+  empty: { confirmation: string; submit: () => Promise<void> };
   phone: boolean;
   error?: string;
 }) {
+  const [emptying, setEmptying] = useState(false);
+  async function emptyTrash() {
+    if (busy || emptying) return;
+    if (!(await askAction(empty.confirmation, "清空回收站"))) return;
+    setEmptying(true);
+    try {
+      await empty.submit();
+    } finally {
+      setEmptying(false);
+    }
+  }
   const [menu, setMenu] = useState<{
     entry: TrashEntry;
     x: number;
@@ -124,14 +130,30 @@ export function TrashList({
             )}
           </div>
         ))}
-        {!entries?.length && (
+        {!entries?.length && !error && (
           <p className="list-empty">
-            {error || (entries ? "回收站为空。" : "正在加载回收站…")}
+            {entries ? "回收站为空。" : "正在加载回收站…"}
           </p>
         )}
       </div>
+      {error && <p className="list-empty danger-action" role="alert">{error}</p>}
       <footer>
-        总共 {entries?.length || 0} 项{footer}
+        总共 {entries?.length || 0} 项
+        {canPurge && !!entries?.length && (
+          <Button
+            type="text"
+            danger
+            className="danger-action"
+            size={phone ? "middle" : "small"}
+            aria-label="清空回收站"
+            aria-busy={emptying}
+            disabled={busy || emptying}
+            loading={emptying}
+            onClick={emptyTrash}
+          >
+            清空回收站
+          </Button>
+        )}
       </footer>
       {menu && phone && <PhoneSheet title="回收站操作" close={() => setMenu(undefined)}>
         <div className="phone-choices">
