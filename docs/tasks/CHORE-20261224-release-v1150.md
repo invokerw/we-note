@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务编号、类型与日期 | `CHORE-20261224-release-v1150` / `chore` / 2026-12-24 |
-| 状态与验收方式 | `ACCEPTED` / 任务分支验收 |
+| 状态与验收方式 | `MERGED` / 任务分支验收 |
 | 基线 | `main@666767fa9edd1b51d0e26803be0e87631a675db7` |
 | 分支 | `codex/chore-release-v1150-20261224` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/CHORE-20261224-release-v1150` |
@@ -108,3 +108,11 @@
 验收时执行 `git ls-remote origin`、`python3 dist/release-check/anonymous.py` 和 `python3 dist/release-check/registry.py`，均退出 0。远端标签和交付分支未变。GitHub 最新正式版的 9 份附件均可匿名访问，SHA-256、发布说明和更新清单与本地一致。GHCR 的 `linux/amd64` 和 `linux/arm64` 均指向本次受测提交，镜像摘要与交付时一致。
 
 `versions.py`、`assets.py`、`verify-updater.mjs`、`shasum -a 256 -c dist/release-check/local-sha256` 和 `policy.py` 均退出 0。12 处版本、五平台安装包、两份桌面更新签名、三份本机验收包和 6 组升级响应复核通过。19050 端口的 `/healthz` 返回正常，验收库通过 SQLite 完整性和外键检查。
+
+2026-12-24 18:13:48（北京时间）`MERGED`。执行 `git merge --ff-only codex/chore-release-v1150-20261224`，本地 `main` 从 `666767f` 快进至验收记录提交 `e32b5d55c0e33749cfb265d848f6e6fb1b4dc6c3`。用 `git merge-base --is-ancestor` 确认正式标签、交付提交与验收分支均已合入。`git diff --check 666767f..main` 通过，除任务记录和账本外，合入内容与正式标签一致。
+
+合并后在同一提交的任务工作区复跑 `versions.py`、`verify-updater.mjs`、`node --test tests/release/desktop-updater.mjs tests/e2e/api-ready.test.mjs`（7 项）、`apps/web` 下的 `node --test --test-concurrency=1 tests/*.test.mjs`（118 项）、`node apps/web/tests/local-trash.mjs` 和 `cargo test --locked --offline -p wenote-sync --lib empty_trash`（1 项），均退出 0。桌面和手机视口通过清空取消、确认、禁止重复提交、部分失败、重试及空态检查。此前远端独立验收的失败和取消记录保留在上文。
+
+18:14:59（北京时间）从任务工作区执行 `./scripts/local.py stop`、`./scripts/local.py status`，均退出 0。PID 66197 已退出，端口 19050 可以重新绑定。9 份正式附件保留在主工作区 `dist/v1.15.0/`，SHA-256 与发布清单一致。本机验收包、网页、服务程序、停服后的验收数据和校验记录保存在 `dist/accepted/CHORE-20261224-release-v1150/`。734 个文件逐一与来源比对一致，归档内 `shasum -a 256 --quiet -c SHA256SUMS` 和 macOS 验收包的 `codesign --verify --deep --strict` 均退出 0。源库与归档库均通过 SQLite 完整性和外键检查。
+
+18:15:44（北京时间）完成本地清理。任务工作区无待提交修改，`git worktree remove`、`git branch --unset-upstream` 和 `git branch -d` 均退出 0，已核对工作区和对应本地分支移除。主工作区两份未提交设计文档的 SHA-256 未变。本轮合并和归档只在本地完成，远端发布分支与标签保留，未操作生产部署。
