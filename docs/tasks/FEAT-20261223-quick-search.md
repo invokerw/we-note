@@ -4,7 +4,7 @@
 | --- | --- |
 | 类型与日期 | feature · 2026-12-23 |
 | 影响端 | server / web / desktop / Android / iOS |
-| 状态 | `DELIVERED` · 手机下拉搜索，等待用户验收 |
+| 状态 | `ACCEPTED` · 快捷搜索与手机下拉入口已通过用户验收 |
 | 受测提交 | `0838aa53a677f9c2e7a037502a59860c26534b79` |
 | 验收 | 任务分支验收，需独立服务端 |
 | 基线与已验收需求 | main · `00c09399233db90b08c80e637bd91680a74dc312` · [笔记快捷搜索设计](../笔记快捷搜索设计.md) |
@@ -187,3 +187,9 @@ xcrun simctl launch "$sim" com.wenote.ios
 ### 第二轮交付
 
 2026-12-24 `DELIVERED`。受测提交 `0838aa53a677f9c2e7a037502a59860c26534b79`，验收分支 `codex/feature-quick-search-20261223`。提交后重跑 `node --test apps/web/tests/quick-search.test.mjs`（5 项）、`WENOTE_TEST_ORIGIN=http://127.0.0.1:19026 node apps/web/tests/quick-search.mjs`、`node dist/check/phone-preview.mjs` 和 `node dist/check/pull-direct.mjs`，均退出 0。已从上方列表链接实际登录，下拉后直接输入「预算」得到七项，关闭回到原列表。`./scripts/local.py status`、`/healthz`、`shasum -a 256 -c dist/check/pull-verified.sha256` 均通过。此后仅提交账本和交付记录，任务 worktree、独立服务和产物保留，等待用户确认。
+
+### 用户验收通过
+
+2026-12-24 `ACCEPTED`。用户确认「验收完毕」，通过居中快捷搜索与手机下拉入口。受测提交 `0838aa53a677f9c2e7a037502a59860c26534b79` 至交付提交 `c1a5a46` 仅更新账本和任务记录。任务工作区干净，`git rev-list --left-right --count main...HEAD` 返回 `0 6`，本地 `main` 位于 `9b0c5c6`，可以快进合并。
+
+合并前在原任务工作区复跑 `node --test apps/web/tests/quick-search.test.mjs`，5 项全部通过。在 `services/api` 下执行 `GOCACHE=/private/tmp/wenote-quick-search-go go test -count=1 ./internal/httpapi -run 'TestQuickSearch|TestClientVersionGate'` 通过。独立服务的 `/healthz` 返回 `ok`，`shasum -a 256 -c dist/check/pull-verified.sha256` 确认四份客户端产物均与交付时一致。
