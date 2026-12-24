@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务、类型与日期 | `CHORE-20261224-release-v1140` / `chore` / 2026-12-24 |
-| 状态与验收方式 | `ACCEPTED` / 任务分支验收 |
+| 状态与验收方式 | `MERGED` / 任务分支验收 |
 | 基线 | `main@e00055b1c2cea461ad94a4d1f5ae2bae684f62e6` |
 | 分支 | `codex/chore-release-v1140-20261224` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/CHORE-20261224-release-v1140` |
@@ -124,3 +124,11 @@
 2026-12-24 14:12（北京时间）`ACCEPTED`。用户确认“验收完成，合并吧”。验收对应交付提交 `32c0892`，三平台受测提交 `c948dd1`，正式标签 `v1.14.0@3c3776d`。任务工作区干净。`git rev-list --left-right --count main...HEAD` 返回 `0 5`，`git merge-base --is-ancestor main HEAD` 与 `git diff --check main..HEAD` 均退出 0。本地 `main@e00055b` 可直接快进。交付提交与受测提交仅相差任务记录和账本，正式标签之后的两份快捷搜索测试未改变应用代码。
 
 验收时执行 `python3 dist/release-check/delivery-check.py`、`python3 dist/release-check/versions.py`、`node dist/release-check/verify-updater.mjs`、`python3 dist/release-check/assets.py`、`python3 dist/release-check/policy.py` 以及验收库 `PRAGMA integrity_check` 和 `PRAGMA foreign_key_check`，均退出 0。12 处版本、两份桌面更新签名、五平台安装包、6 组升级响应和 SQLite 完整性通过。`git ls-remote origin`、`gh api repos/invokerw/we-note/releases/tags/v1.14.0` 退出 0。远端标签和交付分支未变，9 份附件的大小、SHA-256、下载地址和发布说明与交付记录一致。
+
+2026-12-24 14:12:44（北京时间）`MERGED`。主工作区执行 `git merge --ff-only codex/chore-release-v1140-20261224`，本地 `main` 从 `e00055b` 快进至 `07b4490`。对交付提交 `32c0892`、正式标签 `v1.14.0` 和任务分支分别执行 `git merge-base --is-ancestor`，以及 `git diff --check e00055b..main`，均退出 0。与三平台受测提交 `c948dd1` 相比，仅任务记录和开发账本有变化。
+
+合并后在同一提交的任务工作区复跑 `python3 dist/release-check/versions.py`、`node dist/release-check/verify-updater.mjs` 和 `apps/web` 下的 `node --test --test-concurrency=1 tests/*.test.mjs`，均退出 0，118 项网页测试全部通过。`node --test tests/release/desktop-updater.mjs tests/e2e/api-ready.test.mjs` 首次因沙箱禁止监听本机端口报 `EPERM`，允许绑定回环端口后重跑，7 项测试全部通过。
+
+14:15:26（北京时间）在任务工作区执行 `./scripts/local.py stop` 和 `./scripts/local.py status`，均退出 0。确认 PID 13107 退出，端口 19040 可重新绑定。9 份正式附件保留在主工作区 `dist/v1.14.0/`，大小和 SHA-256 与正式发布清单一致。本地构建包、网页、服务程序、停服后的验收数据和校验记录保存在 `dist/accepted/CHORE-20261224-release-v1140/`。857 个文件逐一与来源比对一致，归档目录内执行 `shasum -a 256 --quiet -c SHA256SUMS` 退出 0。源库和归档库均通过 SQLite 完整性与外键检查。
+
+14:16:44（北京时间）完成本地清理。`git worktree remove`、`git branch --unset-upstream` 和 `git branch -d` 均退出 0，已复核任务工作区和本地分支移除。原有两份未提交设计文档的 SHA-256 未变。远端发布分支和正式标签保留，本次合并与归档只在本地完成。
