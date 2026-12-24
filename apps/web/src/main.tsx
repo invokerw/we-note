@@ -1,3 +1,5 @@
+import { QuickSearch } from "./QuickSearchDialog";
+import type { QuickFile } from "./quickSearch";
 import { TagLibrary, type TagSource } from "./TagLibrary";
 import { ensureJournalFile } from "./journal/files";
 import { isTemplateFile } from "./journal/templates";
@@ -512,19 +514,42 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     setNote(f);
     panes.setPane("doc");
   }
-  async function select(n: Note) {
+  async function select(n: Note, confirmed = false) {
     if (view === "files" && note?.file_id === n.file_id) {
       panes.setPane("doc");
-      return;
+      return true;
     }
-    if (await leave()) {
-      if(panes.folder && !n.path.startsWith(panes.folder) && folderGate)panes.browse(null);
-      reading.navigate(n.path);
-      setView("files");
-      setNote(n);
-      panes.setPane("doc");
-      msg("");
+    if (!confirmed && !await leave()) return false;
+    if (panes.folder && !n.path.startsWith(panes.folder) && folderGate) panes.browse(null);
+    reading.navigate(n.path);
+    setView("files");
+    setNote(n);
+    panes.setPane("doc");
+    msg("");
+    return true;
+  }
+  async function selectQuick(file: QuickFile) {
+    const leaving = note?.file_id !== file.id;
+    if (leaving && dirty.current && !await confirmDiscardEdits()) return false;
+    const [fresh, policy]: [Note, ReadingState] = await Promise.all([
+      request(token, base + "/files/" + file.id).then(r => r.json()),
+      request(token, base + "/reading-password").then(r => r.json()),
+    ]).catch(async error => {
+      if (error.status === 404 || error.status === 423) {
+        await reading.refresh(true);
+        throw Error("笔记已变化，请重新选择");
+      }
+      throw error;
+    });
+    const gate = policy.rules.find(rule => !rule.open && containsEntry(rule.path, fresh.path));
+    if (vault !== activeVault.current) return false;
+    if (fresh.path !== file.path || fresh.current_version_id !== file.version ||
+        !!gate !== file.locked || gate && gate.path !== file.path) {
+      await reading.refresh(true);
+      throw Error("笔记已变化，请重新选择");
     }
+    if (leaving && dirty.current) discardEdits();
+    return select(fresh, true);
   }
   function open(id: string) {
     const f = files.find((n) => n.file_id === id);
@@ -549,8 +574,14 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
       panes.setPane(next && phone ? "list" : "doc");
     }
   }
-  const tagScope = JSON.stringify([vault, reading.ready, reading.rules]);
+  const tagScope = JSON.stringify([batchScope, reading.ready, reading.rules]);
   const tagSource = useMemo<TagSource>(() => ({
+    async quick({ q, required }, signal, preview) {
+      const args = new URLSearchParams({ view: "quick", q });
+      for (const tag of required) args.append("tag", tag);
+      for (const file of preview ?? []) args.append("preview", file.id);
+      return (await request(token, base + "/search?" + args, "GET", undefined, {}, signal)).json();
+    },
     async list() { return (await request(token, base + "/tags?view=list")).json(); },
     async search(tags, q) {
       const args = new URLSearchParams({ tag_mode: "exact", q });
@@ -692,6 +723,9 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   return (
     <TagLibrary scope={tagScope} source={vault && reading.ready && view === "files" ? tagSource : undefined} dirty={hasUnsavedEdits} open={panes.viewTag}>
     <WorkspaceShell switchFeedback={switching.feedback} className={phone ? "layout android-phone" : "layout"} data-pane={panes.pane} data-columns={panes.columns}>
+      <QuickSearch paths={paths} entries={entries} active={note?.path ?? ""}
+        stars={stars} reading={reading} name={vaults.find(v=>v.id===vault)?.name ?? "笔记库"}
+        disabled={settingsOpen || !!switching.feedback} select={selectQuick}>
       <LibraryPanes
         key={vault}
         share={sharing.open}
@@ -855,6 +889,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         )}
       </AppShell.Main>
       <AssistantPanel readPage={async (url, signal, accept) => (await request(token, "/api/v1/me/webpage", "POST", {url, accept}, {}, signal)).json()} credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='files' && !reading.rules.some(r=>containsEntry(r.path,note?.path || '')) ? note?.path??'':''} paths={paths.filter(p=>!reading.rules.some(r=>containsEntry(r.path,p)))} openFile={openPath} accountSettings={assistantSettings}/>
+      </QuickSearch>
     </WorkspaceShell>
     </TagLibrary>
   );

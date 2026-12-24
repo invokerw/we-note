@@ -146,6 +146,13 @@ try {
   assert.equal(await page.evaluate(() => window.__binding.mobile), true);
   assert.equal(await page.locator("#login").isVisible(), false);
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "列表更多" }).click();
+  await page.getByRole("button", { name: "快捷搜索" }).click();
+  const quickInput = page.getByRole("combobox", { name: "快捷搜索" });
+  await quickInput.focus();
+  const size = await quickInput.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  assert.ok(size >= 16, `Avoid iOS focus zoom clipping the quick search controls (${size}px)`);
+  await page.getByRole("button", { name: "关闭快捷搜索" }).click();
   await page.getByRole("button", { name: "打开笔记库目录" }).click();
   const picker = page.locator(".ant-select").filter({ has: page.getByRole("combobox", { name: "切换笔记库" }) });
   await page.evaluate(() => { window.holdDirectory = true; });

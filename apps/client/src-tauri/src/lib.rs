@@ -290,6 +290,8 @@ enum LocalAction {
     },
     Read {
         path: String,
+        #[serde(default)]
+        for_index: bool,
     },
     Save {
         path: String,
@@ -474,7 +476,8 @@ async fn notebook(
                 .change_entry(&operation, &source, &destination, &expected)
                 .map(|_| serde_json::Value::Null),
             List => book.files().map(|v| serde_json::json!(v)),
-            Read { path } => book.read(&path),
+            Read { path, for_index: true } => book.index_text(&path),
+            Read { path, .. } => book.read(&path),
             Save { path, base, text } => book
                 .save(&path, base.as_deref(), &text)
                 .map(serde_json::Value::String),

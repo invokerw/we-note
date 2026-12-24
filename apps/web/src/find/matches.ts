@@ -4,7 +4,7 @@ export function literalPattern(term: string) {
   return new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
 }
 
-export type Field = { key: string; text: string };
+export type Field = { key: string; text: string; heading?: boolean };
 export type Hit = { key: string; from: number; to: number; index: number };
 type Chunk = { from: number; end: number; first: number; count: number };
 type FoundField = Field & { chunks: Chunk[] };
@@ -23,8 +23,8 @@ export class Matches {
     if (!term) return result;
     const regex = literalPattern(term);
     let sliceStart = performance.now();
-    for (const { key, text } of input) {
-      const field: FoundField = { key, text, chunks: [] };
+    for (const { key, text, heading } of input) {
+      const field: FoundField = { key, text, heading, chunks: [] };
       let from = 0;
       while (from < text.length) {
         if (signal.aborted) return;
@@ -120,6 +120,7 @@ export class Matches {
 
 export type Paint = { matches: Matches; current: Hit; all: boolean };
 export interface FindSurface {
+  sourceText?: boolean;
   fields(): Iterable<Field>;
   paint(state: Paint | null, reveal: boolean): void;
   finish(hit: Hit): void;

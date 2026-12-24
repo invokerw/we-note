@@ -1,3 +1,5 @@
+import { QuickSearch } from "./QuickSearchDialog";
+import type { QuickFile } from "./quickSearch";
 import { TagLibrary, useLocalTags } from "./TagLibrary";
 import { MermaidOutput } from "./markdown/mermaidImage";
 import { ensureJournalFile } from "./journal/files";
@@ -548,11 +550,11 @@ function Workspace({
   const [conflictsOpen, setConflictsOpen] = useState(false);
   const conflictAction = useCallback(<T,>(action:string, args?:Record<string, unknown>) => local<T>(vault, action, args),[vault]);
   const tagScope = JSON.stringify([origin, binding.owner, vault, reading.ready, reading.rules]);
-  const readableMarkdown = useMemo(
-    () => diskFiles.filter(p => /\.md$/i.test(p) && revisions[p] && !reading.blocker(p)),
+  const readableFiles = useMemo(
+    () => diskFiles.filter(p => !p.endsWith("/") && revisions[p] && !reading.blocker(p)),
     [diskFiles, revisions, tagScope],
   );
-  const tagSource = useLocalTags(tagScope, vault, local, revisions, readableMarkdown);
+  const tagSource = useLocalTags(tagScope, vault, local, revisions, readableFiles);
   const searchContent = useCallback((query: string) => local<string[]>(vault,"search_notes",{query,paths:files.filter(p=>!p.endsWith("/"))}),[vault,files]);
   const loadBacklinks = useCallback(async (): Promise<Hit[]> => {
     const id = await local<string | null>(vault, "file_id", { path });
@@ -598,18 +600,33 @@ function Workspace({
       if (writing) resumeWriting(writing, trigger);
     }
   }
-  async function open(p: string, discardConfirmed = false, writing = false) {
-    if (!discardConfirmed && p === path && (phone || view === "笔记")) {
+  async function open(p: string, discardConfirmed = false, writing = false, expected?: QuickFile) {
+    if (expected && (!policyRef.current.ready || !!policyRef.current.blocker(p) !== expected.locked))
+      throw Error("笔记已变化，请重新选择");
+    const same = !discardConfirmed && p === path && (phone || view === "笔记");
+    if (same && !expected) {
       setView("笔记");
       panes.setPane("doc");
-      return;
+      return true;
     }
-    if (!discardConfirmed && !await leave()) return;
+    if (!discardConfirmed && !same) {
+      if (expected) {
+        if (dirty && !await confirmDiscardEdits()) return false;
+      } else if (!await leave()) return false;
+    }
     const generation=++openGeneration.current;
-    policyRef.current.navigate(p);
+    const navigate = () => {
+      if (expected && !same) pluginDraft.current = null;
+      if (folderGate && panes.folder && !p.startsWith(panes.folder)) panes.browse(null);
+      policyRef.current.navigate(p);
+    };
     if(!policyRef.current.ready || policyRef.current.blocker(p)){
-      needsOpen.current=p;choose(p);setPluginBytes(null);setBase(null);setText('');setSaved('');setPluginDirty(false);setView('笔记');panes.setPane('doc');return;
+      if (expected && (!policyRef.current.ready || policyRef.current.blocker(p)?.path !== p || !expected.locked))
+        throw Error("笔记已变化，请重新选择");
+      navigate();
+      needsOpen.current=p;choose(p);setPluginBytes(null);setBase(null);setText('');setSaved('');setPluginDirty(false);setView('笔记');panes.setPane('doc');return true;
     }
+    if (!expected) navigate();
     const plugin = handler(p);
     if (!Object.hasOwn(revisions, p) && navigator.onLine && readingGrants.size > 0 &&
       [...readingGrants.values()].every(grant => grant.startsWith("read_"))) {
@@ -619,10 +636,26 @@ function Workspace({
         await load();
       }
     }
-    const result = await local<{ data: string; hash: string }>(vault, "read_bytes", { path: p });
-    if(generation!==openGeneration.current || policyRef.current.blocker(p))return;
+    const result = await local<{ data: string; hash: string }>(vault, "read_bytes", { path: p }).catch(async error => {
+      if (expected) {
+        const entries = await local<Versions>(vault, "library");
+        list(entries);
+        if (entries[p] !== expected.version) throw Error("笔记已变化，请重新选择");
+      }
+      throw error;
+    });
+    if(generation!==openGeneration.current || policyRef.current.blocker(p))return false;
+    if (expected && result.hash !== expected.version) {
+      await load();
+      throw Error("笔记已变化，请重新选择");
+    }
+    if (same) {
+      panes.setPane("doc");
+      return true;
+    }
     const bytes = fromBase64(result.data);
     const doc = openTextDocument(plugin, bytes);
+    if (expected) navigate();
     setLocalHandler(handlerKey(p));
     setPluginBytes(doc ? null : bytes);
     setPluginDirty(false);
@@ -640,6 +673,7 @@ function Workspace({
     setMode(!doc || (phone && !writing) ? "read" : isMarkdownEditor(id)
       ? noteMode(vault, p, settings, id === vditorId, writing) : "edit");
     notify("");
+    return true;
   }
   const output: ExportFile = async (name, bytes) => {
     if (binding.android) {
@@ -1057,6 +1091,7 @@ function Workspace({
       data-pane={panes.pane}
       data-columns={panes.columns}
       onPasteCapture={(e) => {
+        if ((e.target as Element).closest(".quick-panel")) return;
         if (
           markdown && !pluginBytes &&
           view === "笔记" &&
@@ -1081,6 +1116,9 @@ function Workspace({
         }
       }}
     >
+      <QuickSearch paths={files} entries={entries} active={path}
+        stars={stars} reading={reading} name={binding.name || "本地笔记库"}
+        disabled={settingsOpen || busy || !!switching.feedback} select={file => open(file.path, false, false, file)}>
       <LibraryPanes key={vault}
         share={shareClient && sharing.open}
         phone={phone}
@@ -1201,7 +1239,7 @@ function Workspace({
           selectedTrash?.kind === 'file' ? <TrashDocument key={selectedTrash.key} entry={selectedTrash} read={readTrash} theme={markdownSettings.theme}
             io={{image:entries.image}} action={trashAction} canPurge busy={busy}/> : <article className="trash-blank"/>
         ) : (
-          <FindDocument key={JSON.stringify([vault,path,localHandler])} enabled={!!path} className={path ? "document" : "blank-document"}>
+          <FindDocument key={JSON.stringify([vault,path,localHandler])} path={path} enabled={!!path && !!base} className={path ? "document" : "blank-document"}>
             {!path && restoring && <p role="status">正在读取「{restoring}」…</p>}
             {!path && !restoring && (
               <>
@@ -1290,6 +1328,7 @@ function Workspace({
         )}
       </AppShell.Main>
       <AssistantPanel readPage={readNativePage} credentialOwner={credentialOwner} key={"assistant:"+connection.scope} connection={connection} folder={panes.folder??""} path={view==='笔记' && !reading.rules.some(r=>containsEntry(r.path,path))?path:''} paths={files.filter(p=>!reading.rules.some(r=>containsEntry(r.path,p)))} openFile={p=>void run(()=>open(p))} accountSettings={assistantSettings}/>
+      </QuickSearch>
     </WorkspaceShell>
     </TagLibrary>
   </MermaidOutput.Provider>;

@@ -2,6 +2,7 @@ import type { Field, FindSurface, Paint } from "./matches";
 
 export class DomField implements Field {
   readonly text: string;
+  get heading() { return /^H[1-6]$/.test(this.parent.tagName); }
   private ends: number[] = [];
   constructor(
     readonly key: string,

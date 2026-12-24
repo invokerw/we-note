@@ -1,3 +1,6 @@
+import { useQuickNavigation } from "../QuickSearchDialog";
+import { parseMarkdown } from "../markdown/document";
+import { visit } from "unist-util-visit";
 import {
   createContext,
   useContext,
@@ -43,11 +46,27 @@ export function NoteFindBar() {
   return useContext(Controls)?.bar;
 }
 
+function headingIndex(matches: Matches, surface: FindSurface) {
+  for (const field of matches.fields.values()) {
+    if (field.heading) return field.chunks[0].first;
+    if (!surface.sourceText) continue;
+    // In source mode an entire Markdown document is a single find field.
+    let first: number | undefined;
+    visit(parseMarkdown(field.text), "heading", node => {
+      if (first !== undefined || !node.position) return;
+      first = matches.within(field.key, node.position.start.offset, node.position.end.offset).next().value?.index;
+    });
+    if (first !== undefined) return first;
+  }
+  return 0;
+}
+
 export function FindDocument({
   children,
   enabled = true,
+  path,
   ...props
-}: ComponentProps<"article"> & { enabled?: boolean }) {
+}: ComponentProps<"article"> & { enabled?: boolean; path: string }) {
   const article = useRef<HTMLElement>(null),
     input = useRef<InputRef>(null);
   const returnTo = useRef<HTMLElement | null>(null);
@@ -59,6 +78,27 @@ export function FindDocument({
   const [revision, revise] = useState(0),
     [index, setIndex] = useState(0);
   const [result, setResult] = useState<{ matches: Matches; surface: FindSurface; revision: number }>();
+  const navigation = useQuickNavigation();
+  const quick = useRef<{ heading: boolean } | null>(null);
+  const [fromSearch, setFromSearch] = useState(false);
+  const ready = navigation?.ready;
+  useLayoutEffect(() => {
+    if (enabled) ready?.(path);
+  }, [enabled, path, ready]);
+  useLayoutEffect(() => {
+    const target = navigation?.target;
+    if (!target || !enabled || !surface || target.path !== path) return;
+    openingSelection.current = null;
+    quick.current = target;
+    setFromSearch(true);
+    setTerm(target.term);
+    setIndex(0);
+    setAll(false);
+    show(true);
+    revise(n => n + 1);
+    navigation.consume();
+    input.current?.focus({cursor:"all"});
+  }, [navigation, enabled, surface, path]);
   const searching = useRef(false);
   searching.current = shown && !!term;
   const binding = useMemo(
@@ -95,7 +135,11 @@ export function FindDocument({
       const sameContent = previous?.surface === surface && previous.state.matches.term === term;
       const start = openingSelection.current;
       openingSelection.current = null;
-      if (sameContent && found.total) {
+      if (quick.current) {
+        setIndex(quick.current.heading ? headingIndex(found, surface) : 0);
+        quick.current = null;
+        last.current = null;
+      } else if (sameContent && found.total) {
         setIndex(found.afterEdit(previous.state.matches, previous.state.current));
       } else {
         setIndex(start?.surface === surface ? found.indexAt(start.key, start.from) ?? 0 : 0);
@@ -189,6 +233,8 @@ export function FindDocument({
         : article.current?.querySelector<HTMLElement>('button[aria-label="更多操作"]')
       )?.focus({ preventScroll: true });
     show(false);
+    setFromSearch(false);
+    quick.current = null;
     setTerm("");
     setAll(false);
     setIndex(0);
@@ -252,7 +298,7 @@ export function FindDocument({
   }, [surface]);
   const label =
     surface?.message ||
-    (!term ? "" : !matches ? "正在查找…" : !current ? "无匹配" : `${index + 1}/${matches.total}`);
+    (!term ? "" : !matches ? "正在查找…" : !current ? (fromSearch ? "当前视图未找到这段文字" : "无匹配") : `${index + 1}/${matches.total}`);
   const hover = matchMedia("(hover: hover)").matches;
   const multiple = (matches?.total ?? 0) > 1;
   const bar = shown && (
@@ -273,6 +319,8 @@ export function FindDocument({
           value={term}
           onChange={(e) => {
             openingSelection.current = null;
+            quick.current = null;
+            setFromSearch(false);
             setTerm(e.target.value);
             if (!e.target.value) setAll(false);
           }}

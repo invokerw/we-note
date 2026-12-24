@@ -51,6 +51,7 @@ export const sourceFindExtension = [
 
 export function sourceSurface(view: EditorView): FindSurface {
   return {
+    sourceText: true,
     fields: () => [{ key: "text", text: view.state.doc.toString() }],
     selection() {
       const { from, to } = view.state.selection.main;

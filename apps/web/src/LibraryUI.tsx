@@ -1,3 +1,4 @@
+import { QuickMenuItem } from "./QuickSearchDialog";
 import { TagBrowser } from "./TagBrowser";
 import { useTags, tagError, type TagSource } from "./TagLibrary";
 import { parseSearch } from "./tags";
@@ -314,6 +315,7 @@ export function NoteHeading({
     <>
       {compact && change && !dirty && !loading && !busy && <div className="note-saved-status">已保存</div>}
       {compact && !dirty && phoneAction}
+      <QuickMenuItem phone={phone} />
       <FindMenuItem />
       {narrow && star}
       {compact && secondary}
@@ -721,6 +723,7 @@ export function LibraryPanes({
     action();
   }
   const listMenuItems = <>
+    <QuickMenuItem phone={phone} close={() => showOptions(false)} />
     {phone && selection.ios && !selection.mode && <button onClick={() => menuCommand(selection.enter)}>选择</button>}
     <button aria-label={commands.undoLabel} disabled={!commands.canUndo} onClick={() => menuCommand(commands.undo)}>
       {commands.undoLabel}{!phone && <kbd>{selection.mac ? "⌘Z" : "Ctrl+Z"}</kbd>}

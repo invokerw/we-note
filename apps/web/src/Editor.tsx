@@ -356,7 +356,7 @@ export default function Editor({
       discard={() => void draft.decide()} restore={() => void draft.decide(value => { edit(value); setMode(markdown ? "split" : "edit"); })} />}
     {historyOpen && <NoteHistory token={token} path={path} name={title} draft={hasDraft}
       close={() => setHistoryOpen(false)} restore={restoreVersion} />}
-    <FindDocument enabled={!!base}
+    <FindDocument path={note.path} enabled={!!base}
       className="document"
       onPasteCapture={(e) => {
         const dropped = Array.from(e.clipboardData.files);

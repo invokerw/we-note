@@ -91,11 +91,14 @@ func metadata(data []byte) Metadata {
 
 // Index immutable bytes on demand. Every read joins the current live version, including legacy notes and sync writes.
 func (r *Repository) refreshIndex(ctx context.Context, vault string) error {
+	return r.refreshSearchIndex(ctx, vault, false)
+}
+func (r *Repository) refreshSearchIndex(ctx context.Context, vault string, quick bool) error {
 	rules, e := r.ReadingRules(ctx, vault)
 	if e != nil {
 		return e
 	}
-	rows, err := r.db.QueryContext(ctx, activeFileQuery+` AND f.current_version_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM note_index i WHERE i.file_id=f.id AND i.version_id=f.current_version_id AND i.format=f.format AND (f.format!='md' OR json_extract(i.metadata,'$.tag_rules')=?))`, vault, tagRules)
+	rows, err := r.db.QueryContext(ctx, activeFileQuery+` AND f.current_version_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM note_index i WHERE i.file_id=f.id AND i.version_id=f.current_version_id AND i.format=f.format AND (f.format!='md' OR json_extract(i.metadata,'$.tag_rules')=?) AND (NOT ? OR json_type(i.metadata,'$.text') IS NOT NULL))`, vault, tagRules, quick)
 	if err != nil {
 		return err
 	}
@@ -128,9 +131,15 @@ func (r *Repository) refreshIndex(ctx context.Context, vault string) error {
 				return err
 			}
 		}
-		var m Metadata
+		m := indexedMetadata{Text: f.format != "xmind" && validateTextContent(data) == nil}
 		if f.format == "md" {
-			m = metadata(data)
+			m.Metadata = metadata(data)
+		}
+		if f.format == "json" && m.Text {
+			m.Mind = mindFields(data)
+			for i, s := range m.Mind {
+				m.Mind[i] = strings.ToLower(s)
+			}
 		}
 		raw, e := json.Marshal(m)
 		if e != nil {

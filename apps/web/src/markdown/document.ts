@@ -54,9 +54,15 @@ export function bodyTagNames(source: string) {
   return new Set(bodyTags(source, parseMarkdown(source)).map(tag => tag.name));
 }
 
-export function indexedTags(source: string) {
+export function indexedMarkdown(source: string) {
   const tree = parseMarkdown(source);
-  return noteTags(noteProperties(tree).tags, bodyTags(source, tree), true);
+  const headings: string[] = [];
+  visit(tree, "heading", node => { headings.push(toString(node)); });
+  return { tags: noteTags(noteProperties(tree).tags, bodyTags(source, tree), true), headings };
+}
+
+export function indexedTags(source: string) {
+  return indexedMarkdown(source).tags;
 }
 
 export function inspect(source: string) {

@@ -83,6 +83,7 @@ try {
       [process.execPath, ["apps/web/tests/macos-local-test.mjs"]],
       [process.execPath, ["--test", "apps/web/tests/app-icons.test.mjs"]],
       [process.execPath, ["apps/web/tests/android-entry.mjs"]],
+      [process.execPath, ["apps/web/tests/ios-entry.mjs"]],
       [process.execPath, ["apps/web/tests/phase1.mjs"]],
       [process.execPath, ["apps/web/tests/recovery.mjs"]],
       [process.execPath, ["apps/web/tests/desktop-close.mjs"]],
@@ -97,6 +98,8 @@ try {
       [process.execPath, ["apps/web/tests/vditor.mjs"]],
       [process.execPath, ["apps/web/tests/note-find.mjs"]],
       [process.execPath, ["apps/web/tests/note-tags.mjs"]],
+      [process.execPath, ["--test", "apps/web/tests/quick-search.test.mjs"]],
+      [process.execPath, ["apps/web/tests/quick-search.mjs"]],
       [process.execPath, ["apps/web/tests/phase5.mjs"]],
     );
   if (process.argv.includes("--images")) {

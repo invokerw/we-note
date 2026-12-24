@@ -632,6 +632,49 @@ try {
   await page.evaluate(() => window.androidBack());
   await page.locator(".tag-list").getByText("#已完成").waitFor();
   await page.evaluate(() => window.androidBack());
+  // Same saved sources and ranking as Web, with no server or network.
+  await page.evaluate(() => {
+    window.tagNotes = {
+      '财务/预算.md': {hash:'a',text:'本季额度已定。#预算'},
+      '产品/预算评审.md': {hash:'b',text:'#预算表'},
+      '归档/年度预算.md': {hash:'c',text:'上一年数据'},
+      '会议/周会.md': {hash:'d',text:'---\ntags: [预算, 待办]\n---\n下周核对报价。'},
+      '手册/立项.md': {hash:'e',text:'## 预算审批'},
+      '日记/周五.md': {hash:'f',text:'先核对预算，再提交预算。'},
+      '预算/联系人.txt': {hash:'g',text:'小李负责对接。'},
+      '地图.mind.json': {hash:'h',text:JSON.stringify({nodeData:{topic:'地图',id:'mystyle',note:'我的备注'}})},
+    };
+    window.dispatchEvent(new CustomEvent('notebook-synced',{detail:'one'}));
+  });
+  await button('周会.md').waitFor();
+  for (const name of ['周会.md','周五.md']) {
+    await button(name).click();
+    await page.locator('.reading').waitFor();
+    await button('返回笔记列表').click();
+  }
+  await button('列表更多').click();
+  await button('快捷搜索').click();
+  const quick = page.getByRole('dialog',{name:'快捷搜索'});
+  const quickInput = quick.getByRole('combobox');
+  await quickInput.fill('预算');
+  await quick.getByText(/先核对/).waitFor();
+  assert.deepEqual(await quick.getByRole('option').evaluateAll(rows=>rows.map(r=>r.dataset.path)),
+    ['财务/预算.md','产品/预算评审.md','归档/年度预算.md','会议/周会.md','手册/立项.md','日记/周五.md','预算/联系人.txt']);
+  assert.ok((await quick.getByRole('option').first().boundingBox()).height>=48);
+  assert.ok((await quick.boundingBox()).width<=360);
+  await quickInput.fill('mystyle');
+  await quick.getByText('没有匹配的笔记').waitFor();
+  await quickInput.fill('我的备注');
+  await quick.getByRole('option').filter({hasText:'地图.mind.json'}).waitFor();
+  await page.evaluate(()=>window.androidBack());
+  await quick.waitFor({state:'hidden'});
+  await button('列表更多').click();
+  await button('快捷搜索').click();
+  await quickInput.fill('#预算 #待办 报价');
+  await quick.getByRole('option').filter({hasText:'周会.md'}).click();
+  await page.getByText('1/1',{exact:true}).waitFor();
+  await page.evaluate(()=>window.androidBack());
+  await button('返回笔记列表').click();
   await page.evaluate(() => {delete window.tagNotes;window.dispatchEvent(new CustomEvent("notebook-synced",{detail:"one"}));});
   await button("待整理.md").waitFor();
   await settings();

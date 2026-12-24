@@ -90,7 +90,7 @@ export function richSurface(view: EditorView): FindSurface {
         const flush = () => {
           if (!text) return;
           const id = String(fields.length);
-          fields.push({ key: id, text });
+          fields.push({ key: id, text, heading: node.type.name === "heading" });
           starts.set(id, start);
           if (node.type.name === "code_block") codeAt.set(start, id);
           text = "";

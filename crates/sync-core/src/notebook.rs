@@ -572,7 +572,9 @@ impl Notebook {
                 Err(e) => return Err(e.into()),
             }
             match fs::read_to_string(location) {
-                Ok(text) if text.to_lowercase().contains(&term) => matches.push(path.clone()),
+                Ok(text) if !text.contains('\0') && text.to_lowercase().contains(&term) => {
+                    matches.push(path.clone())
+                }
                 Ok(_) => (),
                 Err(e)
                     if matches!(
@@ -587,23 +589,32 @@ impl Notebook {
         }
         Ok(matches)
     }
-    pub fn read(&self, path: &str) -> Result<Value> {
+    fn note_bytes(&self, path: &str) -> Result<Vec<u8>> {
         let dest = self.path(path)?;
         if fs::metadata(&dest)?.len() > 16 << 20 {
             bail!("笔记超过 16 MiB")
         };
-        let raw = fs::read_to_string(dest)?;
-        Ok(json!({"hash":digest(raw.as_bytes()),"text":raw}))
+        Ok(fs::read(dest)?)
+    }
+    pub fn read(&self, path: &str) -> Result<Value> {
+        let raw = self.note_bytes(path)?;
+        Ok(json!({"hash":digest(&raw),"text":std::str::from_utf8(&raw)?}))
+    }
+    // A binary file with a Markdown or JSON suffix must not abort the rest of
+    // the index. Keep its real digest so a subsequent edit invalidates it.
+    pub fn index_text(&self, path: &str) -> Result<Value> {
+        let raw = self.note_bytes(path)?;
+        let text = std::str::from_utf8(&raw)
+            .ok()
+            .filter(|text| !text.contains('\0'))
+            .unwrap_or_default();
+        Ok(json!({"hash":digest(&raw),"text":text}))
     }
     pub fn save(&self, path: &str, base: Option<&str>, text: &str) -> Result<String> {
         self.save_bytes(path, base, text.as_bytes())
     }
     pub fn read_bytes(&self, path: &str) -> Result<Value> {
-        let path = self.path(path)?;
-        if fs::metadata(&path)?.len() > 16 << 20 {
-            bail!("笔记超过 16 MiB")
-        }
-        let bytes = fs::read(path)?;
+        let bytes = self.note_bytes(path)?;
         Ok(json!({"hash":digest(&bytes),"data":STANDARD.encode(bytes)}))
     }
     pub fn save_bytes(&self, path: &str, base: Option<&str>, bytes: &[u8]) -> Result<String> {
@@ -888,14 +899,21 @@ mod entry_tests {
         fs::write(book.root.join("本地.md"), "这是 LiNuX 的本地笔记")?;
         fs::write(book.root.join("配置.json"), r#"{"说明":"其他内容"}"#)?;
         fs::write(book.root.join("图.xmind"), b"Linux")?;
+        fs::write(book.root.join("二进制.txt"), b"\0Linux")?;
         let paths = vec![
             "本地.md".into(),
             "配置.json".into(),
             "图.xmind".into(),
+            "二进制.txt".into(),
             "已删除.txt".into(),
         ];
         assert_eq!(book.search_notes("linux", &paths)?, vec!["本地.md"]);
         assert_eq!(book.search_notes("其他内容", &paths)?, vec!["配置.json"]);
+        fs::write(book.root.join("二进制.md"), b"\xff#Linux")?;
+        assert!(book.read("二进制.md").is_err());
+        assert_eq!(book.index_text("二进制.md")?["text"], "");
+        assert_eq!(book.index_text("二进制.txt")?["text"], "");
+        assert_eq!(book.index_text("本地.md")?, book.read("本地.md")?);
         Ok(())
     }
     #[test]

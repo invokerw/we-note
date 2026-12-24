@@ -136,6 +136,24 @@ try {
   await menu("合同.md", "设置阅读密码…");
   await dialog().getByRole("button", { name: "确定", exact: true }).click();
   await dialog().waitFor({ state: "hidden" });
+  const lockedWindow = await browser.newPage();
+  await lockedWindow.addInitScript(t => sessionStorage.setItem('wenote-session', t), token);
+  await lockedWindow.goto(`${origin}/?vault=${vault}`);
+  await lockedWindow.getByRole('button', {name:'合同.md',exact:true}).waitFor();
+  await lockedWindow.keyboard.press('ControlOrMeta+p');
+  const quick = lockedWindow.getByRole('dialog', {name:'快捷搜索'});
+  const input = quick.getByRole('combobox');
+  for (const text of ['发布预算', '合同.md 验收', '#不存在 合同']) {
+    await input.fill(text);
+    await quick.getByText('没有匹配的笔记').waitFor();
+  }
+  await input.fill('合同');
+  const contract = quick.getByRole('option').filter({hasText:'合同.md'});
+  await contract.getByLabel('已锁定').waitFor();
+  assert.equal(await contract.locator('.quick-excerpt').count(), 0);
+  await input.press('Enter');
+  await lockedWindow.getByRole('form', {name:'输入阅读密码解锁笔记'}).waitFor();
+  await lockedWindow.close();
   await page.locator('.entry-row[data-library-path="合同.md"]').click({button:"right"});
   assert.ok(await page.getByRole("menuitem", {name:"分享", exact:true}).isDisabled());
   await page.keyboard.press("Escape");

@@ -27,6 +27,7 @@ export function textareaSurface(input: HTMLTextAreaElement): FindSurface {
   }
   const resize = new ResizeObserver(size);
   return {
+    sourceText: true,
     fields() {
       if (!mirror.isConnected) {
         input.before(mirror);
