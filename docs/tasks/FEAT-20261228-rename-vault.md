@@ -4,12 +4,12 @@
 | --- | --- |
 | 类型与登记日期 | `feature` · 2026-12-28 |
 | 影响端 | server / web / desktop / Android / iOS |
-| 状态与验收方式 | `ACCEPTED` · 任务分支验收 |
+| 状态与验收方式 | `MERGED` · 任务分支验收 |
 | 基线 | `main` · `ee0365e503880aa621d7438354dd2e59b75f1ffa` |
-| 分支 | `codex/feature-rename-vault-20261228` |
-| worktree | `/Users/weifei/code/we-note/.worktrees/rename-vault` |
+| 分支 | `codex/feature-rename-vault-20261228`（已合入本地 `main` 并删除） |
+| worktree | `/Users/weifei/code/we-note/.worktrees/rename-vault`（已清理） |
 | 受测提交 | `d8b137314e495e991a8378fd740f02485358d215` |
-| 独立服务 | `http://127.0.0.1:19058`，任务工作区独立数据和日志 |
+| 独立服务 | `http://127.0.0.1:19058`（已停止，验收数据已在本机归档） |
 
 ## 用户原始需求
 
@@ -87,9 +87,16 @@
 - `cargo test --offline --locked -p wenote-sync --test android_account -- --ignored`、`node --test --test-name-pattern='重命名笔记库|重新读取库列表' apps/web/tests/library-ui.mjs`（4 项）、`node apps/web/tests/android-entry.mjs` 均退出 0。
 - `node dist/check/seed.mjs`、`./scripts/local.py status`、`curl -fsS http://127.0.0.1:19058/healthz`、`node dist/check/accept.mjs` 均退出 0。再次验证四个宽度下的登录与改名，两个样例库已恢复初始名称。
 
-保留任务分支、worktree、验收服务和本轮客户端产物，等待用户验收。未合入 `main`。
+交付时保留了任务分支、worktree、验收服务和客户端产物。下方记录验收后的合并和归档结果。
 
 ## 用户验收
 
 - 2026-12-28 11:59:42（北京时间）`ACCEPTED`。用户确认「验收完毕」。受测提交 `d8b137314e495e991a8378fd740f02485358d215`，交付提交 `c839a458cd92613dd76dc474aefb7d310e40424a` 仅更新任务记录和账本。原任务工作区干净，`git rev-list --left-right --count main...HEAD` 返回 `0 2`，与本地 `main` 没有分叉。
 - 合并前复核 `./scripts/local.py status`、`curl --max-time 4 -fsS http://127.0.0.1:19058/healthz`、`git diff --check main..HEAD` 和 `git diff --exit-code d8b1373 c839a45 -- . ':(exclude)docs/**'`，均退出 0。以 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19058` 复跑上一节列出的 Go 接口、Rust 账号同步、网页 4 项聚焦用例和 Android 安装版入口测试，均退出 0。
+
+## 合并与清理
+
+- 2026-12-28 11:59:43（北京时间）`MERGED`。在主工作区执行 `git merge --ff-only codex/feature-rename-vault-20261228`，本地 `main` 从 `ee0365e` 快进至验收提交 `64be561fdb9c8f2e27013412ef28c559ad0d9fda`。`git merge-base --is-ancestor` 确认 `d8b1373`、`c839a45` 及验收提交全部进入 `main`。`git diff --exit-code d8b1373 main -- . ':(exclude)docs/**'`、`git diff --check ee0365e..main` 均退出 0，代码与验收版本一致。
+- 主工作区 `dist/accepted/FEAT-20261228-rename-vault/` 留存 macOS 调试包、网页 ZIP、Android 调试 APK、未签名 IPA、服务程序和 13 张截图。`unzip -tq` 校验两个 ZIP，`cmp` 比对原程序、移动包和截图，`shasum -a 256 -c SHA256SUMS` 核对 18 份归档文件，均退出 0。
+- 12:00:13 在原任务工作区执行 `./scripts/local.py stop` 和 `./scripts/local.py status`，均退出 0。`lsof` 确认端口 19058 无监听，访问 `/healthz` 的 `curl` 退出 7。停服后在主工作区私有目录 `dist/acceptance-data/FEAT-20261228-rename-vault/` 留存数据。`diff -qr` 和 102 份文件的 SHA-256 校验通过，SQLite 只读 `PRAGMA quick_check` 返回 `ok`，外键检查无异常。归档仅在本机保留，Git 已忽略。
+- 12:00:57 确认任务工作区干净且保留恢复提交 `64be561` 后，`git worktree remove .worktrees/rename-vault` 和 `git branch -d codex/feature-rename-vault-20261228` 均退出 0。已确认任务目录、工作区登记和本地任务分支清理完毕。主工作区两份原有设计文档的 SHA-256 与合并前一致。未推送或发布。
