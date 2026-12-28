@@ -27,7 +27,7 @@ try {
     Object.defineProperty(navigator, "maxTouchPoints", {value: 0});
     const books = {
       alice: [
-        { id: "one", name: "工作" },
+        { id: "one", name: "工作", can_rename:true },
         { id: "two", name: "生活" },
       ],
       bob: [],
@@ -102,6 +102,11 @@ try {
               return localStorage.getItem(key);
             }
             case "account_vaults":
+              if (args.rename) {
+                const {id, name} = args.rename;
+                books[who] = books[who].map(v => v.id === id ? {...v, name} : v);
+                return books[who].find(v => v.id === id);
+              }
               if (args.create) {
                 const v = { id: books[who].length ? `added-${books[who].length}` : "three", name: args.create, can_delete:true };
                 books[who].push(v);
@@ -269,8 +274,18 @@ try {
   await page.keyboard.insertText("保留这次编辑");
   await page.getByRole("button", {name:"打开个人设置"}).click();
   const dialog = page.getByRole("dialog", {name:"个人设置"});
+  await dialog.getByRole("button", {name:"笔记库管理"}).click();
+  const rename = page.getByRole("dialog", {name:"重命名笔记库"});
+  await dialog.getByRole("button", {name:"重命名 工作"}).click();
+  assert.equal(await dialog.getByRole("button", {name:"重命名 生活"}).count(), 0);
+  await rename.getByLabel("笔记库名称").fill("工作资料");
+  await rename.getByRole("button", {name:"保存", exact:true}).click();
+  await dialog.getByRole("button", {name:"重命名 工作资料"}).waitFor();
+  const library = await page.evaluate(() => JSON.parse(localStorage.getItem("mac-library:alice")));
+  assert.equal(library.vaults.find(v => v.id === "one").name, "工作资料");
+  assert.equal(library.last, "one");
   await dialog.getByRole("button", {name:"我的分享"}).click();
-  await dialog.getByRole("heading", {name:"工作"}).waitFor();
+  await dialog.getByRole("heading", {name:"工作资料"}).waitFor();
   await dialog.getByText("草稿.txt", {exact:true}).waitFor();
   await dialog.getByRole("button", {name:"停止分享"}).click();
   await page.locator(".action-dialog").getByRole("button", {name:"停止分享"}).click();
@@ -305,7 +320,7 @@ try {
   await confirm.getByRole("button", {name: "取消"}).click();
   await confirm.waitFor({state: "hidden"});
   assert.match(await editor.innerText(), /保留这次编辑/);
-  assert.deepEqual(await choiceLabels(select, true), ["工作"]);
+  assert.deepEqual(await choiceLabels(select, true), ["工作资料"]);
   await chooseOption(select, "生活");
   await confirm.getByRole("button", {name: "放弃编辑"}).click();
   await page.waitForFunction(() => !document.querySelector(".document .cm-content"));
@@ -318,7 +333,7 @@ try {
     ["one", "two", "two", "one", "two"],
   );
   // Drive real saves with the periodic timer disabled so it cannot hide a lost upload.
-  await chooseOption(select, "工作");
+  await chooseOption(select, "工作资料");
   await draftButton.click();
   const syncCalls = () => page.evaluate(() => window.log.filter(([cmd]) => cmd === "sync").map(([, args]) => args.vault));
   const baseline = (await syncCalls()).length;

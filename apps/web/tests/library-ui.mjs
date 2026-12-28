@@ -218,6 +218,89 @@ test('库选择和设置内选择支持键盘分层返回', async t => {
   assert.ok(await page.getByRole('dialog', {name:'个人设置'}).isVisible());
 });
 
+for (const [width, dark] of [[1280, false], [390, true], [320, false]]) {
+  test(`重命名笔记库时保留当前库，取消与失败可重试（${width}）`, async t => {
+    const [current] = (await api('vaults')).vaults;
+    const other = await api('vaults', 'POST', {name: '其他资料'});
+    t.after(async () => {
+      if ((await api(`vaults/${current.id}`)).name !== current.name)
+        await api(`vaults/${current.id}`, 'PATCH', {name: current.name});
+      await api(`vaults/${other.id}`, 'DELETE');
+    });
+    const page = await open(t, dark, width);
+    let attempts = 0;
+    const pending = Promise.withResolvers();
+    await page.route(`**/api/v1/vaults/${current.id}`, async route => {
+      if (route.request().method() !== 'PATCH') return route.continue();
+      if (++attempts > 1) {
+        await pending.promise;
+        return route.continue();
+      }
+      return route.fulfill({status: 503, json: {error: {message: '暂时无法保存'}}});
+    });
+    await button(page, '打开个人设置').click();
+    await button(page, '笔记库管理').click();
+    const rename = button(page, `重命名 ${current.name}`);
+    const modal = page.getByRole('dialog', {name: '重命名笔记库'});
+    const input = modal.getByLabel('笔记库名称');
+    const save = button(modal, '保存');
+    await rename.waitFor();
+    assert.equal(await page.locator('.vault-manager small').evaluate(el => el.getClientRects().length), 1, '当前库标记不拆行');
+    await rename.click();
+    assert.equal(await input.inputValue(), current.name);
+    await input.fill('   ');
+    assert.ok(await save.isDisabled());
+    await input.press('Escape');
+    await modal.waitFor({state:'hidden'});
+    await rename.click();
+    assert.equal(attempts, 0);
+    const name = '项目与归档资料'.repeat(5) + width;
+    await input.fill(` ${name} `);
+    await input.press('Enter');
+    await modal.getByRole('alert').filter({hasText:'暂时无法保存'}).waitFor();
+    assert.equal(await input.inputValue(), ` ${name} `);
+    await save.click();
+    try {
+      assert.ok(await save.isDisabled());
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Escape');
+      assert.ok(await modal.isVisible(), '提交中不应退出设置或关闭命名窗口');
+    } finally { pending.resolve(); }
+    await modal.waitFor({state:'hidden'});
+    assert.equal(attempts, 2);
+    const changed = button(page, `重命名 ${name}`);
+    await changed.waitFor();
+    assert.ok(await changed.evaluate(el => el.closest('li').scrollWidth <= el.closest('li').clientWidth));
+    if (width < 720) assert.ok((await changed.boundingBox()).height >= 48);
+    await button(page, '重命名 其他资料').click();
+    await input.fill('另一个库');
+    await save.click();
+    await button(page, '删除 另一个库').waitFor();
+    await button(page, '关闭个人设置').click();
+    await button(page, '示例.md').waitFor();
+    if (width < 720) await button(page, '打开笔记库目录').click();
+    const picker = page.getByRole('combobox', {name:'笔记库', exact:true});
+    await picker.click();
+    await page.getByRole('option', {name, selected:true}).waitFor();
+    await page.getByRole('option', {name:'另一个库'}).waitFor();
+    assert.equal((await api(`vaults/${current.id}`)).name, name);
+    assert.equal((await api(`vaults/${other.id}`)).name, '另一个库');
+  });
+}
+
+test('重新读取库列表时侧栏同步另一台设备改过的名称', async t => {
+  const other = await api('vaults', 'POST', {name:'同步前'});
+  t.after(() => api(`vaults/${other.id}`, 'DELETE'));
+  const page = await open(t);
+  await api(`vaults/${other.id}`, 'PATCH', {name:'同步后'});
+  await button(page, '打开个人设置').click();
+  await button(page, '笔记库管理').click();
+  await button(page, '重命名 同步后').waitFor();
+  await button(page, '关闭个人设置').click();
+  await page.getByRole('combobox', {name:'笔记库', exact:true}).click();
+  await page.getByRole('option', {name:'同步后'}).waitFor();
+});
+
 test('个人设置中建库、取消与确认永久删除', async t => {
   const page = await open(t);
   const settings = page.getByRole('dialog', {name:'个人设置'});

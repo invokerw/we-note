@@ -284,6 +284,15 @@ impl Api {
             None,
         )
     }
+    pub fn rename_vault(&self, id: &str, name: &str) -> Result<Value> {
+        super::identifier(id)?;
+        self.json(
+            Method::PATCH,
+            &format!("/api/v1/vaults/{id}"),
+            Some(json!({"name":name})),
+            None,
+        )
+    }
     pub fn delete_vault(&self, id: &str) -> Result<Value> {
         super::identifier(id)?;
         self.json(Method::DELETE, &format!("/api/v1/vaults/{id}"), None, None)

@@ -398,10 +398,14 @@
 .android-phone .client-vault-row > button { min-width: 48px; }
 .vault-manager ul { list-style: none; margin: 12px 0; padding: 0; }
 .vault-manager li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.vault-manager li > span { min-width: 0; overflow-wrap: anywhere; }
-.vault-manager small { margin-inline-start: 8px; color: var(--muted); }
+.vault-manager li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.vault-manager li > button { flex: none; padding-inline: 8px; }
+.vault-manager small { display: inline-block; white-space: nowrap; margin-inline-start: 8px; color: var(--muted); }
 .vault-manager p[role="alert"] { overflow-wrap: anywhere; }
-@media (max-width: 720px) { .vault-manager button { min-height: 44px; min-width: 44px; } }
+@media (max-width: 720px) {
+  .vault-manager li { gap: 4px; }
+  .vault-manager button { min-height: 48px; min-width: 48px; }
+}
 
 /* Keep the workspace in place and block input while its replacement is prepared. */
 dialog.vault-switch {

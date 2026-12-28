@@ -319,10 +319,15 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     pluginDraft.current = null;
     discardOnLeave.current = note?.file_id ?? null;
   }
-  const fetchVaults = useCallback(async (): Promise<Vault[]> => (await (await request(token, "/api/v1/vaults")).json()).vaults, [token]);
+  const vaultListRevision = useRef(0);
+  const fetchVaults = useCallback(async (): Promise<Vault[]> => {
+    const revision = ++vaultListRevision.current;
+    const items: Vault[] = (await (await request(token, "/api/v1/vaults")).json()).vaults;
+    if (revision === vaultListRevision.current) setVaults(items);
+    return items;
+  }, [token]);
   async function listVaults() {
     const v = await fetchVaults();
-    setVaults(v);
     if (!v.length) panes.setPane("nav");
     setVault((x) => v.find(item => item.id === x)?.id || v.find(item => item.id === initialLocation.current.get("vault"))?.id || v[0]?.id || "");
   }
@@ -565,12 +570,21 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     if (dirty.current && !await confirmDiscardEdits()) return;
     const response = await request(token, "/api/v1/vaults", "POST", { name });
     const vault = await response.json();
+    vaultListRevision.current++;
     setVaults(items => [...items.filter(item => item.id !== vault.id), vault]);
     setSettingsOpen(false);
     void switchBook(vault);
   }
+  async function renameVault(id: string, name: string): Promise<Vault> {
+    const response = await request(token, "/api/v1/vaults/" + encodeURIComponent(id), "PATCH", {name});
+    const updated: Vault = await response.json();
+    vaultListRevision.current++;
+    setVaults(items => items.map(item => item.id === id ? updated : item));
+    return updated;
+  }
   async function deleteVault(id: string, remaining: Vault[]) {
     await request(token, "/api/v1/vaults/" + encodeURIComponent(id), "DELETE");
+    vaultListRevision.current++;
     setVaults(remaining);
     if (id === vault) {
       setSettingsOpen(false);
@@ -804,7 +818,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         fromTemplate={() => templates.document(panes.folder || "")} paths={paths} io={entries} close={() => setCreateAnchor(null)}
         createAtPath={async (path, bytes) => { if (await leave()) await create(path, bytes); }}
         browse={folder => { setView("files"); panes.browse(folder); }} />}
-      {settingsOpen && <PersonalSettings vaultManager={<VaultManager current={vault} list={fetchVaults} create={newVault} remove={deleteVault}/>} journal={vault ? {preferences: journal, paths, writer:templateWriter} : undefined} mcp={<McpSettings key={profile.email} local={connection} request={accountMcp} origin={location.origin}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={() => {clearBatchHistory(location.origin, profile.email); logout();}} preferences={preferences} updatePluginSetting={updatePluginSetting}
+      {settingsOpen && <PersonalSettings vaultManager={<VaultManager current={vault} list={fetchVaults} create={newVault} rename={renameVault} remove={deleteVault}/>} journal={vault ? {preferences: journal, paths, writer:templateWriter} : undefined} mcp={<McpSettings key={profile.email} local={connection} request={accountMcp} origin={location.origin}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={() => {clearBatchHistory(location.origin, profile.email); logout();}} preferences={preferences} updatePluginSetting={updatePluginSetting}
         exportPanel={vault ? <LibraryResources authorize={reading.exportWith} vaultName={vaults.find(v => v.id === vault)?.name || vault} base={base} token={token} onImported={list} viewFolder={async folder => { if (!await leave()) return; setNote(null); setView("files"); panes.browse(folder ? folder + "/" : null); closeSettings(); }}/> : <p>请先选择笔记库。</p>}
         audit={<Audit token={token}/>} manage={profile.admin && <a href="/gm" onClick={async e => { if (!dirty.current) return; e.preventDefault(); if (await leave()) location.assign("/gm"); }}>服务端管理</a>}
         shares={<Sharing client={shareClient} vaults={vaults}/>}/>}

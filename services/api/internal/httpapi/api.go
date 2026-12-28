@@ -47,7 +47,8 @@ func NewMuxWithClientVersionPolicy(repository *store.Repository, policy ClientVe
 	mux.HandleFunc("GET /api/v1/me/plugin-settings", api.pluginSettings)
 	mux.HandleFunc("PUT /api/v1/me/plugin-settings/{plugin_id}", api.updatePluginSettings)
 	mux.HandleFunc("GET /api/v1/vaults", api.listVaults)
-	mux.HandleFunc("POST /api/v1/vaults", api.createVault)
+	mux.HandleFunc("POST /api/v1/vaults", api.saveVault)
+	mux.HandleFunc("PATCH /api/v1/vaults/{vault_id}", api.saveVault)
 	mux.HandleFunc("GET /api/v1/vaults/{vault_id}", api.getVault)
 	mux.HandleFunc("DELETE /api/v1/vaults/{vault_id}", api.deleteVault)
 	mux.HandleFunc("GET /api/v1/vaults/{vault_id}/journal-settings", api.journalSettings)
@@ -267,26 +268,30 @@ func (a *API) listVaults(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, result)
 }
 
-func (a *API) createVault(w http.ResponseWriter, r *http.Request) {
+func (a *API) saveVault(w http.ResponseWriter, r *http.Request) {
 	user, ok := a.authenticatedUser(w, r)
 	if !ok {
 		return
 	}
-	var request model.CreateVaultRequest
+	var request model.VaultNameRequest
 	if err := decodeJSON(w, r, &request); err != nil {
 		writeError(w, http.StatusBadRequest, "INVALID_REQUEST", err.Error())
 		return
 	}
-	vault, err := a.repository.CreateVault(r.Context(), user.ID, request.Name)
+	var vault model.Vault
+	var err error
+	status := http.StatusCreated
+	if r.Method == http.MethodPatch {
+		vault, err = a.repository.RenameVault(r.Context(), user.ID, r.PathValue("vault_id"), request.Name)
+		status = http.StatusOK
+	} else {
+		vault, err = a.repository.CreateVault(r.Context(), user.ID, request.Name)
+	}
 	if err != nil {
-		if strings.Contains(err.Error(), "vault name is required") {
-			writeError(w, http.StatusBadRequest, "INVALID_REQUEST", err.Error())
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "could not create vault")
+		resourceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, vault)
+	writeJSON(w, status, vault)
 }
 
 func (a *API) deleteVault(w http.ResponseWriter, r *http.Request) {

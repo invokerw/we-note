@@ -31,9 +31,11 @@ export function LibraryNameDialog({ title, label, initialValue, action, save, cl
       setBusy(false);
     }
   }
-  return <Modal open className="library-name-dialog" getContainer={container} title={title} onCancel={() => { if (!busy) close(); }} onOk={submit}
-    okText={action} cancelText="取消" confirmLoading={busy} cancelButtonProps={{disabled: busy}}
-    okButtonProps={{"aria-label": action, "aria-busy": busy, disabled: busy || !value.trim()}} width={400}>
+  // Keep Escape inside the naming window, including while the save button is loading.
+  return <Modal open className="library-name-dialog" getContainer={container} title={title}
+    onCancel={event => { event.preventDefault(); if (!busy) close(); }} onOk={submit}
+    okText={action} cancelText="取消" cancelButtonProps={{disabled: busy}}
+    okButtonProps={{"aria-label": action, "aria-busy": busy, loading: busy, disabled: busy || !value.trim()}} width={400}>
     <Form layout="vertical" onFinish={submit}>
       <Form.Item label={label} htmlFor={id} validateStatus={error ? "error" : undefined}
         help={error && <span id={`${id}-error`} role="alert">{error}</span>}>

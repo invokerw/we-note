@@ -95,13 +95,14 @@ try {
                 books.push(book);
                 return book;
               }
-              return { vaults: books };
+              return { vaults: books.map(b => b.id === "two" && window.remoteName ? {...b, name:window.remoteName} : b) };
             case "sync":
               return { device_id: "ios-device" };
             case "notebook":
               if (args.operation.action === "library" && args.vault === "two" && window.holdDirectory) {
                 await new Promise((resolve, reject) => { window.failDirectory = () => reject(Error("无法读取本地目录")); });
               }
+              if (args.operation.action === "catalog" && args.operation.route === "/exports") return [];
               if (args.operation.action === "reading_state")
                 return { owner: true, configured: false, verified: true, email: "", version: 0, rules: [] };
 
@@ -188,10 +189,13 @@ try {
   await sync.waitFor();
   assert.deepEqual(await dialog.boundingBox(), categoryFrame,
     "iOS sync details must preserve the personal settings dialog bounds");
+  await page.evaluate(() => {window.remoteName = "阅读记录";});
   await sync.click();
   await dialog.getByText("/var/mobile/Documents", { exact: true }).waitFor();
   await dialog.getByRole("button", { name: "返回设置分类" }).click();
   await category.waitFor();
+  await dialog.getByRole("button", {name:"导出/导入"}).click();
+  await dialog.getByText("当前笔记库 · 阅读记录").waitFor();
   await dialog.getByRole("button", { name: "关闭个人设置" }).click();
   await dialog.waitFor({ state: "hidden" });
   await page.getByRole("button", { name: "打开笔记库目录" }).waitFor();
@@ -202,7 +206,7 @@ try {
   await naming.getByLabel("笔记库名称").fill("手机资料库");
   await naming.getByRole("button", {name:"创建", exact:true}).click();
   await page.waitForFunction(() => window.__binding.vault === "three");
-  assert.deepEqual(await page.evaluate(() => window.__binding.books.map(b => b.name)), ["工作笔记", "读书笔记", "手机资料库"]);
+  assert.deepEqual(await page.evaluate(() => window.__binding.books.map(b => b.name)), ["工作笔记", "阅读记录", "手机资料库"]);
   console.log("iOS entry, mobile layout, switching notebooks and sync settings passed.");
 } finally {
   await browser.close();

@@ -348,6 +348,7 @@ function Workspace({
   const source = useRef(new TextFile("")),
     editor = useRef<EditorView | null>(null);
   const vault = binding.vault,
+    vaultName = books?.find(book => book.id === vault)?.name ?? binding.name,
     dirty = pluginDirty || text !== saved,
     editing = mode !== "read";
   const pluginDraft=useRef<import("./plugins/PluginEditor").PluginDraft|null>(null);
@@ -1135,7 +1136,7 @@ function Workspace({
       }}
     >
       <QuickSearch paths={files} entries={entries} active={path}
-        stars={stars} reading={reading} name={binding.name || "本地笔记库"}
+        stars={stars} reading={reading} name={vaultName || "本地笔记库"}
         disabled={settingsOpen || busy || !!switching.feedback} select={file => open(file.path, false, false, file)}>
       <LibraryPanes key={vault}
         share={shareClient && sharing.open}
@@ -1156,7 +1157,7 @@ function Workspace({
             className={binding.android || binding.mobile ? "mobile-book-select" : undefined}
             getPopupContainer={binding.android || binding.mobile ? trigger => trigger.parentElement! : undefined}
             options={books.map(book => ({value: book.id, label: book.name}))} onChange={switchBook} />
-          : <strong className="local-vault">{binding.name || "本地笔记库"}</strong>}
+          : <strong className="local-vault">{vaultName || "本地笔记库"}</strong>}
           {vaultManager && <NewVaultShortcut disabled={busy} onClick={newBook}/>}
         </div></>}
         create={setCreateAnchor}
@@ -1174,7 +1175,7 @@ function Workspace({
         }), list:<TrashList phone={phone} entries={trashRows} selected={trashKey} select={entry => {
           setTrashKey(entry.key);panes.setPane(entry.kind === 'file' ? 'doc' : 'list');
         }} action={trashAction} canPurge busy={busy} error={trashError} empty={{
-          confirmation: `确定永久删除「${binding.name || "当前笔记库"}」本机回收站中的 ${trash.length} 项及其内容？清空后无法恢复。`,
+          confirmation: `确定永久删除「${vaultName || "当前笔记库"}」本机回收站中的 ${trash.length} 项及其内容？清空后无法恢复。`,
           submit: () => run(emptyTrash, setTrashError),
         }}/> }}
         listActions={
@@ -1223,11 +1224,11 @@ function Workspace({
         browse={folder => { setView("笔记"); panes.browse(folder); }} />}
       {namingBook && <LibraryNameDialog title="新建笔记库" label="笔记库名称" initialValue="" action={createdBook ? "重试打开" : "创建"}
         readOnly={!!createdBook} close={() => setNamingBook(false)} save={createAndOpenBook}/>}
-      {settingsOpen && <PersonalSettings appIcon={<AppIconSettings />} vaultManager={<>{vaultManager && <VaultManager current={vault} list={vaultManager.list} create={newBook} remove={(id, remaining) => {if(id===vault && dirty)throw Error("请先保存当前笔记");return vaultManager.remove(id, remaining, close);}}/>}<DeviceCleanupButtons account={binding.account !== "local"}/></>} journal={{preferences: journal, paths: files, writer:templateWriter}} shares={shareClient && <Sharing client={shareClient} vaults={books || [{id:vault, name:binding.name || vault}]}/>}
+      {settingsOpen && <PersonalSettings appIcon={<AppIconSettings />} vaultManager={<>{vaultManager && <VaultManager current={vault} list={vaultManager.list} create={newBook} rename={vaultManager.rename} remove={(id, remaining) => {if(id===vault && dirty)throw Error("请先保存当前笔记");return vaultManager.remove(id, remaining, close);}}/>}<DeviceCleanupButtons account={binding.account !== "local"}/></>} journal={{preferences: journal, paths: files, writer:templateWriter}} shares={shareClient && <Sharing client={shareClient} vaults={books || [{id:vault, name:vaultName || vault}]}/>}
         clientUpdate={desktopUpdate.info && <DesktopUpdatePanel/>} serverOrigin={binding.origin} requiresLogin={binding.requiresLogin} mcp={<McpSettings key={credentialOwner} local={connection} request={accountMcp} origin={mcpOrigin}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
-        settings={binding.syncSettings} name={binding.name || vault} allBooks={!!binding.owner || !!binding.android}
+        settings={binding.syncSettings} name={vaultName || vault} allBooks={!!binding.owner || !!binding.android}
         devices={async remove => window.__TAURI__.core.invoke("devices", { origin: binding.origin, token: await binding.access(), remove })}
-      /> : <Button onClick={async () => { if (await leave()) close(); }}>登录以同步笔记库</Button>} exportPanel={<Resources vaultName={binding.name || vault} client={client} unavailable={binding.account === "local"} viewFolder={async folder => {
+      /> : <Button onClick={async () => { if (await leave()) close(); }}>登录以同步笔记库</Button>} exportPanel={<Resources vaultName={vaultName || vault} client={client} unavailable={binding.account === "local"} viewFolder={async folder => {
         if (!await leave()) return;
         if (!await binding.synchronize?.()) throw Error("请完成同步后查看导入的笔记");
         await load(); setSettingsOpen(false); setView("笔记"); choose(""); setSaved(text); setPluginDirty(false); setPluginBytes(null); panes.browse(folder ? folder + "/" : null);

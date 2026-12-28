@@ -268,6 +268,9 @@ CREATE TABLE IF NOT EXISTS vault_published_files (
 CREATE TRIGGER IF NOT EXISTS publish_new_vault AFTER INSERT ON vaults BEGIN
  INSERT INTO vault_publications(vault) VALUES(NEW.id);
 END;
+CREATE TRIGGER IF NOT EXISTS publish_vault_name AFTER UPDATE OF name ON vaults WHEN OLD.name <> NEW.name BEGIN
+ UPDATE vault_publications SET dirty=1 WHERE vault=NEW.id;
+END;
 CREATE TRIGGER IF NOT EXISTS publish_revision AFTER UPDATE OF current_revision ON vaults BEGIN
  UPDATE vault_publications SET dirty=1 WHERE vault=NEW.id;
 END;

@@ -15,6 +15,7 @@ type Vault struct {
 	ID                   string    `json:"id"`
 	OwnerUserID          string    `json:"owner_user_id"`
 	CanDelete            bool      `json:"can_delete,omitempty"`
+	CanRename            bool      `json:"can_rename,omitempty"`
 	Name                 string    `json:"name"`
 	CurrentRevision      int64     `json:"current_revision"`
 	MinAvailableRevision int64     `json:"min_available_revision"`
@@ -125,7 +126,7 @@ type Session struct {
 	User         User      `json:"user"`
 }
 
-type CreateVaultRequest struct {
+type VaultNameRequest struct {
 	Name string `json:"name"`
 }
 

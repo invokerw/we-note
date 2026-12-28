@@ -23,6 +23,7 @@ PUT    /api/v1/me/plugin-settings/{plugin_id}
 GET    /api/v1/vaults
 POST   /api/v1/vaults
 GET    /api/v1/vaults/{vault_id}
+PATCH  /api/v1/vaults/{vault_id}
 GET    /api/v1/vaults/{vault_id}/files
 GET    /api/v1/vaults/{vault_id}/files/{file_id}
 GET    /api/v1/vaults/{vault_id}/files/{file_id}/content
@@ -56,6 +57,8 @@ POST   /api/v1/vaults/{vault_id}/sync/upload-sessions/{upload_id}/complete
 POST   /api/v1/vaults/{vault_id}/sync/changes
 GET    /api/v1/vaults/{vault_id}/sync/manifest
 ```
+
+The vault list includes `can_rename: true` for owners. Send `PATCH /api/v1/vaults/{vault_id}` with `{"name":"Project notes"}` to rename a vault. The server trims surrounding whitespace, rejects empty names with 400 and returns 404 for missing or unowned vaults. A successful request returns the updated vault with status 200. The ID and content revision stay unchanged. Clients refresh names from the vault list and keep existing local folder bindings.
 
 Upload sessions accept a declared SHA-256 and size, then verify the raw request bytes before marking the session completed. A completed `upload_id` is submitted through `sync/changes`.
 

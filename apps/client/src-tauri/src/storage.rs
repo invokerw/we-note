@@ -162,11 +162,19 @@ pub async fn account_location(
     .map_err(|e| e.to_string())?
     .map_err(|e| format!("{e:#}"))
 }
+
+#[derive(serde::Deserialize)]
+pub struct RenameVault {
+    id: String,
+    name: String,
+}
+
 #[tauri::command]
 pub async fn account_vaults(
     origin: String,
     token: String,
     create: Option<String>,
+    rename: Option<RenameVault>,
     remove: Option<String>,
     include_deleted: Option<bool>,
 ) -> Result<serde_json::Value, String> {
@@ -174,6 +182,10 @@ pub async fn account_vaults(
     let _activity = crate::updater::activity()?;
     tauri::async_runtime::spawn_blocking(move || {
         let api = Api::new(&origin, &token)?;
+        if let Some(change) = rename {
+            anyhow::ensure!(create.is_none() && remove.is_none(), "请选择一项笔记库操作");
+            return api.rename_vault(&change.id, &change.name);
+        }
         if let Some(id) = remove {
             anyhow::ensure!(create.is_none(), "请选择一项笔记库操作");
             return api.delete_vault(&id);

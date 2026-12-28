@@ -1,6 +1,6 @@
 import {bindLocalCleanup, localCleanupOpen, noticeAfterVaultDelete} from "../../web/src/LocalCleanup";
 import { savedVaultQueue } from "./save-sync.js";
-import { accountVaults, invoke } from "./server-request.js";
+import { accountVaults, invoke, preserveRenames } from "./server-request.js";
 import { mountClientChoice } from "../../web/src/clientChoice";
 import { askAction } from "../../web/src/actionDialog";
 import { rememberServer } from "./server-picker.js";
@@ -250,7 +250,9 @@ function sync(requested) {
   return pendingSync;
 }
 async function syncAndroidAccount() {
-  const {vaults, reports, errors, paused = []} = await invoke("sync_android_account", {origin: sessionOrigin, token: await access()});
+  const before = accountBooks();
+  const {vaults: incoming, reports, errors, paused = []} = await invoke("sync_android_account", {origin: sessionOrigin, token: await access()});
+  const vaults = preserveRenames(incoming, before, accountBooks());
   const ready = vaults.filter(book => !paused.includes(book.id) && (reports[book.id] || cachedVaults.has(book.id)));
   const readyIds = new Set(ready.map(book => book.id));
   const messages = [];
@@ -268,7 +270,7 @@ async function syncAndroidAccount() {
   const current = vaultPicker.value;
   const selected = opening && !readyIds.has(current) && ready.length ? ready[0].id : current;
   const selectedBook = ready.find(book => book.id === selected);
-  // Once the editor is open, only explicit navigation owns the saved selection.
+  // Restore reads names from vaults. After opening, only navigation may change the saved selection.
   const selection = opening && selectedBook ? {vault: selected, name: selectedBook.name} : {};
   await saveVaults({...selection, vaults, ready: [...readyIds], devices: devicesByVault});
   cachedVaults = readyIds;
@@ -309,6 +311,14 @@ async function synchronize(vault = vaultPicker.value) {
       root,
     });
     if (selected) {
+      // Single-folder clients sync files by ID, so fetch display names separately.
+      const before = accountBooks();
+      const incoming = await accountVaults(sessionOrigin, access).list().catch(() => null);
+      if (incoming?.some(book => book.id === vault)) {
+        const books = preserveRenames(incoming, before, accountBooks());
+        vaultPicker.setOptions(bookOptions(books), vault);
+        window.dispatchEvent(new CustomEvent("account-vaults-updated", {detail: {books}}));
+      }
       localStorage.setItem("vault-name:" + vault, vaultPicker.label);
       localStorage.setItem("folder:" + vault, root);
       localStorage.setItem("last-notebook", vault);
@@ -456,6 +466,22 @@ function openEditor(initial) {
             if (session !== saveSession) throw Error("账号已切换");
             if (!android) vaultPicker.setOptions(bookOptions([...accountBooks(), book]), vaultPicker.value);
             return book;
+          },
+          rename: async (id, name) => {
+            const updated = await actions.rename(id, name);
+            if (session !== saveSession) throw Error("账号已切换");
+            const books = accountBooks().map(book => book.id === id ? updated : book);
+            vaultPicker.setOptions(bookOptions(books), vaultPicker.value);
+            if (android) {
+              await saveVaults(id === vaultPicker.value ? {vault: id, name: updated.name} : {})
+                .catch(error => status(`笔记库已重命名，本机同步状态保存失败：${error}`));
+            } else if (localStorage.getItem("last-notebook") === id) {
+              localStorage.setItem("vault-name:" + id, updated.name);
+            }
+            if (session !== saveSession) throw Error("账号已切换");
+            const ready = books.filter(book => !android || cachedVaults.has(book.id));
+            window.dispatchEvent(new CustomEvent("account-vaults-updated", {detail: {books: ready}}));
+            return updated;
           },
           remove: async (id, remaining, closeEditor) => {
             const deletedName = accountBooks().find(book => book.id === id)?.name || id;

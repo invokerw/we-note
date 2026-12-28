@@ -47,6 +47,14 @@ fn syncs_every_authorized_vault_and_recovers_partial_failures() -> Result<()> {
             .sum::<usize>(),
         2
     );
+    let renamed = api.rename_vault(&first, "  工作资料  ")?;
+    assert_eq!(renamed["id"], first);
+    assert_eq!(renamed["name"], "工作资料");
+    let refreshed = sync(data.path())?;
+    let book = refreshed.vaults.iter().find(|v| v.id == first).unwrap();
+    assert_eq!(book.name, "工作资料");
+    assert_eq!(refreshed.reports[&first].downloaded, 0);
+    assert_eq!(refreshed.reports[&first].uploaded, 0);
     let third = create("新增")?;
     let blocked = download.path().join("notebooks").join(&second);
     fs::create_dir_all(blocked.parent().unwrap())?;
@@ -67,6 +75,7 @@ fn syncs_every_authorized_vault_and_recovers_partial_failures() -> Result<()> {
         .into_iter()
         .find(|c| c.vault == first)
         .unwrap();
+    assert_eq!(copy.name, "工作资料");
     let local_note = copy.path.join("独立.md");
     let other_note = data.path().join("notebooks").join(&first).join("独立.md");
     cleanup::remove_copy(download.path(), Some(&owner), &copy.key, &copy.stamp)?;

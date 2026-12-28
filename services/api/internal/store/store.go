@@ -243,7 +243,7 @@ func (r *Repository) UserByAccessToken(ctx context.Context, accessToken string) 
 func (r *Repository) CreateVault(ctx context.Context, ownerUserID, name string) (model.Vault, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return model.Vault{}, fmt.Errorf("vault name is required")
+		return model.Vault{}, fileError(400, "INVALID_REQUEST", "vault name is required")
 	}
 	if _, err := r.UserByID(ctx, ownerUserID); err != nil {
 		return model.Vault{}, err
@@ -263,7 +263,17 @@ func (r *Repository) CreateVault(ctx context.Context, ownerUserID, name string) 
 		r.owners.Delete(id)
 		return model.Vault{}, fmt.Errorf("commit vault transaction: %w", err)
 	}
-	return model.Vault{ID: id, OwnerUserID: ownerUserID, CanDelete: true, Name: name, CreatedAt: createdAt}, nil
+	return model.Vault{ID: id, OwnerUserID: ownerUserID, CanDelete: true, CanRename: true, Name: name, CreatedAt: createdAt}, nil
+}
+
+func (r *Repository) RenameVault(ctx context.Context, userID, vaultID, name string) (model.Vault, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return model.Vault{}, fileError(400, "INVALID_REQUEST", "vault name is required")
+	}
+	row := r.db.QueryRowContext(ctx, `UPDATE vaults SET name = ? WHERE id = ? AND owner_user_id = ?
+		RETURNING id, owner_user_id, name, current_revision, min_available_revision, created_at`, name, vaultID, userID)
+	return scanVault(row, userID)
 }
 
 func insertVault(ctx context.Context, tx *sql.Tx, ownerUserID, name string, createdAt time.Time) (string, error) {
@@ -294,11 +304,10 @@ func (r *Repository) ListVaults(ctx context.Context, userID string) ([]model.Vau
 	defer rows.Close()
 	vaults := make([]model.Vault, 0)
 	for rows.Next() {
-		vault, err := scanVault(rows)
+		vault, err := scanVault(rows, userID)
 		if err != nil {
 			return nil, err
 		}
-		vault.CanDelete = vault.OwnerUserID == userID
 		vaults = append(vaults, vault)
 	}
 	if err := rows.Err(); err != nil {
@@ -313,15 +322,7 @@ func (r *Repository) VaultForUser(ctx context.Context, userID, vaultID string) (
 		FROM vaults v
 		JOIN workspace_members m ON m.vault_id = v.id
 		WHERE v.id = ? AND m.user_id = ?`, vaultID, userID)
-	vault, err := scanVault(row)
-	if errors.Is(err, sql.ErrNoRows) {
-		return model.Vault{}, ErrNotFound
-	}
-	if err != nil {
-		return model.Vault{}, err
-	}
-	vault.CanDelete = vault.OwnerUserID == userID
-	return vault, nil
+	return scanVault(row, userID)
 }
 
 func (r *Repository) CreateDevice(ctx context.Context, userID, name, publicKey string) (model.Device, error) {
@@ -392,10 +393,13 @@ type scanner interface {
 	Scan(dest ...any) error
 }
 
-func scanVault(row scanner) (model.Vault, error) {
+func scanVault(row scanner, userID string) (model.Vault, error) {
 	var vault model.Vault
 	var createdAt string
 	if err := row.Scan(&vault.ID, &vault.OwnerUserID, &vault.Name, &vault.CurrentRevision, &vault.MinAvailableRevision, &createdAt); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return model.Vault{}, ErrNotFound
+		}
 		return model.Vault{}, err
 	}
 	parsed, err := parseTime(createdAt)
@@ -403,6 +407,8 @@ func scanVault(row scanner) (model.Vault, error) {
 		return model.Vault{}, err
 	}
 	vault.CreatedAt = parsed
+	vault.CanDelete = vault.OwnerUserID == userID
+	vault.CanRename = vault.OwnerUserID == userID
 	return vault, nil
 }
 

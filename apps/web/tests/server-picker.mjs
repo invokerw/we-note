@@ -20,8 +20,11 @@ try {
         if (cmd === 'login') {
           sessionStorage.setItem('attempt', args.origin);
           if (!sessionStorage.getItem('allowLogin')) throw Error('测试登录失败');
-          return {owner:'qa', token:'token', refresh:'refresh', expires:new Date(Date.now()+3600000).toISOString(), vaults:[]};
+          return {owner:'qa', token:'token', refresh:'refresh', expires:new Date(Date.now()+3600000).toISOString(),
+            vaults:platform === 'linux' ? [{id:'one',name:'原库名'}] : []};
         }
+        if (cmd === 'sync') return {uploaded:0, downloaded:0, revision:1, conflicts:[], device_id:'linux'};
+        if (cmd === 'account_vaults') return {vaults:[{id:'one',name:'远端改名'}]};
         if (cmd === 'account_location') throw Error('请先选择存储位置');
         return null;
       }}};
@@ -78,6 +81,13 @@ try {
     await page.evaluate(() => sessionStorage.setItem('allowLogin', '1'));
     await login();
     await page.waitForFunction(origin => localStorage.getItem('origin') === origin, custom);
+    if (platform === 'linux') {
+      await page.locator('#root').fill('/notes');
+      await page.locator('#sync-submit').click();
+      await page.locator('#status').filter({hasText:'上次同步'}).waitFor();
+      assert.equal(await page.evaluate(() => localStorage.getItem('vault-name:one')), '远端改名');
+      assert.deepEqual(await choiceLabels(page.getByRole('combobox',{name:'笔记库'}),true), ['远端改名']);
+    }
     await page.reload();
     // Desktop and iOS restore the stored account. Return to the login page via logout.
     if (platform === 'desktop' || platform === 'ios') await page.locator('#mac-logout').click();

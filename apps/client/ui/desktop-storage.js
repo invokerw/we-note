@@ -1,7 +1,7 @@
 import {bindLocalCleanup, localCleanupOpen, noticeAfterVaultDelete} from "../../web/src/LocalCleanup";
 import { bindUpdateSync, installingDesktopUpdate, siteBlocked } from "../../web/src/desktopUpdate";
 import { savedVaultQueue } from "./save-sync.js";
-import { accountVaults, invoke } from "./server-request.js";
+import { accountVaults, invoke, preserveRenames } from "./server-request.js";
 import { askAction } from "../../web/src/actionDialog";
 import { rememberServer } from "./server-picker.js";
 import { encryptRefresh, decryptRefresh } from "./session.js";
@@ -153,6 +153,14 @@ function openEditor(id, initial) {
         },
         vaultManager: testOrigin && !session ? undefined : {
           ...actions,
+          rename: async (id, name) => {
+            const updated = await actions.rename(id, name);
+            if (who !== account) throw Error("账号已切换");
+            library.vaults = library.vaults.map(book => book.id === id ? updated : book);
+            persist();
+            window.dispatchEvent(new CustomEvent("account-vaults-updated", {detail: {owner, books: available()}}));
+            return updated;
+          },
           remove: async (id, remaining, closeEditor) => {
             const deletedName = library.vaults.find(book => book.id === id)?.name || id;
             await actions.remove(id);
@@ -261,12 +269,13 @@ async function syncAll({
     if (!saved) failures.clear();
     try {
       if (refresh) {
+        const before = library.vaults;
         const result = await invoke("account_vaults", {
           origin: who.origin,
           token: await access(who.owner),
         });
         if (account !== who) return false;
-        library.vaults = result.vaults;
+        library.vaults = preserveRenames(result.vaults, before, library.vaults);
         library.ready = library.ready.filter((id) =>
           library.vaults.some((v) => v.id === id),
         );

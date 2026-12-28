@@ -53,6 +53,9 @@ try {
           case "mobile_control": {
             if (args.action === "exportDocument") { window.diagramExport = args.payload; return null; }
             if (args.action === "feedbackTimeout") { window.timeoutRequest = args.payload; return {milliseconds: args.payload.duration + 2000}; }
+            if (args.action === "updateVaults" && args.payload.ready && window.holdCatalogSave) {
+              await new Promise(resolve => { window.releaseCatalogSave = resolve; });
+            }
             let session = JSON.parse(sessionStorage.getItem("native-session"));
             if (args.action === "startSession") session = {...args.payload, background: false};
             if (args.action === "updateVaults") {
@@ -78,7 +81,12 @@ try {
               window.remoteBooks = (window.remoteBooks || cached).filter(item => item.id !== args.remove);
               return null;
             }
-            if (!args.create) return {vaults: (window.remoteBooks || cached).map(item => ({...item, can_delete:true}))};
+            if (args.rename) {
+              const {id, name} = args.rename;
+              window.remoteBooks = (window.remoteBooks || cached).map(v => v.id === id ? {...v, name} : v);
+              return window.remoteBooks.find(v => v.id === id);
+            }
+            if (!args.create) return {vaults: (window.remoteBooks || cached).map(item => ({...item, can_delete:true, can_rename:true}))};
             window.createRequests.push(args.create);
             if (window.rejectCreate) {
               await new Promise(resolve => { window.finishCreate = resolve; });
@@ -444,7 +452,26 @@ try {
   await page.waitForFunction(() => window.readingVault === "new");
   await button("打开个人设置").click();
   await button("笔记库管理").click();
-  const deleteBook = button("删除 日记");
+  const renameBook = button("重命名 日记");
+  const rename = page.getByRole("dialog", {name:"重命名笔记库"});
+  await renameBook.click();
+  await rename.getByLabel("笔记库名称").fill("取消改名");
+  await page.evaluate(() => window.androidBack());
+  await rename.waitFor({state:"hidden"});
+  await renameBook.click();
+  // The pending sync took its vault snapshot before the rename.
+  await page.evaluate(() => { window.holdSync = true; window.releaseSync = null; window.tickSync(); });
+  await page.waitForFunction(() => !!window.releaseSync);
+  await rename.getByLabel("笔记库名称").fill("每日记录");
+  await rename.getByRole("button", {name:"保存", exact:true}).click();
+  const deleteBook = button("删除 每日记录");
+  await deleteBook.waitFor();
+  await page.evaluate(() => { window.holdSync = false; window.releaseSync(); });
+  await page.waitForFunction(() => !document.querySelector("#sync-submit").disabled);
+  const updated = await page.evaluate(() => JSON.parse(sessionStorage.getItem("native-session")));
+  assert.equal(updated.vault, "new");
+  assert.equal(updated.name, "每日记录");
+  assert.deepEqual(updated.vaults.map(v => v.name), ["每日记录", "旅行笔记"]);
   await deleteBook.click();
   const deletion = page.getByRole("dialog", {name:"永久删除"});
   await page.evaluate(() => window.androidBack());
@@ -558,6 +585,24 @@ try {
   assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem("native-session")).vault), "two");
   await workspace.waitFor();
   assert.equal(await page.evaluate(() => window.readingVault), "two");
+  // A remote rename must not write the old selection back after a user switches books.
+  await page.evaluate(() => {
+    window.remoteBooks = [{id:"one",name:"工作笔记"},{id:"two",name:"阅读笔记"}];
+    window.holdCatalogSave = true;
+    window.tickSync();
+  });
+  await page.waitForFunction(() => !!window.releaseCatalogSave);
+  await workspace.click();
+  await chooseOption(page.getByRole("combobox", {name:"切换笔记库"}), "工作笔记");
+  await page.waitForFunction(() => window.readingVault === "one");
+  await page.evaluate(() => { window.holdCatalogSave = false; window.releaseCatalogSave(); });
+  await page.waitForFunction(() => !document.querySelector("#sync-submit").disabled);
+  const afterSwitch = await page.evaluate(() => JSON.parse(sessionStorage.getItem("native-session")));
+  assert.equal(afterSwitch.vault, "one", "保存远端改名不能覆盖刚切换的笔记库");
+  assert.equal(afterSwitch.vaults.find(v => v.id === "two").name, "阅读笔记");
+  await workspace.click();
+  await chooseOption(page.getByRole("combobox", {name:"切换笔记库"}), "阅读笔记");
+  await page.waitForFunction(() => window.readingVault === "two");
   await page.evaluate(() => {
     window.remoteBooks = [{id:"one",name:"工作笔记"},{id:"two",name:"读书笔记"},{id:"three",name:"新库"}];
     window.failBook = "one";
