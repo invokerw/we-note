@@ -4,7 +4,7 @@
 | --- | --- |
 | 类型与登记日期 | `feature` · 2026-12-28 |
 | 影响端 | server / web / desktop / Android / iOS |
-| 状态与验收方式 | `DELIVERED` · 任务分支验收 |
+| 状态与验收方式 | `ACCEPTED` · 任务分支验收 |
 | 基线 | `main` · `ee0365e503880aa621d7438354dd2e59b75f1ffa` |
 | 分支 | `codex/feature-rename-vault-20261228` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/rename-vault` |
@@ -88,3 +88,8 @@
 - `node dist/check/seed.mjs`、`./scripts/local.py status`、`curl -fsS http://127.0.0.1:19058/healthz`、`node dist/check/accept.mjs` 均退出 0。再次验证四个宽度下的登录与改名，两个样例库已恢复初始名称。
 
 保留任务分支、worktree、验收服务和本轮客户端产物，等待用户验收。未合入 `main`。
+
+## 用户验收
+
+- 2026-12-28 11:59:42（北京时间）`ACCEPTED`。用户确认「验收完毕」。受测提交 `d8b137314e495e991a8378fd740f02485358d215`，交付提交 `c839a458cd92613dd76dc474aefb7d310e40424a` 仅更新任务记录和账本。原任务工作区干净，`git rev-list --left-right --count main...HEAD` 返回 `0 2`，与本地 `main` 没有分叉。
+- 合并前复核 `./scripts/local.py status`、`curl --max-time 4 -fsS http://127.0.0.1:19058/healthz`、`git diff --check main..HEAD` 和 `git diff --exit-code d8b1373 c839a45 -- . ':(exclude)docs/**'`，均退出 0。以 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19058` 复跑上一节列出的 Go 接口、Rust 账号同步、网页 4 项聚焦用例和 Android 安装版入口测试，均退出 0。
