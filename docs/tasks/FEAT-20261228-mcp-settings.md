@@ -3,12 +3,12 @@
 | 字段 | 内容 |
 | --- | --- |
 | 登记日期与类型 | 2026-12-28 · `feature` |
-| 状态与验收 | `ACCEPTED` · 任务分支验收 |
+| 状态与验收 | `MERGED` · 任务分支验收 |
 | 影响端 | web / desktop / Android / iOS |
 | 基线 | `main` · `8aef4976c046a8bcbad33963563c7167f49c6a9a` |
 | 分支 | `codex/feature-mcp-settings-20261228` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/mcp-settings` |
-| 独立服务 | 仅改客户端，使用任务内独立网页验收实例，监听 `127.0.0.1:19068` |
+| 独立服务 | 任务内网页验收实例 `127.0.0.1:19068` 已停止 |
 
 ## 原始需求与确认
 
@@ -66,3 +66,12 @@
 ## 验收通过
 
 2026-12-28 15:42:15（北京时间）用户回复「验收完毕」。记录为 `ACCEPTED`。受测提交 `66b5e6f19f194bafd300a6eedf3838ca44435387`，交付记录 `5854393`。任务工作区干净，`git diff --exit-code 66b5e6f HEAD -- . ':(exclude)docs/**'` 与 `git merge-base --is-ancestor main HEAD` 均退出 0，可直接快进合并。
+
+## 合并与清理
+
+以下时间均为 2026-12-28 北京时间。
+
+- 15:42:35 在主工作区运行 `git merge --ff-only codex/feature-mcp-settings-20261228`，本地 `main` 从 `8aef497` 快进至 `9e4f569f9a62a10fc7368f1959854e580aff22ff`。`git merge-base --is-ancestor` 确认受测提交 `66b5e6f`、交付记录 `5854393`、验收提交 `9e4f569` 和任务分支均已合入。`git diff --exit-code 66b5e6f main -- . ':(exclude)docs/**'`、`git diff --check 8aef497..main` 均退出 0，验收后无代码变化。
+- 主工作区 `dist/accepted/FEAT-20261228-mcp-settings/` 留存网页、macOS 调试包、Android 调试 APK、未签名 IPA、服务程序、20 张截图和验证日志。两个 ZIP 通过 `unzip -tq`，原始程序、移动包和截图通过 `cmp`，`shasum -a 256 -c SHA256SUMS` 核对 31 个文件通过。
+- 15:43:33 在任务工作区核对 PID `47121` 后执行 `./scripts/local.py stop`、`./scripts/local.py status`，均退出 0。`lsof` 确认 19068 已无监听，`curl` 退出 7。停止后的验收数据保存在主工作区私有目录 `dist/acceptance-data/FEAT-20261228-mcp-settings/`。`diff -qr`、321 个文件的 SHA-256 及 SQLite 只读完整性与外键检查通过。上述归档均仅在本地留存，Git 已忽略。
+- 15:44:18 核实任务工作区无未提交改动，保存恢复引用 `9e4f569`，运行 `git worktree remove .worktrees/mcp-settings` 和 `git branch -d codex/feature-mcp-settings-20261228` 均退出 0。任务目录、Git 工作区登记及本地任务分支已清理。合并前后主工作区两份原有设计文档的 SHA-256 一致。未推送或发布。
