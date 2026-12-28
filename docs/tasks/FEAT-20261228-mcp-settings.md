@@ -3,7 +3,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 登记日期与类型 | 2026-12-28 · `feature` |
-| 状态与验收 | `IN_PROGRESS` · 任务分支验收 |
+| 状态与验收 | `DELIVERED` · 任务分支验收 |
 | 影响端 | web / desktop / Android / iOS |
 | 基线 | `main` · `8aef4976c046a8bcbad33963563c7167f49c6a9a` |
 | 分支 | `codex/feature-mcp-settings-20261228` |
@@ -53,3 +53,12 @@
 - Android 使用 `npm run android --prefix apps/client -- --debug --config '{"bundle":{"android":{"debugApplicationIdSuffix":".mcpsettings"}}}'`。本次临时关闭 Gradle 配置缓存与常驻进程。`apksigner verify --verbose`、`aapt dump badging`、`unzip -tq` 均退出 0，包名 `com.wenote.desktop.mcpsettings`，APK v2 签名，原生库 `arm64-v8a`。在独立模拟器上可运行 `adb install -r apps/client/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk` 和 `adb reverse tcp:19068 tcp:19068`，服务器选 `http://127.0.0.1:19068`。
 - iOS 使用 `npm run ios --prefix apps/client`。`apps/client/src-tauri/gen/apple/build/arm64/WeNote.ipa` 解压与 plist 检查退出 0，`com.wenote.ios`、`iPhoneOS`，`lipo -verify_arch arm64` 退出 0。此包未签名，仅用于构建验证，真机安装需签名和可达的服务地址。
 - 实测范围为真实 Chrome 网页、模拟原生桥的安装版前端和安装包校验。本轮未在 macOS 原生窗口、Android 或 iOS 设备及模拟器内操作。构建日志中的前端分块、Java 旧编译目标和 Xcode 设备方向警告不影响产物生成。
+
+## 首轮交付
+
+2026-12-28 任务已交付，等待用户验收。受测提交为 `66b5e6f19f194bafd300a6eedf3838ca44435387`，分支 `codex/feature-mcp-settings-20261228`。`git diff --cached --check` 退出 0。未合入 main，保留原任务 worktree 和服务。
+
+- 在 `/Users/weifei/code/we-note/.worktrees/mcp-settings` 运行 `./scripts/local.py start --port 19068`，服务监听 `http://127.0.0.1:19068`，PID `47121`。数据目录为 `services/api/data`，日志为 `dist/local/server.log`。`./scripts/local.py status`、`curl -fsS http://127.0.0.1:19068/healthz` 均退出 0，返回 `ok`。验收通过后在此目录执行 `./scripts/local.py stop`。
+- 浏览器入口为 `http://127.0.0.1:19068/?vault=kxc2yw0r`，测试账号 `mcp-preview@example.invalid`。独立 Chrome 的登录及授权验收已通过，密码仅在交付消息中提供。自动审批未允许代用户在 Codex 内置浏览器登录，已关掉未提交的表单。
+- 进入 Main → 个人设置 → MCP 连接，检查 Codex2 和 Codex 的逐库权限、唯一主按钮和展开说明。新建后复制配置并完成。编辑权限时检查未选库和只读库的写权限限制，取消后不保存。
+- 在测试客户端展开笔记助手，紧凑顶栏可从更多操作进入。授权编辑后回到 MCP 连接，检查本机授权、仅此客户端和查看同步冲突。点击任意行的更多操作，确认撤销的对象和影响。取消保留原权限。实际撤销可使用新建的测试连接，核对其他条目不受影响。撤销笔记助手后如无其他本机授权，该组消失。
