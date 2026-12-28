@@ -5,10 +5,11 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务与日期 | `CHORE-20261228-release-v1161` · `chore` · 2026-12-28 |
-| 状态与验收方式 | `IN_PROGRESS` · 任务分支验收 |
+| 状态与验收方式 | `DELIVERED` · 任务分支验收 |
 | 影响端 | server / web / desktop / Android / iOS |
 | 主线基线 | `main@ee68652c649e49020d0964e90f68f5c086e3df53` |
 | 正式版基线 | `v1.16.0@d34fd1569d338fdd35756e750702de5f7f29d36e`，发布记录 `dd4f9b7` |
+| 受测提交 | `b3a6da9565ff1f0da529706cdd79cc6f5dc9a8c7` · [v1.16.1 正式版](https://github.com/invokerw/we-note/releases/tag/v1.16.1) |
 | 分支 | `codex/chore-release-v1161-20261228` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/CHORE-20261228-release-v1161` |
 | 本机服务 | 任务工作区 `127.0.0.1:19069`，`services/api/data` 与 `dist/local/server.log` |
@@ -20,7 +21,7 @@
 - [x] 核对公开版本、上版交付记录及已验收代码，推送已验收主线，统一版本号、README 与发布说明。
 - [x] 本机测试旧版数据升级与回滚、最低版本提示、权限及令牌、客户端入口和移动端构建。复查差异及密钥边界。
 - [x] 验证权限保存失败后的重试，覆盖加载图标动画未结束的情况，保持已验收的产品代码和权限校验不变。
-- [ ] 推送发布分支与附注标签，跟踪构建。验证稳定版、安装包、更新签名、镜像及升级流程，提供验收入口。
+- [x] 推送发布分支与附注标签，跟踪构建。验证稳定版、安装包、更新签名、镜像及升级流程，提供验收入口。
 
 ## 兼容性与执行顺序
 
@@ -60,3 +61,29 @@ macOS ARM64，Android Studio、Android SDK 37、NDK 27.2、Xcode 27.3、任务�
 - `git diff --cached --check ee68652`、`git diff --cached --check v1.16.0`、`git diff --exit-code`、`python3 dist/release-check/preflight.py` 退出 0。自审 15 个发布文件，既有发布文档与 `dd4f9b7` 一致，更新密钥未更换。两份主工作区设计文档哈希不变。核对发布说明与设置界面，确认未带入测试凭据和本机构建文件。
 - [主线 macOS 验收](https://github.com/invokerw/we-note/actions/runs/52252476141/job/161586772737) 在 `account-mcp.mjs:162` 模拟保存失败后，精确匹配「保存权限」超时。`python3 dist/release-check/job-log.py 161586772737`、`python3 dist/release-check/recheck.py account-mcp`、`python3 dist/release-check/probe.py` 均退出 0。原脚本本机连续 3 次通过。27 种 CPU 速率与请求延迟组合下，错误提示出现时，加载图标暂时给按钮名称加上 `loading`。`python3 dist/release-check/probe-animation.py` 在临时页面禁用图标过渡，退出 1，复现 6500 毫秒超时。图标宽度与不透明度已为零，按钮仍有 `loading` 前缀，按实际文字重试可以保存。将该项加入发布检查，仅修正测试定位，保留初次精确名称、失败处理、勾选状态、成功提示及原令牌实际写入断言。
 - `python3 dist/release-check/make-no-motion.py` 后 `python3 dist/release-check/run-no-motion.py` 修正前退出 1，只有重试点击因加载图标名称失配。将测试中的第二次点击限定到编辑对话框内文字恰为「保存权限」的按钮，未调整超时或生产实现。重新生成临时副本后同一脚本退出 0，`python3 dist/release-check/recheck.py account-mcp` 退出 0，常规环境连续三次通过。复查新增的测试差异，产品代码与已验收版本仅有发布版本字段差异。
+
+### 正式标签与构建
+
+- `git diff --cached --check ee68652`、`git diff --cached --check v1.16.0`、`git diff --exit-code`、`python3 dist/release-check/versions.py` 和 `python3 dist/release-check/preflight.py` 均退出 0。与主线比较 16 个文件，核对版本、文档、验收用例及无关文件，确认界面和功能源码与 `66b5e6f` 一致。`git commit` 退出 0，受测发布提交 [b3a6da9](https://github.com/invokerw/we-note/commit/b3a6da9565ff1f0da529706cdd79cc6f5dc9a8c7) 包含 `ee68652` 和 `dd4f9b7` 两条历史。
+- `git ls-remote --refs`、`gh api repos/invokerw/we-note/releases/latest`、`gh variable get TAURI_SIGNING_PUBLIC_KEY`、`cmp`、`git tag -a v1.16.1 -m 'WeNote v1.16.1' b3a6da9` 均退出 0。第一次推送时 zsh 将分支变量后的 `:r` 当成路径修饰，未找到本地引用，退出 1。使用完整引用 `git push --atomic -u origin refs/heads/codex/chore-release-v1161-20261228:refs/heads/codex/chore-release-v1161-20261228 refs/tags/v1.16.1:refs/tags/v1.16.1` 退出 0。`git ls-remote` 确认附注标签 `30dee00` 和分支指向同一发布提交。核实[发布](https://github.com/invokerw/we-note/actions/runs/52255340635)、[桌面安装更新](https://github.com/invokerw/we-note/actions/runs/52255340337)、[分支验收](https://github.com/invokerw/we-note/actions/runs/52255340369)、[标签验收](https://github.com/invokerw/we-note/actions/runs/52255340577) 均由该提交触发。
+- 正式提交复跑 `CARGO_NET_OFFLINE=true WENOTE_API="$PWD/dist/local/wenote-api" node tests/e2e/desktop.mjs --browser` 退出 0。`python3 dist/release-check/check-origin.py --in-progress` 按构建进度分次校验，已完成的 4 份安装包归档与 GitHub SHA-256 一致。Windows 更新签名与签名内版本通过。Android v2/v3、与 `v1.16.0` 相同的证书和 16 KB 对齐验证通过。iPhone 构建号 `1.16.1.35`。
+- `python3 dist/release-check/registry.py` 退出 0。双架构镜像 `ghcr.io/invokerw/we-note:v1.16.1` 的摘要为 `sha256:d47c5be3a0071d8c9469f004361a0afe4398ccf20aeacac3b595569e159ce998`，可匿名获取。`linux/amd64`、`linux/arm64` 都通过 GitHub 的服务启动、网页和登录探测。清单、配置、提交、镜像版本、最低客户端和升级地址均正确。
+- [主线 Linux](https://github.com/invokerw/we-note/actions/runs/52252476141/job/161586772799) 及[标签 Windows](https://github.com/invokerw/we-note/actions/runs/52255340577/job/161595989911) 首轮已通过 MCP，后续 `note-tags.mjs:304` 在切换预览时超时。`git diff --exit-code v1.16.0 v1.16.1 -- apps/web/tests/note-tags.mjs apps/web/src/tags` 和 `python3 dist/release-check/recheck.py note-tags` 均退出 0，本机原用例连续 3 次通过。相同发布提交下，分支 Windows、Linux 和标签 Linux 全套通过。`gh run rerun 52252476141 --failed` 退出 0，重跑原主线两个超时任务。
+- GitHub 首轮未能为分支、标签的 macOS 验收和 Apple 芯片 Mac 更新安装任务分配运行器。`gh run rerun 52255340337 --job 161595988792`、`gh run rerun 52255340369 --failed`、`gh run rerun 52255340577 --failed` 均退出 0，保留已通过结果，仅重跑中断与失败的验收。
+- 正式 Mac 构建[第一次排队](https://github.com/invokerw/we-note/actions/runs/52255340635/job/161595990294)因 GitHub macOS ARM64 执行器容量不足被取消，发布步骤跳过。`gh run rerun 52255340635 --job 161595990294` 退出 0，[第二次构建](https://github.com/invokerw/we-note/actions/runs/52255340635/job/161607899484)通过。保留原标签、其余安装包和镜像。发布 7/7、正式标签的桌面和网页验收 3/3、桌面安装更新 3/3、主线验收 3/3 全部通过。
+- 发布分支第二轮 [macOS](https://github.com/invokerw/we-note/actions/runs/52255340369/job/161605943027) 在 `journal-templates.mjs:150` 等待「一件小事」超时。`git diff --exit-code v1.16.0 v1.16.1 -- apps/web/tests/journal-templates.mjs apps/web/src/journal` 和 `python3 dist/release-check/recheck.py journal-templates` 退出 0。未改日记功能和断言，本机连续 3 次通过，正式标签同一套件也已通过。`gh run rerun 52255340369 --job 161605943027` 退出 0，仅重跑这一项。
+
+### 发布后验证与交付
+
+- 2026-12-28 16:58:58（北京时间）[WeNote v1.16.1](https://github.com/invokerw/we-note/releases/tag/v1.16.1) 已公开，GitHub Release ID `500591758`，标为 Latest。`gh run view 52255340635`、`gh api repos/invokerw/we-note/releases/latest`、`git ls-remote origin` 均退出 0。提交、标签、发布说明和版本一致。
+- `bash dist/release-check/post.sh` 和 `python3 dist/release-check/check-origin.py` 退出 0。正式文件在 `/Users/weifei/code/we-note/dist/v1.16.1/`。匿名访问 9 个文件均返回 200，总计 102116547 字节，大小及 SHA-256 与 GitHub 记录一致。8 个二进制和签名文件逐字节匹配该提交的 5 份 Actions 归档。[稳定更新清单](https://github.com/invokerw/we-note/releases/latest/download/latest.json) 与正式版一致，更新公钥验证 macOS 和 Windows 两份更新包及签名版本通过。再次读取镜像的架构、提交和摘要均一致。
+- macOS 通用 DMG 内的文件与自动更新包逐个一致。arm64、x86_64 为 ad hoc 签名，无开发者 ID 公证。Windows x64 安装程序无 Authenticode 发行者签名。Linux 为 amd64 DEB。Android ARM64 正式包版本码 `1016000` 升至 `1016001`，签名证书延续旧版。iPhone ARM64 为未签名包，需自行签名。五个平台图标校验通过，未在移动设备上实装。
+- `bash dist/release-check/local-post.sh` 退出 0。发布后重验本机服务、登录、深链、各尺寸的账号及本机授权、旧连接令牌、权限、原笔记与附件、升级、重启、回滚、备份恢复、SQLite 完整性和外键、版本拦截与旧网页刷新。复核三份本机客户端产物和网页入口，哈希未变。所有演练均在隔离数据上执行，未改动任何实际部署。
+- 2026-12-28 17:26（北京时间）`python3 dist/release-check/monitor.py 1650` 在最后一轮查询中遇到 GitHub API 连接中断，退出 1。重查 `python3 dist/release-check/monitor.py 0`、`gh api repos/invokerw/we-note/releases/latest` 及 `curl` 查询作业与正式发布页均退出 0。[发布分支 Mac 复跑](https://github.com/invokerw/we-note/actions/runs/52255340369/job/161615948099)通过。主线、分支、标签、桌面更新安装、正式发布共 19 项全部通过。公开最新版 `v1.16.1`，非草稿、非预发布。
+- `python3 dist/release-check/delivery.py`、`git diff --check v1.16.1` 与 `git diff --exit-code v1.16.1 -- . ':(exclude)docs/**'` 退出 0。交付差异只包含本任务记录和开发账本。复核所有公开文件、工作流提交号、更新源和本机凭据边界，主工作区两份设计文档的 SHA-256 不变。
+
+## 分支验收
+
+1. 打开[本机验收笔记](http://127.0.0.1:19069/?vault=dkpqb8m1&note=file_f756066c47369e3bb2d036371a060e54)，使用交付消息中的普通账号登录。先展开笔记助手，选择「授权编辑」。本机授权仅保存在当前客户端，首次打开需要单独授权。
+2. 进入「个人设置 → MCP 连接」，核对「只读助手」和「Codex」的库权限及建库权限，打开「编辑权限」后取消。检查「本机授权」下笔记助手显示「仅此客户端」，进入「⋯ → 撤销授权」取消操作，原授权应保留。
+3. 在正式发布页确认安装包和更新说明，按[升级步骤](../releases/v1.16.1.md)核对镜像与升级入口。验收期间保留任务分支、工作区和本机服务。
