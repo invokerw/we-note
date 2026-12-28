@@ -1,0 +1,63 @@
+# WeNote v1.16.0 正式发布
+
+> 推送并发布新的release吧
+
+| 项目 | 内容 |
+| --- | --- |
+| 任务、类型与日期 | `CHORE-20261228-release-v1160` / `chore` / 2026-12-28 |
+| 状态与验收方式 | `IN_PROGRESS` / 任务分支验收 |
+| 基线 | `main@8aef4976c046a8bcbad33963563c7167f49c6a9a` |
+| 分支 | `codex/chore-release-v1160-20261228` |
+| 工作区 | `/Users/weifei/code/we-note/.worktrees/CHORE-20261228-release-v1160` |
+| 影响端 | server / web / desktop / Android / iOS |
+| 独立服务 | 本机端口 `19060`，工作区内 `services/api/data/` 和 `dist/local/server.log` |
+
+## 范围与验收条件
+
+按[发布与升级规范](../发布与升级.md)发布已验收的[笔记库重命名](FEAT-20261228-rename-vault.md)（`d8b1373`）。沿用稳定版发布流程。排除主工作区未提交的设计文档，不修改用户部署。发布分支保留至用户验收通过后再合入本地 `main`。
+
+- [x] 核对远端、已验收提交和上一个正式版本，快进推送已验收主线。
+- [x] 更新各端版本、使用说明和发布说明。完成旧数据升级与回滚演练，验证版本提示、跨端改名与本机移动包。
+- [ ] 复查全部差异，推送发布分支与附注标签，跟踪 GitHub Actions 和各端验收。
+- [ ] 核验公开正式版、五平台下载、自动更新清单与签名、双架构镜像，复测升级和本机验收入口，记录结果及限制。
+
+## 兼容性、升级与回滚
+
+相对 `v1.15.0@463921c`，新增所有者改名权限和 PATCH 接口。服务启动时自动创建恢复清单触发器。库名保存在原字段，库 ID、修订、笔记、附件、成员、分享链接及本机目录映射保留，无需手动迁移。旧服务未返回权限时客户端隐藏入口。同步协议、插件、导入格式、深链及最低版本不变。镜像最低客户端 `1.1.0`，缺失或低于门槛时应收到 HTTP 426、`CLIENT_UPGRADE_REQUIRED` 和升级链接。
+
+1. 暂停写入，备份数据库、笔记、附件、`settings.key` 和部署配置到卷外，同时保存客户端本机数据。记录旧库、笔记版本及内容样本。
+2. 先升级服务端和网页，检查 `/healthz`、登录、原库、读写和改名，再更新安装版，核对刷新、同步、重启及恢复清单。
+3. 如需撤销改名，先由所有者在新版改回。回滚时停写并另存增量，用 `v1.15.0` 和原配置在隔离副本核验当前数据及升级前备份，核对增量后再切换。若需撤回桌面更新，将最新正式版指向上一份可用清单。
+
+## 状态与验证记录
+
+- 2026-12-28 `PLANNED`。`gh release list`、`git ls-remote origin`、`git merge-base --is-ancestor origin/main main`、`git diff --check origin/main..main` 和 `git diff --exit-code d8b1373 main -- . ':(exclude)docs/**'` 退出 0。远端 `main@ee0365e`，本地领先 4 个提交，上一正式版 `v1.15.0`。新分支和标签可用。建立并关联任务工作区，未带入两份未提交文档。
+- 2026-12-28 `IN_PROGRESS`。macOS ARM64，已安装 Android Studio 和 Xcode 27.3。计划先检查版本，再更新版本与发布文档。运行 Go、Rust、网页、Chrome、APK 和 IPA 构建测试，用 `./scripts/local.py start --port 19060` 交付独立服务。发布后复验公开文件与升级入口。
+
+### 推送与版本检查
+
+- `git push origin 8aef4976c046a8bcbad33963563c7167f49c6a9a:refs/heads/main` 和 `git ls-remote origin refs/heads/main` 均退出 0。远端由 `ee0365e` 快进至 `8aef497`。触发[主线验收](https://github.com/invokerw/we-note/actions/runs/52238795686)和[桌面安装更新](https://github.com/invokerw/we-note/actions/runs/52238795706)。`gh api repos/invokerw/we-note/releases/latest` 确认上版为 `v1.15.0`。`gh variable get TAURI_SIGNING_PUBLIC_KEY` 和 `cmp` 退出 0，公钥未变。`curl -I` 确认目标 GHCR 标签为 404。
+- `python3 dist/release-check/versions.py` 初次退出 1，12 处均为 `1.15.0`。只更新 WeNote 自有版本字段，保留 Cargo.lock 中版本恰为 `1.15.0` 的 `portable-atomic` 依赖。补充 README 的「编辑和整理」及[升级说明](../releases/v1.16.0.md)。复测版本脚本、`cargo metadata --locked --offline --no-deps --format-version=1` 和 `git diff --check` 均退出 0。
+
+### 本机测试与旧版升级
+
+- `npm ci --prefix apps/client --prefer-offline --no-audit --no-fund` 退出 0。`source dist/release-check/env.sh` 后，`./scripts/local.py start --port 19060`、`./scripts/local.py status`、`curl -fsS http://127.0.0.1:19060/healthz`、`npm run build:desktop --prefix apps/web` 都退出 0。网页 `apps/web/dist/`，安装版前端 `apps/client/dist/`，API `dist/local/wenote-api`。`http://localhost:19060/`，PID `34504`，日志 `dist/local/server.log`，停止命令 `./scripts/local.py stop`。保留已有 Vite 指令与大分包警告。
+- `services/api` 下 `go test -count=1 ./...`、`apps/web` 下 `node --test --test-concurrency=1 tests/*.test.mjs`（118 项）、`python3 tests/release/check-web.py`（8 项）、`node --test tests/release/desktop-updater.mjs tests/e2e/api-ready.test.mjs`（7 项）均退出 0。`cargo test --locked --offline --workspace --lib` 首次在桌面前端就绪前退出 101，缺少 `apps/client/dist`。前端构建完成后原命令退出 0，30 项通过，1 项按原设置忽略。`node apps/web/tests/desktop-updater.mjs` 和在 `apps/client` 下生成对照图标的 `npm exec -- tauri icon src-tauri/icons/icon.png --output ../../dist/release-check/release-icons` 退出 0。
+- `git archive v1.15.0 services/api` 导出旧版，导出目录内 `go build -mod=readonly -o ../../wenote-api ./cmd/wenote-api` 退出 0。`bash dist/release-check/compat.sh` 退出 0。`python3 tests/release/client-upgrade.py dist/release-check/v1.15.0/wenote-api dist/local/wenote-api` 验证旧会话、最低版本读写、低版本拒写和重启。`upgrade-rename.py` 在旧版创建两库，升级后改成同名，验证原 ID、权限、笔记版本、修订、原文和恢复清单。重启与回退程序保留新名称，恢复升级前备份得到原名。`upgrade-resources.py` 验证 Markdown、图片字节、标签、搜索、分享会话、下载及日记设置。各阶段 SQLite 完整性和外键通过。
+- `bash scripts/check-release-web.sh http://127.0.0.1:19060`、`python3 tests/release/check-login.py http://127.0.0.1:19060 1.16.0`、`python3 dist/release-check/policy.py`、`WENOTE_TEST_ORIGIN=http://localhost:19060 node apps/web/tests/client-upgrade.mjs` 均退出 0。未传版本、1.0.9 返回 426 和升级入口，1.1.0、1.15.0 推荐升级，1.16.0、1.16.1 无提示。旧网页收到刷新提示，刷新后恢复。
+- `node dist/release-check/accept.mjs --create` 退出 0。普通用户 `release-v1160@example.invalid` 在 1440 和 390 像素宽度登录[验收笔记](http://localhost:19060/?vault=p5q4tf9h&note=file_6512e4755889d3ca3aa41c8394456dfe)，取消、改名、刷新、核对原文件及改回原名均通过。复查两张截图，名称和按钮均可读。此发布的人工验收无需 GM，密码随交付消息提供。
+- `CARGO_NET_OFFLINE=true WENOTE_API="$PWD/dist/local/wenote-api" node tests/e2e/desktop.mjs --browser` 首轮在 `vault-switch.mjs:70` 等待第二次切库错误提示超时，退出 1。之前的 22 项库管理用例全部通过。`git diff --exit-code v1.15.0 main -- apps/web/tests/vault-switch.mjs` 和 `python3 dist/release-check/recheck.py vault-switch` 均退出 0，原用例在临时实例连续 3 次通过。保留原始断言与时限，复测整套验收。
+- 复跑上述 `node tests/e2e/desktop.mjs --browser` 退出 0。覆盖双设备同步、账号存储、宽窄屏改名、切库、Android 和 iOS 入口、离线编辑、日记、插件、分享、搜索和导入。按原配置跳过系统 WebView 专用日记用例。`python3 dist/release-check/mixed.py` 退出 0。对照 v1.15.0 归档网页与服务，新网页连旧服务隐藏改名按钮，旧网页连新服务可读新库名，新网页连新服务显示改名按钮。三种组合均打开旧笔记，客户端请求头版本正确。
+- [主线 Linux](https://github.com/invokerw/we-note/actions/runs/52238795686/job/161543255845) 通过全部 22 项库管理测试，随后在 `journal-templates.mjs:68` 等待「无法保存设置」提示超时。`python3 dist/release-check/job-log.py 161543255845` 与 `git diff --exit-code v1.15.0 main -- apps/web/src/journal apps/web/tests/journal-templates.mjs apps/web/tests/choices.mjs apps/web/src/Choice.tsx` 均退出 0。`python3 dist/release-check/recheck.py journal-templates` 首次同处超时退出 1。临时诊断 `python3 dist/release-check/probe-journal.py` 退出 0，观察到 8 次模拟存储失败的提示，完整原用例再连续跑 3 次退出 0。未更改日记逻辑、测试或超时。主线两种 Mac 架构和 Windows 更新安装均已通过。
+
+### 本机客户端打包
+
+- Mac 上有完整 Xcode 27.3 和 Android Studio。`bash dist/release-check/mobile/rust.sh` 在工作区校验安装 Rust 1.100.0 和 iOS、Android ARM64 目标，退出 0。未改动系统默认工具链。
+- 加载 `dist/release-check/mobile.sh` 后 `CARGO_NET_OFFLINE=true npm run ios --prefix apps/client`、`python3 dist/release-check/mobile/verify.py ios` 和 `python3 dist/release-check/mobile/normalize.py` 退出 0。`apps/client/src-tauri/gen/apple/build/arm64/WeNote.ipa` 压缩结构、`com.wenote.ios`、`1.16.0`、iPhoneOS、ARM64、未签名状态均通过。已复核并还原 Xcode 临时生成的引号和构建号。真机安装需自行签名，本轮未上机。
+- 在 `apps/client` 执行 `CARGO_NET_OFFLINE=true npm exec -- tauri build --ci --debug --bundles app --config '{"productName":"WeNote v1.16.0 Test","identifier":"com.wenote.desktop.localtest.v1160","plugins":{"wenote-local-test":{"port":19060}},"build":{"beforeBuildCommand":""}}' -- --locked`，复用当前任务已构建的桌面前端。构建、`codesign --verify --deep --strict` 和 `plutil` 退出 0。Mac 与 iPhone 均含本轮前端 `index-BoISCpR3.js`。在工作区根目录用 `open 'target/debug/bundle/macos/WeNote v1.16.0 Test.app'` 连接 `http://127.0.0.1:19060`。该包使用独立标识和临时签名，未公证。本轮未直接操作 macOS 原生窗口。
+- `source dist/release-check/mobile.sh` 后运行 `python3 dist/release-check/mobile/android.py`、`python3 dist/release-check/mobile/ranges.py` 和 `bash dist/release-check/android-build.sh`，均退出 0。任务目录独立安装校验 NDK 27.2.12479018、Android 命令行工具和 Build Tools 37。脚本调用 `CARGO_NET_OFFLINE=true npm run android --prefix apps/client -- --debug`、`python3 dist/release-check/mobile/verify.py android` 及 `android-restore.py`。`apps/client/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk` 通过压缩结构、v2 调试签名、`com.wenote.desktop`、`1.16.0`、版本码 `1016000` 和唯一架构 `arm64-v8a` 校验。本轮未上机。此调试包仅供隔离测试设备使用，可用 `adb install apps/client/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk` 安装，再执行 `adb reverse tcp:19060 tcp:19060` 并选择 `http://127.0.0.1:19060`。正式用户请使用发布页签名包。
+- `python3 dist/release-check/local-assets.py`、`shasum -a 256 -c dist/release-check/local-sha256`、`git diff --exit-code -- apps/client/src-tauri/gen/android` 均退出 0。三个本机包与任务桌面前端入口一致，验收库原名、SQLite 完整性及外键正常，Gradle 临时配置和调试后缀已按原文件复原。
+
+### 候选版本自审
+
+对照 `main@8aef497` 逐一复核 9 个版本文件、README、发布说明、开发账本与本记录。只修改 WeNote 版本和说明，未引入依赖更新、业务变更、构建产物、登录密码、签名配置或工作流改动。将用法放在 README「编辑和整理」表格，核对所有者权限、其他设备刷新、保留原路径、备份与回滚说明。主工作区两份设计文档保持原样。独立 CI 的超时按原用例跟踪，正式安装包由标签工作流构建。
