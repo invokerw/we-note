@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务、类型与日期 | `CHORE-20261228-release-v1160` / `chore` / 2026-12-28 |
-| 状态与验收方式 | `IN_PROGRESS` / 任务分支验收 |
+| 状态与验收方式 | `DELIVERED` / 任务分支验收 |
 | 基线 | `main@8aef4976c046a8bcbad33963563c7167f49c6a9a` |
 | 分支 | `codex/chore-release-v1160-20261228` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/CHORE-20261228-release-v1160` |
@@ -18,8 +18,8 @@
 
 - [x] 核对远端、已验收提交和上一个正式版本，快进推送已验收主线。
 - [x] 更新各端版本、使用说明和发布说明。完成旧数据升级与回滚演练，验证版本提示、跨端改名与本机移动包。
-- [ ] 复查全部差异，推送发布分支与附注标签，跟踪 GitHub Actions 和各端验收。
-- [ ] 核验公开正式版、五平台下载、自动更新清单与签名、双架构镜像，复测升级和本机验收入口，记录结果及限制。
+- [x] 复查全部差异，推送发布分支与附注标签，跟踪 GitHub Actions 和各端验收。
+- [x] 核验公开正式版、五平台下载、自动更新清单与签名、双架构镜像，复测升级和本机验收入口，记录结果及限制。
 
 ## 兼容性、升级与回滚
 
@@ -61,3 +61,30 @@
 ### 候选版本自审
 
 对照 `main@8aef497` 逐一复核 9 个版本文件、README、发布说明、开发账本与本记录。只修改 WeNote 版本和说明，未引入依赖更新、业务变更、构建产物、登录密码、签名配置或工作流改动。将用法放在 README「编辑和整理」表格，核对所有者权限、其他设备刷新、保留原路径、备份与回滚说明。主工作区两份设计文档保持原样。独立 CI 的超时按原用例跟踪，正式安装包由标签工作流构建。
+
+## 正式发布与远端验收
+
+- `git diff --cached --check`、`python3 dist/release-check/preflight.py`、`python3 dist/release-check/versions.py` 和 `git diff --check main..HEAD` 均退出 0。13 个提交文件与白名单一致，源码与配置逐字节比对只含预期版本替换，公钥与设计文档未变。`git commit`、`git tag -a v1.16.0`、`git push --atomic --set-upstream origin` 和 `git ls-remote origin` 都退出 0。标签对象 `18caa18da8ca45ee1b3568afd575048515cb2004`，受测发布提交 `d34fd1569d338fdd35756e750702de5f7f29d36e`。
+- 2026-12-28 14:38:37（北京时间），[Release 第 34 次运行](https://github.com/invokerw/we-note/actions/runs/52241070636)已触发。`gh api` 核对标签、提交和待审批环境，退出 0，无待审批。另有[标签验收](https://github.com/invokerw/we-note/actions/runs/52241070542)、[发布分支验收](https://github.com/invokerw/we-note/actions/runs/52241069888)和[分支更新安装测试](https://github.com/invokerw/we-note/actions/runs/52241070004)，全部指向同一提交。
+- `python3 dist/release-check/job-log.py 161543255956` 退出 0。[主线 Windows](https://github.com/invokerw/we-note/actions/runs/52238795686/job/161543255956) 已通过改名，之后在 `assistant-search-settings.mjs:104` 的窄屏菜单边界断言失败。`git diff --exit-code v1.15.0 main -- apps/web/tests/assistant-search-settings.mjs apps/web/tests/assistant-credentials.mjs apps/web/src/assistant` 和 `python3 dist/release-check/recheck.py assistant-credentials` 均退出 0，本机原脚本连续三轮通过。主线 macOS 因执行器不足取消，`gh run rerun 52238795686 --failed` 退出 0，重跑主线独立验收。
+- [标签 Linux](https://github.com/invokerw/we-note/actions/runs/52241070542/job/161550434324) 通过库管理 22 项后在 `note-heading.mjs:135` 等待长文件名超时。`python3 dist/release-check/job-log.py 161550434324`、`git diff --exit-code v1.15.0 v1.16.0 -- apps/web/tests/note-heading.mjs` 和 `python3 dist/release-check/recheck.py note-heading` 退出 0，未改用例，连续三轮通过。主线第二轮 Windows 与分支首轮 Windows 的日记模板分别在第 180 行等待手机创建按钮启用、第 94 行等待模板选中时超时。发布分支的三项原生桌面升级安装均完成并通过。
+- 先检查 Linux、Windows、Android、iPhone 四份正式归档。`python3 dist/release-check/check-origin.py --in-progress` 首次退出 1，Build Tools 37 的签名证书字段为 `V3.0 Signer:`。对照新旧两份 `apksigner verify --verbose --print-certs` 输出，校正本地校验脚本后复跑退出 0。四份归档的工作流、提交、GitHub SHA-256 通过，Windows Minisign 更新签名和签名版本通过，iPhone 包标识 `com.wenote.ios`、版本 `1.16.0.34`、iPhoneOS 正确，Android v2/v3、单一签名证书与 v1.15.0 一致，16 KB 对齐通过。
+- [服务端镜像构建](https://github.com/invokerw/we-note/actions/runs/52241070636/job/161550434211)成功，工作流对两个平台的启动、网页和登录门槛检查通过。`python3 dist/release-check/registry.py` 退出 0。`ghcr.io/invokerw/we-note:v1.16.0` 的清单摘要为 `sha256:1688397cc4ae8075e3de4b854c795a4e9a4d2d38a8a37c89e92c613533dd55fa`。`linux/amd64`、`linux/arm64` 的配置摘要、提交号、服务版本、最低客户端和发布地址均已核实。
+- [标签 macOS](https://github.com/invokerw/we-note/actions/runs/52241070542/job/161550434609) 在 `batch-library.mjs:326` 等待撤销提示时超时。`git diff --exit-code v1.15.0 v1.16.0 -- apps/web/tests/batch-library.mjs apps/web/tests/journal-templates.mjs` 和 `python3 dist/release-check/recheck.py batch-library journal-templates` 退出 0，原样交叉运行共 6 轮通过。相同发布提交上，标签 Windows、分支 Linux 和 macOS 的整套验收首轮通过，主线第二轮 Linux 也已通过。`gh run rerun 52241069888 --failed` 退出 0，重跑分支 Windows。
+- [首轮 macOS 通用包](https://github.com/invokerw/we-note/actions/runs/52241070636/job/161550434685) 排队后被取消，发布步骤跳过。`gh api` 核对作业注解，GitHub 提示 macOS ARM64 执行器容量不足，未分配到主机。`gh run rerun 52241070636 --job 161550434685` 退出 0，仅重跑 Mac 和依赖该任务的发布步骤。`gh api` 确认[第二轮 Mac 构建](https://github.com/invokerw/we-note/actions/runs/52241070636/job/161560630910)已获取执行器，无待审批项。镜像和其余四个平台成功结果保留，标签不变。
+- `gh run rerun 52241070542 --failed` 与 `gh run rerun 52238795686 --failed` 均退出 0，分别复跑标签和主线的独立验收。2026-12-28 15:20（北京时间）核对 `python3 dist/release-check/monitor.py 0`。发布分支的桌面与网页验收 3/3、桌面更新安装 3/3 均通过。相同提交的独立标签验收中，Windows 通过，[Linux 第二轮](https://github.com/invokerw/we-note/actions/runs/52241070542/job/161561097050)在库管理和改名全部通过后于 `batch-library.mjs:326` 等待撤销提示超时，macOS 仍在执行。主线第三轮 Linux 通过，Windows 执行中，[macOS](https://github.com/invokerw/we-note/actions/runs/52238795686/job/161561114603) 因 GitHub 多次未能分配执行器而取消。按上述独立用例和发布分支结果记录差异，未调整产品和测试断言，未改动正式标签。
+
+### 公开版本与产物核验
+
+- 2026-12-28 15:13:24（北京时间），GitHub Actions 的 [Release](https://github.com/invokerw/we-note/actions/runs/52241070636) 成功发布 [WeNote v1.16.0](https://github.com/invokerw/we-note/releases/tag/v1.16.0)。第二轮 7 项全部通过。`gh release view v1.16.0`、`gh api repos/invokerw/we-note/releases/latest`、`git ls-remote origin` 均退出 0。正式版 ID `500486425`，非草稿、非预发布，已标为 Latest。9 份附件共 102,187,108 字节。
+- `bash dist/release-check/post.sh`、`python3 dist/release-check/check-origin.py --in-progress` 和 `python3 dist/release-check/check-origin.py` 退出 0。在主工作区 `dist/v1.16.0/` 重新下载全部公开文件。匿名访问 9 个下载地址均返回 200，SHA-256、大小、发布说明与固定版本链接通过。8 个安装、更新或签名文件与 5 份来自 `d34fd15` 的 Actions 归档逐字节一致。`latest.json` 与[稳定更新入口](https://github.com/invokerw/we-note/releases/latest/download/latest.json)相同。通过仓库原脚本复核两份更新包的 Minisign 签名与签名版本。GHCR 双架构摘要不变。
+- macOS 通用 DMG 内的应用与更新包逐文件相同，arm64、x86_64 使用 ad hoc 签名，未公证。Windows x64 EXE 无 Authenticode 发行者签名。Linux 为 amd64 DEB。Android 正式包升级证书保持不变，版本码从 `1015000` 升至 `1016000`。iPhone ARM64 为未签名包。五平台图标均通过检查，移动设备真机安装未测。
+- `bash dist/release-check/local-post.sh` 退出 0。发布后复验本机服务、客户端三个包、登录与深链、两种屏宽改名、SQLite、升级和回退、低版本拒写、旧网页刷新及新旧版本交叉访问。`python3 dist/release-check/delivery.py` 和 `git diff --check v1.16.0` 退出 0。复核交付差异仅为本记录和开发账本，主工作区两份未提交设计文档的 SHA-256 未变。
+
+## 交付与验收
+
+2026-12-28 `DELIVERED`。已推送原主线 `8aef497` 和发布提交 `d34fd1569d338fdd35756e750702de5f7f29d36e`，保留发布分支、任务工作区和本机服务，待用户验收后合并。未升级或修改生产部署。
+
+1. 用 `release-v1160@example.invalid` 登录[本机验收笔记](http://localhost:19060/?vault=p5q4tf9h&note=file_6512e4755889d3ca3aa41c8394456dfe)。打开「个人设置 → 笔记库管理」，把「工作笔记」重命名为「项目资料」。刷新页面后，检查当前库和「验收说明.md」原文。
+2. 也可改名「旅行手记」，核对没有切换当前库。用本机 Mac 验收包登录同一账号后同步，核对库名与原目录。按需改回初始名称。
+3. 正式用户从[下载页](https://github.com/invokerw/we-note/releases/tag/v1.16.0)获取安装包，macOS 和 Windows 支持应用内更新。自托管升级与回滚见[发布说明](../releases/v1.16.0.md)。
