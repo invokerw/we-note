@@ -58,16 +58,62 @@ try {
       .click();
     await page.getByRole("button", { name: "MCP 连接", exact: true }).click();
   };
-  await settings();
   const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("展开笔记助手").click();
+  await button("授权编辑").click();
+  await button("授权编辑").waitFor({ state: "hidden" });
+  await button("收起笔记助手").click();
+  await settings();
+  const accounts = page.getByRole("region", { name: "账号连接", exact: true });
+  const local = page.getByRole("region", { name: "本机授权", exact: true });
+  const assistant = local.getByRole("group", { name: "笔记助手" });
+  await button("新建连接").waitFor();
+  if (process.env.WENOTE_UI_PREVIEW_DIR)
+    await page.screenshot({ path: `${process.env.WENOTE_UI_PREVIEW_DIR}/mcp-assistant.png` });
+  await accounts.getByText("尚未创建账号连接").waitFor();
+  assert.match(await assistant.innerText(), /当前笔记库.*可编辑.*仅此客户端/s);
+  assert.equal(await button("撤销授权").count(), 0);
+  await button("查看同步冲突").click();
+  await local.getByText("当前笔记库暂无同步冲突").waitFor();
+  await button("收起同步冲突").click();
+  const title = await page.getByRole("heading", { name: "MCP 连接" }).boundingBox();
+  const add = await button("新建连接").boundingBox();
+  assert.ok(add.x > title.x + title.width && Math.abs(add.y - title.y) < 10);
+  assert.equal(await page.locator('.mcp-settings .ant-btn-primary').count(), 1);
+  await button("账号连接说明").click();
+  await accounts.getByText(/关闭桌面窗口后/).waitFor();
+  await button("账号连接说明").click();
+  await button("新建连接").click();
+  const create = page.getByRole("dialog", { name: "新建连接", exact: true });
+  assert.ok(await create.getByRole("button", { name: "生成连接配置" }).isDisabled());
+  await create.getByLabel("允许创建笔记库").check();
+  assert.ok(await create.getByRole("button", { name: "生成连接配置" }).isEnabled());
+  await page.keyboard.press("Escape");
+  await create.waitFor({ state: "hidden" });
+  await accounts.getByText("尚未创建账号连接").waitFor();
   assert.equal(
     await button("授权当前笔记库").count(),
     0,
     "one online MCP setup",
   );
   await button("新建连接").click();
+  assert.equal(await create.getByLabel("允许创建笔记库").isChecked(), false);
+  assert.ok(await create.getByLabel("允许编辑 Job").isDisabled());
   await page.getByRole("checkbox", { name: "授权 Job", exact: true }).check();
+  // The server can issue a valid token even if refreshing the list then fails.
+  const endpoint = "**/api/v1/me/mcp-connections";
+  const failRefresh = (route) => route.request().method() === "GET"
+    ? route.fulfill({status: 503, json: {error: {message: "暂时无法刷新连接"}}})
+    : route.continue();
+  await page.route(endpoint, failRefresh);
+  const failedRefresh = page.waitForResponse(r => r.url().endsWith("/me/mcp-connections") && r.status() === 503);
   await page.getByRole("button", { name: "生成连接配置", exact: true }).click();
+  await failedRefresh;
+  await page.unroute(endpoint, failRefresh);
+  const configDialog = page.getByRole("dialog", {name: /含令牌/});
+  await configDialog.getByRole("button", {name: "完成"}).click({trial:true});
+  await page.mouse.click(10, 10);
+  assert.ok(await configDialog.isVisible(), "an outside click must not lose the one-time token");
   await page
     .getByRole("button", { name: "复制 Codex 配置", exact: true })
     .click();
@@ -75,6 +121,13 @@ try {
   assert.ok(config.includes(`${origin}/mcp`));
   const [, token] = config.match(/Bearer (mcp_[a-zA-Z0-9_-]+)/);
   assert.equal(config.match(/\[mcp_servers\./g).length, 1);
+  await button("完成").click();
+  await page.getByText(/含令牌，仅本次显示/).waitFor({ state: "hidden" });
+  await button("重试").click();
+  const row = accounts.getByRole("group", { name: "Codex" });
+  await row.getByText("只读", { exact: true }).waitFor();
+  assert.equal(await row.getByText("允许建库").count(), 0);
+  assert.equal(await button("撤销连接").count(), 0);
   const discover = () =>
     page.evaluate(async (t) => {
       const reply = await window.weNoteMCP.request(
@@ -92,8 +145,35 @@ try {
   );
   await page.getByLabel("允许编辑 Job", { exact: true }).check();
   await page.getByLabel("允许创建笔记库", { exact: true }).check();
+  const editor = page.getByRole("dialog", { name: "编辑权限" });
+  const pending = Promise.withResolvers();
+  await page.route(endpoint, async route => {
+    await pending.promise;
+    await route.fulfill({ status: 500, json: { error: { message: "权限保存失败" } } });
+  }, { times: 1 });
+  const saving = page.waitForRequest(endpoint);
+  await button("保存权限").click();
+  await saving;
+  await page.keyboard.press("Escape");
+  assert.ok(await editor.isVisible(), "keep settings open while saving");
+  pending.resolve();
+  await editor.getByRole("alert").waitFor();
+  assert.ok(await editor.getByLabel("允许编辑 Job").isChecked());
   await button("保存权限").click();
   await page.getByText("连接权限已更新", { exact: true }).waitFor();
+  await row.getByText("允许建库").waitFor();
+  await row.getByText("可编辑", { exact: true }).waitFor();
+  const more = assistant.getByRole("button", { name: /更多操作/ });
+  await more.click();
+  const revokeAssistant = page.getByRole("menuitem", { name: "撤销授权" });
+  await revokeAssistant.click();
+  const confirmAssistant = page.getByRole("dialog", { name: /撤销.*笔记助手/ });
+  await confirmAssistant.getByRole("button", { name: "取消" }).click();
+  await more.click();
+  await revokeAssistant.click();
+  await confirmAssistant.getByRole("button", { name: "撤销授权" }).click();
+  await local.waitFor({ state: "hidden" });
+  await row.getByText("可编辑").waitFor();
   assert.equal((await discover()).length, 16);
   async function call(name, args) {
     const { result } = await post(
@@ -187,13 +267,50 @@ try {
   );
   await check.close();
   const narrow = await context.newPage();
+  narrow.setDefaultTimeout(6500);
+  await narrow.emulateMedia({ colorScheme: "dark" });
   await narrow.setViewportSize({ width: 390, height: 844 });
   await narrow.goto(`${origin}/?vault=${target}`);
   await narrow
     .getByRole("button", { name: "打开个人设置", exact: true })
     .click();
   await narrow.getByRole("button", { name: "MCP 连接", exact: true }).click();
-  await narrow.getByRole("button", { name: "编辑权限", exact: true }).click();
+  const smallRow = narrow.getByRole("group", { name: "Codex" });
+  await smallRow.getByText("Betta", {exact:true}).waitFor();
+  assert.equal(await smallRow.getByText("可编辑", {exact:true}).count(), 2);
+  assert.equal(await narrow.getByRole("region", {name:"本机授权"}).count(), 0);
+  await narrow.setViewportSize({width:320,height:640});
+  const longName = "assistant-".repeat(8);
+  await narrow.getByRole("button", {name: "新建连接"}).click();
+  const creator = narrow.getByRole("dialog", {name: "新建连接"});
+  await creator.getByLabel("连接名称").fill(longName);
+  await creator.getByLabel("允许创建笔记库").check();
+  await creator.getByRole("button", {name: "生成连接配置"}).click();
+  await narrow.getByRole("button", {name: "完成", exact:true}).click();
+  const createOnly = narrow.getByRole("group", {name: longName, exact:true});
+  await createOnly.getByText("允许建库").waitFor();
+  assert.doesNotMatch(await createOnly.innerText(), /可编辑|只读/);
+  const menu = smallRow.getByRole("button", { name: /更多操作/ });
+  assert.ok(await menu.evaluate(el=>el.offsetWidth >= 48 && el.offsetHeight >= 48));
+  assert.ok(await narrow.locator(".settings-detail").evaluate(el=>el.scrollWidth <= el.clientWidth));
+  await menu.click();
+  const revoke = narrow.getByRole("menuitem", {name: "撤销连接"});
+  await revoke.waitFor();
+  await narrow.keyboard.press("Escape");
+  await revoke.waitFor({state:"hidden"});
+  await menu.waitFor();
+  for (const [width, colorScheme] of [[390, "light"], [320, "dark"]]) {
+    await narrow.setViewportSize({width, height: 660});
+    await narrow.emulateMedia({colorScheme});
+    await smallRow.getByRole("button", {name: "编辑权限"}).click();
+    const edit = narrow.getByRole("dialog", {name: "编辑权限"});
+    await edit.getByLabel("连接名称").waitFor();
+    await narrow.keyboard.press("Escape");
+    await edit.waitFor({state:"hidden"});
+    await menu.waitFor();
+  }
+  await narrow.setViewportSize({ width: 390, height: 844 });
+  await smallRow.getByRole("button", { name: "编辑权限", exact: true }).click();
   const aligned = await narrow
     .getByLabel("授权 Job", { exact: true })
     .evaluate((input) => {
@@ -206,8 +323,18 @@ try {
     });
   assert.ok(aligned, "mobile vault checkbox and label share a row");
   await narrow.getByRole("button", { name: "取消", exact: true }).click();
-  await narrow.getByRole("button", { name: "撤销连接", exact: true }).click();
+  await menu.click();
+  await revoke.click();
+  const confirm = narrow.getByRole("dialog", { name: /撤销.*Codex/ });
+  await confirm.getByText(/令牌.*失效/).waitFor();
+  await narrow.keyboard.press("Escape");
+  await confirm.waitFor({state:"hidden"});
+  await call("list_vaults", {});
+  await menu.click();
+  await revoke.click();
+  await confirm.getByRole("button", { name: "撤销连接", exact: true }).click();
   await narrow.getByText("连接已撤销", { exact: true }).waitFor();
+  await createOnly.getByText("允许建库").waitFor();
   const revoked = await fetch(origin + "/mcp", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },

@@ -90,6 +90,7 @@ try {
       [process.execPath, ["apps/web/tests/local-trash.mjs"]],
       [process.execPath, ["apps/web/tests/trash.mjs"]],
       [process.execPath, ["apps/web/tests/client-mcp.mjs"]],
+      [process.execPath, ["apps/web/tests/account-mcp.mjs"]],
       [process.execPath, ["apps/web/tests/assistant-browser.mjs"]],
       [process.execPath, ["apps/web/tests/assistant-credentials.mjs"]],
       [process.execPath, ["apps/web/tests/sync-conflicts.mjs"]],

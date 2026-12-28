@@ -1,0 +1,102 @@
+/* Keep the existing settings title and align the account action with it. */
+.settings-detail > h3:has(+ .mcp-settings .mcp-toolbar) {
+  float: inline-start;
+  margin: 0;
+  line-height: 32px;
+  font-size: 18px;
+}
+.mcp-settings { --mcp-line: color-mix(in srgb, var(--line) 86%, var(--muted)); }
+.mcp-toolbar, .mcp-section-heading, .mcp-actions, .mcp-scope, .mcp-meta, .mcp-vault, .mcp-empty {
+  display: flex;
+  align-items: center;
+}
+.mcp-toolbar { justify-content: flex-end; margin-bottom: 16px; }
+.mcp-section-heading { min-height: 26px; margin-bottom: 8px; }
+.mcp-section-heading h4 { font-size: 13px; font-weight: 600; margin: 0; color: var(--muted); }
+.mcp-section-heading .ant-btn { color: var(--muted); font-size: 13px; gap: 4px; }
+.mcp-section-heading .anticon { font-size: 14px; }
+.mcp-local .mcp-section-heading { justify-content: space-between; }
+.mcp-local .mcp-section-heading .anticon { font-size: 11px; }
+.mcp-settings > * + .mcp-local { margin-top: 20px; }
+.mcp-list, .mcp-empty {
+  padding: 0 14px 0 16px;
+  margin: 0;
+  list-style: none;
+  border-radius: 10px;
+  border: 1px solid var(--mcp-line);
+}
+.mcp-empty { gap: 10px; padding-block: 15px; font-size: 13px; color: var(--muted); }
+.mcp-list > li + li { border-top: 1px solid var(--line); }
+.mcp-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 13px;
+  padding-block: 16px;
+  overflow-wrap: anywhere;
+}
+.mcp-icon {
+  display: grid;
+  place-items: center;
+  grid-row: 1 / 3;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  color: #3566ce;
+  background: #edf3ff;
+  font-size: 19px;
+}
+.mcp-local .mcp-icon { color: #23776e; background: #e9f6f3; }
+.mcp-row strong { grid-area: 1 / 2; font-size: 15px; line-height: 22px; font-weight: 600; }
+.mcp-meta { grid-area: 2 / 2; flex-wrap: wrap; gap: 5px 10px; color: var(--muted); font-size: 13px; }
+.mcp-scope { gap: 6px; min-width: 0; }
+.mcp-scope .ant-tag { margin: 0; line-height: 19px; padding-inline: 6px; border-radius: 4px; background: #eff2f7; color: #4d607e; }
+.mcp-scope + .mcp-note { border-inline-start: 1px solid var(--mcp-line); padding-inline-start: 10px; }
+.mcp-actions { grid-area: 1 / 3 / 3; gap: 4px; }
+.mcp-actions .ant-btn-link:enabled { color: #3566ce; }
+.mcp-actions .ant-btn-link { font-size: 13px; padding-inline: 8px; }
+.mcp-actions .ant-btn-icon-only { font-size: 20px; color: var(--muted); }
+.mcp-extra { grid-column: 2 / -1; font-size: 13px; }
+.mcp-extra p, .mcp-form-note, .mcp-hint, .mcp-conflicts { font-size: 13px; color: var(--muted); margin: 8px 0; }
+.mcp-hint, .mcp-conflicts { padding: 10px 12px; background: var(--rail); border-radius: 7px; overflow-wrap: anywhere; }
+.mcp-conflicts p { margin: 0; }
+.mcp-conflicts pre { white-space: pre-wrap; }
+.mcp-local-form { display: grid; gap: 4px; }
+.mcp-list + .ant-btn { margin-top: 12px; }
+.mcp-dialog .ant-modal-title, .mcp-dialog .ant-modal-body { overflow-wrap: anywhere; }
+.mcp-dialog .ant-modal-body { max-height: 58dvh; overflow: auto; }
+.mcp-dialog .ant-form-item { margin-bottom: 14px; }
+.mcp-permissions { margin: 0 0 5px; padding: 0; min-width: 0; border: 0; }
+.mcp-permissions legend { margin: 0; padding: 0; color: var(--muted); font-size: 13px; border: 0; }
+.mcp-vault { clear: both; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding-block: 3px; }
+.mcp-vault .ant-checkbox-wrapper:last-child { flex-shrink: 0; }
+.mcp-dialog .ant-checkbox-wrapper { align-items: center; min-height: 36px; overflow-wrap: anywhere; }
+[data-color-scheme="dark"] .mcp-icon { color: #92b5ff; background: #283b5e; }
+[data-color-scheme="dark"] .mcp-local .mcp-icon { color: #7cd7c7; background: #1d403d; }
+[data-color-scheme="dark"] .mcp-scope .ant-tag { color: var(--ink); background: var(--tint); }
+[data-color-scheme="dark"] .mcp-actions .ant-btn-link:enabled { color: var(--accent); }
+
+/* The phone header already shows the title. Put the action beside the group label. */
+.settings-phone-header + .settings-layout .mcp-toolbar { float: inline-end; margin: 0; }
+.settings-phone-header + .settings-layout .mcp-section-heading { min-height: 48px; }
+@media (max-width: 720px), (pointer: coarse) {
+  .settings-detail:has(> .mcp-settings) { padding: 10px 14px 18px; }
+  .mcp-list { padding-inline: 12px 6px; }
+  .mcp-row { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 0 8px; padding-block: 9px 13px; }
+  .mcp-icon { width: 32px; height: 32px; font-size: 18px; }
+  .mcp-meta { grid-column: 2 / -1; gap: 4px 7px; }
+  .mcp-actions { grid-row: 1; gap: 0; }
+  .mcp-settings .ant-btn, .mcp-dialog .ant-btn, .mcp-menu .ant-dropdown-menu-item,
+  .mcp-dialog .ant-checkbox-wrapper { min-height: 48px; }
+  .mcp-settings .ant-btn-icon-only, .mcp-dialog .ant-modal-close { min-width: 48px; min-height: 48px; }
+  .mcp-dialog .ant-modal-close { inset-block-start: 6px; inset-inline-end: 5px; }
+  .mcp-dialog .ant-input { font-size: 16px; }
+  .mcp-extra { grid-column: 1 / -1; }
+  .mcp-settings > * + .mcp-local { margin-top: 10px; }
+}
+@media (max-width: 360px) {
+  .mcp-meta { gap: 4px; font-size: 12px; }
+  .mcp-scope { gap: 4px; }
+  .mcp-scope .ant-tag { padding-inline: 4px; }
+  .mcp-scope + .mcp-note { padding-inline-start: 4px; }
+}

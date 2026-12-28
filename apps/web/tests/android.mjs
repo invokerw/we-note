@@ -427,7 +427,9 @@ try {
     return {topic:nodes[0]?.topic,trashed:deleted.trashed};
   },credential);
   assert.deepEqual(result,{topic:'离线节点',trashed:true});
-  await button('撤销连接').click();
+  await page.getByRole('group', {name:'本机助手'}).getByRole('button', {name:/更多操作/}).click();
+  await page.getByRole('menuitem', {name:'撤销连接'}).click();
+  await page.getByRole('dialog', {name:/撤销.*本机助手/}).getByRole('button', {name:'撤销连接'}).click();
   await button('关闭个人设置').click();
   console.log('Android MCP created, edited, queried and trashed an offline mind map');
   await pickLocal(logName);

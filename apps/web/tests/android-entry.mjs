@@ -175,6 +175,13 @@ try {
               files[destination] = hash;
               return {key, source, destination, versions: {[destination]: hash}, completed_syncs: completed[args.vault] || 0};
             });
+            if (operation === "mcpConnections") {
+              const vaults = [{vault_id: "new", name: "日记", write: true}];
+              return {
+                vaults: [...vaults, {vault_id: "read", name: "只读库", write: false}],
+                connections: [{id: "demo", name: "Codex", vaults, can_create: false}],
+              };
+            }
             return operation === "me" ? { email: "one@test.invalid" } : {};
           }
           default: return null;
@@ -451,6 +458,26 @@ try {
   await chooseOption(page.getByRole("combobox", {name:"切换笔记库"}), "日记");
   await page.waitForFunction(() => window.readingVault === "new");
   await button("打开个人设置").click();
+  await button("MCP 连接").click();
+  const mcpMore = page.getByRole("group", { name: "Codex" }).getByRole("button", { name: /更多操作/ });
+  const revoke = page.getByRole("menuitem", { name: "撤销连接" });
+  await mcpMore.click();
+  await revoke.waitFor();
+  await page.evaluate(() => window.androidBack());
+  await revoke.waitFor({ state: "hidden" });
+  await mcpMore.click();
+  await revoke.click();
+  const confirmation = page.getByRole("dialog", { name: /撤销.*Codex/ });
+  await confirmation.waitFor();
+  await page.evaluate(() => window.androidBack());
+  await confirmation.waitFor({ state: "hidden" });
+  await button("编辑权限").click();
+  await page.getByLabel("授权 日记").waitFor();
+  await page.getByLabel("授权 只读库").check();
+  assert.ok(await page.getByLabel("允许编辑 只读库").isDisabled());
+  await page.evaluate(() => window.androidBack());
+  await mcpMore.click({trial:true});
+  await button("返回设置分类").click();
   await button("笔记库管理").click();
   const renameBook = button("重命名 日记");
   const rename = page.getByRole("dialog", {name:"重命名笔记库"});

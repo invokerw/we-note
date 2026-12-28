@@ -1,3 +1,6 @@
+import { CheckCircleOutlined, DownOutlined, RightOutlined } from "@ant-design/icons";
+import { Alert, Button, Checkbox, Input } from "antd";
+import { ConnectionRow, VaultPermission } from "./ConnectionRow";
 import { askAction } from "../actionDialog";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { digest, Library } from "./library";
@@ -427,161 +430,138 @@ export function LocalMcpPanel({
   const [conflicts, setConflicts] = useState<
     Awaited<ReturnType<Library["conflicts"]>>
   >([]);
-  const refresh = async () =>
-    setConflicts((await connection.library()?.conflicts()) ?? []);
-  const handle = (action: () => Promise<void>) =>
-    void action().catch((e) => setError(String(e)));
+  const [showConflicts, setShowConflicts] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const writable = connection.grants.some(g => g.write);
+  const library = connection.library();
+  async function handle(action: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await action();
+    } catch (cause) {
+      setError(String(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
   useEffect(() => {
-    handle(refresh);
+    if (!writable) return;
+    let active = true;
+    connection.library()?.conflicts().then(items => {
+      if (active) {
+        setConflicts(items);
+        setShowConflicts(items.length > 0);
+      }
+    }).catch(cause => { if (active) setError(String(cause)); });
+    return () => { active = false; };
   }, [connection.grants]);
   if (!connection.available) return <p>请先打开笔记库。</p>;
   return (
-    <section>
-      {!existingOnly && <p>本机连接可在此笔记库中离线使用。</p>}
-      {connection.grants.map((grant) => (
-        <fieldset key={grant.id}>
-          <legend>{grant.name}</legend>
-          <p>{grant.write ? "可编辑" : "只读"}</p>
-          {grant.internal ? (
-            <p>仅供当前客户端的笔记助手使用</p>
-          ) : connection.urls[grant.id] ? (
-            <p>
-              连接地址 <code>{connection.urls[grant.id]}</code>，请求头使用{" "}
-              <code>Authorization: Bearer</code> 加连接令牌。
-            </p>
-          ) : (
-            <p>
-              当前应用使用 <code>window.weNoteMCP.request(message, token)</code>
-              。
-            </p>
-          )}
-          {secret.id === grant.id && (
-            <label>
-              连接令牌（仅此次显示）
-              <input
-                readOnly
-                value={secret.value}
-                onFocus={(e) => e.target.select()}
-              />
-            </label>
-          )}
-          <button
-            onClick={() =>
-              handle(async () => {
+    <section aria-label="本机授权" className="mcp-local">
+      <div className="mcp-section-heading">
+        <h4>本机授权</h4>
+        {writable && (
+          <Button type="text" size="small" disabled={busy} aria-expanded={showConflicts}
+            onClick={() => {
+              if (showConflicts) setShowConflicts(false);
+              else void handle(async () => {
+                setConflicts((await connection.library()?.conflicts()) ?? []);
+                setShowConflicts(true);
+              });
+            }}>
+            {showConflicts ? "收起同步冲突" : "查看同步冲突"}
+            {showConflicts ? <DownOutlined aria-hidden /> : <RightOutlined aria-hidden />}
+          </Button>
+        )}
+      </div>
+      {!existingOnly && <p className="mcp-hint">本机连接可在此笔记库中离线使用。</p>}
+      {connection.grants.length > 0 && (
+        <ul className="mcp-list">
+          {connection.grants.map((grant) => (
+            <ConnectionRow
+              key={grant.id}
+              name={grant.name}
+              assistant={grant.internal}
+              disabled={busy}
+              permissions={<>
+                <VaultPermission name="当前笔记库" write={grant.write} />
+                {grant.internal && <span className="mcp-note">仅此客户端</span>}
+              </>}
+              onRevoke={async () => {
                 await connection.revoke(grant.id);
                 if (secret.id === grant.id) setSecret({ id: "", value: "" });
-              })
-            }
-          >
-            撤销连接
-          </button>
-        </fieldset>
-      ))}
-      {!existingOnly && (adding || !connection.grants.length ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handle(async () => {
-              setError("");
-              setSecret(
-                await connection.enable(name.trim(), write, browserTools),
-              );
-              setAdding(false);
-              setWrite(false);
-              setBrowserTools(false);
-            });
-          }}
-        >
-          <label>
-            连接名称
-            <input
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={write}
-              onChange={(e) => setWrite(e.target.checked)}
-            />
-            允许新建、修改和移入回收站
-          </label>
-          {"modelContext" in navigator &&
-            !connection.grants.some((g) => g.browserTools) && (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={browserTools}
-                  onChange={(e) => setBrowserTools(e.target.checked)}
-                />
-                允许当前浏览器的 WebMCP 助手使用此授权
-              </label>
-            )}
-          <button disabled={!name.trim()}>授权当前笔记库</button>
-        </form>
-      ) : (
-        <button onClick={() => setAdding(true)}>添加连接</button>
-      ))}
-      {connection.grants.length > 0 &&
-        connection.library() &&
-        !connection.library()!.context.backend.native && (
-          <button
-            onClick={() =>
-              handle(async () =>
-                setNotice(await connection.library()!.cacheVault()),
-              )
-            }
-          >
-            缓存本库可编辑文件
-          </button>
-        )}
-      {connection.grants.some((g) => g.write) && (
-        <>
-          <button
-            onClick={() =>
-              handle(async () => {
-                await refresh();
-                setNotice("已刷新同步冲突");
-              })
-            }
-          >
-            查看同步冲突
-          </button>
+              }}
+              onCache={library && !library.context.backend.native
+                ? () => void handle(async () => setNotice(await library.cacheVault()))
+                : undefined}
+            >
+              {!grant.internal && <>
+                {connection.urls[grant.id] ? (
+                  <p>连接地址 <code>{connection.urls[grant.id]}</code>，请求头使用 <code>Authorization: Bearer</code> 加连接令牌。</p>
+                ) : (
+                  <p>当前应用使用 <code>window.weNoteMCP.request(message, token)</code>。</p>
+                )}
+                {secret.id === grant.id && (
+                  <label>连接令牌（仅此次显示）
+                    <Input readOnly value={secret.value} onFocus={e => e.target.select()} />
+                  </label>
+                )}
+              </>}
+            </ConnectionRow>
+          ))}
+        </ul>
+      )}
+      {writable && showConflicts && (
+        <div className="mcp-conflicts">
+          {!conflicts.length && <p role="status"><CheckCircleOutlined /> 当前笔记库暂无同步冲突</p>}
           {conflicts.map((item) => (
             <div key={item.id}>
-              <p>
-                {item.path} · {item.reason}
-              </p>
+              <p>{item.path} · {item.reason}</p>
               <details>
                 <summary>查看待同步内容</summary>
                 <pre>{item.text ?? "文件路径操作"}</pre>
               </details>
-              <button
-                onClick={() =>
-                  handle(async () => {
-                    if (
-                      (await askAction("放弃此文件待同步的 MCP 修改并使用已保存版本？", "放弃修改"))
-                    ) {
-                      await connection
-                        .library()
-                        ?.acceptStored(item.id, item.version);
-                      await refresh();
-                    }
-                  })
+              <Button disabled={busy} onClick={() => void handle(async () => {
+                if (await askAction(`放弃「${item.path}」待同步的 MCP 修改并使用已保存版本？`, "放弃修改")) {
+                  await library?.acceptStored(item.id, item.version);
+                  setConflicts((await library?.conflicts()) ?? []);
                 }
-              >
-                使用已保存版本
-              </button>
+              })}>使用已保存版本</Button>
             </div>
           ))}
-        </>
+        </div>
       )}
+      {!existingOnly && (adding || !connection.grants.length ? (
+        <form className="mcp-local-form" onSubmit={e => {
+          e.preventDefault();
+          if (!name.trim()) return;
+          void handle(async () => {
+            setSecret(await connection.enable(name.trim(), write, browserTools));
+            setAdding(false);
+            setWrite(false);
+            setBrowserTools(false);
+          });
+        }}>
+          <label>连接名称<Input required value={name} onChange={e => setName(e.target.value)} /></label>
+          <Checkbox checked={write} onChange={e => setWrite(e.target.checked)}>允许新建、修改和移入回收站</Checkbox>
+          {"modelContext" in navigator && !connection.grants.some(g => g.browserTools) && (
+            <Checkbox checked={browserTools} onChange={e => setBrowserTools(e.target.checked)}>
+              允许当前浏览器的 WebMCP 助手使用此授权
+            </Checkbox>
+          )}
+          <div>
+            <Button type="primary" htmlType="submit" loading={busy} disabled={!name.trim()}>授权当前笔记库</Button>
+            {adding && <Button type="text" disabled={busy} onClick={() => setAdding(false)}>取消</Button>}
+          </div>
+        </form>
+      ) : (
+        <Button disabled={busy} onClick={() => setAdding(true)}>添加连接</Button>
+      ))}
       {notice && <p role="status">{notice}</p>}
-      {(error || connection.error) && (
-        <p role="alert">{error || connection.error}</p>
-      )}
+      {(error || connection.error) && <Alert type="error" title={error || connection.error} />}
     </section>
   );
 }

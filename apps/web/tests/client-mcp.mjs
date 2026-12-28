@@ -87,7 +87,15 @@ try {
     operation_id: randomUUID(),
   };
   await call("create_note", create, "ACCESS_DENIED");
-  await btn("撤销连接").click();
+  async function revokeLocal(name) {
+    const row = page.getByRole("region", { name: "本机授权" }).getByRole("group", { name });
+    await row.getByRole("button", { name: /更多操作/ }).click();
+    await page.getByRole("menuitem", { name: "撤销连接" }).click();
+    const confirm = page.getByRole("dialog", { name: new RegExp(`撤销.*${name}`) });
+    await confirm.getByRole("button", { name: "撤销连接" }).click();
+    await row.waitFor({state:"hidden"});
+  }
+  await revokeLocal("本机助手");
   await grant(true);
   assert.equal((await rpc("tools/list", {})).tools.length, 8);
   const writer = secret;
@@ -98,17 +106,16 @@ try {
   assert.equal((await rpc("tools/list", {})).tools.length, 3);
   secret = writer;
   assert.equal((await rpc("tools/list", {})).tools.length, 8);
-  await page
-    .getByRole("group", { name: "只读检查" })
-    .getByRole("button", { name: "撤销连接" })
-    .click();
-  await page.getByRole("group", { name: "只读检查" }).waitFor({state:"hidden"});
+  await revokeLocal("只读检查");
   secret = reader;
   await assert.rejects(() => rpc("tools/list", {}), /ACCESS_DENIED|连接已撤销/);
   secret = writer;
   await context.setOffline(false);
   await btn("新建连接").waitFor();
   assert.equal(await btn("授权当前笔记库").count(), 0);
+  await btn("本机助手 的更多操作").click();
+  await page.getByRole("menuitem", { name: "缓存本库可编辑文件" }).click();
+  await page.getByText(/已缓存 .*篇，跳过/).waitFor();
   let note = await call("create_note", create);
   assert.equal(note.sync_status, "synced");
   const id = note.file_id;
@@ -266,9 +273,8 @@ try {
   await call("delete_note", base(fresh));
   assert.ok(!(await files()).some((f) => f.path === note.path));
   await call("delete_note", base(updated));
-  await page.getByText("本库已有的本机授权", {exact:true}).click();
-  await btn("撤销连接").click();
-  await page.getByText("本库已有的本机授权", {exact:true}).waitFor({state:"hidden"});
+  await revokeLocal("本机助手");
+  await page.getByRole("region", { name:"本机授权" }).waitFor({ state: "hidden" });
   await assert.rejects(() => rpc("tools/list", {}), /ACCESS_DENIED|连接已撤销/);
   console.log(
     "MCP browser acceptance passed: discovery, grants, revocation, file and node CRUD, conflict, replay and offline sync",

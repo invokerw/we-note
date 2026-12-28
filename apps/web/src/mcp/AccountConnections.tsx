@@ -1,6 +1,8 @@
-import { Alert, Button, Checkbox, Input, Space } from "antd";
+import { InfoCircleOutlined, LinkOutlined, PlusOutlined } from "@ant-design/icons";
+import { Alert, Button, Checkbox, Form, Input } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { LocalMcpPanel, type useMcp } from "./Connections";
+import { ConnectionDialog, ConnectionRow, VaultPermission } from "./ConnectionRow";
 
 type Vault = { vault_id: string; name: string; write: boolean };
 type Connection = {
@@ -26,10 +28,10 @@ type SettingsProps = {
 };
 
 export function McpSettings({ origin, ...props }: SettingsProps) {
-  return origin ? (
-    <AccountConnections {...props} origin={origin} />
-  ) : (
-    <LocalMcpPanel connection={props.local} />
+  return (
+    <section className="mcp-settings" aria-label="助手连接设置">
+      {origin ? <AccountConnections {...props} origin={origin} /> : <LocalMcpPanel connection={props.local} />}
+    </section>
   );
 }
 
@@ -39,12 +41,14 @@ function AccountConnections({
   local,
 }: SettingsProps & { origin: string }) {
   const [listing, setListing] = useState<Listing>();
+  const [loadError, setLoadError] = useState("");
+  const [showHelp, setShowHelp] = useState(false);
   const [editing, setEditing] = useState<Connection>();
   const [adding, setAdding] = useState(false),
     [name, setName] = useState("Codex");
   const [scopes, setScopes] = useState<Record<string, boolean>>({}),
     [create, setCreate] = useState(false);
-  const [issued, setIssued] = useState<{ id: string; config: string }>(),
+  const [issued, setIssued] = useState(""),
     [busy, setBusy] = useState(false);
   const [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
@@ -57,12 +61,13 @@ function AccountConnections({
       .then((value) => {
         if (live) {
           setListing(value);
+          setLoadError("");
           setUnreachable(false);
         }
       })
       .catch((e) => {
         if (live) {
-          setError(String(e));
+          setLoadError(String(e));
           setUnreachable(
             !navigator.onLine ||
               e instanceof TypeError ||
@@ -79,7 +84,7 @@ function AccountConnections({
   useEffect(() => {
     if (!unreachable) return;
     const retry = () => {
-      setError("");
+      setLoadError("");
       reload((n) => n + 1);
     };
     window.addEventListener("online", retry);
@@ -104,6 +109,7 @@ function AccountConnections({
     // Include vaults created by the assistant since settings were opened.
     const fresh = await request<Listing>("mcpConnections");
     setListing(fresh);
+    setLoadError("");
     const original = id
       ? fresh.connections.find((g) => g.id === id)
       : undefined;
@@ -116,7 +122,6 @@ function AccountConnections({
       ),
     );
     setCreate(original?.can_create ?? false);
-    if (issued?.id !== id) setIssued(undefined);
     setAdding(true);
   }
   async function authorize() {
@@ -139,195 +144,152 @@ function AccountConnections({
       });
       setNotice("连接权限已更新");
     } else {
-      const { connection, token } = await request<{
-        connection: Connection;
-        token: string;
-      }>("createMcpConnection", {
+      const { token } = await request<{ token: string }>("createMcpConnection", {
         name: name.trim(),
         vaults,
         can_create: create,
       });
       const endpoint = new URL("/mcp", origin).href;
       const config = `[mcp_servers.wenote]\nurl = ${JSON.stringify(endpoint)}\nhttp_headers = { Authorization = ${JSON.stringify(`Bearer ${token}`)} }`;
-      setIssued({ id: connection.id, config });
+      setIssued(config);
     }
     setAdding(false);
     setScopes({});
     setCreate(false);
     reload((n) => n + 1);
   }
+  function dismiss() {
+    setAdding(false);
+    setIssued("");
+    setError("");
+    setNotice("");
+  }
+  const invalid = !name.trim() || (!create && !Object.keys(scopes).length);
+  const submit = () => { if (!invalid) void run(authorize); };
   return (
-    <section className="mcp-settings" aria-label="助手连接设置">
+    <>
       {!unreachable && (
-        <p>
-          一个连接即可编辑已同步的笔记、创建笔记库和跨库移动。关闭桌面窗口后也可使用。
-        </p>
+        <>
+          <div className="mcp-toolbar">
+            <Button type="primary" icon={<PlusOutlined aria-hidden />} disabled={!listing || busy}
+              onClick={() => void run(() => openForm())}>
+              新建连接
+            </Button>
+          </div>
+          <section aria-label="账号连接">
+            <div className="mcp-section-heading">
+              <h4>账号连接</h4>
+              <Button type="text" size="small" icon={<InfoCircleOutlined />} aria-label="账号连接说明"
+                aria-expanded={showHelp} onClick={() => setShowHelp(!showHelp)} />
+            </div>
+            {showHelp && (
+              <p className="mcp-hint">助手可以按授权访问已同步的笔记、创建笔记库或跨库移动笔记。关闭桌面窗口后，连接仍可使用。</p>
+            )}
+            {!listing && !loadError && <p role="status">正在读取连接…</p>}
+            {listing?.connections.length === 0 && (
+              <div className="mcp-empty"><LinkOutlined />尚未创建账号连接</div>
+            )}
+            {!!listing?.connections.length && (
+              <ul className="mcp-list">
+                {listing.connections.map((g) => (
+                  <ConnectionRow
+                    key={g.id}
+                    name={g.name}
+                    disabled={busy}
+                    permissions={<>
+                      {g.vaults.map((v) => <VaultPermission key={v.vault_id} name={v.name} write={v.write} />)}
+                      {g.can_create && <span className="mcp-note">允许建库</span>}
+                      {!g.can_create && !g.vaults.length && <span>未授权笔记库</span>}
+                    </>}
+                    onEdit={() => void run(() => openForm(g.id))}
+                    onRevoke={async () => {
+                      await request("revokeMcpConnection", { id: g.id });
+                      setListing(current => current && ({ ...current, connections: current.connections.filter(item => item.id !== g.id) }));
+                      setNotice("连接已撤销");
+                      reload(n => n + 1);
+                    }}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
       )}
-      {!unreachable &&
-        listing?.connections.map((g) => (
-          <fieldset key={g.id}>
-            <legend>{g.name}</legend>
-            <p>
-              {g.vaults
-                .map((v) => `${v.name}（${v.write ? "可编辑" : "只读"}）`)
-                .join("、")}
-              {g.can_create ? " · 允许建库" : ""}
-            </p>
-            <Space wrap>
-              <Button
-                disabled={busy}
-                onClick={() => void run(() => openForm(g.id))}
-              >
-                编辑权限
-              </Button>
-              <Button
-                danger
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await request("revokeMcpConnection", { id: g.id });
-                    if (issued?.id === g.id) setIssued(undefined);
-                    reload((n) => n + 1);
-                    if (editing?.id === g.id) setAdding(false);
-                    setNotice("连接已撤销");
-                  })
-                }
-              >
-                撤销连接
-              </Button>
-            </Space>
-          </fieldset>
-        ))}
-      {issued && (
-        <div>
-          <label>
-            Codex 配置（含令牌，仅本次显示）
-            <Input.TextArea
-              value={issued.config}
-              readOnly
-              autoSize
-              onFocus={(e) => e.target.select()}
-            />
-          </label>
-          <Button
-            onClick={() =>
-              void run(async () => {
-                await navigator.clipboard.writeText(issued.config);
-                setNotice("已复制 Codex 配置");
-              })
-            }
-          >
-            复制 Codex 配置
-          </Button>
-        </div>
-      )}
-      {!unreachable &&
-        (adding && listing ? (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(authorize);
-            }}
-          >
-            <Space direction="vertical">
-              <label>
-                连接名称
-                <Input
-                  required
-                  maxLength={80}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </label>
+      {adding && listing && (
+        <ConnectionDialog
+          title={editing ? "编辑权限" : "新建连接"}
+          okText={editing ? "保存权限" : "生成连接配置"}
+          onOk={submit}
+          onCancel={dismiss}
+          confirmLoading={busy}
+          okButtonProps={{ disabled: invalid }}
+        >
+          <Form layout="vertical" disabled={busy} onFinish={submit}>
+            <Form.Item label="连接名称" htmlFor="mcp-name">
+              <Input id="mcp-name" autoFocus required maxLength={80} value={name} onChange={e => setName(e.target.value)} />
+            </Form.Item>
+            <fieldset className="mcp-permissions">
+              <legend>笔记库权限</legend>
               {listing.vaults.map((v) => (
-                <Space key={v.vault_id} wrap>
+                <div className="mcp-vault" key={v.vault_id}>
                   <Checkbox
                     checked={Object.hasOwn(scopes, v.vault_id)}
                     aria-label={`授权 ${v.name}`}
-                    onChange={(e) =>
-                      setScopes((prev) => {
-                        const next = { ...prev };
-                        if (e.target.checked) next[v.vault_id] = false;
-                        else delete next[v.vault_id];
-                        return next;
-                      })
-                    }
+                    onChange={(e) => {
+                      const next = { ...scopes };
+                      if (e.target.checked) next[v.vault_id] = false;
+                      else delete next[v.vault_id];
+                      setScopes(next);
+                    }}
                   >
                     {v.name}
                   </Checkbox>
                   <Checkbox
                     checked={!!scopes[v.vault_id]}
-                    disabled={!v.write || !Object.hasOwn(scopes, v.vault_id)}
+                    disabled={busy || !v.write || !Object.hasOwn(scopes, v.vault_id)}
                     aria-label={`允许编辑 ${v.name}`}
-                    onChange={(e) =>
-                      setScopes((prev) => ({
-                        ...prev,
-                        [v.vault_id]: e.target.checked,
-                      }))
-                    }
+                    onChange={e => setScopes({ ...scopes, [v.vault_id]: e.target.checked })}
                   >
                     可编辑与回收
                   </Checkbox>
-                </Space>
+                </div>
               ))}
-              <Checkbox
-                checked={create}
-                onChange={(e) => setCreate(e.target.checked)}
-              >
-                允许创建笔记库
-              </Checkbox>
-              <Space>
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  loading={busy}
-                  disabled={
-                    !name.trim() || (!create && !Object.keys(scopes).length)
-                  }
-                >
-                  {editing ? "保存权限" : "生成连接配置"}
-                </Button>
-                <Button disabled={busy} onClick={() => setAdding(false)}>
-                  取消
-                </Button>
-              </Space>
-            </Space>
-          </form>
-        ) : (
-          <Button
-            disabled={!listing || busy}
-            onClick={() => void run(() => openForm())}
-          >
-            新建连接
-          </Button>
-        ))}
-      {error && (
+            </fieldset>
+            <Checkbox checked={create} onChange={e => setCreate(e.target.checked)}>允许创建笔记库</Checkbox>
+            <p className="mcp-form-note">{editing ? "保存后，原连接配置继续有效。" : "勾选笔记库后默认为只读。"}</p>
+            {error && <Alert type="error" title={error} />}
+          </Form>
+        </ConnectionDialog>
+      )}
+      {issued && (
+        <ConnectionDialog
+          title="Codex 配置（含令牌，仅本次显示）"
+          mask={{ closable: false }}
+          okText="复制 Codex 配置"
+          cancelText="完成"
+          confirmLoading={busy}
+          onCancel={dismiss}
+          onOk={() => void run(async () => {
+            await navigator.clipboard.writeText(issued);
+            setNotice("已复制 Codex 配置");
+          })}
+        >
+          <Input.TextArea aria-label="Codex 配置" value={issued} readOnly autoSize onFocus={e => e.target.select()} />
+          {error && <Alert type="error" title={error} />}
+          {notice && <p role="status">{notice}</p>}
+        </ConnectionDialog>
+      )}
+      {!adding && !issued && (loadError || error) && (
         <Alert
           type="error"
-          title={unreachable ? "暂时无法连接 WeNote 服务器" : error}
-          action={
-            <Button
-              onClick={() => {
-                setError("");
-                reload((n) => n + 1);
-              }}
-            >
-              重试
-            </Button>
-          }
+          title={unreachable ? "暂时无法连接 WeNote 服务器" : loadError || error}
+          action={<Button onClick={() => { setError(""); setLoadError(""); reload(n => n + 1); }}>重试</Button>}
         />
-      )}{" "}
-      {notice && <p role="status">{notice}</p>}
-      {unreachable && local.available ? (
-        <LocalMcpPanel connection={local} />
-      ) : (
-        local.grants.length > 0 && (
-          <details key={local.scope}>
-            <summary>本库已有的本机授权</summary>
-            <LocalMcpPanel connection={local} existingOnly />
-          </details>
-        )
       )}
-    </section>
+      {!issued && notice && <p role="status">{notice}</p>}
+      {local.available && (unreachable || local.grants.length > 0) && (
+        <LocalMcpPanel key={local.scope} connection={local} existingOnly={!unreachable} />
+      )}
+    </>
   );
 }
