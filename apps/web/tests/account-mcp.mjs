@@ -159,7 +159,8 @@ try {
   pending.resolve();
   await editor.getByRole("alert").waitFor();
   assert.ok(await editor.getByLabel("允许编辑 Job").isChecked());
-  await button("保存权限").click();
+  // A collapsed spinner can still prefix the accessible name until transitionend.
+  await editor.getByRole("button").filter({ hasText: /^保存权限$/ }).click();
   await page.getByText("连接权限已更新", { exact: true }).waitFor();
   await row.getByText("允许建库").waitFor();
   await row.getByText("可编辑", { exact: true }).waitFor();
