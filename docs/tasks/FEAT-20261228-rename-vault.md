@@ -4,11 +4,12 @@
 | --- | --- |
 | 类型与登记日期 | `feature` · 2026-12-28 |
 | 影响端 | server / web / desktop / Android / iOS |
-| 状态与验收方式 | `IN_PROGRESS` · 任务分支验收 |
+| 状态与验收方式 | `DELIVERED` · 任务分支验收 |
 | 基线 | `main` · `ee0365e503880aa621d7438354dd2e59b75f1ffa` |
 | 分支 | `codex/feature-rename-vault-20261228` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/rename-vault` |
-| 独立服务 | 需要，使用工作区内的独立端口、数据和日志 |
+| 受测提交 | `d8b137314e495e991a8378fd740f02485358d215` |
+| 独立服务 | `http://127.0.0.1:19058`，任务工作区独立数据和日志 |
 
 ## 用户原始需求
 
@@ -77,3 +78,13 @@
 1. 从网页入口登录，打开「工作笔记」中的「验收说明.md」，进入个人设置 → 笔记库管理。
 2. 点当前库的「重命名」，检查预填原名、空白禁用和取消。输入「项目资料」保存，检查列表与侧栏显示新名，原笔记仍在。刷新后名称保留。
 3. 试着重命名「旅行手记」，确认没有切换当前库。通过同一账号的另一端刷新或同步，检查两个名字和原文。可将两个库恢复为初始名称。
+
+## 交付记录
+
+2026-12-28 `DELIVERED`。受测提交 `d8b137314e495e991a8378fd740f02485358d215`。`git diff --cached --check` 和 `git diff --check ee0365e..HEAD` 均退出 0。提交后在任务根目录设置 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19058`，运行 `bash dist/check/review-check.sh` 退出 0，复核下列项目。
+
+- 在 `services/api` 执行 `go test -count=1 ./internal/httpapi -run 'RenameVault|OwnerPermanentlyDeletesOneVault|AccountVaultAndDeviceFlow'`，退出 0。
+- `cargo test --offline --locked -p wenote-sync --test android_account -- --ignored`、`node --test --test-name-pattern='重命名笔记库|重新读取库列表' apps/web/tests/library-ui.mjs`（4 项）、`node apps/web/tests/android-entry.mjs` 均退出 0。
+- `node dist/check/seed.mjs`、`./scripts/local.py status`、`curl -fsS http://127.0.0.1:19058/healthz`、`node dist/check/accept.mjs` 均退出 0。再次验证四个宽度下的登录与改名，两个样例库已恢复初始名称。
+
+保留任务分支、worktree、验收服务和本轮客户端产物，等待用户验收。未合入 `main`。
