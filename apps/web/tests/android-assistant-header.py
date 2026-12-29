@@ -1,4 +1,4 @@
-"""Check the installed APK's notebook list header on an ANDROID_SERIAL device."""
+"""Check the installed APK's file tree header on an ANDROID_SERIAL device."""
 import os
 import re
 import subprocess
@@ -26,7 +26,7 @@ def wait_for_header(adb_command, path, timeout_seconds=30, poll_interval_seconds
     while time.monotonic() < deadline:
         try:
             nodes = read_nodes(adb_command, path)
-            return bounds(nodes, "打开笔记库目录"), bounds(nodes, "展开笔记助手")
+            return bounds(nodes, "选择"), bounds(nodes, "文件树更多")
         except (
             OSError,
             subprocess.CalledProcessError,
@@ -43,10 +43,10 @@ def wait_for_header(adb_command, path, timeout_seconds=30, poll_interval_seconds
 
 def check_header():
     path = "/data/local/tmp/wenote-header.xml"
-    directory, assistant = wait_for_header(adb, path)
-    assert directory[2] <= assistant[0], f"Assistant {assistant} must be to the right of directory {directory}"
-    assert abs((directory[1] + directory[3]) - (assistant[1] + assistant[3])) <= 4, "Align both button centers"
-    print(f"APK header OK · directory {directory} · assistant {assistant}")
+    select, more = wait_for_header(adb, path)
+    assert select[2] <= more[0], f"More {more} must be to the right of Select {select}"
+    assert abs((select[1] + select[3]) - (more[1] + more[3])) <= 4, "Align both button centers"
+    print(f"APK header OK · Select {select} · More {more}")
 
 
 if __name__ == "__main__":

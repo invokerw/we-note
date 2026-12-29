@@ -1,3 +1,4 @@
+import { ImportOutlined } from "@ant-design/icons";
 import { QuickSearch } from "./QuickSearchDialog";
 import type { QuickFile } from "./quickSearch";
 import { TagLibrary, useLocalTags } from "./TagLibrary";
@@ -64,7 +65,7 @@ import { LibraryPanes, NoteHeading, usePanes } from "./LibraryUI";
 import { AppShell } from "@mantine/core";
 import { WorkspaceShell } from "./WorkspaceShell";
 import { useWorkspaceMessage } from "./useWorkspaceMessage";
-import { PhoneIcon, useAndroidPhone, useAndroidBack } from "./PhoneUI";
+import { PhoneIcon, useClientPhone, useAndroidBack } from "./PhoneUI";
 import {
   loadLocalPreferences,
   noteMode,
@@ -76,6 +77,7 @@ import {
 } from "./preferences";
 import "./style.css";
 import "./phone.css";
+import "./workspaceNavigation.css";
 import "./workspace.css";
 
 window.addEventListener("wenote-account-signout", event => {
@@ -271,7 +273,7 @@ function Workspace({
   const [createAnchor, setCreateAnchor] = useState<HTMLElement | null>(null);
   const panes = usePanes();
   useEffect(() => {
-    if (panes.pane !== "nav" || !binding.refreshBooks || !navigator.onLine) return;
+    if (panes.pane === "doc" || !binding.refreshBooks || !navigator.onLine) return;
     let active = true;
     binding.refreshBooks().then(available => {
       if (!active) return;
@@ -280,9 +282,15 @@ function Workspace({
     }).catch(() => { /* The cached list remains usable offline. */ });
     return () => { active = false; };
   }, [binding, panes.pane]);
-  const phone = useAndroidPhone(!!binding.mobile || !!binding.android);
+  const phone = useClientPhone(!!binding.mobile || !!binding.android);
   const desktopUpdate = useDesktopUpdate();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<string>();
+  function openSettings(section?: string) {
+    originalHandler.current = handlerKey(path);
+    setSettingsSection(section);
+    setSettingsOpen(true);
+  }
   const profileRequest = useCallback<ProfileRequest>(async (action, body) => local(binding.vault, "profile", {token: await binding.access(), operation: action, body}), [binding]);
   const accountMcp = useCallback<AccountMcpRequest>(async (operation, body) => local(binding.vault, 'profile', {token: await binding.access(), operation, body}), [binding, local]);
   const profile = useAccountProfile(profileRequest);
@@ -492,15 +500,15 @@ function Workspace({
     needsOpen.current = "";
     return true;
   }
+  async function browseFolder(target: string) {
+    if (!await prepareBrowse(target)) return false;
+    reading.navigate(target);
+    return true;
+  }
   async function back() {
     if (busy) return;
     if (panes.pane === "doc") {
-      if (!await prepareBrowse(panes.folder || "")) return;
-      reading.navigate(panes.folder || "");
-      panes.setPane("list");
-      return;
-    }
-    if (panes.pane === "nav") {
+      if (!await browseFolder(panes.folder || "")) return;
       panes.setPane("list");
       return;
     }
@@ -510,14 +518,13 @@ function Workspace({
       panes.search("");
       return;
     }
-    if (panes.folder !== null || panes.starredOnly) {
+    if (panes.folder !== null || panes.starredOnly || panes.recentOnly) {
       const parent = panes.folder ? parentFolder(panes.folder) : null;
-      if (!await prepareBrowse(parent || "")) return;
-      reading.navigate(parent || "");
+      if (!await browseFolder(parent || "")) return;
       panes.browse(parent);
       return;
     }
-    setSettingsOpen(true);
+    openSettings();
   }
   useAndroidBack(phone, back);
   const client = useMemo<ResourceClient>(
@@ -1105,7 +1112,13 @@ function Workspace({
   );
   return <MermaidOutput.Provider value={output}>
     <TagLibrary scope={tagScope} source={reading.ready && view === "笔记" ? tagSource : undefined} dirty={dirty} open={panes.viewTag}>
-    <WorkspaceShell switchFeedback={switching.feedback}
+    <WorkspaceShell navigation={{ panes, scope: JSON.stringify([origin, account, vault]), title: vaultName || "本地笔记库", local: true,
+      readable: files.filter(p => !p.endsWith('/') && !reading.blocker(p)), browse: browseFolder,
+      open: async p => {
+        let opened = false;
+        await run(async () => { opened = await open(p); });
+        return opened;
+      } }} switchFeedback={switching.feedback}
       className={"layout local-layout" + (phone ? " android-phone" : "")}
       data-pane={panes.pane}
       data-columns={panes.columns}
@@ -1143,7 +1156,6 @@ function Workspace({
         phone={phone}
         stars={stars}
         reading={reading}
-        onBrowse={prepareBrowse}
         paths={files}
         journal={{preferences: journal, open: openJournal}}
         entries={entries}
@@ -1151,7 +1163,8 @@ function Workspace({
         active={view === "笔记" ? path : ""}
         busy={busy}
         open={(p) => run(() => open(p))}
-        libraryTitle="本地笔记库"
+        myShares={shareClient ? () => openSettings("我的分享") : undefined}
+        devices={binding.syncSettings ? () => openSettings("设备与同步") : undefined}
         vault={<><div className="client-vault-row">{books && (!phone || books.length > 1) ?
           <Choice aria-label="切换笔记库" value={vault} disabled={busy} showSearch={false}
             className={binding.android || binding.mobile ? "mobile-book-select" : undefined}
@@ -1162,7 +1175,7 @@ function Workspace({
         </div></>}
         create={setCreateAnchor}
         fromTemplate={templates.document}
-        avatar={<SettingsButton avatar={profile.avatar} open={() => {originalHandler.current = handlerKey(path);setSettingsOpen(true);}}/>}
+        avatar={<SettingsButton avatar={profile.avatar} open={() => openSettings()}/>}
         allNotes={async () => {if (!await leave()) return false; setView("笔记");choose("");setPluginBytes(null);setPluginDirty(false);setSaved(text);return true;}}
         searchContent={searchContent}
         historyKey={binding.owner ? `${binding.owner}:${vault}` : vault}
@@ -1179,10 +1192,8 @@ function Workspace({
           submit: () => run(emptyTrash, setTrashError),
         }}/> }}
         listActions={
-          <>
-            {" "}
-            <label className="file-action">
-              导入笔记
+            <label className="file-action" title="导入笔记" aria-label="导入笔记">
+              <ImportOutlined />
               <input
                 type="file"
                 disabled={busy}
@@ -1205,6 +1216,8 @@ function Workspace({
                 }}
               />
             </label>
+        }
+        extraActions={<>
             <button disabled={busy} onClick={() => { if (!dirty) setConflictsOpen(true); else notify("请先保存当前修改。"); }}>同步冲突</button>
             <button disabled={busy} onClick={() => run(load)}>
               刷新列表
@@ -1224,7 +1237,7 @@ function Workspace({
         browse={folder => { setView("笔记"); panes.browse(folder); }} />}
       {namingBook && <LibraryNameDialog title="新建笔记库" label="笔记库名称" initialValue="" action={createdBook ? "重试打开" : "创建"}
         readOnly={!!createdBook} close={() => setNamingBook(false)} save={createAndOpenBook}/>}
-      {settingsOpen && <PersonalSettings appIcon={<AppIconSettings />} vaultManager={<>{vaultManager && <VaultManager current={vault} list={vaultManager.list} create={newBook} rename={vaultManager.rename} remove={(id, remaining) => {if(id===vault && dirty)throw Error("请先保存当前笔记");return vaultManager.remove(id, remaining, close);}}/>}<DeviceCleanupButtons account={binding.account !== "local"}/></>} journal={{preferences: journal, paths: files, writer:templateWriter}} shares={shareClient && <Sharing client={shareClient} vaults={books || [{id:vault, name:vaultName || vault}]}/>}
+      {settingsOpen && <PersonalSettings initialSection={settingsSection} appIcon={<AppIconSettings />} vaultManager={<>{vaultManager && <VaultManager current={vault} list={vaultManager.list} create={newBook} rename={vaultManager.rename} remove={(id, remaining) => {if(id===vault && dirty)throw Error("请先保存当前笔记");return vaultManager.remove(id, remaining, close);}}/>}<DeviceCleanupButtons account={binding.account !== "local"}/></>} journal={{preferences: journal, paths: files, writer:templateWriter}} shares={shareClient && <Sharing client={shareClient} vaults={books || [{id:vault, name:vaultName || vault}]}/>}
         clientUpdate={desktopUpdate.info && <DesktopUpdatePanel/>} serverOrigin={binding.origin} requiresLogin={binding.requiresLogin} mcp={<McpSettings key={credentialOwner} local={connection} request={accountMcp} origin={mcpOrigin}/>} profile={profile} request={profileRequest} phone={phone} close={() => {setSettingsOpen(false); if(path && !dirty && view === "笔记" && originalHandler.current !== handlerKey(path)) void run(() => open(path,true));}} confirmLeave={leave} logout={() => {clearCredential();close();if (binding.logout) binding.logout(); else document.getElementById("logout")?.click();}} sync={binding.syncSettings ? <DeviceSyncSettings
         settings={binding.syncSettings} name={vaultName || vault} allBooks={!!binding.owner || !!binding.android}
         devices={async remove => window.__TAURI__.core.invoke("devices", { origin: binding.origin, token: await binding.access(), remove })}
@@ -1258,7 +1271,7 @@ function Workspace({
             {message}
           </p>
         )}
-        {!reading.ready ? <p role="status">{reading.error || "正在读取保护状态…"}</p> : view === "笔记" && folderGate ? null : view === "笔记" && gate ? <ReadingGate key={gate.path} reading={reading} path={gate.path} back={phone?back:undefined}/> : view !== "笔记" ? (
+        {!reading.ready ? <p role="status">{reading.error || "正在读取保护状态…"}</p> : view === "笔记" && folderGate && (!path || gate) ? null : view === "笔记" && gate ? <ReadingGate key={gate.path} reading={reading} path={gate.path} back={phone?back:undefined}/> : view !== "笔记" ? (
           selectedTrash?.kind === 'file' ? <TrashDocument key={selectedTrash.key} entry={selectedTrash} read={readTrash} theme={markdownSettings.theme}
             io={{image:entries.image}} action={trashAction} canPurge busy={busy}/> : <article className="trash-blank"/>
         ) : (
@@ -1269,7 +1282,7 @@ function Workspace({
                 <h1>本地笔记库</h1>
                 <p>
                   {files.length
-                    ? "从笔记列表打开一篇笔记。"
+                    ? "从文件树打开一篇笔记。"
                     : "新建笔记，或导入本地文件。"}
                 </p>
                 <Button type="primary" aria-haspopup="dialog" onClick={event => setCreateAnchor(event.currentTarget)}>写一篇笔记</Button>
@@ -1288,6 +1301,7 @@ function Workspace({
                   }
                   path={path}
                   dirty={dirty}
+                  loading={!base && !pluginBytes}
                   star={<StarButton stars={stars} path={path} />}
                   backlinks={<NoteInfoToggle id={panelId} expanded={panelOpen} toggle={() => setPanelOpen(open => !open)} />}
                   mode={mode}

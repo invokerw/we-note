@@ -118,7 +118,7 @@ try {
   const publicPlan = await readPlan();
   assert.equal(publicPlan.status, 200);
   assert.equal(await publicPlan.text(), "# 项目/计划.md 验收正文");
-  await button("列表更多").click();
+  await button("文件树更多").click();
   await button("撤销移动 1 项").click();
   await page.locator(".batch-toast").getByText(/撤销移动 1 项/).waitFor();
   assert.equal((await readPlan()).status, 423);
@@ -131,7 +131,7 @@ try {
   await exposure.waitFor();
   await button("继续").click();
   await page.locator(".batch-toast").getByText(/已将 1 项复制到/).waitFor();
-  await page.getByRole("button", { name: "计划.md", exact: true }).click();
+  await page.locator('.entry-row[data-library-path="项目/计划.md"] .entry').click();
   await page.getByRole("button", { name: "全部笔记", exact: true }).click();
   await menu("合同.md", "设置阅读密码…");
   await dialog().getByRole("button", { name: "确定", exact: true }).click();

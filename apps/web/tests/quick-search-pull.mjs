@@ -126,14 +126,14 @@ export async function checkPullSearch(browser, url, token) {
   await finishDrag();
   assert.ok(!(await palette.isVisible()), "the canvas owns its drag");
   await button("返回笔记列表").tap();
-  await button("打开笔记库目录").tap();
+  await button("文件树更多").tap();
   await button("回收站").tap();
   await page.getByRole("heading", { name: "回收站", exact: true }).waitFor();
   await skip(list, 100);
-  await button("打开笔记库目录").tap();
+  await button("笔记").tap();
   await page.locator('.folder-row[data-library-path="会议/"] .folder-name').tap();
   await button("周会.md").waitFor();
-  const filter = page.getByRole("region", { name: "笔记列表" }).getByRole("searchbox");
+  const filter = page.getByRole("region", { name: "文件树" }).getByRole("searchbox");
   await filter.fill("周会");
   await button("周会.md").waitFor();
   const folder = await start(list);
@@ -156,6 +156,7 @@ export async function checkPullSearch(browser, url, token) {
   await header(76);
   await open();
   await close();
+  await button("更多操作").tap();
   await button("编辑模式").tap();
   await button("分屏编辑").tap();
   const source = page.getByRole("textbox", { name: "笔记源码" });
@@ -177,7 +178,8 @@ export async function checkPullSearch(browser, url, token) {
   ios.setDefaultTimeout(4000);
   await ios.addInitScript((session) => sessionStorage.setItem("wenote-session", session), token);
   await ios.goto(url);
-  const entries = ios.locator(".list-scroll .entry");
+  const entries = ios.locator('.file-tree .entry-row[aria-level="1"]:not(.folder-row) .entry');
+  await entries.first().evaluate(el => el.scrollIntoView({block: "center"}));
   const first = await entries.first().boundingBox();
   const second = await entries.nth(1).boundingBox();
   const fingers = (row) => [1, 2].map((id) => ({ id, x: 70 * id, y: Math.round(row.y + row.height / 2) }));

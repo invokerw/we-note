@@ -99,7 +99,6 @@ try {
   await dialog.getByRole("button", {name: "分享已保存版本"}).waitFor();
   await dialog.getByRole("button", {name: "先保存再分享"}).waitFor();
   await done("取消");
-  await button("打开个人设置").click();
   await button("我的分享").click();
   await page.locator(".share-list").getByText("资料/说明.md", {exact:true}).waitFor();
   await button("停止分享").click();
@@ -127,7 +126,7 @@ try {
   assert((await page.pdf()).length > 1024);
   await page.emulateMedia({ media: "screen" });
   await done("关闭");
-  await button("说明.md 的操作").click();
+  await context("资料/说明.md");
   const dl = page.waitForEvent("download");
   await item("下载").click();
   assert.equal(await readFile(await (await dl).path(), "utf8"), "# 导出目标");
@@ -275,7 +274,7 @@ try {
   assert(before.every((f) => after.some((g) => g.file_id === f.file_id)));
   await page.setViewportSize({ width: 360, height: 640 });
   await button("返回笔记列表").click();
-  await button("文件夹").click();
+  await button("笔记").click();
   const row = page.locator('.entry-row[data-library-path="参考/"]');
   const { x, y } = await row.boundingBox();
   await row.dispatchEvent("pointerdown", {
@@ -299,7 +298,7 @@ try {
   await page.keyboard.press("Escape");
   await row.locator(".entry").click();
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.locator('.entry-row[data-library-path="参考/文稿.md"] .entry-more').click();
+  await context("参考/文稿.md");
   await item("分享").click();
   await page.getByRole("dialog", {name:"分享 文稿.md"}).waitFor();
   await done("取消");

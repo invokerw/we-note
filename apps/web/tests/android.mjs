@@ -142,7 +142,7 @@ try {
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码").fill(password);
   await button("登录").click();
-  await button("打开笔记库目录").waitFor();
+  await button("文件树更多").waitFor();
   execFileSync("python3", [fileURLToPath(new URL("./android-assistant-header.py", import.meta.url))], { stdio: "inherit" });
   const second = await (await api("/api/v1/vaults", "POST", { name: "读书笔记" })).json();
   const journalSettings = `/api/v1/vaults/${second.id}/journal-settings`;
@@ -151,7 +151,6 @@ try {
     path: "读书摘录.md", content: Buffer.from("第二个笔记库").toString("base64"),
   });
   async function switchBook(name) {
-    await tap(button("打开笔记库目录"));
     await tap(page.locator(".ant-select").filter({has: page.getByRole("combobox", {name: "切换笔记库"})}));
     await tap(page.getByRole("option", { name, exact: true }));
   }
@@ -202,6 +201,7 @@ try {
   await page.keyboard.insertText("会议记录-1");
   await tap(meeting);
   assert.match(await source.innerText(), /\[\[资料\/会议记录-1\.md\]\]/);
+  await button("更多操作").click();
   await button("编辑模式").click();
   await button("可视化编辑").click();
   const paragraph = page.locator(".milkdown .ProseMirror > p").last();
@@ -267,8 +267,14 @@ try {
   const systemBack = () => adb("shell", "input", "keyevent", "KEYCODE_BACK");
   const dialog = page.getByRole("dialog");
   const item = (name) => page.getByRole("menuitem", { name, exact: true });
-  await button("打开笔记库目录").waitFor();
-  const target = await button("原稿.md 的操作").boundingBox();
+  await button("文件树更多").waitFor();
+  async function fileActions(name) {
+    await tap(button("选择"));
+    await tap(button(name));
+    await tap(button("更多"));
+    await tap(button("项目操作…"));
+  }
+  const target = await button("选择").boundingBox();
   assert(target.width >= 48 && target.height >= 48);
   const scroll = page.locator(".list-scroll");
   const list = await scroll.boundingBox();
@@ -291,10 +297,8 @@ try {
     "Dragging scrolls the list",
   );
   assert.equal(await dialog.isVisible(), false);
-  await button("文件夹").click();
-  await page
-    .getByRole("heading", { name: "我的文件夹", exact: true })
-    .waitFor();
+  await button("笔记").click();
+  await page.getByRole("tree", { name: "笔记和文件夹" }).waitFor();
   await tap(button("新建"));
   await button("Markdown").waitFor();
   await button("思维导图").waitFor();
@@ -302,10 +306,12 @@ try {
   await button("上传文件夹").waitFor();
   await button("新建文件夹").waitFor();
   systemBack();
-  await tap(button("资料 6 篇笔记"));
-  await tap(button("上一级目录"));
+  await tap(button("折叠资料"));
+  await button("会议记录-1.md").waitFor({state: "hidden"});
+  await tap(button("展开资料"));
+  await button("会议记录-1.md").waitFor();
   await tap(button("笔记"));
-  await tap(button("原稿.md 的操作"));
+  await fileActions("原稿.md");
   await tap(item("新建"));
   await item("Markdown").waitFor();
   await item("新建文件夹").waitFor();
@@ -316,7 +322,7 @@ try {
   const row = button("原稿.md");
   await row.waitFor();
   await row.scrollIntoViewIfNeeded();
-  await tap(button("原稿.md 的操作"));
+  await fileActions("原稿.md");
   await item("复制").waitFor();
   const bounds = await dialog.boundingBox();
   assert(
@@ -329,11 +335,11 @@ try {
 
   await dialog.getByRole("button", { name: "确定", exact: true }).click();
   await button("原稿 副本.md").waitFor();
-  await button("原稿 副本.md 的操作").click();
+  await fileActions("原稿 副本.md");
   await item("重命名").click();
   await dialog.getByLabel("名称").fill("临时.md");
   await dialog.getByRole("button", { name: "确定", exact: true }).click();
-  await button("临时.md 的操作").click();
+  await fileActions("临时.md");
   await item("导出为PDF").click();
   await dialog.getByText("第一版", { exact: true }).waitFor();
   await dialog.getByRole("button", { name: "打印 / 保存为 PDF" }).click();
@@ -352,7 +358,7 @@ try {
   assert(printing, "Android system print dialog");
   adb("shell", "input", "keyevent", "4");
   await dialog.getByRole("button", { name: "关闭", exact: true }).click();
-  await button("临时.md 的操作").click();
+  await fileActions("临时.md");
   await item("删除").click();
   await dialog.getByRole("button", { name: "确认删除" }).click();
   await button("临时.md").waitFor({ state: "detached" });
@@ -361,13 +367,17 @@ try {
     "Android file actions, offline copy/rename/delete and native print passed",
   );
   await button("原稿.md").click();
+  await tap(button("更多操作"));
   await tap(button("编辑模式"));
   await button("可视化编辑").waitFor();
   await button("分屏编辑").waitFor();
   systemBack();
+  await dialog.getByRole("heading", {name: "更多操作"}).waitFor();
+  systemBack();
   await dialog.waitFor({ state: "hidden" });
   await button("返回笔记列表").waitFor();
   async function editMarkdownSource() {
+    await tap(button("更多操作"));
     await tap(button("编辑模式"));
     await tap(button("分屏编辑"));
     await tap(page.getByLabel("笔记源码").locator(".cm-line").first());
@@ -433,7 +443,6 @@ try {
   await button('关闭个人设置').click();
   console.log('Android MCP created, edited, queried and trashed an offline mind map');
   await pickLocal(logName);
-  await tap(button("更多操作"));
   await tap(button("编辑"));
   const plain = page.getByRole("textbox", { name: "纯文本正文" });
   await plain.fill("周五验收");
@@ -648,7 +657,7 @@ try {
   await button(conflict.path).click();
   await page.locator(".reading").getByText("手机离线编辑").waitFor();
   await tap(button("返回笔记列表"));
-  await tap(button("打开笔记库目录"));
+  await tap(button("文件树更多"));
   await tap(button("同步冲突"));
   const conflicts = page.getByRole("dialog", {name:"同步冲突"});
   await conflicts.getByRole("button", {name:`原稿.md · ${conflict.path}`}).click();

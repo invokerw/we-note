@@ -63,7 +63,7 @@ export async function verifyAndroid(origin, email, password) {
     await page.getByLabel("邮箱").fill(email);
     await page.getByLabel("密码").fill(password);
     await button("登录").click();
-    await button("打开笔记库目录").waitFor();
+    await button("文件树更多").waitFor();
     await button("路线.mind.json").click();
     await longPressAction("备注", "调研");
     await page.getByRole("dialog", { name: "备注" }).getByRole("textbox").fill("手机草稿");
@@ -85,6 +85,7 @@ export async function verifyAndroid(origin, email, password) {
     await page.getByText("已保存到本地目录").waitFor();
     await button("返回笔记列表").click();
     await button("笔记.md").click();
+    await button("更多操作").click();
     await button("编辑模式").click();
     assert.deepEqual(await page.locator(".phone-choices button").allTextContents(), ["分屏编辑", "可视化编辑", "预览"]);
     await button("可视化编辑").click();

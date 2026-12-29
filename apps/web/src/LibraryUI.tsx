@@ -1,3 +1,10 @@
+import { DocumentTrail, TreeToggle, useLibraryNavigation } from "./WorkspaceNavigation";
+import { fileTree } from "./workspaceTree";
+import {
+  BookOutlined, ClockCircleOutlined, CloudSyncOutlined, DeleteOutlined, DownOutlined,
+  EditOutlined, EyeOutlined, FileOutlined, FolderOpenOutlined, FolderOutlined, FullscreenOutlined,
+  HighlightOutlined, PlusOutlined, RightOutlined, ShareAltOutlined, StarFilled, StarOutlined, TagsOutlined,
+} from "@ant-design/icons";
 import { QuickSearchPull } from "./QuickSearchPull";
 import { QuickMenuItem } from "./QuickSearchDialog";
 import { TagBrowser } from "./TagBrowser";
@@ -10,7 +17,6 @@ import "./batchEntries.css";
 import { ReadingGate, LockMark, type Reading } from "./ReadingPassword";
 import { Button, Popover } from "antd";
 import { AssistantButtonContext } from "./WorkspaceShell";
-import { TagsOutlined, AppstoreOutlined, EditOutlined, EyeOutlined, HighlightOutlined, PlusOutlined, StarOutlined } from "@ant-design/icons";
 import type { NoteStars } from "./StarredNotes";
 import { MatchText, SearchField, useDocumentMatches, useRecentSearches } from "./LibrarySearch";
 import { markdownModes, vditorModes, type DocumentMode } from "./markdown/modes";
@@ -196,7 +202,10 @@ function NoteTitle({ path, phone }: { path: string; phone: boolean }) {
   // Let the stem shrink first. Keep short extensions and version tags visible.
   const extension = name.match(/(?:[-_]v\d{1,4})?\.[^.\s]{1,10}$/i);
   const suffix = extension?.index ? extension[0] : "";
-  const fullName = <div className="note-full-name">{path}</div>;
+  const { reveal } = useLibraryNavigation();
+  const fullName = <div className="note-full-name"><span>{path}</span>
+    <Button type="link" onClick={() => { show(false); reveal(parentFolder(path), path); }}>定位到文件夹</Button>
+  </div>;
   const title = (
     <button type="button" className="note-title" aria-label="查看完整文件名" aria-expanded={shown}
       onClick={phone ? () => show(true) : undefined}>
@@ -250,6 +259,9 @@ export function NoteHeading({
   dirty: boolean;
 }) {
   const phone = !!handset;
+  const { opened, scope, local } = useLibraryNavigation();
+  useEffect(() => { if (!loading) opened(path); }, [path, loading, scope]);
+  const saved = local ? "已存本机" : "已保存";
   const [sheet, setSheet] = useState<"modes" | "more" | null>(null);
   useEffect(() => { if (!phone) setSheet(null); }, [phone]);
   const [saveError, setSaveError] = useState("");
@@ -270,7 +282,7 @@ export function NoteHeading({
     return () => observer.disconnect();
   }, []);
   // A phone keeps the document mounted but hidden while browsing its list.
-  const compact = width > 0 && width < 768;
+  const compact = phone || (width > 0 && width < 768);
   const narrow = width < 480;
   useLayoutEffect(() => {
     if (!compact) return;
@@ -314,11 +326,11 @@ export function NoteHeading({
   );
   const menu = (
     <>
-      {compact && change && !dirty && !loading && !busy && <div className="note-saved-status">已保存</div>}
-      {compact && !dirty && phoneAction}
+      {compact && change && !dirty && !loading && !busy && <div className="note-saved-status">{saved}</div>}
+      {handset && change && <button aria-label="编辑模式" onClick={() => setSheet("modes")}>编辑模式 · {current}</button>}
       <QuickMenuItem phone={phone} />
       <FindMenuItem />
-      {narrow && star}
+      {(phone || narrow) && star}
       {compact && secondary}
       {compact && launch && <button onClick={launch}>展开笔记助手</button>}
       {more}
@@ -330,24 +342,21 @@ export function NoteHeading({
     <header ref={header} className={`${headerClass} note-heading${compact ? " compact-heading" : ""}`}>
       {phone && !busy && !loading && !sheet && <QuickSearchPull key={path} />}
       {handset && <button aria-label="返回笔记列表" onClick={handset.back}><PhoneIcon name="back" /></button>}
+      {!phone && <DocumentTrail path={path} width={width} busy={busy} />}
       <NoteTitle key={headerClass} path={path} phone={phone} />
       <div className={handset ? "phone-document-actions" : "head-actions"}>
         {fileActions}
-        {change && (handset ? (
-          <button aria-label="编辑模式" aria-description={current} aria-haspopup="dialog" onClick={() => setSheet("modes")}>{modeLabel}</button>
-        ) : (
-          <Popup label="编辑模式" icon={modeLabel}>{modeChoices}</Popup>
-        ))}
-        {handset && change ? ((!compact || dirty) && phoneAction) : (
+        {change && !phone && <Popup label="编辑模式" icon={modeLabel}>{modeChoices}</Popup>}
+        {handset && change ? phoneAction : (
           <span hidden={compact && !dirty && !busy && !loading}>
             {pluginSave || (
               <button className="save-button" disabled={busy || loading || !dirty} onClick={submit}>
-                {busy ? "处理中…" : loading ? "加载中" : dirty ? "保存" : "已保存"}
+                {busy ? "处理中…" : loading ? "加载中" : dirty ? "保存" : saved}
               </button>
             )}
           </span>
         )}
-        {!narrow && star}
+        {!phone && !narrow && star}
         {!compact && secondary}
         {handset ? (
           <button aria-label="更多操作" aria-haspopup="dialog" onClick={() => setSheet("more")}><PhoneIcon name="more" /></button>
@@ -356,9 +365,9 @@ export function NoteHeading({
         )}
       </div>
       {handset && sheet && (
-        <PhoneSheet title={sheet === "modes" ? "编辑模式" : "更多操作"} close={() => setSheet(null)}>
+        <PhoneSheet title={sheet === "modes" ? "编辑模式" : "更多操作"} back={sheet === "modes" ? () => setSheet("more") : undefined} close={() => setSheet(null)}>
           <div className="phone-choices" onClick={event => {
-            if ((event.target as Element).closest("button")) setSheet(null);
+            if (!(event.target as Element).closest('[aria-label="编辑模式"]') && (event.target as Element).closest("button")) setSheet(null);
           }}>
             {sheet === "modes" ? modeChoices : menu}
           </div>
@@ -379,41 +388,57 @@ export function NoteHeading({
 export function usePanes() {
   const [query, search] = useState("");
   const [folder, setFolder] = useState<string | null>(null),
-    [pane, setPane] = useState<"nav" | "list" | "doc">("list"),
-    [columns, setColumns] = useState(() => {
+    [pane, setPane] = useState<"list" | "doc">("list"),
+    [layout, setColumns] = useState(() => {
       try {
         const stored = Number(localStorage.getItem("wenote-workspace-columns"));
-        return [1, 2].includes(stored) ? stored : 3;
-      } catch {
-        return 3;
-      }
+        return stored === 1 ? 1 : 3;
+      } catch { return 3; }
     });
-  const beforeFocus = useRef(3);
+  const [dismissAssistant, setDismissAssistant] = useState<() => void>();
+  // With rail + tree (304px) and assistant (50vw - 230px), the document needs 1108px overall.
+  const tight = !!useMediaQuery("(min-width: 1024px) and (max-width: 1107px)");
+  const columns = tight && dismissAssistant && layout === 3 ? 2 : layout;
   const chooseColumns = useCallback((next: number) => {
-    if (next !== 1) beforeFocus.current = next;
-    try {
-      localStorage.setItem("wenote-workspace-columns", String(next));
-      if (next !== 1) localStorage.setItem("wenote-workspace-expanded", String(next));
-    } catch { /* Storage can be disabled in a private browser. */ }
+    if (next === 3 && tight) dismissAssistant?.();
+    // A collapsed tree is temporary. Only focus and the full workspace are preferences.
+    try { localStorage.setItem("wenote-workspace-columns", String(next === 1 ? 1 : 3)); }
+    catch { /* Private storage may be disabled. */ }
     setColumns(next);
-  }, []);
+  }, [tight, dismissAssistant]);
+  const tablet = !!useMediaQuery("(min-width: 721px) and (max-width: 1023px)");
+  const treeVisible = columns === 3 && (!tablet || pane !== "doc");
   function toggleFocus() {
-    if (columns !== 1) return chooseColumns(1);
-    let previous = beforeFocus.current;
-    try {
-      if (localStorage.getItem("wenote-workspace-expanded") === "2") previous = 2;
-    } catch { /* Use the layout remembered for this session. */ }
-    chooseColumns(previous);
+    chooseColumns(columns === 1 ? 3 : 1);
+    setPane(columns === 1 ? "list" : "doc");
+  }
+  function toggleTree() {
+    if (columns === 1) return toggleFocus();
+    if (tablet) {
+      setColumns(3);
+      setPane(treeVisible ? "doc" : "list");
+    } else {
+      if (!treeVisible && tight) dismissAssistant?.();
+      setColumns(treeVisible ? 2 : 3);
+    }
+  }
+  const [recentOnly, showRecent] = useState(false);
+  const [location, locate] = useState<{dir: string; path?: string}>();
+  function reveal(dir: string, path?: string) {
+    chooseColumns(3);
+    browse(dir);
+    locate({dir, path});
   }
   const [starredOnly, setStarredOnly] = useState(false);
   const [browsingTags, showTags] = useState(false);
-  type ReturnTo = { query: string; folder: string | null; starredOnly: boolean; pane: typeof pane; columns: number; browsingTags: boolean; previous?: ReturnTo };
+  type ReturnTo = { recentOnly: boolean; query: string; folder: string | null; starredOnly: boolean; pane: typeof pane; columns: number; browsingTags: boolean; previous?: ReturnTo };
   const [origin, setOrigin] = useState<ReturnTo>();
   function viewTag(name: string, fromTagList = false) {
-    setOrigin({ query, folder, starredOnly, pane: fromTagList ? "list" : "doc", columns, browsingTags, previous: origin });
+    setOrigin({ recentOnly, query, folder, starredOnly, pane: fromTagList ? "list" : "doc", columns, browsingTags, previous: origin });
     setFolder(null);
+    showRecent(false);
     setStarredOnly(false);
-    if (columns === 1) setColumns(2);
+    chooseColumns(3);
     setPane("list");
     showTags(false);
     search("#" + name);
@@ -421,6 +446,7 @@ export function usePanes() {
   function returnFromTag(){
     if (!origin) return false;
     setFolder(origin.folder);
+    showRecent(origin.recentOnly);
     setStarredOnly(origin.starredOnly);
     setPane(origin.pane);
     setColumns(origin.columns);
@@ -429,7 +455,8 @@ export function usePanes() {
     setOrigin(origin.previous);
     return true;
   }
-  function browse(dir: string | null, stars = false) {
+  function browse(dir: string | null, stars = false, recent = false) {
+    showRecent(recent);
     showTags(false);
     setOrigin(undefined);
     setStarredOnly(stars);
@@ -437,7 +464,7 @@ export function usePanes() {
     setFolder(dir);
     setPane("list");
   }
-  return { browsingTags, showTags, origin, viewTag, returnFromTag, query, search, folder, starredOnly, browse, pane, setPane, columns, setColumns: chooseColumns, toggleFocus };
+  return { tablet, tight, dismissAssistant, setDismissAssistant, treeVisible, toggleTree, setFolder, location, reveal, recentOnly, browsingTags, showTags, origin, viewTag, returnFromTag, query, search, folder, starredOnly, browse, pane, setPane, columns, setColumns: chooseColumns, toggleFocus };
 }
 type Panes = ReturnType<typeof usePanes>;
 type Folder = { prefix: string; children: Map<string, Folder> };
@@ -527,8 +554,6 @@ export function FolderTree({ paths, active, select, reading, includeRoot = true 
 export function LibraryPanes({
   fromTemplate,
   paths,
-  dates,
-  sizes,
   active,
   open,
   panes,
@@ -541,19 +566,16 @@ export function LibraryPanes({
   stars,
   historyKey,
   allNotes,
-  onBrowse,
   listActions,
   entries,
   share,
   reading,
   busy = false,
-  libraryTitle,
+  myShares, devices, extraActions,
   phone = false,
 }: {
   phone?: boolean;
   paths: string[];
-  dates?: Map<string, string>;
-  sizes?: Map<string, number | undefined>;
   active: string;
   open: (path: string) => void;
   panes: Panes;
@@ -567,16 +589,16 @@ export function LibraryPanes({
   stars: NoteStars;
   historyKey: string;
   allNotes?: () => boolean | Promise<boolean>;
-  onBrowse?: (path:string)=>Promise<boolean>;
   listActions?: ReactNode;
   entries?: EntryIO;
   share?: (path: string) => void;
   reading?: Reading;
   busy?: boolean;
-  libraryTitle: string;
+  myShares?: () => void;
+  devices?: () => void;
+  extraActions?: ReactNode;
 }) {
-  const { folder, starredOnly, pane, columns, setPane, setColumns } = panes;
-  const { query, search, browsingTags, origin, showTags } = panes;
+  const { folder, starredOnly, pane, setPane, setColumns, query, search, browsingTags, origin, showTags } = panes;
   const library = useTags();
   const scope = library?.scope;
   const lastScope = useRef(scope);
@@ -589,21 +611,14 @@ export function LibraryPanes({
     }
     lastScope.current = scope;
   }, [scope, reading?.error]);
-  const tablet = useMediaQuery("(min-width: 721px) and (max-width: 1023px)") && !phone;
-  const drawer = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = drawer.current;
-    if (!dialog || !tablet || pane !== "nav") return;
-    dialog.showModal();
-    return () => dialog.close();
-  }, [tablet, pane]);
+  const { recent, reveal, browse } = useLibraryNavigation();
+  const assistant = useContext(AssistantButtonContext);
+  const { recentOnly, tablet } = panes;
   const [reverse, sort] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   async function pickFolder(path: string | null) {
-    if (trash.active && path !== null && allNotes && !await allNotes()) return;
-    if(onBrowse && !await onBrowse(path || ""))return;
-    reading?.navigate(path || "");
-    panes.browse(path);
+    if (trash.active && allNotes && !await allNotes()) return;
+    await reveal(path ?? "");
   }
   useEffect(() => {
     const key = async (e: KeyboardEvent) => {
@@ -652,475 +667,285 @@ export function LibraryPanes({
     }, 150);
     return () => { live = false; clearTimeout(timer); };
   }, [q, searchContent, source, parsed, term, tagged, attempt]);
-  const { directories, notes } = useMemo(() => {
-    const counts = new Map<string, number>();
-    const notes: string[] = [];
-    for (const path of paths) {
-      if (starredOnly && (isFolder(path) || !stars.has(path))) continue;
-      if (q) {
-        if (currentOnly && folder && !path.startsWith(folder)) continue;
-        if (tagged) {
-          if (result?.hits.has(path) && !reading?.blocker(path)) notes.push(path);
-          continue;
-        }
-        const lowerPath = path.toLocaleLowerCase();
-        if (!isFolder(path) && (lowerPath.includes(q) || (result?.query === q && result.hits.has(path)))) notes.push(path);
-        if (starredOnly) continue;
-        let slash = path.indexOf("/");
-        while (slash >= 0) {
-          const dir = path.slice(0, slash + 1);
-          if ((!currentOnly || !folder || (dir.startsWith(folder) && dir !== folder)) && entryName(dir).toLocaleLowerCase().includes(q)) counts.set(dir,(counts.get(dir) || 0) + (isFolder(path) ? 0 : 1));
-          slash = path.indexOf("/",slash+1);
-        }
-        continue;
-      }
-      if (folder !== null) {
-        if (!path.startsWith(folder)) continue;
-        const end = path.indexOf("/", folder.length);
-        if (end !== -1) {
-          const dir = path.slice(0, end + 1);
-          counts.set(dir, (counts.get(dir) || 0) + (isFolder(path) ? 0 : 1));
-          continue;
-        }
-      }
-      if (!isFolder(path)) notes.push(path);
-    }
-    const collator = new Intl.Collator("zh-CN", { numeric: true });
-    const compare = (a: string, b: string) =>
-      (reverse ? -1 : 1) * collator.compare(a, b);
-    return {
-      directories: Array.from(counts).sort(([a], [b]) => compare(a, b)),
-      notes: notes.sort(compare),
-    };
-  }, [paths, q, folder, reverse, currentOnly, result, starredOnly, stars, tagged]);
-  const shownRows = useMemo(
-    () => [...directories.map(([p]) => p), ...notes],
-    [directories, notes],
-  );
-  const searching = !!q && (result?.query !== q || !!result.error);
-  const destination = q || starredOnly ? null : folder;
+  const filtered = Boolean(q || starredOnly || recentOnly);
+  const searching = !!q && (!result || !!result.error);
+  const matching = useMemo(() => {
+    if (!filtered) return paths;
+    const opened = new Set(recent);
+    return paths.filter(path => {
+      if (isFolder(path) || (recentOnly && !opened.has(path)) || (starredOnly && !stars.has(path))) return false;
+      if (!q) return true;
+      if (currentOnly && folder && !path.startsWith(folder)) return false;
+      if (tagged) return result?.hits.has(path) && !reading?.blocker(path);
+      return path.toLowerCase().includes(term) || result?.hits.has(path);
+    });
+  }, [paths, filtered, recent, recentOnly, starredOnly, stars, q, currentOnly, folder, tagged, result, reading, term]);
+  // Search has a separate expansion state. Folding a result never changes the library tree.
+  const [closed, fold] = useState(new Set<string>());
+  const [filteredClosed, foldResults] = useState(new Set<string>());
+  const folds = filtered ? filteredClosed : closed;
+  const setFolds = filtered ? foldResults : fold;
+  const tree = useMemo(() => fileTree(matching, reverse, folds, filtered), [matching, reverse, folds, filtered]);
+  const [sheet, showSheet] = useState<'options' | 'batch' | 'review' | 'level'>();
   const selection = useEntrySelection({
-    io: entries,
-    disabled: busy || trash.active || browsingTags,
-    paths,
-    rows: shownRows,
-    scope: JSON.stringify([
-      historyKey,
-      browsingTags,
-      folder,
-      query,
-      starredOnly,
-      currentOnly,
-      trash.active,
-    ]),
-    folder: destination,
-    loading: searching,
-    phone,
-    browse: pickFolder,
+    chooseLevel: () => showSheet('level'),
+    io: entries, disabled: busy || trash.active || browsingTags,
+    paths, rows: tree.visible, selectable: tree.selectable, filtered,
+    scope: JSON.stringify([historyKey, browsingTags, query, starredOnly, recentOnly, currentOnly,
+      currentOnly && q ? folder : null, trash.active, scope]),
+    folder: filtered ? null : folder || '', loading: searching, phone, browse: pickFolder,
   });
   const { commands } = selection;
-  const [options, showOptions] = useState(false);
+  useLayoutEffect(() => {
+    if (selection.mode && (panes.tight || tablet || phone)) panes.dismissAssistant?.();
+  }, [selection.mode, panes.tight, tablet, phone, panes.dismissAssistant]);
+  const singleMenu = useRef<((path: string) => void) | null>(null);
+  const close = () => showSheet(undefined);
+  const scrollTop = useRef(0);
+  const fullTree = !filtered && !browsingTags && !trash.active;
+  useLayoutEffect(() => {
+    if (selection.list.current) selection.list.current.scrollTop = fullTree ? scrollTop.current : 0;
+    foldResults(new Set());
+  }, [fullTree, query, recentOnly, starredOnly, currentOnly]);
+  function unfold(dir: string) {
+    fold(previous => {
+      const next = new Set(previous);
+      for (let parent = dir; parent; parent = parentFolder(parent)) next.delete(parent);
+      return next;
+    });
+  }
+  function scrollTo(path: string) {
+    requestAnimationFrame(() => {
+      const row = selection.list.current?.querySelector<HTMLElement>(`.entry-row[data-library-path="${CSS.escape(path)}"]`);
+      row?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  useLayoutEffect(() => {
+    if (!active || trash.active || reading?.blocker(active)) return;
+    const dir = parentFolder(active);
+    if (!filtered) {
+      panes.setFolder(dir);
+      unfold(dir);
+      scrollTo(active);
+    }
+  }, [active]);
+  useLayoutEffect(() => {
+    if (folder) unfold(folder);
+  }, [folder]);
+  useLayoutEffect(() => {
+    if (!panes.location) return;
+    const {dir, path} = panes.location;
+    unfold(dir);
+    if (dir || path) scrollTo(path || dir);
+    else if (selection.list.current) selection.list.current.scrollTop = 0;
+  }, [panes.location]);
+  function toggleFolder(dir: string) {
+    setFolds(previous => {
+      const next = new Set(previous);
+      if (next.has(dir)) next.delete(dir);
+      else next.add(dir);
+      return next;
+    });
+  }
+  async function switchView(view: 'notes' | 'recent' | 'stars' | 'tags') {
+    if (trash.active && allNotes && !await allNotes()) return;
+    if (!await browse('')) return;
+    panes.browse(null, view === 'stars', view === 'recent');
+    if (!phone) setColumns(3);
+    if (view === 'tags') showTags(true);
+  }
   function menuCommand(action: () => void) {
-    showOptions(false);
+    close();
     action();
   }
-  const listMenuItems = <>
-    <QuickMenuItem phone={phone} close={() => showOptions(false)} />
-    {phone && selection.ios && !selection.mode && <button onClick={() => menuCommand(selection.enter)}>选择</button>}
+  const journalButtons = journal?.preferences.visible && <Suspense fallback={<div className="journal-placeholder" aria-hidden="true" />}>
+    <JournalCalendar {...journal} open={(path, period) => {
+      close();
+      return journal.open(path, period);
+    }} active={trash.active ? '' : active} disabled={busy || !journal.preferences.ready || !reading?.ready} />
+  </Suspense>;
+  const shareButton = myShares && <button className="my-shares" onClick={() => menuCommand(myShares)}><ShareAltOutlined aria-hidden="true" />我的分享</button>;
+  const syncButton = devices && <button title="设备与同步" aria-label="设备与同步" onClick={() => menuCommand(devices)}><CloudSyncOutlined aria-hidden="true" />同步</button>;
+  const trashButton = <button className="sidebar-trash" aria-current={trash.active ? 'page' : undefined} disabled={trash.disabled}
+    onClick={() => menuCommand(() => { if (!phone) setColumns(3); trash.open(); })}><DeleteOutlined aria-hidden="true" />回收站</button>;
+  const recentButton = <button aria-current={recentOnly && !trash.active ? 'page' : undefined}
+    onClick={() => menuCommand(() => switchView('recent'))}><ClockCircleOutlined aria-hidden="true" />最近</button>;
+  const tagButton = <button aria-current={(browsingTags || origin?.browsingTags) && !trash.active ? 'page' : undefined}
+    disabled={!entries} onClick={() => menuCommand(() => switchView('tags'))}><TagsOutlined aria-hidden="true" />标签</button>;
+  const noteButton = <button aria-label={phone ? '笔记' : '全部笔记'} aria-current={!starredOnly && !recentOnly && !browsingTags && !trash.active && !origin ? 'page' : undefined}
+    onClick={() => switchView('notes')}><BookOutlined aria-hidden="true" />笔记</button>;
+  const starButton = <button aria-current={starredOnly && !trash.active ? 'page' : undefined}
+    onClick={() => switchView('stars')}><StarOutlined aria-hidden="true" />加星</button>;
+  const rail = <AppShell.Navbar className="sidebar workspace-rail" aria-label="笔记库导航">
+    {avatar}{recentButton}{noteButton}{starButton}{tagButton}
+    <div className="rail-bottom">
+      {trashButton}{syncButton}
+      <button aria-label="专注写作" title="专注写作" onClick={panes.toggleFocus}><FullscreenOutlined aria-hidden="true" />专注</button>
+    </div>
+  </AppShell.Navbar>;
+  const receipts = <>
     <button aria-label={commands.undoLabel} disabled={!commands.canUndo} onClick={() => menuCommand(commands.undo)}>
-      {commands.undoLabel}{!phone && <kbd>{selection.mac ? "⌘Z" : "Ctrl+Z"}</kbd>}
+      {commands.undoLabel}{!phone && <kbd>{selection.mac ? '⌘Z' : 'Ctrl+Z'}</kbd>}
     </button>
     <button disabled={!commands.hasDetails} onClick={() => menuCommand(commands.showDetails)}>上次文件操作…</button>
   </>;
-  const listMenu = entries && (phone ? <button aria-label="列表更多" aria-haspopup="dialog" onClick={() => showOptions(true)}><PhoneIcon name="more" /></button>
-    : <Popup label="列表更多" icon={<PhoneIcon name="more" />}>{listMenuItems}</Popup>);
-  const selectTrigger = entries && !(selection.ios && phone) && <button className="batch-select-trigger" onClick={selection.enter}>选择</button>;
-  const tools = (
-    <>
-      <button disabled={searching} onClick={selection.all}>
-        全选
-      </button>
-      <button
-        disabled={!selection.count || commands.busy}
-        onClick={() => selection.act("move")}
-      >
-        移动到…
-      </button>
-      {!selection.handheld && commands.recent.length > 0 && (
-        <Popup label="最近移动目标" icon="▾">
-          {commands.recent.map((p) => (
-            <button
-              key={p}
-              disabled={!selection.count}
-              onClick={() => selection.act("move", p)}
-            >
-              移到 {p || "我的文件夹"}
-            </button>
-          ))}
-        </Popup>
-      )}
-      <Popup label="批量更多操作" icon="•••">
-        <button disabled={!selection.count} onClick={() => selection.act("copy")}>
-          复制到…
-        </button>
-        {!selection.mac && (
-          <button
-            disabled={!selection.count}
-            onClick={() => selection.clipboard("move")}
-          >
-            剪切
-          </button>
-        )}
-        <button
-          disabled={!selection.count}
-          onClick={() => selection.clipboard("copy")}
-        >
-          复制项目
-        </button>
-        <button
-          disabled={!selection.count}
-          onClick={() => selection.act("group")}
-        >
-          新建文件夹并移入…
-        </button>
-        <button
-          disabled={!selection.count}
-          onClick={() => selection.act("delete")}
-        >
-          移入回收站
-        </button>
-      </Popup>
-    </>
-  );
-  const toolbar = selection.mode && (
-    <div className="batch-bar" role="toolbar" aria-label="批量操作">
-      <span aria-live="polite">已选 {selection.count} 项</span>
-      {!(phone && selection.ios) && tools}
-      <button onClick={selection.exit}>取消</button>
-    </div>
-  );
-  function rowProps(p: string) {
-    return {
-      "data-selected": selection.selected(p) || undefined,
-      "data-cut": selection.cut(p) || undefined,
-      draggable: !!entries && !selection.handheld && !commands.busy,
-    };
-  }
-  function selectionButtonProps(p: string) {
-    return {
-      "aria-pressed": selection.mode ? selection.selected(p) : undefined,
-      "aria-description": selection.inherited(p) ? "随上级文件夹" : undefined,
-    };
-  }
-  function inheritedLabel(p: string) {
-    return selection.inherited(p) && <span className="entry-status">随上级文件夹</span>;
-  }
-  const listTitle = browsingTags ? "标签" : tagged && !searching ? `搜索结果 · ${notes.length} 篇` : q ? "搜索结果" : starredOnly ? "加星" : folder === null ? "全部笔记" : entryName(folder);
-  const emptyMessage = starredOnly
-    ? "还没有加星的笔记。右键笔记或点击笔记右上角的星形按钮即可加星。"
-    : "此处还没有笔记";
-  const sidebar = (
-    <AppShell.Navbar className="sidebar" aria-label="笔记库目录">
-      {phone ? (
-        <header className="phone-head">
-          <button aria-label="返回笔记列表" onClick={() => setPane("list")}><PhoneIcon name="back" /></button>
-          <h1>笔记库目录</h1>
-        </header>
-      ) : avatar}
-      {vault}
-      {!phone && <Button type="primary" icon={<PlusOutlined />} className="create-button" aria-label="新建笔记" aria-haspopup="dialog"
-        disabled={busy || !entries} onClick={e => create(e.currentTarget)}>新建笔记</Button>}
-      <div className="side-files">
-        <button aria-label="全部笔记" className={"all-notes" + (!trash.active && !browsingTags && !origin && !starredOnly && folder === null ? " current" : "")}
-          onClick={async () => { if (!allNotes || await allNotes()) pickFolder(null); }}>
-          <AppstoreOutlined />全部笔记
-        </button>
-        <button aria-label="加星" className={"all-notes" + (starredOnly && !trash.active ? " current" : "")}
-          aria-current={starredOnly && !trash.active ? "page" : undefined}
-          onClick={async () => { if (!trash.active || !allNotes || await allNotes()) {if(onBrowse && !await onBrowse(""))return;reading?.navigate("");panes.browse(null, true);} }}>
-          <StarOutlined />加星
-        </button>
-        <button aria-label="标签" className={"all-notes" + ((browsingTags || origin?.browsingTags) && !trash.active ? " current" : "")}
-          aria-current={(browsingTags || origin?.browsingTags) && !trash.active ? "page" : undefined}
-          disabled={!entries} onClick={async () => {
-            if (trash.active && allNotes && !await allNotes()) return;
-            if (onBrowse && !await onBrowse("")) return;
-            reading?.navigate("");
-            panes.browse(null);
-            showTags(true);
-          }}><TagsOutlined />标签</button>
-        <FolderTree reading={reading} paths={paths} active={trash.active ? null : folder} select={pickFolder} />
-        <button className={"sidebar-trash" + (trash.active ? " current" : "")} aria-current={trash.active ? "page" : undefined}
-          disabled={trash.disabled} onClick={trash.open}><PhoneIcon name="trash" />回收站</button>
-      </div>
-      {phone && <div className="phone-library-actions">{listActions}</div>}
-      {journal?.preferences.visible && <Suspense fallback={null}>
-        <JournalCalendar {...journal} active={trash.active ? "" : active}
-          disabled={busy || !journal.preferences.ready || !reading?.ready} />
-      </Suspense>}
-      {!phone && (
-        <div className="layout-options" aria-label="面板布局">
-          {[3, 2, 1].map((n) => (
-            <button
-              key={n}
-              aria-label={["", "单栏布局", "双栏布局", "三栏布局"][n]}
-              title={["", "单栏布局", "双栏布局", "三栏布局"][n]}
-              aria-pressed={columns === n}
-              onClick={() => {
-                setColumns(n);
-                setPane("doc");
-              }}
-            >
-              <i data-cols={n} />
-            </button>
-          ))}
-        </div>
-      )}
-    </AppShell.Navbar>
-  );
+  const options = <>
+    <QuickMenuItem phone={phone} close={close} />
+    <button aria-label="切换排序" aria-pressed={reverse} onClick={() => menuCommand(() => sort(!reverse))}>
+      {reverse ? '切换为名称升序' : '切换为名称降序'}
+    </button>
+    <button onClick={() => menuCommand(() => setFolds(new Set([...tree.children.keys()].filter(Boolean))))}>折叠全部</button>
+    <button onClick={() => menuCommand(() => setFolds(new Set()))}>展开全部</button>
+    {phone && <>{assistant?.launch && <button onClick={() => menuCommand(assistant.launch!)}>展开笔记助手</button>}{recentButton}{tagButton}{journalButtons}{shareButton}{trashButton}{syncButton}{listActions}</>}
+    {receipts}{extraActions}
+  </>;
+  const review = <button className="review-selection" aria-live="polite" disabled={!selection.count} onClick={() => showSheet('review')}>
+    已选 {selection.count} 项<DownOutlined aria-hidden="true" />
+  </button>;
+  const treeHeader = <div className={phone ? 'phone-head phone-library-head tree-header' : 'tree-header'}>
+    {selection.mode ? <>{review}<button onClick={selection.exit}>取消</button></> : <>
+      {phone && avatar}
+      {phone && (trash.active || browsingTags || recentOnly) ? <h1>{trash.active ? '回收站' : browsingTags ? '标签' : '最近'}</h1> : vault}
+      {!trash.active && !browsingTags && entries && <button className="batch-select-trigger" disabled={busy} onClick={selection.enter}>选择</button>}
+      {phone ? <button aria-label="文件树更多" aria-haspopup="dialog" onClick={() => showSheet('options')}><PhoneIcon name="more" /></button>
+        : <Popup label="文件树更多" icon={<PhoneIcon name="more" />}>{options}</Popup>}
+    </>}
+  </div>;
+  const noSelection = !selection.count || commands.busy || busy;
+  const batchOptions = <>
+    <button disabled={searching} onClick={() => menuCommand(selection.all)}>{filtered ? '全选结果' : selection.level === undefined ? '全选本层…' : `全选本层 · ${entryName(selection.level)}`}</button>
+    <button disabled={noSelection} onClick={() => menuCommand(() => selection.act('copy'))}>复制到…</button>
+    {!selection.mac && <button disabled={noSelection} onClick={() => menuCommand(() => selection.clipboard('move'))}>剪切</button>}
+    <button disabled={noSelection} onClick={() => menuCommand(() => selection.clipboard('copy'))}>复制项目</button>
+    <button disabled={noSelection} onClick={() => menuCommand(() => selection.act('group'))}>新建文件夹并移入…</button>
+    {phone && selection.count === 1 && <button onClick={() => menuCommand(() => { singleMenu.current?.(selection.effective[0]); selection.exit(); })}>项目操作…</button>}
+    {phone && selection.count === 1 && !isFolder(selection.effective[0]) && <button disabled={!stars.ready} onClick={() => menuCommand(() => stars.toggle(selection.effective[0]))}>
+      {stars.has(selection.effective[0]) ? '取消加星' : '加星'}
+    </button>}
+    <button onClick={() => sort(!reverse)}>{reverse ? '切换为名称升序' : '切换为名称降序'}</button>
+    {receipts}
+  </>;
+  const actions = <div className={phone ? 'phone-tabs batch-phone-actions tree-actions' : 'batch-bar tree-actions'} role="toolbar" aria-label="批量操作">
+    <button className="tree-move" disabled={noSelection} onClick={() => selection.act('move')}><FolderOpenOutlined aria-hidden="true" />{phone ? '移动' : '移动到…'}</button>
+    <button className="tree-delete" disabled={noSelection} onClick={() => selection.act('delete')}><DeleteOutlined aria-hidden="true" />删除</button>
+    {phone ? <button onClick={() => showSheet('batch')}><PhoneIcon name="more" />更多</button>
+      : <Popup label="批量更多操作" icon={<PhoneIcon name="more" />}>{batchOptions}</Popup>}
+  </div>;
+  const searchBar = <div className="list-search">
+    <SearchField input={input} query={query} change={value => { if (value || !panes.returnFromTag()) search(value); }}
+      folder={folder} currentOnly={currentOnly} setCurrentOnly={setCurrentOnly} starredOnly={starredOnly} history={history} />
+  </div>;
+  useEffect(() => {
+    if (!selection.mode && sheet !== 'options') close();
+  }, [selection.mode]);
+  useEffect(() => { if (!phone) close(); }, [phone]);
+  const gate = !filtered && folder && reading?.blocker(folder);
+  const emptyMessage = starredOnly ? '还没有加星的笔记。右键笔记或点击笔记右上角的星形按钮即可加星。'
+    : recentOnly ? '还没有最近打开的笔记' : '此处还没有笔记';
   return (
-    <EntryMenus
-      fromTemplate={fromTemplate}
-      selection={selection}
-      share={share}
-      paths={paths}
-      phone={phone}
-      stars={stars}
-      reading={reading} io={busy ? undefined : entries}
+    <EntryMenus singleMenu={singleMenu} fromTemplate={fromTemplate} selection={selection} share={share} paths={paths} phone={phone}
+      stars={stars} reading={reading} io={busy ? undefined : entries}
       onChange={(src, dst) => {
         if (!src) pickFolder(dst);
-        else if (folder !== null && folder.startsWith(src))
-          pickFolder(dst ? dst + folder.slice(src.length) : parentFolder(src));
-      }}
-    >
-      {!phone && columns < 3 && (
-        <button className="restore-layout" onClick={() => columns === 1 ? panes.toggleFocus() : setColumns(3)}>
-          {columns === 1 ? "退出专注" : "展开目录"}
-        </button>
-      )}
-      {!phone && (
-        <nav className="mobile-bar" aria-label="工作区面板">
-          {(
-            [
-              ["nav", "目录"],
-              ["list", "列表"],
-              ["doc", "正文"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              aria-pressed={pane === key}
-              onClick={() => setPane(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-      )}
-      {phone && pane === "list" && !selection.mode && (
-        <nav className="phone-tabs" aria-label="笔记库导航">
-          <button
-            aria-current={!trash.active && !browsingTags && !origin && !starredOnly && folder === null ? "page" : undefined}
-            onClick={async () => {if(!allNotes || await allNotes()) pickFolder(null);}}
-          >
-            <PhoneIcon name="notes" />
-            笔记
-          </button>
-          <button
-            className="phone-new"
-            aria-label="新建"
-            aria-haspopup="dialog"
-            onClick={e => create(e.currentTarget)}
-            disabled={busy || !entries}
-          >
-            <i>
-              <PhoneIcon name="new" />
-            </i>
-            新建
-          </button>
-          <button
-            aria-current={folder !== null ? "page" : undefined}
-            onClick={() => pickFolder("")}
-          >
-            <PhoneIcon name="folder" />
-            文件夹
-          </button>
-        </nav>
-      )}
-      {phone && selection.ios && selection.mode && pane === 'list' && <nav className="phone-tabs batch-phone-actions" aria-label="所选项目操作">{tools}</nav>}
-      {options && <PhoneSheet title="列表更多" close={() => showOptions(false)}>{listMenuItems}</PhoneSheet>}
-      {commands.feedback}
-      {commands.modal}
-      {selection.box && <div aria-hidden="true" className="entry-marquee" style={selection.box}/>}
-      {tablet ? (
-        <dialog ref={drawer} className="directory-drawer" aria-label="笔记库目录" onCancel={() => setPane("list")}>
-          <button type="button" onClick={() => setPane("list")}>关闭目录</button>
-          {sidebar}
-        </dialog>
-      ) : sidebar}
-      <section className="note-list-pane" aria-label="笔记列表">
-        {phone && !selection.mode && (
-          <header className="phone-head phone-library-head">
-            {avatar}
-            {!trash.active && folder && (
-              <button
-                aria-label="上一级目录"
-                onClick={() => pickFolder(parentFolder(folder))}
-              >
-                <PhoneIcon name="back" />
-              </button>
-            )}
-            <h1>
-              {trash.active ? "回收站" : listTitle}
-            </h1>
-            {!trash.active && !browsingTags && selectTrigger}
-            <button aria-label="打开笔记库目录" onClick={() => setPane("nav")}>
-              <PhoneIcon name="folder" />
-            </button>
-            {!trash.active && !browsingTags && listMenu}
-          </header>
-        )}
+        else if (folder !== null && folder.startsWith(src)) pickFolder(dst ? dst + folder.slice(src.length) : parentFolder(src));
+      }}>
+      {!phone && rail}
+      {!phone && (!active || gate || reading?.blocker(active)) && !panes.treeVisible && <div className="empty-tree-toggle"><TreeToggle /></div>}
+      {!phone && tablet && panes.treeVisible && !selection.mode && <button className="tree-scrim" aria-label="关闭文件树" onClick={() => setPane('doc')} />}
+      {commands.feedback}{commands.modal}
+      {selection.box && <div aria-hidden="true" className="entry-marquee" style={selection.box} />}
+      {sheet === 'options' && <PhoneSheet title="文件树更多" close={close}><div className="tree-options" onClick={event => {
+        if ((event.target as Element).closest('button') && !(event.target as Element).closest('.journal-calendar')) close();
+      }}>{options}</div></PhoneSheet>}
+      {sheet === 'batch' && <PhoneSheet title="批量操作" close={close}><div className="tree-options">{batchOptions}</div></PhoneSheet>}
+      {sheet === 'level' && <PhoneSheet title="选择范围" close={close}>
+        <div className="tree-options">{[...tree.children.keys()].map(dir => <button key={dir} aria-pressed={dir === (folder || '')}
+          onClick={() => { selection.selectChildren(dir); close(); }}>{dir || '我的文件夹'}</button>)}</div>
+      </PhoneSheet>}
+      {sheet === 'review' && selection.mode && <PhoneSheet title={`已选 ${selection.count} 项`} close={close} dismissLabel="完成">
+        <ul className="selected-paths">{selection.effective.map(p => <li key={p}>{p}</li>)}</ul>
+      </PhoneSheet>}
+      <section className="note-list-pane tree-pane" aria-label="文件树" data-selecting={selection.mode || undefined}>
+        {phone && treeHeader}
+        {!phone && <>
+          {!trash.active && !browsingTags && searchBar}
+          <div className="tree-create">
+            <Button type="primary" icon={<PlusOutlined />} className="create-button" aria-label="新建笔记" aria-haspopup="dialog"
+              disabled={busy || !entries} onClick={e => create(e.currentTarget)}>新建</Button>
+            {listActions}
+          </div>
+          <div className="tree-shortcuts">{journalButtons}{shareButton}</div>
+          {treeHeader}
+        </>}
         {(browsingTags || tagged) && !trash.active && !reading?.ready && reading?.error &&
           <p role="alert">无法读取标签，请检查连接后重试 <Button onClick={() => reading.refresh(true)}>重试</Button></p>}
-        <TagBrowser key={scope} visible={browsingTags && !trash.active && !!library} title={!phone} choose={name => panes.viewTag(name, true)}
-          drawer={tablet && <button aria-label="打开目录" onClick={() => setPane("nav")}><PhoneIcon name="folder" /></button>} />
+        <TagBrowser key={scope} visible={browsingTags && !trash.active && !!library} title={!phone} choose={name => panes.viewTag(name, true)} drawer={null} />
         {trash.active ? <>
-          {!phone && <div className="list-title trash-list-title">
-            {tablet && <button aria-label="打开目录" onClick={() => setPane("nav")}><PhoneIcon name="folder" /></button>}
-            <h1>回收站</h1>
-          </div>}
+          {!phone && <div className="list-title trash-list-title"><h1>回收站</h1></div>}
           {trash.list}
         </> : browsingTags ? null : <>
-        {origin && <div className="tag-return"><Button type="text" aria-label={origin.browsingTags ? "返回标签" : "返回"} onClick={panes.returnFromTag}>
-          ‹ {origin.browsingTags ? "标签" : "返回"}</Button></div>}
-        <div className={phone && selection.mode ? "list-search batch-phone-search" : "list-search"}>
-          {tablet && <button aria-label="打开目录" onClick={() => setPane("nav")}><PhoneIcon name="folder" /></button>}
-          <SearchField input={input} query={query} change={value => { if (value || !panes.returnFromTag()) search(value); }} folder={folder} currentOnly={currentOnly} setCurrentOnly={setCurrentOnly} starredOnly={starredOnly} history={history}/>
-          <button
-            title={reverse ? "切换为名称升序" : "切换为名称降序"}
-            aria-label="切换排序"
-            aria-pressed={reverse}
-            onClick={() => sort(!reverse)}
-          >
-            {phone ? <PhoneIcon name="sort" /> : "⇅"}
-          </button>
-          {selection.mode && listMenu}
-        </div>
-        {!phone && !selection.mode && (
-          <div className="list-title">
-            {folder !== null && !q && (
-              <button
-                aria-label="上一级目录"
-                onClick={() =>
-                  pickFolder(folder ? folder.replace(/[^/]+\/$/, "") : null)
-                }
-              >
-                ‹
-              </button>
-            )}
-            <strong>{listTitle}</strong><div className="batch-list-menu">{selectTrigger}{listMenu}</div>
+          {origin && <div className="tag-return"><Button type="text" aria-label={origin.browsingTags ? '返回标签' : '返回'} onClick={panes.returnFromTag}>
+            ‹ {origin.browsingTags ? '标签' : '返回'}</Button></div>}
+          {phone && searchBar}
+          {selection.dragLabel && <span className="batch-drag-label" role="status">{selection.dragLabel}</span>}
+          {tagged && <small className="tag-status" role="status">{starredOnly ? '加星 · ' : currentOnly && folder ? folder.slice(0,-1) + ' · ' : ''}<span>搜索结果 · {searching ? '尚未完成' : matching.length + ' 篇'}</span></small>}
+          {q && (!tagged || library) && !result && <small role="status">{tagged ? '正在整理标签…' : '正在搜索…'}</small>}
+          {q && result?.error && <p role="alert">{result.error} <Button onClick={() => { setResult(undefined); retry(n => n + 1); }}>重试</Button></p>}
+          {gate && reading && <ReadingGate key={gate.path} path={gate.path} reading={reading} back={() => pickFolder(parentFolder(gate.path))} />}
+          <div ref={selection.list} onPointerDown={selection.marquee} data-virtual={filtered || undefined}
+            onScroll={e => { if (fullTree) scrollTop.current = e.currentTarget.scrollTop; }}
+            className="list-scroll file-tree" role="tree" aria-label="笔记和文件夹" aria-multiselectable="true"
+            data-library-path={folder || ''} data-library-background tabIndex={0}>
+            {phone && pane === 'list' && !selection.mode && !busy && !commands.busy && !sheet && <QuickSearchPull />}
+            {tree.visible.map(path => {
+              const dir = isFolder(path), name = entryName(path), expanded = !folds.has(path);
+              const depth = path.replace(/\/$/, '').split('/').length;
+              const locked = reading?.rules.some(r => r.path === path);
+              const current = dir ? folder === path : active === path;
+              const canSelect = !dir || !filtered;
+              const selected = selection.selected(path);
+              const hasChildren = tree.children.has(path);
+              const icon = locked ? <LockMark /> : dir ? (expanded && hasChildren ? <FolderOpenOutlined aria-hidden="true" /> : <FolderOutlined aria-hidden="true" />) : <FileOutlined aria-hidden="true" />;
+              return <div key={path} className={'entry-row' + (dir ? ' folder-row' : '')} data-library-path={path}
+                data-reading={!dir && current || undefined} data-selected={selected || undefined} data-cut={selection.cut(path) || undefined}
+                role="treeitem" aria-level={depth} aria-expanded={hasChildren ? expanded : undefined} aria-selected={canSelect ? selected : undefined}
+                style={{ '--depth': Math.min(depth - 1, phone ? 4 : 7) } as React.CSSProperties}
+                draggable={!!entries && canSelect && !phone && !commands.busy && !busy}>
+                {selection.checkbox(path)}
+                {hasChildren ? <button className="tree-expander" aria-expanded={expanded} aria-label={(expanded ? '折叠' : '展开') + name}
+                  onClick={() => toggleFolder(path)}>{expanded ? <DownOutlined aria-hidden="true" /> : <RightOutlined aria-hidden="true" />}</button> : <span className="tree-spacer" />}
+                <button className={'entry' + (dir ? ' folder-name' : '') + (current ? ' current' : '')}
+                  aria-label={name} aria-pressed={selection.mode && canSelect ? selected : undefined}
+                  aria-description={selection.inherited(path) ? '随上级文件夹' : stars.has(path) ? '已加星' : path}
+                  title={path} disabled={busy || commands.busy} aria-current={current ? dir ? 'location' : 'page' : undefined}
+                  onFocus={() => selection.focus(path)}
+                  onClick={e => selection.click(path, e, () => {
+                    history.remember(query);
+                    if (!dir) { if (!filtered && active === path) panes.setFolder(parentFolder(path)); open(path); }
+                    else if (filtered) pickFolder(path);
+                    else if (folds.has(path) || folder !== path || reading?.blocker(path)) pickFolder(path);
+                  })}>
+                  <span className="tree-kind">{icon}</span>
+                  <TreeName name={name} folder={dir} term={term} />
+                  {!dir && stars.has(path) && <StarFilled className="tree-star" aria-label="已加星" />}
+                </button>
+              </div>;
+            })}
+            {!matching.length && !searching && <p className="list-empty">{q ? '没有匹配的笔记' : emptyMessage}</p>}
           </div>
-        )}
-        {!q && folder && reading?.blocker(folder) ? <ReadingGate key={reading.blocker(folder)!.path} path={reading.blocker(folder)!.path} reading={reading}/> : <>
-        {toolbar}
-        {selection.dragLabel && <span className="batch-drag-label" role="status">{selection.dragLabel}</span>}
-        {tagged && <small className="tag-status" role="status">
-          {starredOnly ? "加星" : currentOnly && folder ? folder.slice(0,-1) : "全部笔记"} · {searching ? "尚未完成" : notes.length + " 篇"}
-        </small>}
-        {q && (!tagged || library) && result?.query!==q && <small role="status">{tagged ? "正在整理标签…" : "正在搜索…"}</small>}
-        {tagged && result?.error && <p role="alert">{result.error} <Button onClick={() => { setResult(undefined); retry(n => n + 1); }}>重试</Button></p>}
-        <div ref={selection.list} onPointerDown={selection.marquee} data-virtual={destination===null || undefined}
-          className="list-scroll"
-          data-library-path={folder || ""}
-          data-library-background
-          tabIndex={0}
-        >
-          {phone && pane === "list" && !selection.mode && !busy && !commands.busy && !options &&
-            <QuickSearchPull key={folder} />}
-          {directories.map(([dir, count]) => (
-            <div className="entry-row" key={dir} data-library-path={dir} {...rowProps(dir)}>
-              {selection.checkbox(dir)}
-              <button className="entry" {...selectionButtonProps(dir)} onClick={e => selection.click(dir,e,()=>{history.remember(query);pickFolder(dir);})}>
-                <span>
-                  <i className="folder-icon" />
-                  <MatchText text={entryName(dir)} term={term}/>
-                  {reading?.rules.some(r => r.path === dir) && <LockMark/>}
-                  {inheritedLabel(dir)}
-                </span>
-                <small>{reading?.blocker(dir) ? "已锁定" : `${count} 篇笔记`}</small>
-              </button>
-              {entries && <EntryMore name={dir} />}
-            </div>
-          ))}
-          {notes.map((path) => (
-            <div className="entry-row" key={path} data-library-path={path} {...rowProps(path)}>
-              {selection.checkbox(path)}
-              <button
-                className={"entry" + (active === path ? " current" : "")}
-                {...selectionButtonProps(path)}
-                aria-label={path.split("/").at(-1)}
-                title={path}
-                disabled={busy}
-                aria-current={active === path ? "page" : undefined}
-                onClick={e => selection.click(path,e,()=>{history.remember(query);open(path);})}
-              >
-                <span>
-                  <i className="file-icon" aria-hidden="true">
-                    {path.split(".").at(-1)?.slice(0, 1).toUpperCase()}
-                  </i>
-                  <MatchText text={entryName(path)} term={term}/>
-                  {reading?.rules.some(r => r.path === path) && <LockMark/>}
-                  {selection.mode && active === path && <span className="entry-status">阅读中</span>}
-                  {inheritedLabel(path)}
-                </span>
-                {tagged ? (
-                  <small title={path}>{parentFolder(path).slice(0,-1) || libraryTitle} · {result?.hits.get(path)?.map(tag => "#" + tag).join(" ")}</small>
-                ) : phone ? (
-                  (q || folder === null) &&
-                  parentFolder(path) && (
-                    <small><MatchText text={parentFolder(path).slice(0,-1)} term={term}/></small>
-                  )
-                ) : (
-                  <small>
-                    {dates?.get(path)?.slice(0, 10).replaceAll("-", ".") ||
-                      libraryTitle}
-                    {sizes?.get(path) !== undefined && `　${formatSize(sizes.get(path)!)}`}
-                    {(q || folder === null) && path.includes("/")
-                      ? <> · <MatchText text={parentFolder(path).slice(0,-1)} term={term}/></>
-                      : ""}
-                  </small>
-                )}
-              </button>
-              {entries && <EntryMore name={path} />}
-            </div>
-          ))}
-          {!notes.length && !directories.length && !(tagged && searching) && (
-            <p className="list-empty">
-              {q ? (result?.query !== q ? "正在搜索…" : result.error || "没有匹配的笔记") : emptyMessage}
-            </p>
-          )}
-        </div>
-        <footer>
-          总共 {directories.length + notes.length} 项{!phone && listActions}
-        </footer></>}</>}
+          {!phone && selection.mode && actions}
+        </>}
       </section>
+      {phone && pane !== 'doc' && (selection.mode ? actions : <nav className="phone-tabs" aria-label="笔记库导航">
+        {noteButton}<button className="phone-new" aria-label="新建" aria-haspopup="dialog" disabled={busy || !entries}
+          onClick={e => create(e.currentTarget)}><i><PhoneIcon name="new" /></i>新建</button>{starButton}
+      </nav>)}
     </EntryMenus>
   );
 }
-function formatSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-function EntryMore({ name }: { name: string }) {
-  return (
-    <button
-      type="button"
-      className="entry-more"
-      aria-haspopup="menu"
-      aria-label={(name.split("/").filter(Boolean).at(-1) || name) + " 的操作"}
-    >
-      •••
-    </button>
-  );
+
+function TreeName({ name, folder, term }: { name: string; folder: boolean; term: string }) {
+  const suffix = !folder && !term && name.match(/(?:[-_]v\d{1,4})?\.[^.\s]{1,10}$/i);
+  if (!suffix || !suffix.index) return <span className="tree-name"><MatchText text={name} term={term} /></span>;
+  return <span className="tree-name"><span>{name.slice(0, suffix.index)}</span><span>{suffix[0]}</span></span>;
 }

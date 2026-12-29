@@ -301,7 +301,9 @@ export function useBatchCommands(
         const settled = j.steps.filter(
           (s) => s.status === "done" || s.status === "skipped",
         );
-        if (settled.length) finish(settled.map((s) => s.source));
+        // After replay the tree can already contain the new paths under the same file IDs.
+        if (settled.length) finish(settled.flatMap(s =>
+          j.op === "move" && s.status === "done" ? [s.source, s.destination] : [s.source]));
         if (completed.length || j.created) {
           let undoable: Job | undefined;
           if (j.reverse) {

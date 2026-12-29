@@ -1,3 +1,4 @@
+import { UploadOutlined } from "@ant-design/icons";
 import { QuickSearch } from "./QuickSearchDialog";
 import type { QuickFile } from "./quickSearch";
 import { TagLibrary, type TagSource } from "./TagLibrary";
@@ -68,6 +69,7 @@ import {
 } from "./preferences";
 import "./style.css";
 import "./phone.css";
+import "./workspaceNavigation.css";
 import "./workspace.css";
 const Admin = lazy(() => import("./Admin"));
 import { AccountAction, accountAction } from "./AccountAction";
@@ -236,7 +238,9 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   const initialLocation = useRef(new URLSearchParams(location.search));
   const [editorRevision, setEditorRevision] = useState(0);
   const originalHandler = useRef("");
-  function openSettings() {
+  const [settingsSection, setSettingsSection] = useState<string>();
+  function openSettings(section?: string) {
+    setSettingsSection(section);
     originalHandler.current = note ? handlerKey(note.path) : "";
     setSettingsOpen(true);
   }
@@ -328,7 +332,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   }, [token]);
   async function listVaults() {
     const v = await fetchVaults();
-    if (!v.length) panes.setPane("nav");
+    if (!v.length) panes.setPane("list");
     setVault((x) => v.find(item => item.id === x)?.id || v.find(item => item.id === initialLocation.current.get("vault"))?.id || v[0]?.id || "");
   }
   const activeVault=useRef(vault);activeVault.current=vault;
@@ -618,8 +622,17 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
     path => byPath.get(path)?.file_id, msg);
   const openPath = (path: string) => {
     const file = byPath.get(path);
-    if (file) select(file);
+    return file ? select(file) : Promise.resolve(false);
   };
+  async function browseFolder(target: string) {
+    initialLocation.current = new URLSearchParams();
+    if (note && reading.rules.some(rule => containsEntry(rule.path, note.path) && !containsEntry(rule.path, target))) {
+      if (!await leave()) return false;
+      setNote(null);
+    }
+    reading.navigate(target);
+    return true;
+  }
   const paths = reading.ready ? reading.paths(files.map((f) => entryPath(f.path, f.current_content_hash))) : [];
   const entries: EntryIO = {
     identities: Object.fromEntries(files.map((f) => [f.path, f.file_id])),
@@ -741,7 +754,8 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
   const sharing = useNoteShare(shareClient, entries, reading, msg);
   return (
     <TagLibrary scope={tagScope} source={vault && reading.ready && view === "files" ? tagSource : undefined} dirty={hasUnsavedEdits} open={panes.viewTag}>
-    <WorkspaceShell switchFeedback={switching.feedback} className={phone ? "layout android-phone" : "layout"} data-pane={panes.pane} data-columns={panes.columns}>
+    <WorkspaceShell navigation={{ panes, scope: batchScope, title: vaults.find(v => v.id === vault)?.name || "笔记库",
+      readable: paths.filter(p => !p.endsWith('/') && !reading.blocker(p)), open: openPath, browse: browseFolder }} switchFeedback={switching.feedback} className={phone ? "layout android-phone" : "layout"} data-pane={panes.pane} data-columns={panes.columns}>
       <QuickSearch paths={paths} entries={entries} active={note?.path ?? ""}
         stars={stars} reading={reading} name={vaults.find(v=>v.id===vault)?.name ?? "笔记库"}
         disabled={settingsOpen || !!switching.feedback} select={selectQuick}>
@@ -749,18 +763,15 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         key={vault}
         share={sharing.open}
         reading={reading}
-        onBrowse={async target=>{initialLocation.current=new URLSearchParams();if(note && reading.rules.some(r=>containsEntry(r.path,note.path) && !containsEntry(r.path,target))){if(!await leave())return false;setNote(null);} return true;}}
         phone={phone}
         panes={panes}
         stars={stars}
         paths={paths}
         entries={vault ? entries : undefined}
         journal={vault ? {preferences: journal, open: openJournal} : undefined}
-        sizes={new Map(files.map((f) => [f.path, f.current_content_size]))}
-        dates={new Map(files.map((f) => [f.path, f.updated_at || ""]))}
         active={note?.path || ""}
         open={openPath}
-        libraryTitle="笔记库"
+        myShares={() => openSettings("我的分享")}
         vault={
           <div className="vault client-vault-row">
             <Choice aria-label="笔记库" value={vault}
@@ -774,7 +785,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         }
         create={setCreateAnchor}
         fromTemplate={templates.document}
-        avatar={<SettingsButton avatar={profile.avatar} open={openSettings}/>}
+        avatar={<SettingsButton avatar={profile.avatar} open={() => openSettings()}/>}
         searchContent={searchContent}
         historyKey={vault}
         trash={{active:view === 'trash',disabled:!vault,open:openTrash,list:<TrashList phone={phone}
@@ -786,9 +797,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
           }}/>}}
         allNotes={() => { if (view === 'trash') setView('files'); return true; }}
         listActions={
-          <button disabled={!vault} onClick={() => picker.current?.click()}>
-            上传笔记
-          </button>
+          <button disabled={!vault} title="上传笔记" aria-label="上传笔记" onClick={() => picker.current?.click()}><UploadOutlined /></button>
         }
       />
       {templates.request && reading.ready && <Suspense fallback={null}><TemplateDialog request={templates.request} preferences={journal} paths={paths}
@@ -818,7 +827,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
         fromTemplate={() => templates.document(panes.folder || "")} paths={paths} io={entries} close={() => setCreateAnchor(null)}
         createAtPath={async (path, bytes) => { if (await leave()) await create(path, bytes); }}
         browse={folder => { setView("files"); panes.browse(folder); }} />}
-      {settingsOpen && <PersonalSettings vaultManager={<VaultManager current={vault} list={fetchVaults} create={newVault} rename={renameVault} remove={deleteVault}/>} journal={vault ? {preferences: journal, paths, writer:templateWriter} : undefined} mcp={<McpSettings key={profile.email} local={connection} request={accountMcp} origin={location.origin}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={() => {clearBatchHistory(location.origin, profile.email); logout();}} preferences={preferences} updatePluginSetting={updatePluginSetting}
+      {settingsOpen && <PersonalSettings initialSection={settingsSection} vaultManager={<VaultManager current={vault} list={fetchVaults} create={newVault} rename={renameVault} remove={deleteVault}/>} journal={vault ? {preferences: journal, paths, writer:templateWriter} : undefined} mcp={<McpSettings key={profile.email} local={connection} request={accountMcp} origin={location.origin}/>} profile={profile} request={profileRequest} phone={phone} close={closeSettings} confirmLeave={leave} logout={() => {clearBatchHistory(location.origin, profile.email); logout();}} preferences={preferences} updatePluginSetting={updatePluginSetting}
         exportPanel={vault ? <LibraryResources authorize={reading.exportWith} vaultName={vaults.find(v => v.id === vault)?.name || vault} base={base} token={token} onImported={list} viewFolder={async folder => { if (!await leave()) return; setNote(null); setView("files"); panes.browse(folder ? folder + "/" : null); closeSettings(); }}/> : <p>请先选择笔记库。</p>}
         audit={<Audit token={token}/>} manage={profile.admin && <a href="/gm" onClick={async e => { if (!dirty.current) return; e.preventDefault(); if (await leave()) location.assign("/gm"); }}>服务端管理</a>}
         shares={<Sharing client={shareClient} vaults={vaults}/>}/>}
@@ -850,7 +859,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
             </button>
           </div>
         )}
-        {vault && !reading.ready ? <p role="status">{reading.error || "正在读取保护状态…"}</p> : view === "files" && folderGate ? null : view === "files" && fileGate ? <ReadingGate key={fileGate.path} reading={reading} path={fileGate.path} back={phone ? ()=>{reading.navigate(panes.folder || '');panes.setPane('list');} : undefined}/> : view === "files" && note ? (
+        {vault && !reading.ready ? <p role="status">{reading.error || "正在读取保护状态…"}</p> : view === "files" && folderGate && (!note || fileGate) ? null : view === "files" && fileGate ? <ReadingGate key={fileGate.path} reading={reading} path={fileGate.path} back={phone ? ()=>{reading.navigate(panes.folder || '');panes.setPane('list');} : undefined}/> : view === "files" && note ? (
           <>
             <Editor
               key={JSON.stringify([note.file_id, note.path, editorRevision])}
@@ -894,7 +903,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
             <h1>{vault ? "笔记库" : "创建你的第一个笔记库"}</h1>
             <p>
               {files.length
-                ? "从笔记列表打开一篇笔记。"
+                ? "从文件树打开一篇笔记。"
                 : vault
                   ? "新建笔记，或上传已有文件。"
                   : "创建笔记库，开始整理笔记。"}

@@ -46,7 +46,8 @@ export default function JournalCalendar({ preferences, active, disabled, open }:
       const above = rect.top - panel.offsetHeight - margin;
       const top = above >= margin ? above : Math.min(rect.bottom + margin, innerHeight - panel.offsetHeight - margin);
       const listRect = noteList?.getBoundingClientRect();
-      const rightEdge = listRect && listRect.left >= rect.right ? listRect.right : innerWidth;
+      const rightEdge = listRect && listRect.width && listRect.right >= rect.right ? listRect.right : innerWidth;
+      panel.style.maxWidth = `${Math.max(0, rightEdge - margin * 2)}px`;
       panel.style.left = `${Math.max(margin, Math.min(rect.left, rightEdge - panel.offsetWidth - margin))}px`;
       panel.style.top = `${Math.max(margin, top)}px`;
     }
@@ -133,9 +134,9 @@ export default function JournalCalendar({ preferences, active, disabled, open }:
     <div className="journal-shortcuts">
       {shortcuts.map(({label, kind, length}) => {
         const key = today.slice(0, length);
-        return <Button key={label} type="text" size="small" {...noteButton(key)} title={`打开 ${key} ${kind}`}>{label}</Button>;
+        return <Button key={label} icon={label === "今日" ? <CalendarOutlined aria-hidden="true" /> : undefined} type="text" size="small" {...noteButton(key)} title={`打开 ${key} ${kind}`}>{label}</Button>;
       })}
-      <Button type="text" size="small" ref={trigger} className="journal-toggle" icon={<CalendarOutlined />}
+      <Button type="text" size="small" ref={trigger} className="journal-toggle" icon={<CalendarOutlined aria-hidden="true" />}
         title={toggleLabel} aria-label={toggleLabel} aria-haspopup="dialog" aria-expanded={expanded} aria-controls={expanded ? id : undefined} onClick={toggle} />
     </div>
     {expanded && <div ref={popup} id={id} popover={typeof HTMLElement.prototype.showPopover === "function" ? "manual" : undefined}
@@ -146,7 +147,7 @@ export default function JournalCalendar({ preferences, active, disabled, open }:
         <div className="journal-navigation">
           <Button type="text" size="small" icon={<LeftOutlined />} title="上个月" aria-label="上个月" disabled={pending} onClick={() => shift(-1)} />
           <Button type="text" size="small" title="回到本月" disabled={pending} onClick={() => { setBrowsed(undefined); setError(""); }}>今天</Button>
-          <Button type="text" size="small" icon={<RightOutlined />} title="下个月" aria-label="下个月" disabled={pending} onClick={() => shift(1)} />
+          <Button type="text" size="small" icon={<RightOutlined aria-hidden="true" />} title="下个月" aria-label="下个月" disabled={pending} onClick={() => shift(1)} />
         </div>
       </div>
       <div className="journal-grid" role="group" aria-label={`${year} 年 ${month} 月`}>

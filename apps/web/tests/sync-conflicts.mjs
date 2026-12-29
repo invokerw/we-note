@@ -79,10 +79,7 @@ try {
       await page.getByLabel("允许新建、修改和移入回收站").waitFor();
       await page.getByRole("button", {name:"关闭个人设置", exact:true}).click();
     }
-    if (phone)
-      await page
-        .getByRole("button", { name: "打开笔记库目录", exact: true })
-        .click();
+    await page.getByRole("button", { name: "文件树更多", exact: true }).click();
     await page.getByRole("button", { name: "同步冲突", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "同步冲突" });
     await dialog.getByRole("button", { name: "note.md · copy.md" }).click();
@@ -110,7 +107,7 @@ try {
       local_hash: "l",
       text: "combined",
     });
-    const trigger = page.getByRole("button", { name: "同步冲突", exact: true });
+    const trigger = page.getByRole("button", { name: "文件树更多", exact: true });
     for (const colorScheme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme });
       await page.waitForFunction(scheme => document.documentElement.dataset.colorScheme === scheme, colorScheme);
@@ -139,6 +136,7 @@ try {
       assert.ok(await trigger.evaluate(el => el === document.activeElement), "return focus to the conflict trigger");
       if (colorScheme === "light") {
         await trigger.click();
+        await page.getByRole("button", { name: "同步冲突", exact: true }).click();
         await dialog.getByText("没有待处理冲突。").waitFor();
       }
     }

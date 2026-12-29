@@ -42,7 +42,7 @@ try {
   await page.evaluate((t) => sessionStorage.setItem("wenote-session", t), token);
   await page.goto(`${origin}/?vault=${id}&note=${saved[3].file_id}`);
   const button = (scope, name) => scope.getByRole("button", { name, exact: true });
-  const list = page.getByRole("region", { name: "笔记列表" });
+  const list = page.getByRole("region", { name: "文件树" });
   const opened = async (name) => {
     await page.locator(".note-heading h1").getByText(name.split(".")[0], { exact: true }).first().waitFor();
     await button(page, "更多操作").waitFor();
@@ -118,7 +118,7 @@ try {
   assert.equal(await palette.locator("[aria-selected=true]").getAttribute("data-path"), docs[1][0]);
   await input.press("Escape");
   await palette.waitFor({ state: "hidden" });
-  await button(list, "列表更多").click();
+  await button(list, "文件树更多").click();
   await button(page, "快捷搜索").click();
   await input.fill("预算");
   await results([0, 1, 2, 3, 4, 5, 6]);

@@ -73,7 +73,7 @@ try {
   const btn = (p, name) => p.getByRole("button", { name, exact: true });
   const row = (p, path) => p.locator(`.entry-row[data-library-path="${path}"]`);
   const tree = (p, path) =>
-    p.locator(`.folder-row[data-library-path="${path}"] .folder-name`);
+    path ? p.locator(`.folder-row[data-library-path="${path}"] .folder-name`) : p.locator(".file-tree");
   async function selectRows(page, ...paths) {
     await btn(page, "选择").click();
     await page.getByRole("toolbar", { name: "批量操作" }).waitFor();
@@ -82,7 +82,7 @@ try {
   const status = (p, s) =>
     p.locator(".batch-toast").getByText(s, { exact: false }).first().waitFor();
   async function undo(p, count) {
-    await btn(p, "列表更多").click();
+    await btn(p, await btn(p, "批量更多操作").isVisible() ? "批量更多操作" : "文件树更多").click();
     await btn(p, `撤销移动 ${count} 项`).click();
   }
   const doc = async () => (await api(base + "/files")).files;
@@ -93,31 +93,31 @@ try {
     await item.locator(".entry").hover();
     assert.equal(await item.getByRole("checkbox").count(), 0, "desktop hover keeps the file or folder icon");
     await item.locator(".entry").focus();
-    assert.ok(await item.locator(".folder-icon,.file-icon").isVisible());
+    assert.ok(await item.locator(".tree-kind").isVisible());
   }
   await noteRow.locator(".entry").press("Control+a");
   await p.getByText("已选 4 项", { exact: true }).waitFor();
   await noteRow.locator(".entry").press("Escape");
   await btn(p, "选择").click();
-  await folderRow.locator(".folder-icon").click();
-  await noteRow.locator(".file-icon").click();
+  await folderRow.locator(".tree-kind").click();
+  await noteRow.locator(".tree-kind").click();
   await p.getByText("已选 2 项", { exact: true }).waitFor();
   for (const item of [noteRow, folderRow]) {
     assert.equal(await item.getAttribute("data-selected"), "true");
     assert.equal(await item.locator(".entry").getAttribute("aria-pressed"), "true");
-    assert.ok(await item.locator(".folder-icon,.file-icon").isVisible());
+    assert.ok(await item.locator(".tree-kind").isVisible());
   }
-  assert.equal(await p.locator(".entry-row input[type=checkbox]").count(), 0);
+  assert.equal(await p.locator(".entry-row input:checked").count(), 2);
   await p.setViewportSize({ width: 640, height: 820 });
   await noteRow.locator(".entry").hover();
-  assert.equal(await noteRow.getByRole("checkbox").count(), 0);
-  assert.ok(await noteRow.locator(".file-icon").isVisible());
+  assert.ok(await noteRow.getByRole("checkbox").isChecked());
+  assert.ok(await noteRow.locator(".tree-kind").isVisible());
   await p.setViewportSize({ width: 1440, height: 900 });
   await noteRow.locator(".entry").click();
   await p.getByText("已选 1 项", { exact: true }).waitFor();
   await folderRow.locator(".entry").press("Escape");
-  await folderRow.locator(".folder-icon").click();
-  await p.getByText("此处还没有笔记", { exact: true }).waitFor();
+  await folderRow.locator(".tree-kind").click();
+  assert.equal(await folderRow.locator(".entry").getAttribute("aria-current"), "location");
   await btn(p, "全部笔记").click();
   await selectRows(p, "产品/计划.md", "客户/计划.md", "收件箱/会议纪要.md");
   await btn(p, "移动到…").click();
@@ -147,7 +147,7 @@ try {
   await p.mouse.move(20, 20);
   await toast.waitFor({ state: "hidden", timeout: 5000 });
   assert.equal((await p.locator(".list-scroll").boundingBox()).y, listTop);
-  await btn(p, "列表更多").click();
+  await btn(p, "文件树更多").click();
   await btn(p, "上次文件操作…").click();
   const details = p.getByRole("dialog", { name: "上次文件操作" });
   await details.getByText("已在此处", { exact: true }).waitFor();
@@ -191,14 +191,14 @@ try {
   await btn(chooser, "移动到这里").click();
   await status(p, "1 项移动失败");
   assert.equal(await row(p, "客户/会议纪要.md").locator(".entry").getAttribute("aria-pressed"), "true");
-  await btn(p, "列表更多").click();
+  await btn(p, "批量更多操作").click();
   assert.ok(await btn(p, "撤销移动 2 项").isEnabled());
   await btn(p, "上次文件操作…").click();
   await details.getByText("来源版本已经改变", { exact: true }).waitFor();
   await btn(details, "关闭").click();
   await p.unroute("**/entries");
   await p.reload();
-  await btn(p, "列表更多").click();
+  await btn(p, "文件树更多").click();
   await btn(p, "撤销移动 2 项").click();
   await toast.getByText("已撤销移动 2 项", { exact: true }).waitFor();
   await btn(p, "全部笔记").click();
@@ -252,11 +252,14 @@ try {
   await row(p, "收件箱/B.md")
     .locator(".entry")
     .dispatchEvent("click", { ctrlKey: true });
+  await p.getByText("已选 1 项", { exact: true }).waitFor();
+  assert.equal(await row(p, "收件箱/A.md").getAttribute("data-reading"), "true");
+  assert.equal(await row(p, "收件箱/A.md").getAttribute("aria-selected"), "false");
+  await row(p, "收件箱/A.md").locator(".entry").dispatchEvent("click", { ctrlKey: true });
   await p.getByText("已选 2 项", { exact: true }).waitFor();
-  await row(p, "收件箱/A.md").getByText("阅读中", { exact: true }).waitFor();
   await row(p, "收件箱/B.md").locator(".entry").click();
   await p.getByText("已选 1 项", { exact: true }).waitFor();
-  await row(p, "收件箱/A.md").locator(".entry").dispatchEvent("click", { ctrlKey: true });
+  await row(p, "收件箱/B.md").locator(".entry").dispatchEvent("click", { ctrlKey: true });
   await p.getByText("已选 2 项", { exact: true }).waitFor();
   await row(p, "收件箱/B.md").locator(".entry").press("Control+x");
   await tree(p, "归档/").click();
@@ -315,7 +318,7 @@ try {
       (f) => f.path === "收件箱/A.md" && f.file_id === one.file_id,
     ),
   );
-  await tree(mac, "").click();
+  await btn(mac, "全部笔记").click();
   await tree(mac, "").press("Alt+Meta+v");
   await status(mac, "已将 1 项移入「我的文件夹」");
   assert.equal(
@@ -362,17 +365,22 @@ try {
     "收件箱/A.md",
   );
   await mac.context().close();
-  // The search includes descendants of matching folders. Select-all collapses them to one root.
+  // A filtered tree only selects hits. Explicit folder selection includes all descendants.
   await p.reload();
   await row(p, "收件箱/B.md").waitFor();
   await p.getByLabel("搜索笔记").fill("收件箱");
   await p.getByLabel("搜索笔记").press("Enter");
   await row(p, "收件箱/").waitFor();
   await btn(p, "选择").click();
-  await btn(p, "全选").click();
-  await p.getByText("已选 1 项", { exact: true }).waitFor();
+  await btn(p, "批量更多操作").click();
+  await btn(p, "全选结果").click();
+  assert.equal(await p.locator(".folder-row input").count(), 0);
+  assert.equal(await p.locator(".entry-row input:checked").count(), await p.locator(".entry-row:not(.folder-row)").count());
+  await btn(p, "取消").click();
+  await p.getByLabel("搜索笔记").fill("");
+  await selectRows(p, "收件箱/");
   const child = row(p, "收件箱/B.md");
-  await child.getByText("随上级文件夹", { exact: true }).waitFor();
+  assert.ok(await child.getByRole("checkbox").isDisabled());
   await child.locator(".entry").click();
   await p.getByText("已选 1 项", { exact: true }).waitFor();
   assert.equal(await child.locator(".entry").getAttribute("aria-pressed"), "true");
@@ -385,9 +393,10 @@ try {
   await btn(p, "取消").click();
   await p.getByLabel("搜索笔记").fill("");
   await tree(p, "收件箱/").click();
+  await btn(p, "文件树更多").click();
   await btn(p, "切换排序").click();
   const displayed = await p
-    .locator(".list-scroll .entry-row")
+    .locator('.list-scroll .entry-row[data-library-path^="收件箱/"][aria-level="2"]:not(.folder-row)')
     .evaluateAll((els) => els.map((el) => el.dataset.libraryPath));
   await selectRows(p, displayed[0]);
   await row(p, displayed[2])
@@ -398,7 +407,7 @@ try {
   await p.getByText("已选 2 项", { exact: true }).waitFor();
   await btn(p, "取消").click();
   const area = await p.locator(".list-scroll").boundingBox(),
-    last = await row(p, displayed.at(-1)).boundingBox();
+    last = await p.locator(".file-tree .entry-row").last().boundingBox();
   await p.mouse.move(area.x + 2, last.y + last.height + 9);
   await p.mouse.down();
   await p.mouse.move(last.x + 60, last.y + last.height / 2, { steps: 5 });
@@ -409,11 +418,11 @@ try {
   await row(p, "收件箱/B.md").locator(".entry").press("Delete");
   dialog = p.getByRole("dialog");
   await dialog
-    .getByText("将 1 个文件、1 个文件夹移入回收站。文件夹内共有 0 个文件。")
+    .getByText("将 1 个文件和 1 个文件夹移入回收站。文件夹内另有 0 个文件。")
     .waitFor();
   await btn(dialog, "取消").click();
   await row(p, "收件箱/B.md").locator(".entry").press("Delete");
-  await btn(p.getByRole("dialog"), "确认移入回收站").click();
+  await btn(p.getByRole("dialog"), "移入回收站").click();
   await status(p, "已移入回收站 2 项");
   // Android long press, iPhone menu, and iPad wide layout all reach the same selection & chooser.
   const longPath =
@@ -430,9 +439,8 @@ try {
   ]) {
     const m = await pageFor(device, platform),
       first = row(m, "收件箱/A.md").locator(".entry");
-    if (kind !== "ipad") await btn(m, "打开笔记库目录").tap();
     await tree(m, "收件箱/").tap();
-    const browsingIcon = await first.locator(".file-icon").boundingBox();
+    const browsingIcon = await first.locator(".tree-kind").boundingBox();
     if (kind === "android") {
       await first.dispatchEvent("pointerdown", {
         pointerType: "touch",
@@ -451,7 +459,6 @@ try {
         await m.getByRole("menuitem", { name: "重命名" }).waitFor();
         await first.dispatchEvent("pointerup", { pointerType: "touch" });
         await btn(m, "取消").click();
-        await btn(m, "列表更多").click();
       }
       await btn(m, "选择").click();
       await m.getByRole("checkbox", { name: "选择 收件箱/A.md", exact: true }).check();
@@ -459,7 +466,7 @@ try {
     assert.ok(await m.getByRole("checkbox", { name: "选择 收件箱/A.md", exact: true }).isChecked());
     for (const path of ["收件箱/A.md", "收件箱/新组合/", longPath]) {
       const item = row(m, path);
-      const icon = item.locator(".file-icon,.folder-icon");
+      const icon = item.locator(".tree-kind");
       assert.ok(await icon.isVisible(), `${kind}: ${path} keeps its type icon during selection`);
       await item.scrollIntoViewIfNeeded();
       const box = await item.locator(".entry-select").boundingBox();
@@ -472,33 +479,23 @@ try {
       }));
       assert.ok(await item.evaluate(el => el.scrollWidth <= el.clientWidth));
     }
-    const title = row(m, longPath).locator(".entry > span");
-    const lines = await title.evaluate(el => {
-      const text = [...el.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
-      const range = document.createRange();
-      range.selectNodeContents(text);
-      return [...range.getClientRects()].map(r => ({
-        x: r.x + r.width / 2,
-        y: r.y + r.height / 2,
-        bottom: r.bottom,
-      }));
-    });
-    const lastLine = lines.at(-1);
-    if (kind !== "ipad") assert.ok(lastLine.y > lines[0].bottom, `${kind}: long filename wraps`);
-    await m.touchscreen.tap(lastLine.x, lastLine.y);
+    const title = row(m, longPath).locator(".tree-name");
+    assert.equal(await title.evaluate(el => getComputedStyle(el).whiteSpace), "nowrap");
+    assert.equal(await row(m, longPath).locator(".entry").getAttribute("title"), longPath);
+    await title.tap();
     await m.getByText("已选 2 项", { exact: true }).waitFor();
     await row(m, longPath).getByRole("checkbox").tap();
     await m.getByText("已选 1 项", { exact: true }).waitFor();
     const folder = row(m, "收件箱/新组合/");
-    await folder.locator(".folder-icon").tap();
+    await folder.locator(".tree-kind").tap();
     await m.getByText("已选 2 项", { exact: true }).waitFor();
     await folder.locator(".entry-select").tap();
     await m.getByText("已选 1 项", { exact: true }).waitFor();
-    await btn(m, "移动到…").click();
+    await btn(m, kind === "ipad" ? "移动到…" : "移动").click();
     await btn(m.getByRole("dialog"), "取消").click();
     await m.getByText("已选 1 项", { exact: true }).waitFor();
     await btn(m, "取消").click();
-    assert.equal(await first.locator(".file-icon").evaluate(el => el.getBoundingClientRect().x), browsingIcon.x);
+    assert.equal(await first.locator(".tree-kind").evaluate(el => el.getBoundingClientRect().x), browsingIcon.x);
     assert.equal(await m.locator(".entry-row .entry-select").count(), 0);
     await m.context().close();
   }

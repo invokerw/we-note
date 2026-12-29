@@ -43,7 +43,7 @@ try {
   await login(desktop);
   await button(desktop, "全部笔记").waitFor();
   assert.equal(await desktop.getByLabel("笔记库菜单").count(), 0);
-  await desktop.locator(".side-files .folders + button", {hasText: "回收站"}).click();
+  await button(desktop, "回收站").click();
   await desktop.getByRole("heading", {name:"回收站"}).waitFor();
   assert.equal(await button(desktop, "草稿.md").count(), 0);
   await button(desktop, "全部笔记").click();
@@ -131,7 +131,6 @@ try {
       .getAttribute("data-markdown-font-size"),
     "large",
   );
-  await button(desktop, "更多操作").click();
   await button(desktop, "分享").click();
   await desktop.getByText("有尚未保存的修改。").waitFor();
   await button(desktop, "取消").click();
@@ -140,7 +139,7 @@ try {
   });
   mobile.setDefaultTimeout(10000);
   await login(mobile);
-  await button(mobile, "打开笔记库目录").click();
+  await button(mobile, "文件树更多").click();
   await button(mobile, "回收站").click();
   await mobile.getByRole("heading", {name:"回收站"}).waitFor();
   await button(mobile, "笔记").click();

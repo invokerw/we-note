@@ -58,12 +58,12 @@ try {
     for (const target of row.slice(0,3)) {
       assert.ok(await target.evaluate(el => el.scrollWidth <= el.clientWidth), '快捷文字应完整显示');
     }
-    const treeHeight = (await page.locator('.side-files').boundingBox()).height;
+    const treeHeight = (await page.locator('.file-tree').boundingBox()).height;
     await show();
     const panel = await popup.boundingBox();
-    assert.ok(panel.width >= 310 && panel.y + panel.height <= boxes[3].y);
+    assert.ok(panel.width >= 280 && panel.y >= boxes[3].y + boxes[3].height);
     assert.ok(panel.x + panel.width <= (await page.locator('.document-head').boundingBox()).x + 1, '浮层不应盖住正文');
-    assert.equal((await page.locator('.side-files').boundingBox()).height, treeHeight);
+    assert.equal((await page.locator('.file-tree').boundingBox()).height, treeHeight);
     await page.keyboard.press('Escape');
     await popup.waitFor({state:'hidden'});
     assert.equal(await button('显示日历').evaluate(el => document.activeElement === el), true);
@@ -220,11 +220,11 @@ try {
   await visibility.click();
   await button('关闭个人设置').click();
   await page.setViewportSize({width:860,height:780});
-  await button('打开目录').click();
+  if (!await calendar.isVisible()) await button('展开文件树').click();
   await show();
   await page.keyboard.press('Escape');
   await popup.waitFor({state:'hidden'});
-  assert.ok(await button('关闭目录').isVisible());
+  assert.ok(await button('关闭文件树').isVisible());
   await show();
   await button('下个月').click();
   await button('打开 2027 年记').click();
@@ -232,7 +232,7 @@ try {
   await doc('2027.md').waitFor();
   await page.setViewportSize({width:390,height:844});
   await button('返回笔记列表').click();
-  await button('打开笔记库目录').click();
+  await button('文件树更多').click();
   await show();
   const mobileBox = await popup.boundingBox();
   assert.ok(mobileBox.x >= 0 && mobileBox.x + mobileBox.width <= 390 && mobileBox.y >= 0 && mobileBox.y + mobileBox.height <= 844);
@@ -240,7 +240,7 @@ try {
   await respondToCreation('日记/2026-12-09.md');
   await doc('2026-12-09.md').waitFor();
   await button('返回笔记列表').click();
-  await button('打开笔记库目录').click();
+  await button('文件树更多').click();
   await show();
   await button('打开 2026-12 月记').click();
   await respondToCreation('日记/2026-12.md');

@@ -53,12 +53,12 @@ try {
   await page.goto(origin);
   await page.evaluate((t) => sessionStorage.setItem("wenote-session", t), token);
   await page.reload();
-  const list = page.getByRole("region", { name: "笔记列表" }),
+  const list = page.getByRole("region", { name: "文件树" }),
     input = list.getByRole("searchbox"),
     button = (scope, name) => scope.getByRole("button", { name, exact: true });
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
-  const rows = list.locator(".entry-row");
+  const rows = list.locator(".entry-row:not(.folder-row)");
   const expect = async (term, count) => {
     await input.fill(term);
     await input.press("Enter");
@@ -192,6 +192,7 @@ try {
   await page.keyboard.press("ControlOrMeta+z");
   const click = (name) => button(page, name).click();
   const mode = async (name) => {
+    if (await button(page, "返回笔记列表").isVisible()) await click("更多操作");
     await click("编辑模式");
     await click(name);
   };
@@ -451,7 +452,7 @@ try {
   await mode("预览");
   await page.locator(".vditor-reading").getByRole("button", { name: "#待办" }).click();
   await list.getByText("搜索结果 · 3 篇", { exact: true }).waitFor();
-  await button(page.locator(".folders"), "工作").click();
+  await button(page.locator(".file-tree"), "工作").click();
   await input.fill("#项目");
   await page.getByRole("radio", { name: "当前目录：工作" }).check();
   await list.getByText("搜索结果 · 2 篇", { exact: true }).waitFor();
@@ -462,7 +463,7 @@ try {
   await button(page.locator(".document-head"), "加星").click();
   await button(page.locator(".sidebar"), "加星").click();
   await expect("#项目", 1);
-  assert.match(await rows.innerText(), /日记/);
+  assert.match(await rows.getAttribute("data-library-path"), /^日记\//);
   await button(page.locator(".sidebar"), "全部笔记").click();
   await input.fill("#");
   await list.getByRole("option", { name: /待办/ }).waitFor();
@@ -477,7 +478,7 @@ try {
   await input.fill("\\#项目");
   await input.press("Enter");
   await button(list, "#项目.md").waitFor();
-  await page.waitForFunction(() => document.querySelectorAll(".entry-row").length === 3);
+  await page.waitForFunction(() => document.querySelectorAll(".entry-row:not(.folder-row)").length === 3);
   await input.fill("");
   const parser = page.waitForEvent("worker", (worker) => worker.url().includes("tagIndex.worker"));
   await button(list, "长笔记.md").click();

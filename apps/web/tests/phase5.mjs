@@ -248,7 +248,6 @@ try {
   }
   await b.page.clock.install();
   await b.page.goto(origin);
-  await button(b.page, "打开个人设置").click();
   await button(b.page, "我的分享").click();
   const groups = b.page.locator(".share-list section");
   const permanent = groups.filter({has: b.page.getByRole("heading", {name: "接收库", exact: true})});

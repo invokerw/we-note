@@ -93,13 +93,13 @@ try {
   await page.keyboard.press('Escape');
   assert.equal(await count(), 0);
   await editor.fill('original');
-  await button('已保存').waitFor();
+  await button('已存本机').waitFor();
   await close();
   await page.waitForFunction(() => window.closedWindows === 1);
   await editor.fill('saved');
   await page.evaluate(() => { window.failSave = false; });
   await button('保存').click();
-  await button('已保存').waitFor();
+  await button('已存本机').waitFor();
   await close();
   await page.waitForFunction(() => window.closedWindows === 2);
 

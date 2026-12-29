@@ -190,7 +190,7 @@ try {
     };
   });
   const button = name => page.getByRole("button", { name, exact: true });
-  const workspace = button("打开笔记库目录");
+  const workspace = button("文件树更多");
   const settings = async () => {
     const dialog = page.getByRole("dialog", {name: "个人设置"});
     await button("打开个人设置").click();
@@ -424,7 +424,6 @@ try {
   await page.getByLabel("笔记库名称").fill("日记");
   await button("创建第一个笔记库").click();
   await workspace.waitFor();
-  await workspace.click();
   const createBook = button("新建笔记库");
   const naming = page.getByRole("dialog", {name:"新建笔记库"});
   await createBook.click();
@@ -454,7 +453,7 @@ try {
   assert.equal(stored.vault, "second");
   await page.reload();
   await page.waitForFunction(() => window.readingVault === "second");
-  await workspace.click();
+  await workspace.waitFor();
   await chooseOption(page.getByRole("combobox", {name:"切换笔记库"}), "日记");
   await page.waitForFunction(() => window.readingVault === "new");
   await button("打开个人设置").click();
@@ -532,14 +531,14 @@ try {
   assert.equal(await page.evaluate(() => window.readingVault), "one");
   await button("选择").click();
   await page.getByRole("checkbox", {name: "选择 待整理.md", exact: true}).check();
-  const more = button("列表更多");
+  const more = button("更多");
   assert.ok(await more.evaluate(el => {
     const r = el.getBoundingClientRect();
     return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-  }), "the top-right file menu must have its own touch target in selection mode");
+  }), "the bottom action menu must have its own touch target in selection mode");
   await more.click();
-  await page.getByRole("dialog", {name:"列表更多"}).getByRole("button", {name:"取消"}).click();
-  await button("移动到…").click();
+  await page.getByRole("dialog", {name:"批量操作"}).getByRole("button", {name:"取消"}).click();
+  await button("移动").click();
   const moveTo = page.getByRole("dialog");
   await moveTo.getByLabel("搜索目标文件夹").fill("归档");
   await moveTo.getByRole("button", {name: "归档/", exact: true}).click();
@@ -555,7 +554,7 @@ try {
   const banner = details.locator("strong");
   const pending = "待同步";
   async function history() {
-    await button("列表更多").click();
+    await button("文件树更多").click();
     await button("上次文件操作…").click();
     await details.waitFor();
   }
@@ -580,7 +579,7 @@ try {
   await banner.filter({hasText: "已将 1 项移入「归档」，已同步"}).waitFor();
   assert.equal(await toast.count(), 0);
   await button("关闭").click();
-  await button("列表更多").click();
+  await button("文件树更多").click();
   await button("撤销移动 1 项").click();
   await toast.getByText("已在本机撤销移动 1 项，待同步").waitFor();
   // A delayed notification from the move cannot acknowledge a later undo.
@@ -602,7 +601,7 @@ try {
   assert.equal(await toast.count(), 0);
   assert.equal(await syncCount(), 0, "a restored receipt can be confirmed offline");
   await page.evaluate(() => sessionStorage.removeItem("test-offline"));
-  await workspace.click();
+  await workspace.waitFor();
   await page.evaluate(() => { window.holdSync = true; window.tickSync(); });
   await page.waitForFunction(() => typeof window.releaseSync === "function");
   await chooseOption(page.getByRole("combobox", {name:"切换笔记库"}), "读书笔记");
@@ -619,7 +618,7 @@ try {
     window.tickSync();
   });
   await page.waitForFunction(() => !!window.releaseCatalogSave);
-  await workspace.click();
+  await workspace.waitFor();
   await chooseOption(page.getByRole("combobox", {name:"切换笔记库"}), "工作笔记");
   await page.waitForFunction(() => window.readingVault === "one");
   await page.evaluate(() => { window.holdCatalogSave = false; window.releaseCatalogSave(); });
@@ -627,7 +626,7 @@ try {
   const afterSwitch = await page.evaluate(() => JSON.parse(sessionStorage.getItem("native-session")));
   assert.equal(afterSwitch.vault, "one", "保存远端改名不能覆盖刚切换的笔记库");
   assert.equal(afterSwitch.vaults.find(v => v.id === "two").name, "阅读笔记");
-  await workspace.click();
+  await workspace.waitFor();
   await chooseOption(page.getByRole("combobox", {name:"切换笔记库"}), "阅读笔记");
   await page.waitForFunction(() => window.readingVault === "two");
   await page.evaluate(() => {
@@ -644,7 +643,7 @@ try {
   await detail.getByText(/3 个笔记库/).waitFor();
   await page.evaluate(() => sessionStorage.setItem("test-offline", "1"));
   await page.reload();
-  await workspace.click();
+  await workspace.waitFor();
   await chooseOption(page.getByRole("combobox", {name:"切换笔记库"}), "新库");
   await workspace.waitFor();
   assert.equal(await page.evaluate(() => window.readingVault), "three");
@@ -674,7 +673,7 @@ try {
     window.dispatchEvent(new CustomEvent("notebook-synced",{detail:"one"}));
   });
   await button("A.md").waitFor();
-  await workspace.click();
+  await button("文件树更多").click();
   await button("标签").click();
   await page.locator(".tag-list").getByText("#项目",{exact:true}).click();
   await page.getByText("搜索结果 · 3 篇",{exact:true}).waitFor();
@@ -724,7 +723,7 @@ try {
     await page.locator('.reading').waitFor();
     await button('返回笔记列表').click();
   }
-  await button('列表更多').click();
+  await button('文件树更多').click();
   await button('快捷搜索').click();
   const quick = page.getByRole('dialog',{name:'快捷搜索'});
   const quickInput = quick.getByRole('combobox');
@@ -740,7 +739,7 @@ try {
   await quick.getByRole('option').filter({hasText:'地图.mind.json'}).waitFor();
   await page.evaluate(()=>window.androidBack());
   await quick.waitFor({state:'hidden'});
-  await button('列表更多').click();
+  await button('文件树更多').click();
   await button('快捷搜索').click();
   await quickInput.fill('#预算 #待办 报价');
   await quick.getByRole('option').filter({hasText:'周会.md'}).click();
@@ -785,14 +784,17 @@ try {
   assert.equal(await page.getByRole("radio", { name: "Markdown", exact: true }).isChecked(), false);
   await button("关闭个人设置").tap();
   await page.evaluate(() => { window.protectedFolder = true; window.dispatchEvent(new Event("focus")); });
-  await button("文件夹").click();
+  await button("笔记").click();
   const protectedFolder = page.locator('.entry-row[data-library-path="资料/"] .entry');
   await protectedFolder.click();
   const folderGate = page.getByRole("form", {name: "输入阅读密码解锁文件夹"});
   await folderGate.getByLabel("请输入阅读密码").fill("123");
   await folderGate.getByRole("button", {name: "解锁", exact:true}).click();
   await button("行程.md").waitFor();
-  await button("行程.md 的操作").click();
+  await button("选择").click();
+  await button("行程.md").click();
+  await button("更多").click();
+  await button("项目操作…").click();
   await page.getByRole("menuitem", {name:"分享", exact:true}).click();
   const share = page.getByRole("dialog", {name:"分享 行程.md"});
   await share.getByRole("button", {name:"生成链接"}).click();
@@ -841,11 +843,12 @@ try {
   assert.ok((await button("查找全部").boundingBox()).width >= 48);
   await page.evaluate(() => window.androidBack()); await find.waitFor({state:"hidden"});
   await page.getByRole("heading", {name:"Cached offline", exact:true}).waitFor();
+  await button("更多操作").click();
   await button("编辑模式").click();
   await page.getByRole("dialog", {name:"编辑模式"}).waitFor();
   await page.evaluate(() => window.androidBack());
   await page.getByRole("dialog", {name:"编辑模式"}).waitFor({state:"hidden"});
-  await button("更多操作").click();
+  await page.getByRole("dialog", {name:"更多操作"}).waitFor();
   await button("系统分享").waitFor();
   await page.getByRole("dialog", {name:"更多操作"}).getByRole("button", {name:"分享", exact:true}).click();
   const offlineShare = page.getByRole("dialog", {name:"分享 缓存.md"});
@@ -855,9 +858,9 @@ try {
   await offlineShare.getByText("请联网后使用笔记分享").waitFor();
   await page.evaluate(() => window.androidBack());
   await offlineShare.waitFor({state:"hidden"});
-  await button("更多操作").tap();
-  await page.getByRole("dialog", { name: "更多操作" }).getByRole("button", { name: "编辑", exact: true }).tap();
+  await button("编辑").tap();
   await page.locator(".vditor-ir h1").waitFor();
+  await button("更多操作").tap();
   await button("编辑模式").tap();
   const modes = page.getByRole("dialog", { name: "编辑模式" });
   assert.deepEqual(await modes.locator("button[aria-pressed]").allTextContents(), ["所见即所得", "分屏编辑", "预览"]);
@@ -865,6 +868,7 @@ try {
   await button("分屏编辑").tap();
   await page.locator('.split-editor[data-stacked="true"] textarea.vditor-sv').waitFor();
   await page.locator(".split-preview .reading h1").filter({hasText:"Cached offline"}).waitFor();
+  await button("更多操作").tap();
   await button("编辑模式").tap();
   await button("所见即所得").tap();
   const heading = page.locator(".vditor-ir h1");

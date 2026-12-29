@@ -49,20 +49,17 @@ test('新建笔记与命名弹窗使用相同的主按钮', async t => {
   await create.click(); await button(page,'Markdown').click();
   assert.equal(await color(button(page,'创建'),'backgroundColor'),background);
 });
-test('紧凑窗口的目录可以纵向滚动，底部布局按钮完整可用', async t => {
+test('短窗口窄栏可滚动，回收站和专注模式可达', async t => {
   const page = await open(t, true, 1040);
   await page.setViewportSize({ width: 1040, height: 300 });
-  const sidebar = page.getByRole('navigation', { name: '笔记库目录' });
-  const [content, visible] = await sidebar.evaluate(el => [el.scrollWidth, el.clientWidth]);
-  assert.equal(content, visible, '侧栏应适配可用宽度');
-  const files = sidebar.locator('.side-files');
-  assert.ok(await files.evaluate(el => el.scrollHeight > el.clientHeight));
-  await button(sidebar, '回收站').click();
+  const rail = page.getByRole('navigation', { name: '笔记库导航' });
+  assert.ok(await rail.evaluate(el => el.scrollWidth === el.clientWidth && el.scrollHeight > el.clientHeight));
+  await button(rail, '回收站').click();
   await button(page, '旧笔记.md').waitFor();
-  assert.ok(await files.evaluate(el => el.scrollTop > 0));
-  await button(sidebar, '双栏布局').click();
-  await button(page, '展开目录').click();
-  await button(sidebar, '三栏布局').waitFor();
+  assert.ok(await rail.evaluate(el => el.scrollTop > 0));
+  await button(rail, '专注写作').click();
+  await button(page, '退出专注').click();
+  await rail.waitFor();
 });
 test('深色回收站正文和标题可读', async t => {
   const page=await open(t,true);
@@ -75,17 +72,17 @@ test('深色回收站正文和标题可读', async t => {
 });
 test('手机深色目录和条目右键状态可读', async t => {
   const page=await open(t,true,390);
-  await button(page,'打开笔记库目录').click();
-  const sidebar=page.getByRole('navigation',{name:'笔记库目录'});
+  const sidebar=page.getByRole('region',{name:'文件树'});
   assert.ok(contrast(await color(sidebar,'color'),await color(sidebar,'backgroundColor'))>=4.5);
   await page.setViewportSize({width:1280,height:800});
+  await page.locator('.workspace-rail').waitFor();
   await button(page,'示例.md').click({button:'right'});
   const target=page.locator('.entry-row[data-context]');
   assert.ok(contrast(await color(target,'color'),await color(target,'backgroundColor'))>=4.5);
 });
 test('手机回收站条目操作从底部打开', async t => {
   const page=await open(t,true,390);
-  await button(page,'打开笔记库目录').click(); await button(page,'回收站').click();
+  await button(page,'文件树更多').click(); await button(page,'回收站').click();
   await button(page,'旧笔记.md 的回收站操作').click();
   const sheet=page.getByRole('dialog',{name:'回收站操作'});
   await button(sheet,'恢复').waitFor(); await button(sheet,'取消').click();
@@ -94,8 +91,7 @@ test('手机回收站条目操作从底部打开', async t => {
 for (const phone of [false, true]) {
   test(`侧栏建库加号为库名留出空间（${phone ? '手机深色' : '紧凑桌面浅色'}）`, async t => {
     const page = await open(t, phone, phone ? 390 : 1040);
-    if (phone) await button(page, '打开笔记库目录').click();
-    const sidebar = page.getByRole('navigation', {name: '笔记库目录'});
+    const sidebar = page.getByRole('region', {name: '文件树'});
     const name = sidebar.getByText('设计验收', {exact: true});
     assert.ok(await name.evaluate(el => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth), '四字库名应完整显示');
     const shortcut = button(sidebar, '新建笔记库');
@@ -278,7 +274,6 @@ for (const [width, dark] of [[1280, false], [390, true], [320, false]]) {
     await button(page, '删除 另一个库').waitFor();
     await button(page, '关闭个人设置').click();
     await button(page, '示例.md').waitFor();
-    if (width < 720) await button(page, '打开笔记库目录').click();
     const picker = page.getByRole('combobox', {name:'笔记库', exact:true});
     await picker.click();
     await page.getByRole('option', {name, selected:true}).waitFor();

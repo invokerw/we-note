@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type MouseEvent,
@@ -8,7 +9,8 @@ import {
   type DragEvent,
 } from "react";
 import { containsEntry, entryName, isFolder, parentFolder } from "./entryPaths";
-import { range, roots, snapshot, type Source } from "./batchEntries";
+import { siblingRange } from "./workspaceTree";
+import { roots, snapshot, type Source } from "./batchEntries";
 import type { EntryIO } from "./libraryEntries";
 import { useBatchCommands } from "./useBatchCommands";
 import type { Action } from "./BatchDialog";
@@ -19,7 +21,7 @@ const rowAt = (el: EventTarget | null) =>
 function fileKeyTarget(target: EventTarget | null) {
   return (
     target instanceof Element &&
-    !!target.closest(".note-list-pane,.side-files") &&
+    !!target.closest(".tree-pane") &&
     !target.closest(
       "input:not([type=checkbox]),textarea,select,[contenteditable]:not([contenteditable=false]),dialog,[role=menu],.popup-list",
     ) &&
@@ -31,27 +33,34 @@ export function useEntrySelection({
   disabled,
   paths,
   rows,
+  selectable,
+  filtered,
   scope,
   folder,
   loading,
   phone,
   browse,
+  chooseLevel,
 }: {
   io?: EntryIO;
   disabled: boolean;
   paths: string[];
   rows: string[];
+  selectable: string[];
+  filtered: boolean;
   scope: string;
   folder: string | null;
   loading: boolean;
   phone: boolean;
   browse: (p: string) => void;
+  chooseLevel: () => void;
 }) {
   const io = disabled ? undefined : adapter;
-  const pointer = useRef("mouse");
+  const eligible = useMemo(() => new Set(selectable), [selectable]);
+  const [level, setLevel] = useState<string>();
   const list = useRef<HTMLDivElement>(null),
     anchor = useRef("");
-  const [mode, setMode] = useState<false | "standard" | "explicit">(false),
+  const [mode, setMode] = useState(false),
     [selected, select] = useState<Set<string>>(new Set());
   const [box, setBox] = useState<{
     left: number;
@@ -65,10 +74,14 @@ export function useEntrySelection({
       (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const mac = ios || /Mac/.test(navigator.platform),
     handheld = phone && (android || ios);
-  const identity = (p: string) => io?.identities?.[p] ?? p;
-  const picked = rows.filter((p) => selected.has(identity(p))),
+  const identity = (p: string) => adapter?.identities?.[p] ?? p;
+  const picked = selectable.filter((p) => selected.has(identity(p))),
     effective = roots(picked),
     chosen = new Set(effective);
+  const partial = new Set<string>();
+  for (const p of effective) {
+    for (let dir = parentFolder(p); dir && !partial.has(dir); dir = parentFolder(dir)) partial.add(dir);
+  }
   function subject(p: string) {
     if (!chosen.size) return;
     for (let path = p; path; path = parentFolder(path))
@@ -87,6 +100,7 @@ export function useEntrySelection({
   useEffect(() => {
     exit();
     cursor.current = "";
+    setLevel(undefined);
   }, [scope]);
   function resetFocus(onlyFromList = false) {
     requestAnimationFrame(() => {
@@ -97,15 +111,11 @@ export function useEntrySelection({
         !list.current?.contains(document.activeElement)
       )
         return;
-      const buttons =
-        list.current?.querySelectorAll<HTMLButtonElement>(".entry-row .entry");
-      (
-        Array.from(buttons || []).find(
-          (b) => rowAt(b)?.dataset.libraryPath === cursor.current,
-        ) ||
-        buttons?.[0] ||
-        list.current
-      )?.focus({ preventScroll: true });
+      const buttons = Array.from(list.current?.querySelectorAll<HTMLButtonElement>(".entry-row .entry") || []);
+      const same = buttons.find(b => rowAt(b)?.dataset.libraryPath === cursor.current);
+      // When the focused row has gone to trash, prefer its next neighbor, then the previous one.
+      const index = Math.max(0, Math.min(rows.indexOf(cursor.current), buttons.length - 1));
+      (same || buttons[index] || list.current)?.focus({ preventScroll: true });
     });
   }
   const commands = useBatchCommands(
@@ -172,50 +182,53 @@ export function useEntrySelection({
     [setFileUndo],
   );
   function setRows(items: string[]) {
-    setMode((current) => current || "standard");
-    select(new Set(items.map(identity)));
+    setMode(true);
+    select(new Set(items.filter(p => eligible.has(p)).map(identity)));
   }
-  function toggle(p: string, withAnchor = false) {
-    if (inherited(p)) return;
+  function toggle(p: string) {
+    if (!eligible.has(p) || inherited(p)) return;
+    setLevel(parentFolder(p));
     const next = new Set(mode ? selected : []);
-    if (!mode && withAnchor && rows.includes(anchor.current))
-      next.add(identity(anchor.current));
     const id = identity(p);
     if (next.has(id)) next.delete(id);
     else next.add(id);
-    setMode(android && !next.size ? false : mode || "standard");
+    setMode(!android || next.size > 0);
     select(next);
     anchor.current = p;
     cursor.current = p;
   }
   function click(p: string, e: MouseEvent, open: () => void) {
+    if (!eligible.has(p)) { if (!mode) open(); return; }
     if (!io || commands.busy) {
       if (!commands.busy) open();
       return;
     }
     if (mac && e.ctrlKey) return;
     if (e.shiftKey) {
-      setRows(range(rows, anchor.current || p, p));
+      setRows(siblingRange(rows, anchor.current || p, p));
       if (!anchor.current) anchor.current = p;
-    } else if (mac ? e.metaKey : e.ctrlKey) toggle(p, true);
-    else if (mode && (mode === "explicit" || handheld || pointer.current === "touch")) {
-      toggle(p);
-    } else if (mode) {
-      setRows([p]);
-      anchor.current = p;
-    } else {
+    } else if (mode || (mac ? e.metaKey : e.ctrlKey)) toggle(p);
+    else {
       anchor.current = p;
       open();
     }
     cursor.current = p;
   }
+  function selectChildren(parent: string) {
+    if (loading || filtered) return;
+    setLevel(parent);
+    setRows(selectable.filter(path => parentFolder(path) === parent));
+  }
   function all() {
-    if (!loading) setRows(rows);
+    if (loading) return;
+    if (filtered) setRows(selectable);
+    else if (level !== undefined) selectChildren(level);
+    else chooseLevel();
   }
   function sources(fallback?: string) {
     return io
       ? snapshot(
-          effective.length ? effective : fallback ? [fallback] : [],
+          effective.length ? effective : fallback && eligible.has(fallback) ? [fallback] : [],
           io.revisions,
         )
       : [];
@@ -252,15 +265,17 @@ export function useEntrySelection({
       k = e.key.toLowerCase();
     const row = rowAt(el);
     const p = row?.matches(".entry-row") ? row.dataset.libraryPath : undefined;
+    if (k === "escape" && el.closest(".popup:has(.popup-list)")) return;
     if (k === "escape") {
       exit();
       commands.setClip(undefined);
     } else if (mod && k === "a") {
-      all();
+      if (p && !filtered) selectChildren(parentFolder(p));
+      else all();
     } else if (mod && (k === "c" || (k === "x" && !mac))) {
       clipboard(k === "c" ? "copy" : "move", p);
     } else if (mod && k === "v" && commands.clip) {
-      const tree = row?.matches(".folder-row");
+      const tree = p && isFolder(p);
       paste(
         tree ? row?.dataset.libraryPath : (folder ?? undefined),
         mac && e.altKey,
@@ -283,17 +298,19 @@ export function useEntrySelection({
       list.current?.contains(el) &&
       rows.length
     ) {
-      const at = rows.indexOf(p || cursor.current),
+      const here = p || cursor.current;
+      const candidates = e.shiftKey && rows.includes(here) ? rows.filter(row => parentFolder(row) === parentFolder(here)) : rows;
+      const at = candidates.indexOf(here),
         next =
-          rows[
+          candidates[
             Math.max(
               0,
-              Math.min(rows.length - 1, at + (k === "arrowup" ? -1 : 1)),
+              Math.min(candidates.length - 1, at + (k === "arrowup" ? -1 : 1)),
             )
           ];
       if (e.shiftKey) {
         anchor.current ||= p || next;
-        setRows(range(rows, anchor.current, next));
+        setRows(siblingRange(rows, anchor.current, next));
       } else anchor.current = next;
       cursor.current = next;
       list.current
@@ -301,7 +318,7 @@ export function useEntrySelection({
           `.entry-row[data-library-path="${CSS.escape(next)}"] .entry`,
         )
         ?.focus();
-    } else if (k === " " && p) {
+    } else if (k === " " && p && !el.closest(".tree-expander")) {
       toggle(p);
     } else return;
     e.preventDefault();
@@ -335,6 +352,7 @@ export function useEntrySelection({
     const row = rowAt(e.target);
     if (!io || !row?.matches(".entry-row") || handheld || commands.busy) return;
     const path = row.dataset.libraryPath!;
+    if (!eligible.has(path)) { e.preventDefault(); return; }
     drag.current = snapshot(subject(path) ? effective : [path], io.revisions);
     if (!subject(path)) setRows([path]);
     e.dataTransfer.effectAllowed = "copyMove";
@@ -348,7 +366,7 @@ export function useEntrySelection({
     if (
       !row ||
       dir === undefined ||
-      !isFolder(dir) ||
+      filtered || !isFolder(dir) ||
       (row.hasAttribute("data-library-background") && folder === null)
     ) {
       clearTarget();
@@ -512,7 +530,7 @@ export function useEntrySelection({
       e.preventDefault();
       anchor.current = gesture.start;
       touchRows.current.setRows(
-        range(touchRows.current.rows, gesture.start, p.path),
+        siblingRange(touchRows.current.rows, gesture.start, p.path),
       );
     }
     function end() {
@@ -548,7 +566,7 @@ export function useEntrySelection({
     };
   }, []);
   function checkbox(p: string) {
-    if (!io || !mode || !(ios || android)) return null;
+    if (!mode || !eligible.has(p)) return null;
     const root = subject(p);
     const covered = !!root && root !== p;
     return (
@@ -559,17 +577,18 @@ export function useEntrySelection({
         <input
           type="checkbox"
           aria-label={`选择 ${p}`}
+          ref={node => { if (node) node.indeterminate = partial.has(p); }}
           checked={!!root}
-          disabled={covered || commands.busy}
+          disabled={!io || covered || commands.busy}
           onChange={() => toggle(p)}
         />
       </label>
     );
   }
   return {
-    mode: !!mode,
+    mode,
     enter: () => {
-      setMode("explicit");
+      setMode(true);
       resetFocus();
     },
     exit: () => {
@@ -577,6 +596,11 @@ export function useEntrySelection({
       commands.setClip(undefined);
     },
     all,
+    level,
+    effective,
+    filtered,
+    selectChildren,
+    focus: (p: string) => { cursor.current = p; setLevel(parentFolder(p)); },
     count: effective.length,
     act,
     clipboard,
@@ -586,12 +610,7 @@ export function useEntrySelection({
     click,
     checkbox,
     mac,
-    ios,
     android,
-    handheld,
-    rememberPointer: (kind: string) => {
-      pointer.current = kind;
-    },
     keyDown,
     marquee,
     dragStart,
@@ -601,7 +620,7 @@ export function useEntrySelection({
     dragLabel,
     box,
     androidHold: (p: string) => {
-      if (android && io && !commands.busy) {
+      if (android && io && !commands.busy && eligible.has(p)) {
         toggle(p);
         return true;
       }

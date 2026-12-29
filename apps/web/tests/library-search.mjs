@@ -43,7 +43,7 @@ try {
     token,
   );
   await page.reload();
-  const list = page.getByRole("region", { name: "笔记列表" }),
+  const list = page.getByRole("region", { name: "文件树" }),
     input = list.getByRole("searchbox"),
     button = (scope, name) => scope.getByRole("button", { name, exact: true });
   await input.fill("linux");
@@ -58,7 +58,7 @@ try {
     () => CSS.highlights?.get("note-search")?.size > 0,
   );
   await input.fill("");
-  await button(page.locator(".folders"), "工作").click();
+  await button(page.locator(".file-tree"), "工作").click();
   await input.fill("linux");
   await page.getByRole("radio", { name: "当前目录：工作" }).check();
   await button(list, "命令.md").waitFor();

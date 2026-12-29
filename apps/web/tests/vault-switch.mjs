@@ -33,7 +33,6 @@ try {
     await page.goto(`${origin}/?vault=${first.id}`);
     const combo = page.getByRole('combobox', {name:'笔记库',exact:true});
     async function pick(name) {
-      if (phone && !await combo.isVisible()) await page.getByRole('button', {name:'打开笔记库目录'}).click();
       await choose(combo, name);
     }
     const target = `**/api/v1/vaults/${second.id}`;
@@ -64,7 +63,6 @@ try {
     await page.getByRole('alert').filter({hasText:'目录暂时不可用'}).waitFor();
     await page.getByRole('button', {name:'返回原库'}).click();
     assert.equal(targetReads, 1);
-    if (phone && !await combo.isVisible()) await page.getByRole('button', {name:'打开笔记库目录'}).click();
     assert.deepEqual(await labels(combo, true), ['工作']);
     await pick('旅行');
     await page.getByRole('alert').filter({hasText:'目录暂时不可用'}).waitFor();
@@ -83,9 +81,9 @@ try {
     assert.equal(await page.getByRole('button', {name:'行程.txt', exact:true}).isVisible(), false);
     policy.resolve();
     await status.waitFor({state:'hidden'});
-    if (!phone) await page.getByRole('region', {name:'笔记列表'}).getByRole('button', {name:'行程.txt', exact:true}).waitFor();
+    if (!phone) await page.getByRole('region', {name:'文件树'}).getByRole('button', {name:'行程.txt', exact:true}).waitFor();
     body.resolve();
-    if (phone && !await combo.isVisible() && !await page.getByRole('button', {name:'打开笔记库目录'}).isVisible()) {
+    if (phone && !await combo.isVisible()) {
       await page.getByRole('button', {name:'返回笔记列表'}).click();
     }
     await pick('工作');

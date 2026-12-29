@@ -128,12 +128,12 @@ export function BatchDialog({
         move: "移动到…",
         copy: "复制到…",
         group: "新建文件夹并移入…",
-        delete: "移入回收站",
+        delete: "移入回收站？",
       }[action];
   return createPortal(
     <dialog
       ref={dialog}
-      className="entry-dialog batch-dialog"
+      className="entry-dialog batch-dialog" data-action={action}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
@@ -149,10 +149,13 @@ export function BatchDialog({
       >
         <h2>{title}</h2>
         {deleting ? (
-          <p>
-            将 {sources.length - folderCount} 个文件、{folderCount}{" "}
-            个文件夹移入回收站。文件夹内共有 {insideCount} 个文件。
-          </p>
+          <>
+            <p>将 {[
+              sources.length > folderCount && `${sources.length - folderCount} 个文件`,
+              folderCount > 0 && `${folderCount} 个文件夹`,
+            ].filter(Boolean).join("和 ")}移入回收站。{folderCount > 0 && `文件夹内另有 ${insideCount} 个文件。`}</p>
+            <ul className="selected-paths">{sources.map(s => <li key={s.source}>{s.source}</li>)}</ul>
+          </>
         ) : (
           <p className="entry-location">
             已选 {sources.length} 项 · {rootLabel(dir)}
@@ -262,7 +265,7 @@ export function BatchDialog({
                 ? "按所选处理"
                 : "保留两者"
               : deleting
-                ? "确认移入回收站"
+                ? "移入回收站"
                 : grouping
                   ? `创建并移入 ${sources.length} 项`
                   : action === "move"

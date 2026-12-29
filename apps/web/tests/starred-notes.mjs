@@ -32,7 +32,7 @@ try {
   await page.goto(`${origin}/?vault=${id}`);
   const button = (scope, name) => scope.getByRole('button', {name, exact:true});
   const nav = page.locator('.sidebar');
-  const list = page.getByRole('region', {name:'笔记列表'});
+  const list = page.getByRole('region', {name:'文件树'});
   const head = page.locator('.document-head');
   const row = path => list.locator(`[data-library-path="${path}"] .entry`);
   const stars = button(nav,'加星');
@@ -82,8 +82,7 @@ try {
   await phone.goto(origin);
   await phone.evaluate(t => sessionStorage.setItem('wenote-session', t), token);
   await phone.goto(`${origin}/?vault=${id}`);
-  await button(phone,'打开笔记库目录').click();
-  await button(phone.locator('.sidebar'),'加星').click();
+  await button(phone.locator('.phone-tabs'),'加星').click();
   await button(phone,'当前.md').click();
   await button(phone.locator('.phone-document-head'),'更多操作').click();
   await button(phone.getByRole('dialog', {name:'更多操作'}),'取消加星').click();

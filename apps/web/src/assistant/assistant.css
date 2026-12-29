@@ -14,11 +14,9 @@
 .layout[data-assistant="open"] {
   padding-right: var(--assistant-width);
 }
-@media (min-width: 1024px) and (max-width: 1399px) {
-  .layout[data-assistant="open"] {
-    --nav-width: 176px;
-    --list-width: 244px;
-  }
+@media (max-width: 815px) {
+  .layout[data-assistant="open"] { padding-right: 0; }
+  .layout .assistant-panel { z-index: 3; box-shadow: -4px 0 14px #16254218; }
 }
 .layout .assistant-toggle[hidden] { display: none; }
 .layout .assistant-toggle {

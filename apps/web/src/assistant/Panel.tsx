@@ -1,6 +1,7 @@
 import type { PageReader } from "./webpage";
 import { askAction } from "../actionDialog";
 import { useContext, useState, useRef, useEffect, useLayoutEffect } from "react";
+import { useLibraryNavigation } from "../WorkspaceNavigation";
 import { AssistantButtonContext } from "../WorkspaceShell";
 import {
   clearHistory,
@@ -148,6 +149,13 @@ export function AssistantPanel(props: Props) {
     follow = useRef(true),
     flow = useRef<HTMLDivElement>(null);
   const { compactNote, setLaunch } = useContext(AssistantButtonContext)!;
+  const setDismiss = useLibraryNavigation()?.panes.setDismissAssistant;
+  useLayoutEffect(() => {
+    if (open && setDismiss) {
+      setDismiss(() => () => setOpen(false));
+      return () => setDismiss(undefined);
+    }
+  }, [open, setDismiss]);
   const toggle = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const layout = toggle.current?.closest<HTMLElement>(".layout");

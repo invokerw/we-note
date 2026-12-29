@@ -126,6 +126,7 @@ async function thumbnail(file: File) {
   }
 }
 export default function PersonalSettings(props: {
+  initialSection?: string;
   profile: ReturnType<typeof useAccountProfile>;
   request: ProfileRequest;
   phone: boolean;
@@ -150,7 +151,7 @@ export default function PersonalSettings(props: {
   const { profile, phone } = props;
   const dialog = useRef<HTMLDialogElement>(null);
   const lastCategory = useRef<HTMLButtonElement>(null);
-  const [section, setSection] = useState(phone ? "" : "账户与安全");
+  const [section, setSection] = useState(props.initialSection ?? (phone ? "" : "账户与安全"));
   const [preview, setPreview] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");

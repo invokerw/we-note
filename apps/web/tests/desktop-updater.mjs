@@ -173,6 +173,10 @@ try {
   assert.match(await overview.innerText(), /1\.4\.0/);
   const toggle = panel.getByRole('switch', { name: '自动下载更新' });
   for (const [width, colorScheme] of [[1100, 'light'], [690, 'dark']]) {
+    async function changeSection(name) {
+      if (width <= 720) await panel.getByRole('button', {name: '返回设置分类'}).click();
+      await panel.getByRole('button', {name, exact: true}).click();
+    }
     await page.setViewportSize({ width, height: 800 });
     await page.emulateMedia({ colorScheme });
     await page.waitForFunction(scheme => document.documentElement.dataset.colorScheme === scheme, colorScheme);
@@ -188,12 +192,12 @@ try {
     });
     assert.ok(row.labelRight <= row.left && row.radius >= row.height / 2,
       `expected a labelled settings row with a pill-shaped switch on the right, got ${JSON.stringify(row)}`);
-    await panel.getByRole('button', { name: '设备与同步' }).click();
+    await changeSection('设备与同步');
     const sync = await panel.getByRole('switch', { name: '前台自动同步' }).boundingBox();
     assert.ok(Math.abs(row.right - (sync.x + sync.width)) < 2 && row.height === sync.height);
     const platform = colorScheme === 'light' ? 'windows' : 'macos';
     await page.evaluate(os => { window.platform = os; }, platform);
-    await panel.getByRole('button', { name: '外观', exact: true }).click();
+    await changeSection('外观');
     const icons = panel.getByRole('region', { name: '应用图标' });
     await icons.getByRole('button', { name: '小彩书', pressed: true }).waitFor();
     assert.match(await icons.innerText(), platform === 'windows' ? /快捷方式.*任务栏/ : /访达.*程序坞/);
@@ -209,7 +213,7 @@ try {
     await icons.getByRole('button', { name: '恢复默认' }).click();
     await icons.getByRole('button', { name: '小彩书', pressed: true }).waitFor();
     assert.equal(await icons.getByRole('alert').count(), 0);
-    await panel.getByRole('button', { name: '客户端更新' }).click();
+    await changeSection('客户端更新');
     await toggle.press('Space');
     assert.equal(await toggle.isChecked(), false);
   }

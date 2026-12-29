@@ -97,6 +97,7 @@ try {
       [process.execPath, ["apps/web/tests/phase2.mjs"]],
       [process.execPath, ["apps/web/tests/entry-menu.mjs"]],
       [process.execPath, ["apps/web/tests/batch-library.mjs"]],
+      [process.execPath, ["apps/web/tests/workspace-tree.mjs"]],
       [process.execPath, ["apps/web/tests/phase4.mjs"]],
       [process.execPath, ["apps/web/tests/vditor.mjs"]],
       [process.execPath, ["apps/web/tests/note-find.mjs"]],

@@ -67,7 +67,7 @@ try {
     const empty = button(list, "清空回收站");
     const dialog = page.getByRole("dialog", { name: "清空回收站" });
     await button(page, "保留.md").waitFor();
-    if (phone) await button(page, "打开笔记库目录").tap();
+    if (phone) await button(page, "文件树更多").tap();
     await button(page, "回收站").click();
     await button(list, "旧目录").waitFor();
     if (!phone) {

@@ -115,8 +115,8 @@ try {
   await page.getByText("正在搜索…", { exact: true }).waitFor({ state: "hidden" });
   assert.equal(await search.inputValue(), "路线");
   assert.equal(await button("目标.md").count(), 0);
-  await button("文件夹").click();
-  await page.getByRole("button", { name: /^工作.*篇笔记$/ }).click();
+  await button("笔记").click();
+  await button("工作").click();
   await button("路线.md").click();
   await button("返回笔记列表").waitFor();
   await page.setViewportSize(wide);
@@ -226,7 +226,7 @@ try {
   await split.getByLabel("笔记源码").press("ControlOrMeta+a");
   await button("加粗").click();
   assert.equal(await split.locator(".reading strong").innerText(), "分屏草稿");
-  await button("我的文件夹").click();
+  await button("全部笔记").click();
   assert.equal(await split.getByLabel("笔记源码").innerText(), "**分屏草稿**");
   await button("编辑模式").click();
   await button("可视化编辑").click();

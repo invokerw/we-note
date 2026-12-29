@@ -149,7 +149,7 @@ try {
   assert.equal(await page.evaluate(() => window.__binding.mobile), true);
   assert.equal(await page.locator("#login").isVisible(), false);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "列表更多" }).click();
+  await page.getByRole("button", { name: "文件树更多" }).click();
   await page.getByRole("button", { name: "快捷搜索" }).click();
   const quickInput = page.getByRole("combobox", { name: "快捷搜索" });
   await quickInput.focus();
@@ -168,7 +168,6 @@ try {
   await quickInput.waitFor();
   assert.ok(await quickInput.evaluate((el) => document.activeElement === el));
   await page.getByRole("button", { name: "关闭快捷搜索" }).click();
-  await page.getByRole("button", { name: "打开笔记库目录" }).click();
   const picker = page.locator(".ant-select").filter({ has: page.getByRole("combobox", { name: "切换笔记库" }) });
   await page.evaluate(() => { window.holdDirectory = true; });
   await picker.click();
@@ -198,9 +197,8 @@ try {
   await dialog.getByText("当前笔记库 · 阅读记录").waitFor();
   await dialog.getByRole("button", { name: "关闭个人设置" }).click();
   await dialog.waitFor({ state: "hidden" });
-  await page.getByRole("button", { name: "打开笔记库目录" }).waitFor();
+  await page.getByRole("button", { name: "文件树更多" }).waitFor();
   assert.equal(await page.evaluate(() => window.__binding.vault), "two");
-  await page.getByRole("button", {name:"打开笔记库目录"}).click();
   await page.getByRole("button", {name:"新建笔记库"}).click();
   const naming = page.getByRole("dialog", {name:"新建笔记库"});
   await naming.getByLabel("笔记库名称").fill("手机资料库");

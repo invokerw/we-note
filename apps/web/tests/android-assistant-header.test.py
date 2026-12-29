@@ -12,8 +12,8 @@ SPEC.loader.exec_module(MODULE)
 
 HEADER_XML = """
 <hierarchy>
-  <node text="打开笔记库目录" bounds="[10,20][110,60]" />
-  <node content-desc="展开笔记助手" bounds="[120,20][220,60]" />
+  <node text="选择" bounds="[10,20][110,60]" />
+  <node content-desc="文件树更多" bounds="[120,20][220,60]" />
 </hierarchy>
 """.encode()
 
@@ -31,15 +31,15 @@ class AndroidAssistantHeaderTest(unittest.TestCase):
                 raise subprocess.CalledProcessError(1, args)
             return HEADER_XML
 
-        directory, assistant = MODULE.wait_for_header(
+        select, more = MODULE.wait_for_header(
             fake_adb,
             "/data/local/tmp/wenote-header.xml",
             timeout_seconds=1,
             poll_interval_seconds=0,
         )
 
-        self.assertEqual(directory, (10, 20, 110, 60))
-        self.assertEqual(assistant, (120, 20, 220, 60))
+        self.assertEqual(select, (10, 20, 110, 60))
+        self.assertEqual(more, (120, 20, 220, 60))
         self.assertEqual(cat_attempts, 2)
 
 

@@ -26,6 +26,7 @@ type Menu = {
   y: number;
   trigger: HTMLElement;
   background: boolean;
+  single?: boolean;
 };
 const creationItems = [
   "Markdown",
@@ -73,6 +74,7 @@ function MenuPanel({
   );
 }
 export function EntryMenus({
+  singleMenu,
   fromTemplate,
   io,
   reading,
@@ -91,6 +93,7 @@ export function EntryMenus({
   share?: (path: string) => void;
   stars: NoteStars;
   phone?: boolean;
+  singleMenu: React.RefObject<((path: string) => void) | null>;
   paths: string[];
   children: ReactNode;
   onChange: (src: string, dst: string) => void;
@@ -119,6 +122,7 @@ export function EntryMenus({
     if (!io) return;
     cancelHold();
     const background = row.hasAttribute("data-library-background");
+    if (selection.filtered && !background && isFolder(row.dataset.libraryPath!)) return;
     const trigger =
       background || row.matches("button")
         ? row
@@ -127,6 +131,15 @@ export function EntryMenus({
     setSub(null);
     setMenu({ path: row.dataset.libraryPath!, trigger, x, y, background });
   }
+  useLayoutEffect(() => {
+    singleMenu.current = path => {
+      const trigger = selection.list.current;
+      if (!trigger) return;
+      returnTo.current = trigger;
+      setMenu({ path, trigger, x: 0, y: 0, background: false, single: true });
+    };
+    return () => { singleMenu.current = null; };
+  }, [singleMenu, selection.list]);
   function rowOf(target: EventTarget | null) {
     return target instanceof Element
       ? target.closest<HTMLElement>("[data-library-path]")
@@ -255,7 +268,7 @@ export function EntryMenus({
   );
   const grouped =
     !!menu &&
-    !menu.background &&
+    !menu.single && !menu.background &&
     !!menu.trigger.closest(".entry-row") &&
     selection.selected(menu.path);
   function batchAction(label: string, run: () => void) {
@@ -278,6 +291,8 @@ export function EntryMenus({
         title={shareLocked ? "请先解锁笔记" : undefined}
         onPointerEnter={() => setSub(null)} onClick={() => { close(true); share(menu.path); }}>分享</button>
     );
+  const selectChildren = menu && !selection.filtered && isFolder(menu.path) &&
+    batchAction("选择直接子项", () => selection.selectChildren(menu.path));
   const groupItems = grouped && (
     <>
       {shareItem}
@@ -357,11 +372,10 @@ export function EntryMenus({
         }
       }}
       onPointerDown={(e) => {
-        selection.rememberPointer(e.pointerType);
         suppress.current = false;
         cancelHold();
         const row = rowOf(e.target);
-        if (!io || !row || e.pointerType === "mouse" || e.button !== 0) return;
+        if (!io || !row || e.pointerType === "mouse" || e.button !== 0 || (e.target as Element).closest(".tree-expander,.entry-select")) return;
         const { clientX: x, clientY: y } = e;
         hold.current = {
           x,
@@ -422,7 +436,7 @@ export function EntryMenus({
               subItems.map((label) => item(label))
             ) : (
               <>
-                {pasteItems}{undoItem}{item("新建", true)}
+                {pasteItems}{undoItem}{selectChildren}{item("新建", true)}
                 {menu.path && !menu.background && (
                   <>
                     {item("重命名")}
@@ -451,7 +465,7 @@ export function EntryMenus({
         createPortal(
           <>
             <MenuPanel label="项目操作" anchor={menu} onKeyDown={key}>
-              {grouped ? groupItems : <>{pasteItems}{undoItem}
+              {grouped ? groupItems : <>{pasteItems}{undoItem}{selectChildren}
               {item("新建", true)}
               {menu.path && !menu.background && (
                 <>

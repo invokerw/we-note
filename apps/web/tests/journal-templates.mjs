@@ -137,7 +137,7 @@ try {
   await dialog.getByRole('button',{name:'创建笔记',exact:true}).click();
   await page.locator('.document-head h1').filter({hasText:'产品例会.md'}).waitFor();
   assert.match(await read('会议/产品例会.md'),/产品例会 · 2026-12-04 星期五\n\{\{ date \}\} 与 \{\{ date \}\}/);
-  await page.locator('.folders [data-library-path="模板/"] .folder-name').click();
+  await page.locator('.file-tree [data-library-path="模板/"] .folder-name').click();
   await page.locator('.list-scroll [data-library-path="模板/月度复盘.md"] .entry').click();
   await page.locator('.document-head h1').filter({hasText:'月度复盘.md'}).waitFor();
   assert.ok((await read('模板/月度复盘.md')).includes('{{ journalIndex("month") }}'));
@@ -166,7 +166,7 @@ try {
   assert.ok(await directory.isVisible(), '关闭下拉列表后应留在模板目录设置');
   await button('返回设置分类').click(); await button('模板目录').waitFor();
   await button('关闭个人设置').click();
-  await button('打开笔记库目录').click(); await button('今日').click();
+  await button('文件树更多').click(); await button('今日').click();
   await dialog.getByRole('alert').filter({hasText:'模板/会议.md'}).waitFor();
   assert.ok(await dialog.getByRole('button',{name:'创建笔记',exact:true}).isDisabled());
   await dialog.getByRole('button',{name:'使用空白'}).click();
@@ -175,7 +175,7 @@ try {
   assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), true);
   await dialog.getByRole('button',{name:'取消'}).click();
   assert.equal((await files()).some(f => f.path === '日记/2026-12-08.md' || f.path === '会议/新会议.md'),false);
-  await button('返回笔记列表').click(); await button('新建').click(); await button('从模板创建').click();
+  await button('新建').click(); await button('从模板创建').click();
   await choose(combo('正文模板'),'模板/年度回顾.md'); await dialog.getByLabel('文档路径').fill('手机年度回顾');
   await dialog.getByRole('button',{name:'创建笔记',exact:true}).click();
   await page.locator('.phone-document-head h1').filter({hasText:'手机年度回顾.md'}).waitFor();

@@ -43,7 +43,10 @@ try {
   const head = page.locator(".phone-document-head, .document-head");
   const heading = head.locator("h1");
   const more = button("更多操作", head);
-  const mode = button("编辑模式", head);
+  const setMode = async () => {
+    await more.tap();
+    await button("编辑模式", page.getByRole("dialog")).tap();
+  };
   const open = async (name) => {
     await button(name).tap();
     await heading.filter({ hasText: name }).waitFor({ state: "attached" });
@@ -76,24 +79,20 @@ try {
     );
   }
   await fits();
-  await mode.tap();
+  await setMode();
   await button("可视化编辑").tap();
   await page.locator(".milkdown").waitFor();
   for (const width of [320, 359, 360, 390, 479, 480, 560, 720]) {
     await page.setViewportSize({ width, height: 844 });
     await page.waitForFunction((w) => document.querySelector(".phone-document-head")?.clientWidth === w, width);
-    const label = width < 360 ? "" : width < 480 ? "可视化" : "可视化编辑";
-    await page.waitForFunction((s) => {
-      const trigger = document.querySelector('.phone-document-head [aria-label="编辑模式"]');
-      return trigger && trigger.innerText.replace(/⌄|\s/g, "") === s;
-    }, label);
+    await button("完成", head).waitFor();
     await fits();
-    assert.equal(await button("加星", head).isVisible(), width >= 480);
+    assert.equal(await button("加星", head).isVisible(), false);
     assert.equal(await button("分享", head).count(), 0);
     assert.equal(await button("笔记信息", head).count(), 0);
     assert.equal(await button("已保存", head).count(), 0);
     assert.equal(await button("展开笔记助手").isVisible(), false);
-    for (const target of [more, mode, button("返回笔记列表")]) {
+    for (const target of [more, button("完成", head), button("返回笔记列表")]) {
       const box = await target.boundingBox();
       assert.ok(box.width >= 48 && box.height >= 48 && box.x + box.width <= width);
     }
@@ -113,7 +112,7 @@ try {
   await button("取消加星", sheet).waitFor();
   await button("展开笔记助手", sheet).tap();
   await button("收起笔记助手").tap();
-  await mode.tap();
+  await setMode();
   await button("分屏编辑").tap();
   const source = page.getByLabel("笔记源码");
   await source.fill("保留正文草稿");
@@ -131,7 +130,7 @@ try {
   await page.locator(".reading").getByText("保留正文草稿").waitFor();
   assert.equal(await button("重试").isVisible(), false);
   await button("返回笔记列表").tap();
-  await button("展开笔记助手").waitFor();
+  await button("文件树更多").waitFor();
   await open(longName);
   await heading.tap();
   await page.getByRole("dialog").getByText(longName, { exact: true }).waitFor();
@@ -149,9 +148,9 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator(".phone-document-head").waitFor();
   assert.equal(await sheet.isVisible(), false, "转回竖屏不应重新弹出已关闭的操作面板");
-  // On desktop the two sidebars occupy 515px. Check the document, not the viewport.
+  // On desktop the compact rail and tree occupy 304px. Check the document, not the viewport.
   for (const width of [767, 768]) {
-    await page.setViewportSize({ width: width + 515, height: 900 });
+    await page.setViewportSize({ width: width + 304, height: 900 });
     await page.locator(".document-head").waitFor();
     await fits();
     assert.equal((await head.boundingBox()).width, width);

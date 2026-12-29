@@ -213,7 +213,7 @@ try {
   const draftRow = files.locator('.entry-row[data-library-path="草稿.txt"]');
   const draftButton = draftRow.getByRole("button", { name: "草稿.txt", exact: true });
   await draftButton.waitFor();
-  const sidebar = page.getByRole("navigation", { name: "笔记库目录" });
+  const sidebar = page.getByRole("navigation", { name: "笔记库导航" });
   for (const viewport of [{ width: 1040, height: 780 }, { width: 1024, height: 780 }, page.viewportSize()]) {
     await page.setViewportSize(viewport);
     const [content, visible] = await sidebar.evaluate(nav => [nav.scrollWidth, nav.clientWidth]);
@@ -221,11 +221,11 @@ try {
   }
   await draftButton.hover();
   assert.equal(await draftRow.getByRole("checkbox").count(), 0);
-  assert.ok(await draftRow.locator(".file-icon").isVisible());
+  assert.ok(await draftRow.locator(".tree-kind").isVisible());
   await draftButton.press("Space");
   assert.equal(await draftButton.getAttribute("aria-pressed"), "true");
-  assert.equal(await draftRow.locator("input[type=checkbox]").count(), 0);
-  assert.ok(await draftRow.locator(".file-icon").isVisible());
+  assert.ok(await draftRow.getByRole("checkbox").isChecked());
+  assert.ok(await draftRow.locator(".tree-kind").isVisible());
   await draftRow.click({button:"right"});
   await page.getByRole("menuitem", {name:"分享", exact:true}).click();
   const share = page.getByRole("dialog", {name:"分享 草稿.txt"});
@@ -340,7 +340,7 @@ try {
   async function saveText(text) {
     await editor.fill(text);
     await page.getByRole("button", {name: "保存", exact: true}).click();
-    await page.getByRole("button", {name: "已保存", exact: true}).waitFor();
+    await page.getByRole("button", {name: "已存本机", exact: true}).waitFor();
   }
   async function toggleAuto() {
     await page.getByRole("button", {name:"打开个人设置"}).click();
@@ -455,7 +455,7 @@ try {
   await page.clock.fastForward(1000);
   assert.equal((await syncCalls()).length, beforeStaleSave, "a late save from Alice must not sync Bob's vault");
   await page.setViewportSize({width:860, height:800});
-  await button("打开目录").click();
+  if (!await createBook.isVisible()) await button("展开文件树").click();
   await createBook.click();
   assert.ok(await naming.getByRole("button", {name:"创建", exact:true}).isDisabled());
   await naming.getByLabel("笔记库名称").fill("  桌面新库  ");

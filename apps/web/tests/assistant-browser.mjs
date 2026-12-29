@@ -337,7 +337,7 @@ try {
   assert.equal(await page.locator(".workspace").isVisible(), false);
   await btn("收起笔记助手").click();
   await btn("返回笔记列表").click();
-  await checkSidebarLayout(".note-list-pane", btn("打开笔记库目录"));
+  await btn("文件树更多").click();
   await btn("展开笔记助手").click();
   assert(await draft.isVisible());
   await ui.settings(); await page.getByLabel('API Key').fill(expectedKey); await ui.save();
@@ -379,6 +379,7 @@ try {
   await page.locator('.phone-document-head').getByRole('heading',{name:'周报.md',exact:true}).waitFor();
   const other = (await api("vaults", { name: "第二个库" })).id;
   await page.goto(`${origin}/?vault=${other}`);
+  await btn("文件树更多").click();
   await btn("展开笔记助手").click();
   await btn("授权只读").waitFor();
   assert.equal(await draft.inputValue(), "");

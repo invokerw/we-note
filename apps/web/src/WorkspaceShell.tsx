@@ -1,3 +1,4 @@
+import { WorkspaceNavigation, type Navigation } from "./WorkspaceNavigation";
 import { AppShell, MantineProvider } from "@mantine/core";
 import "@mantine/core/styles/AppShell.layer.css";
 import { ConfigProvider, theme } from "antd";
@@ -10,7 +11,7 @@ export function WorkspaceTheme({ children }: { children: ReactNode }) {
   return (
     <ConfigProvider locale={zhCN} button={{ autoInsertSpace: false }} theme={{
       algorithm: scheme === "dark" ? theme.darkAlgorithm : theme.defaultAlgorithm,
-      token: { colorPrimary: "#3566ce", borderRadius: 6,
+      token: { colorPrimary: scheme === "dark" ? "#365bc2" : "#4165d8", borderRadius: 6,
         fontFamily: '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif' },
     }}>
       {children}
@@ -26,14 +27,16 @@ function useAssistantButton() {
 }
 export const AssistantButtonContext = createContext<ReturnType<typeof useAssistantButton> | null>(null);
 
-export function WorkspaceShell({switchFeedback, ...props}: HTMLAttributes<HTMLDivElement> & {switchFeedback?: ReactNode}) {
+export function WorkspaceShell({switchFeedback, navigation, children, ...props}: HTMLAttributes<HTMLDivElement> & {switchFeedback?: ReactNode; navigation?: Navigation}) {
   const scheme = useColorScheme();
   const assistantButton = useAssistantButton();
   return (
     <MantineProvider forceColorScheme={scheme}>
       <WorkspaceTheme>
         <AssistantButtonContext.Provider value={assistantButton}>
-          <AppShell padding={0} transitionDuration={0} {...props} inert={switchFeedback ? true : props.inert} />
+          <AppShell padding={0} transitionDuration={0} {...props} inert={switchFeedback ? true : props.inert}>
+            {navigation ? <WorkspaceNavigation navigation={navigation}>{children}</WorkspaceNavigation> : children}
+          </AppShell>
         </AssistantButtonContext.Provider>
         {switchFeedback}
       </WorkspaceTheme>

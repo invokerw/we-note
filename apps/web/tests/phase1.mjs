@@ -189,7 +189,6 @@ try {
     .getByRole("heading", { name: "验收.md" })
     .and(guest.locator('[title="工作/资料/验收.md"]'))
     .waitFor();
-  await button(a, "打开个人设置").click();
   await button(a, "我的分享").click();
   await a.getByRole("heading", { name: "Alice", exact: true }).waitFor();
   await a.getByText("永久有效", { exact: true }).waitFor();
