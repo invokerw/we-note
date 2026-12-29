@@ -19,7 +19,18 @@ await api("auth/register", "POST", credentials);
 token = (await (await api("auth/login", "POST", credentials)).json()).access_token;
 const vault = (await (await api("vaults", "POST", { name: "Markdown 编辑器" })).json()).id;
 const files = `vaults/${vault}/files`;
-const original = ["\uFEFF# 编辑练习", "", "**重点**", "", "- [ ] 草稿", "", "| 字段 | 值 |", "| --- | --- |", "| 标题 | 示例 |", "", "```mermaid", "graph LR", "A --> B", "```", "", "末段"].join("\r\n");
+const tables = [
+  `| 序号 | 项目 | ${"详细说明".repeat(18)} |`,
+  "| --- | --- | --- |",
+  `| 1 | 客户端 | ${"完成编辑器的功能验证，检查表格内容是否完整。".repeat(4)} |`,
+  `| 2 | 标识 | ${"LongIdentifier".repeat(12)} |`,
+  `| 3 | 代码 | \`${"long_variable_name_".repeat(10)}\` |`,
+  "",
+  "| 序号 | 类型 | 开始 | 结束 | 进度 | 状态 | 负责 | 备注 |",
+  "| --- | --- | --- | --- | --- | --- | --- | --- |",
+  "| 1 | 复核 | 周一 | 周五 | 80% | 正常 | 陈 | 完成后同步 |",
+];
+const original = ["\uFEFF# 编辑练习", "", "**重点**", "", "- [ ] 草稿", "", ...tables, "", "```mermaid", "graph LR", "A --> B", "```", "", "末段"].join("\r\n");
 async function create(path, raw) {
   return (await (await api(files, "POST", { path, content: Buffer.from(raw).toString("base64") })).json()).file_id;
 }
@@ -116,6 +127,22 @@ try {
     assert.ok(await ir.isVisible(), `快捷键 ${key} 应保留当前编辑区`);
   }
   for (const selector of ["strong", "table td", "input[type=checkbox]", "pre code"]) await ir.locator(selector).first().waitFor();
+  async function checkTableWidths() {
+    const overflow = await ir.evaluate(editor => {
+      const right = editor.querySelector("p").getBoundingClientRect().right;
+      const excess = el => el.scrollWidth - el.clientWidth;
+      return {
+        editor: excess(editor),
+        tables: Array.from(editor.querySelectorAll("table"), table => Math.max(
+          table.getBoundingClientRect().right - right, excess(table), ...Array.from(table.querySelectorAll("th, td"), excess),
+        )),
+      };
+    });
+    assert.ok(overflow.editor <= 1, "表格不应撑宽编辑区");
+    assert.equal(overflow.tables.length, 2);
+    overflow.tables.forEach((px, i) => assert.ok(px <= 1, `所见即所得中第 ${i + 1} 张表格横向溢出 ${px}px`));
+  }
+  await checkTableWidths();
   const cells = ir.locator("table td");
   await cells.first().click();
   await page.keyboard.press("Tab");
@@ -210,6 +237,7 @@ try {
   const tableSurface = await ir.locator("tbody tr").first().evaluate(el => getComputedStyle(el).backgroundColor);
   assert.notEqual(tableSurface, "rgb(250, 251, 252)", "深色表格应沿用正文底色");
   await page.setViewportSize({ width: 390, height: 844 });
+  await checkTableWidths();
   const bar = await page.locator(".vditor-toolbar").boundingBox();
   assert.ok(bar && bar.height <= 108 && bar.width <= 390, "窄屏工具栏最多两行");
   for (const name of ["headings", "ordered-list", "link", "wenote-theme"]) {
@@ -217,6 +245,8 @@ try {
     await checkTooltip(name);
   }
   await cdp.detach();
+  await page.setViewportSize({ width: 320, height: 844 });
+  await checkTableWidths();
   await page.setViewportSize({ width: 1560, height: 894 });
   await click("保存");
   await button("已保存").waitFor();
