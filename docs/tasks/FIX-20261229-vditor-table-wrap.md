@@ -3,7 +3,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 类型和登记日期 | `bugfix` · 2026-12-29 |
-| 状态和验收 | `DELIVERED` · 任务分支验收 |
+| 状态和验收 | `ACCEPTED` · 任务分支验收 |
 | 影响端 | web / desktop / Android / iOS 共用的编辑区 |
 | 基线 | `main` · `b7cc2f9aaeae0353129a7413f5ee2165dcac4d48` |
 | 分支 | `codex/bugfix-vditor-table-wrap-20261229` |
@@ -66,3 +66,7 @@
 ## 首轮交付
 
 2026-12-29 `DELIVERED`。任务分支 `codex/bugfix-vditor-table-wrap-20261229`，受测提交 `ea6c4c15458b9d20e5c12647644e86d0cbcaf722`。`git diff --cached --check`、`git diff --check main..HEAD` 退出 0。提交后复跑 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19072 node apps/web/tests/vditor.mjs`、`dist/check/webkit`、`./scripts/local.py status` 和健康检查均退出 0。已清理仅用于下载的 Android 压缩包和分片，保留本机工作区、工具链、客户端和示例服务，等待用户验收。尚未合入 main。
+
+## 用户验收
+
+2026-12-29 16:16:54 `ACCEPTED`。用户回复「验收完毕」，确认受测提交 `ea6c4c15458b9d20e5c12647644e86d0cbcaf722`，交付记录为 `5bf8412`。验收登记前任务工作区干净，`git diff --exit-code ea6c4c1 HEAD -- . ':(exclude)docs/**'`、`git diff --check main...HEAD` 和 `git merge-base --is-ancestor main HEAD` 均退出 0，可以快进合并。
