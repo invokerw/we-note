@@ -3,12 +3,12 @@
 | 字段 | 内容 |
 | --- | --- |
 | 类型和登记日期 | `bugfix` · 2026-12-29 |
-| 状态和验收 | `ACCEPTED` · 任务分支验收 |
+| 状态和验收 | `MERGED` · 任务分支验收通过，已合入本地 `main` |
 | 影响端 | web / desktop / Android / iOS 共用的编辑区 |
 | 基线 | `main` · `b7cc2f9aaeae0353129a7413f5ee2165dcac4d48` |
 | 分支 | `codex/bugfix-vditor-table-wrap-20261229` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/FIX-20261229-vditor-table-wrap` |
-| 服务 | 无服务端改动，启动独立本机实例供浏览器回归和验收 |
+| 服务 | 无服务端改动。独立验收实例已停止，原验收链接已失效 |
 
 ## 用户原始需求
 
@@ -70,3 +70,12 @@
 ## 用户验收
 
 2026-12-29 16:16:54 `ACCEPTED`。用户回复「验收完毕」，确认受测提交 `ea6c4c15458b9d20e5c12647644e86d0cbcaf722`，交付记录为 `5bf8412`。验收登记前任务工作区干净，`git diff --exit-code ea6c4c1 HEAD -- . ':(exclude)docs/**'`、`git diff --check main...HEAD` 和 `git merge-base --is-ancestor main HEAD` 均退出 0，可以快进合并。
+
+## 合并与清理
+
+以下时间均为 2026-12-29 北京时间。
+
+- 16:17:19 在主工作区执行 `git merge --ff-only codex/bugfix-vditor-table-wrap-20261229`，本地 `main` 从 `b7cc2f9` 快进至验收提交 `0475084c3f8ae43d9896db8c99844c0708edb343`。`git merge-base --is-ancestor` 确认受测提交 `ea6c4c1`、交付记录 `5bf8412` 和任务分支均已合入。`git diff --exit-code ea6c4c1 main -- . ':(exclude)docs/**'` 和 `git diff --check b7cc2f9..main` 均退出 0，代码与验收版本一致。
+- 16:17:48 在主工作区 `dist/accepted/FIX-20261229-vditor-table-wrap/` 留存网页、macOS 调试包、Android 调试 APK、未签名 IPA、服务程序、5 张截图和 17 份验证日志。两个 ZIP 通过 `unzip -tq`，移动包、服务程序及截图通过 `cmp`，`shasum -a 256 -c SHA256SUMS` 核对 27 个文件通过。
+- 16:18:14 在任务工作区核对 PID `21379` 后执行 `./scripts/local.py stop` 和 `./scripts/local.py status`，均退出 0。`lsof` 确认端口 19072 已无监听，`curl` 退出 7。16:18:28 验收数据与服务日志归档至主工作区私有目录 `dist/acceptance-data/FIX-20261229-vditor-table-wrap/`。`diff -qr`、318 个文件的 SHA-256 校验、SQLite 只读完整性与外键检查均通过。两处归档仅在本机留存，Git 已忽略。
+- 16:18:53 确认任务工作区干净且已保存恢复引用 `0475084`，执行 `git worktree remove .worktrees/FIX-20261229-vditor-table-wrap` 和 `git branch -d codex/bugfix-vditor-table-wrap-20261229` 均退出 0。已核对任务目录、工作区登记和本地任务分支均已清理。主工作区原有两份设计文档的 SHA-256 与合并前一致。未推送或发布。
