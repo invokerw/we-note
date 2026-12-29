@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务、类型与日期 | `CHORE-20261228-release-v1160` / `chore` / 2026-12-28 |
-| 状态与验收方式 | `ACCEPTED` / 任务分支验收 |
+| 状态与验收方式 | `MERGED` / 任务分支验收 |
 | 基线 | `main@8aef4976c046a8bcbad33963563c7167f49c6a9a` |
 | 分支 | `codex/chore-release-v1160-20261228` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/CHORE-20261228-release-v1160` |
@@ -94,3 +94,11 @@
 2026-12-29 10:09:30（北京时间）`ACCEPTED`。用户确认合并发布分支。`v1.16.0` 的正式提交为 `d34fd1569d338fdd35756e750702de5f7f29d36e`，交付提交为 `dd4f9b76a42366042c2ba1074e539115162651f8`。`git ls-remote origin` 核对分支和标签一致。`git merge-base --is-ancestor` 确认 `v1.16.1` 交付分支已包含 `v1.16.0` 交付提交及本地 `main` 的 `ee68652`，因此在 `v1.16.1` 分支一并记录两次发布的验收。`git diff --check main..ac8ce7a` 通过，各交付提交与对应正式标签在 `docs/` 之外没有差异。
 
 在本任务工作区执行 `python3 dist/release-check/versions.py`、`node dist/release-check/verify-updater.mjs`、`shasum -a 256 -c dist/release-check/local-sha256` 和 macOS 验收包的 `codesign --verify --deep --strict`，均退出 0。12 项版本检查、桌面更新清单、APK、IPA 和 macOS 验收包校验通过。用 Python 按 `dist/release-check/published.json` 核对主工作区 `dist/v1.16.0/` 的 9 份正式附件，大小与 SHA-256 全部一致。
+
+2026-12-29 10:09:52（北京时间）执行 `git merge --ff-only codex/chore-release-v1161-20261228`，本地 `main` 从 `ee68652` 快进至 `922b22baef02a1ac0a6628455b1c8dc77172b3e8`，无冲突。`git merge-base --is-ancestor` 确认本次交付 `dd4f9b7`、两个正式标签和两条发布分支均已合入。`git diff --check ee68652..main` 退出 0。与 `v1.16.1` 正式标签相比，仅开发账本及两份发布任务记录有差异。
+
+合并后在 `v1.16.1` 任务工作区复测合并结果。`python3 dist/release-check/versions.py`、`node dist/release-check/verify-updater.mjs`、`node --test tests/release/desktop-updater.mjs tests/e2e/api-ready.test.mjs`（7 项）、`apps/web` 下的 `node --test --test-concurrency=1 tests/*.test.mjs`（118 项）和 `python3 dist/release-check/recheck.py account-mcp`（宽窄屏各 3 轮）均退出 0。复测日志保存在 `dist/accepted/CHORE-20261228-release-v1161/release-check/merge-*.log`。
+
+本任务验收服务在合并前检查时已停止。10:10:19 执行 `./scripts/local.py stop` 和 `./scripts/local.py status`，均退出 0，确认端口 19060 可重新绑定。网页、客户端、服务程序、验收数据与验证记录归档到 `dist/accepted/CHORE-20261228-release-v1160/`。660 个文件逐一与来源核对一致，`shasum -a 256 --quiet -c SHA256SUMS` 和 macOS 验收包的 `codesign --verify --deep --strict` 均退出 0。源库与归档库的 SQLite 完整性及外键检查均通过。
+
+10:12:18（北京时间）`MERGED`。任务工作区清理前没有待提交改动。`git worktree remove`、`git branch --unset-upstream`、`git branch -d` 均退出 0，已核对工作区与本地分支移除。主工作区两份未提交设计文档的 SHA-256 未变。本次仅在本地合并和归档，保留远端发布分支与标签，未操作生产部署。
