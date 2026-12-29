@@ -4,7 +4,8 @@
 | --- | --- |
 | 类型和登记 | `feature` · 2026-12-29 |
 | 影响端 | web / desktop / Android / iOS |
-| 状态 | `IN_PROGRESS` · 任务分支验收 |
+| 状态 | `DELIVERED` · 任务分支待用户验收 |
+| 受测提交 | `bd802bb0ab7be87422baea144b682b66541bb13b` |
 | 基线和需求来源 | `main` · `978a9ea` · [用户确认的第二版设计及配图](../笔记工作区导航与顶栏设计.md) |
 | 分支 | `codex/feature-workspace-tree-20261229` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/workspace-tree-20261229` |
@@ -80,3 +81,9 @@
 2. 保持这篇笔记打开，点「选择」，勾选「环境搭建.md」「编译常见问题.md」和「Linux」。折叠 Android，再点「已选 3 项」，核对三条路径，正在阅读的笔记应未勾选。点击删除核对文件和目录数量后取消。
 3. 选择「移动到…」和「归档」，确认后在文件树更多菜单撤销。搜索结果和加星视图中仅能勾选命中的文件。尝试缩窄窗口并打开助手，再展开树，检查正文和文档路径。
 4. 手机确认浏览底栏为「笔记 / 新建 / 加星」。多选后原位变为「移动 / 删除 / 更多」。从确认框返回保留勾选，打开正文隐藏底栏，返回恢复浏览位置。
+
+## 交付记录
+
+2026-12-29 已在任务分支提交 `bd802bb` 并自审完整差异。提交后复跑 `node --test apps/web/tests/workspace-tree.test.mjs` 与 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19082 node apps/web/tests/workspace-tree.mjs`，均退出 0。`git diff --check HEAD^ HEAD` 通过。未合并、未推送，原主工作区的产品与标签文档未改动。
+
+服务与样例库保持在线。模拟器测试完毕后仅关停本次创建的设备以释放资源，保留其数据。需要复现时，Android 使用 `bash dist/check/emulator.sh` 启动后执行 `adb -s emulator-5560 reverse tcp:19082 tcp:19082`。iOS 使用 `xcrun simctl boot WeNoteTree-QA` 启动。独立运行的验收安装包和实际截图在上述路径。未在实体手机、Windows 或 Linux 桌面设备上运行。
