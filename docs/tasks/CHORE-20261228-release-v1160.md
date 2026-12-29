@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务、类型与日期 | `CHORE-20261228-release-v1160` / `chore` / 2026-12-28 |
-| 状态与验收方式 | `DELIVERED` / 任务分支验收 |
+| 状态与验收方式 | `ACCEPTED` / 任务分支验收 |
 | 基线 | `main@8aef4976c046a8bcbad33963563c7167f49c6a9a` |
 | 分支 | `codex/chore-release-v1160-20261228` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/CHORE-20261228-release-v1160` |
@@ -88,3 +88,9 @@
 1. 用 `release-v1160@example.invalid` 登录[本机验收笔记](http://localhost:19060/?vault=p5q4tf9h&note=file_6512e4755889d3ca3aa41c8394456dfe)。打开「个人设置 → 笔记库管理」，把「工作笔记」重命名为「项目资料」。刷新页面后，检查当前库和「验收说明.md」原文。
 2. 也可改名「旅行手记」，核对没有切换当前库。用本机 Mac 验收包登录同一账号后同步，核对库名与原目录。按需改回初始名称。
 3. 正式用户从[下载页](https://github.com/invokerw/we-note/releases/tag/v1.16.0)获取安装包，macOS 和 Windows 支持应用内更新。自托管升级与回滚见[发布说明](../releases/v1.16.0.md)。
+
+## 验收与合并
+
+2026-12-29 10:09:30（北京时间）`ACCEPTED`。用户确认合并发布分支。`v1.16.0` 的正式提交为 `d34fd1569d338fdd35756e750702de5f7f29d36e`，交付提交为 `dd4f9b76a42366042c2ba1074e539115162651f8`。`git ls-remote origin` 核对分支和标签一致。`git merge-base --is-ancestor` 确认 `v1.16.1` 交付分支已包含 `v1.16.0` 交付提交及本地 `main` 的 `ee68652`，因此在 `v1.16.1` 分支一并记录两次发布的验收。`git diff --check main..ac8ce7a` 通过，各交付提交与对应正式标签在 `docs/` 之外没有差异。
+
+在本任务工作区执行 `python3 dist/release-check/versions.py`、`node dist/release-check/verify-updater.mjs`、`shasum -a 256 -c dist/release-check/local-sha256` 和 macOS 验收包的 `codesign --verify --deep --strict`，均退出 0。12 项版本检查、桌面更新清单、APK、IPA 和 macOS 验收包校验通过。用 Python 按 `dist/release-check/published.json` 核对主工作区 `dist/v1.16.0/` 的 9 份正式附件，大小与 SHA-256 全部一致。

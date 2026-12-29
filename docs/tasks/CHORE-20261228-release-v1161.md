@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务与日期 | `CHORE-20261228-release-v1161` · `chore` · 2026-12-28 |
-| 状态与验收方式 | `DELIVERED` · 任务分支验收 |
+| 状态与验收方式 | `ACCEPTED` · 任务分支验收 |
 | 影响端 | server / web / desktop / Android / iOS |
 | 主线基线 | `main@ee68652c649e49020d0964e90f68f5c086e3df53` |
 | 正式版基线 | `v1.16.0@d34fd1569d338fdd35756e750702de5f7f29d36e`，发布记录 `dd4f9b7` |
@@ -87,3 +87,9 @@ macOS ARM64，Android Studio、Android SDK 37、NDK 27.2、Xcode 27.3、任务�
 1. 打开[本机验收笔记](http://127.0.0.1:19069/?vault=dkpqb8m1&note=file_f756066c47369e3bb2d036371a060e54)，使用交付消息中的普通账号登录。先展开笔记助手，选择「授权编辑」。本机授权仅保存在当前客户端，首次打开需要单独授权。
 2. 进入「个人设置 → MCP 连接」，核对「只读助手」和「Codex」的库权限及建库权限，打开「编辑权限」后取消。检查「本机授权」下笔记助手显示「仅此客户端」，进入「⋯ → 撤销授权」取消操作，原授权应保留。
 3. 在正式发布页确认安装包和更新说明，按[升级步骤](../releases/v1.16.1.md)核对镜像与升级入口。验收期间保留任务分支、工作区和本机服务。
+
+## 验收与合并
+
+2026-12-29 10:09:30（北京时间）`ACCEPTED`。用户确认合并发布分支。`v1.16.1` 的正式提交为 `b3a6da9565ff1f0da529706cdd79cc6f5dc9a8c7`，交付提交为 `ac8ce7a652bb5c69e3f6e9c0ea1f5f5475d32672`。`git ls-remote origin` 核对分支和标签一致。`git merge-base --is-ancestor` 确认 `v1.16.1` 交付分支已包含 `v1.16.0` 交付提交及本地 `main` 的 `ee68652`，因此在 `v1.16.1` 分支一并记录两次发布的验收。`git diff --check main..ac8ce7a` 通过，各交付提交与对应正式标签在 `docs/` 之外没有差异。
+
+在本任务工作区执行 `python3 dist/release-check/versions.py`、`node dist/release-check/verify-updater.mjs`、`shasum -a 256 -c dist/release-check/local-sha256` 和 macOS 验收包的 `codesign --verify --deep --strict`，均退出 0。12 项版本检查、桌面更新清单、APK、IPA 和 macOS 验收包校验通过。用 Python 按 `dist/release-check/published.json` 核对主工作区 `dist/v1.16.1/` 的 9 份正式附件，大小与 SHA-256 全部一致。
