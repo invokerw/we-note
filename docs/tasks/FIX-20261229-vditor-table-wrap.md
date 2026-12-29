@@ -3,7 +3,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 类型和登记日期 | `bugfix` · 2026-12-29 |
-| 状态和验收 | `IN_PROGRESS` · 任务分支验收 |
+| 状态和验收 | `DELIVERED` · 任务分支验收 |
 | 影响端 | web / desktop / Android / iOS 共用的编辑区 |
 | 基线 | `main` · `b7cc2f9aaeae0353129a7413f5ee2165dcac4d48` |
 | 分支 | `codex/bugfix-vditor-table-wrap-20261229` |
@@ -62,3 +62,7 @@
 - `python3 dist/check/normalize.py` 逐项核对和还原打包工具临时写入的 Android 后缀、Xcode 名称引号和版本号。`git diff --exit-code -- apps/client`、`git diff --check` 均退出 0。测试脚本、日志、示例账号凭据及产物均保留在本机忽略目录。
 - 在本目录执行 `./scripts/local.py start --port 19072` 启动服务。`./scripts/local.py status` 和 `curl --noproxy '*' -fsS http://127.0.0.1:19072/healthz` 均退出 0，PID `21379`，健康状态 `ok`。日志 `dist/local/server.log`，数据 `services/api/data`，验收通过后运行 `./scripts/local.py stop`。
 - 普通用户 `table-wrap@example.invalid` 已通过浏览器登录[验收笔记](http://127.0.0.1:19072/?vault=2n7w66m1&note=file_77b96c75218b6e797a8a401919a915cc)。首次使用此浏览器时，在「个人设置 → 编辑与插件」选中「Vditor Markdown」。打开「表格换行.md」的所见即所得模式，缩窄窗口，检查右侧内容是否完整，按 Tab 切换单元格，再切到分屏核对源码。
+
+## 首轮交付
+
+2026-12-29 `DELIVERED`。任务分支 `codex/bugfix-vditor-table-wrap-20261229`，受测提交 `ea6c4c15458b9d20e5c12647644e86d0cbcaf722`。`git diff --cached --check`、`git diff --check main..HEAD` 退出 0。提交后复跑 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19072 node apps/web/tests/vditor.mjs`、`dist/check/webkit`、`./scripts/local.py status` 和健康检查均退出 0。已清理仅用于下载的 Android 压缩包和分片，保留本机工作区、工具链、客户端和示例服务，等待用户验收。尚未合入 main。
