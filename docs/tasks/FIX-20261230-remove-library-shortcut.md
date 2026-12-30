@@ -101,7 +101,7 @@
 
 | 轮次 / 对应反馈 | 自审发现及优化处理 | 复测命令和结果 | 验收分支及受测提交号 | 验收入口 |
 | --- | --- | --- | --- | --- |
-| 首次交付 | 自审确认网页和安装版仅移除文件树快捷按钮，保留个人设置建库入口，并删除三条仅服务于该按钮的 CSS 规则。无服务端、协议和数据迁移改动。 | `npm run build --prefix apps/web`、`npm run build:desktop --prefix apps/web`、121 项 Web 单测、25 项网页侧栏回归、桌面/Android/iOS 各 1 项入口回归和 `git diff --check` 均退出 0。 | `codex/bugfix-remove-library-shortcut-20261230` · 待提交 | `http://127.0.0.1:19155/`（任务服务保持运行） |
+| 首次交付 | 自审确认网页和安装版仅移除文件树快捷按钮，保留个人设置建库入口，并删除三条仅服务于该按钮的 CSS 规则。无服务端、协议和数据迁移改动。 | `npm run build --prefix apps/web`、`npm run build:desktop --prefix apps/web`、121 项 Web 单测、25 项网页侧栏回归、桌面/Android/iOS 各 1 项入口回归和 `git diff --check` 均退出 0。 | `codex/bugfix-remove-library-shortcut-20261230` · `16108f1` | `http://127.0.0.1:19155/`（任务服务保持运行） |
 
 ### 验收环境账号
 
