@@ -3,12 +3,12 @@
 | 字段 | 内容 |
 | --- | --- |
 | 类型和登记日期 | `bugfix` · 2026-12-30 |
-| 状态和验收 | `ACCEPTED` · 任务分支验收通过 |
+| 状态和验收 | `MERGED` · 任务分支验收通过，已合入本地 `main` |
 | 影响端 | web / desktop / Android / iOS 共用的 Markdown 画布 |
 | 基线 | `main` · `20191f111263605843f741d2bdf52f8d2e6c886f` |
 | 分支 | `codex/bugfix-vditor-inset-20261230` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/FIX-20261230-vditor-inset` |
-| 服务端 | 无服务端修改，另开本机服务供客户端验收 |
+| 服务端 | 无服务端修改，独立验收服务已停止，原验收链接已失效 |
 
 ## 用户原始需求
 
@@ -70,3 +70,12 @@ macOS 27.0 ARM64，Android Studio JBR、Xcode 27.3。`bash dist/check/mobile/rus
 ## 用户验收
 
 2026-12-30 12:36:02 `ACCEPTED`。用户回复「验收完毕」，确认受测提交 `eb481c1544790d517e2cb83eb4d2e8e543afd13e`，交付记录为 `f526789`。验收登记前任务工作区干净，`git diff --exit-code eb481c1 HEAD -- . ':(exclude)docs/**'`、`git diff --check main...HEAD` 和 `git merge-base --is-ancestor main HEAD` 均退出 0，可以快进合并。
+
+## 合并与清理
+
+以下时间均为 2026-12-30 北京时间。
+
+- 12:36:18 在主工作区执行 `git merge --ff-only codex/bugfix-vditor-inset-20261230`，本地 `main` 从 `20191f1` 快进到验收记录 `531343f6a25c974e203c9562b7c2b0c13f7c9c47`。`git merge-base --is-ancestor` 确认受测提交 `eb481c1`、交付记录 `f526789` 和任务分支均已合入。`git diff --exit-code eb481c1 main -- . ':(exclude)docs/**'` 和 `git diff --check 20191f1..main` 均退出 0，代码与验收版本一致。
+- 12:36:50 `python3 dist/check/artifacts.py` 复核通过。主工作区 `dist/accepted/FIX-20261230-vditor-inset/` 留存网页、macOS 调试包、Android 调试 APK、未签名 IPA、服务程序、24 张对比截图及 42 份日志。两个 ZIP 通过 `unzip -tq`，移动包、服务程序、截图和日志通过 `cmp`，`shasum -a 256 -c SHA256SUMS` 校验 71 个文件通过。
+- 12:37:05 核实任务实例 PID `21199` 和健康状态后，在任务工作区执行 `./scripts/local.py stop` 和 `./scripts/local.py status`，均退出 0。`lsof` 确认端口 19081 已无监听，`curl` 退出 7。12:37:18 将验收数据与服务日志保存在主工作区私有目录 `dist/acceptance-data/FIX-20261230-vditor-inset/`。`diff -qr`、日志比对、383 个文件的 SHA-256 校验、SQLite 只读完整性与外键检查均通过。两处归档仅在本机留存，Git 已忽略。
+- 12:37:44 确认任务工作区干净，已保存恢复引用 `531343f`。`git worktree remove .worktrees/FIX-20261230-vditor-inset` 和 `git branch -d codex/bugfix-vditor-inset-20261230` 均退出 0。已核对任务目录、工作区登记和本地任务分支均已清理，主工作区原有两份设计文档的 SHA-256 与合并前一致。未推送或发布。
