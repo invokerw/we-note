@@ -126,7 +126,13 @@ try {
   await button("完成", head).tap();
   await page.getByRole("status").filter({ hasText: "保存失败" }).waitFor();
   assert.equal(await source.innerText(), "保留正文草稿");
+  // The split preview already contains the draft while the save is still pending.
+  const retry = page.waitForResponse(
+    (r) => r.request().method() === "PUT" && new URL(r.url()).pathname.endsWith("/content"),
+  );
   await button("重试").tap();
+  assert.ok((await retry).ok());
+  await button("编辑", head).waitFor();
   await page.locator(".reading").getByText("保留正文草稿").waitFor();
   assert.equal(await button("重试").isVisible(), false);
   await button("返回笔记列表").tap();
@@ -140,6 +146,7 @@ try {
   assert.ok(await heading.getByText("-v3.md", { exact: true }).isVisible());
   await button("返回笔记列表").tap();
   await open(path);
+  await page.locator(".reading").getByText("保留正文草稿").waitFor();
   await more.tap();
   await sheet.waitFor();
   await page.setViewportSize({ width: 844, height: 390 });
