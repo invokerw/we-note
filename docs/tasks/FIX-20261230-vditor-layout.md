@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 类型、登记日期 | `bugfix` · 2026-12-30 |
-| 状态与验收 | `DELIVERED` · 任务分支验收 |
+| 状态与验收 | `ACCEPTED` · 任务分支验收 |
 | 基线 | `main@92f4d167e847218c0c3370aabfdd33b7916e4b89` |
 | 分支 | `codex/bugfix-vditor-layout-20261230` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/FIX-20261230-vditor-layout` |
@@ -132,3 +132,7 @@ macOS 27.0 ARM64，Xcode 27.3，Android Studio JBR。构建脚本、测量脚本
 ## 第三轮交付
 
 2026-12-30 `DELIVERED`。分支 `codex/bugfix-vditor-layout-20261230`，受测提交 `3f6f99e04e1869458bbe0fc44670694bd372f116`。`git diff --cached --check`、`git diff --check main..HEAD`、`git diff --exit-code HEAD -- apps`、`git merge-base --is-ancestor main HEAD` 退出 0。提交后复跑 `bash dist/check/web-test.sh vditor`、`node dist/check/page.mjs after 简洁`、`node dist/check/compare.mjs`、`python3 dist/check/artifacts.py`、服务状态及健康检查，均退出 0。已用原账号登录「山谷徒步.md」，确认新版边距并清理本轮替换的 Android 临时构建副本。保留原工作区、验收服务和新版安装包，等待用户验收，尚未合入 `main`。
+
+## 用户验收
+
+2026-12-30 18:44:45（北京时间）`ACCEPTED`。用户回复「验收通过」，确认第三轮标题标记与正文间距调整。受测提交 `3f6f99e04e1869458bbe0fc44670694bd372f116`，交付记录 `feeb7fc`。验收登记前工作区干净，`git diff --exit-code 3f6f99e HEAD -- . ':(exclude)docs/**'`、`git diff --check main..HEAD` 和 `git merge-base --is-ancestor main HEAD` 均退出 0。交付后实现保持不变，本地 `main` 可快进合并。
