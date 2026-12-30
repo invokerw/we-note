@@ -4,7 +4,7 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 日期、类型、状态 | 2026-12-30 · `bugfix` · `DELIVERED` |
+| 日期、类型、状态 | 2026-12-30 · `bugfix` · `ACCEPTED` |
 | 影响端 | Web / desktop / Android / iOS 共用文件树 |
 | 基线 | `main` · `92f4d167e847218c0c3370aabfdd33b7916e4b89` |
 | 分支、验收方式 | `codex/bugfix-folder-toggle-20261230` · 任务分支验收 |
@@ -66,3 +66,7 @@
 ## 交付记录
 
 2026-12-30 `DELIVERED`。验收分支 `codex/bugfix-folder-toggle-20261230`，受测提交 `7beaf3acd4ce28714ea3dd592ced903cb5b58065`。`git diff --cached --check` 和 `git diff --check HEAD^ HEAD` 均退出 0。提交后重跑 `bash dist/check/browser.sh workspace-tree`、`node dist/check/preview.mjs`、`./scripts/local.py status`、`curl --noproxy '*' -fsS http://127.0.0.1:19182/healthz` 均退出 0。登录和四种尺寸与外观组合通过。保留验收服务、产物、分支和工作区，等待用户确认。未合入 main，未推送。
+
+## 用户验收
+
+2026-12-30 16:50（北京时间）`ACCEPTED`。用户回复「验收完毕」，确认本轮文件夹单击收放修复通过。受测提交 `7beaf3a`，交付记录 `606aa7f`。核对交付版本时，`git diff --exit-code 7beaf3a HEAD -- . ':(exclude)docs/**'` 和 `git diff --check main...HEAD` 均退出 0，受测代码与交付版本一致。
