@@ -226,7 +226,7 @@ try {
     for (const width of [390, 640, 1040, viewport.width]) {
       await page.setViewportSize({ ...viewport, width });
       await page.locator(width <= 720 ? ".layout.android-phone" : ".layout:not(.android-phone)").waitFor();
-      const { left, labels, firstLines, ...body } = await pane.evaluate((root, tags) => {
+      const { left, pageInset, labels, firstLines, ...body } = await pane.evaluate((root, tags) => {
         const left = root.closest(".document-mode").getBoundingClientRect().left;
         const offset = el => el.getBoundingClientRect().left - left;
         // Measure the first visible character, including theme padding and list indentation.
@@ -241,7 +241,8 @@ try {
         };
         const headings = tags.map(tag => root.querySelector(tag));
         return {
-          left, titles: tags.map(textStart), paragraph: textStart(":scope > p:last-of-type"),
+          left, pageInset: parseFloat(getComputedStyle(root.closest(".layout")).getPropertyValue("--reading-inset")),
+          titles: tags.map(textStart), paragraph: textStart(":scope > p:last-of-type"),
           labels: headings.map(el => getComputedStyle(el, "::before").content),
           firstLines: headings.map(el => el.getBoundingClientRect().top + parseFloat(getComputedStyle(el).lineHeight) / 2),
           headingSizes: headings.slice(0, 3).map(el => getComputedStyle(el).fontSize),
@@ -256,8 +257,10 @@ try {
         for (const [i, tag] of headingTags.entries()) {
           const [start, top, end, , , bottom] = (await pseudoBox(`.vditor-ir .vditor-reset > ${tag}`, "before")).content;
           assert.ok(top < firstLines[i] && firstLines[i] < bottom, `${width}px 下 ${tag} 标记应跟随标题首行`);
-          assert.ok(left <= start && start < end && end < left + body.paragraph,
-            `${width}px 下 ${tag} 标记应完整位于正文左侧留白，实际 ${start - left} 至 ${end - left}px，正文从 ${body.paragraph}px 开始`);
+          assert.ok(Math.abs(start - left - pageInset) <= 1,
+            `${width}px 下 ${tag} 应保留原预览的 ${pageInset}px 页边距，实际距左边 ${start - left}px`);
+          assert.ok(start < end && end + 6 <= left + body.paragraph,
+            `${width}px 下 ${tag} 标记和正文应分列并留出间隔，实际间隔 ${left + body.paragraph - end}px`);
         }
       }
       insets[width] = body;

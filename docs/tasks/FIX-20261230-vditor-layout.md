@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 类型、登记日期 | `bugfix` · 2026-12-30 |
-| 状态与验收 | `DELIVERED` · 任务分支验收 |
+| 状态与验收 | `IN_PROGRESS` · 任务分支验收 |
 | 基线 | `main@92f4d167e847218c0c3370aabfdd33b7916e4b89` |
 | 分支 | `codex/bugfix-vditor-layout-20261230` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/FIX-20261230-vditor-layout` |
@@ -16,11 +16,11 @@
 
 ## 范围和验收条件
 
-在个人设置 → 编辑与插件选择 Vditor Markdown，打开同一篇笔记，切换所见即所得和预览。用户反馈编辑时内容偏左，预期以当前预览为准。此前的[正文左边缘修复](FIX-20261230-vditor-inset.md)已合并并清理，已覆盖标题和段落外框。本轮对比实际文字、边栏标记和常见内容块。沿用 WorkspaceTheme 的 Ant Design ConfigProvider、Mantine AppShell 和原生编辑画布，保留现有模式按钮及布局，框架迁移另行处理。
+在个人设置 → 编辑与插件选择 Vditor Markdown，打开同一篇笔记，切换所见即所得和预览。用户反馈编辑时内容偏左，层级标记保留原预览的页边距，标题和正文在所见即所得与独立预览中左对齐。此前的[正文左边缘修复](FIX-20261230-vditor-inset.md)已合并并清理，已覆盖标题和段落外框。本轮对比实际文字、边栏标记和常见内容块。沿用 WorkspaceTheme 的 Ant Design ConfigProvider、Mantine AppShell 和原生编辑画布，保留现有模式按钮及布局，框架迁移另行处理。
 
-- [x] 所见即所得保留 H1 到 H6 层级提示。层级标记单独靠在左侧留白内，与文字留出间隔，不占用正文宽度。每个标题首字与对应预览标题首字对齐，换行不受标记影响。书刊样式保留标题的装饰线及内边距。预览本身不添加标记。
-- [x] 正文、列表、任务和引用的起点仍与预览一致。窄屏同样显示标题标记，长标题可换行，编辑标题和保存 Markdown 原文不受影响。
-- [x] 验证宽屏和窄屏、浅色和深色，无横向溢出或遮挡。保持预览、分屏、其他编辑器、工具栏和笔记原文的行为。
+- [x] 所见即所得保留 H1 到 H6 层级提示。标记独立成列，左侧保留与原预览页边距相当的空白，和标题之间也有清晰间隔。标记不参与行内排版，不把标题单独向右推。每个标题首字与对应预览标题首字对齐，换行不受标记影响。书刊样式保留标题的装饰线及内边距。预览本身不添加标记。
+- [x] Vditor 的所见即所得与独立预览共用文字起点，正文、列表、任务和引用的相对缩进一致。窄屏同样显示标题标记，长标题可换行，编辑标题和保存 Markdown 原文不受影响。
+- [x] 验证宽屏和窄屏、浅色和深色，无横向溢出或遮挡。保持分屏、其他编辑器、工具栏和笔记原文的行为。
 - [x] 用实际页面复现并加入浏览器回归，交付可登录的样例笔记和客户端构建结果。
 
 ## 兼容性与升级计划
@@ -60,8 +60,8 @@ macOS 27.0 ARM64，Xcode 27.3，Android Studio JBR。构建脚本、测量脚本
 | Android | `bash dist/check/native.sh android` 执行 `npm run android --prefix apps/client -- --debug`，加独立后缀 `.layout`。`apksigner verify --verbose`、`aapt dump badging`、ZIP 和原生库校验通过，签名 v2、`com.wenote.desktop.layout`、`arm64-v8a` | `adb install -r apps/client/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk`，`adb reverse tcp:19193 tcp:19193` 后选择本机地址 |
 | iOS | `bash dist/check/native.sh ios` 执行 `npm run ios --prefix apps/client`，ZIP、plist 和 `lipo -verify_arch arm64` 通过，`com.wenote.ios`、`iPhoneOS`、ARM64 | `apps/client/src-tauri/gen/apple/build/arm64/WeNote.ipa` 未签名，安装前需要签名及设备可达的服务地址 |
 
-- `./scripts/local.py start --port 19193`、`./scripts/local.py status` 和 `curl --noproxy '*' -fsS http://127.0.0.1:19193/healthz` 均退出 0。实例 PID `25513`，日志 `dist/local/server.log`，数据 `services/api/data`。保留验收实例，用户通过后在该工作区执行 `./scripts/local.py stop`。
-- 普通账号 `layout@example.invalid` 已登录并打开[山谷徒步.md](http://127.0.0.1:19193/?vault=nm4pcece&note=file_dd037d730c8a086ce4bd2f879deedac4)。首次使用时到「个人设置 → 编辑与插件」选择「Vditor Markdown」。在「编辑模式」中切换「所见即所得」和「预览」，检查 H1、H2 是否单独靠在左侧留白内，切换模式比较标题文字、正文、列表及引用左边缘。无需 GM。
+- `./scripts/local.py start --port 19193`、`./scripts/local.py status` 和 `curl --noproxy '*' -fsS http://127.0.0.1:19193/healthz` 均退出 0。实例 PID `29039`，日志 `dist/local/server.log`，数据 `services/api/data`。保留验收实例，用户通过后在该工作区执行 `./scripts/local.py stop`。
+- 普通账号 `layout@example.invalid` 已登录并打开[山谷徒步.md](http://127.0.0.1:19193/?vault=nm4pcece&note=file_dd037d730c8a086ce4bd2f879deedac4)。首次使用时到「个人设置 → 编辑与插件」选择「Vditor Markdown」。在「编辑模式」中切换「所见即所得」和「预览」，查看 H1、H2 外侧留白及标记到标题的间隔，比较两种模式中标题、段落、列表及引用的文字起点。无需 GM。
 
 ## 同步本地基线
 
@@ -104,3 +104,27 @@ macOS 27.0 ARM64，Xcode 27.3，Android Studio JBR。构建脚本、测量脚本
 ## 第二轮交付
 
 2026-12-30 `DELIVERED`。分支 `codex/bugfix-vditor-layout-20261230`，受测提交 `7bef0e7614c26bb44dbf5f7583deb20f7199541d`。`git diff --cached --check`、`git diff --check main..HEAD`、`git merge-base --is-ancestor main HEAD` 退出 0。提交后复跑 `bash dist/check/web-test.sh vditor`、`node dist/check/page.mjs after 简洁`、`node dist/check/compare.mjs`、`python3 dist/check/artifacts.py`、服务状态与健康检查，均退出 0。原账号可登录并打开「山谷徒步.md」。已清理旧 APK 临时构建副本。保留原任务工作区、分支、19193 验收实例及新版客户端，等待用户验收，尚未合入 `main`。
+
+## 第三轮验收反馈
+
+> 又太靠边了啊
+
+2026-12-30 `CHANGES_REQUESTED`。复看上一版验收图，1040 px 窗口中 H1 距画布左边仅 4.69 px，手机上仅 1.81 px。上一轮只检查标记不越界，未要求外侧留白。依照「在预览的开始」和「不要占用正文的位置」，以原预览的左边距作为层级标记起点，给层级单独留出位置，标题与段落仍沿同一条线排版。一起核对切换到 Vditor 独立预览时的横向位置，保持分屏与其他编辑器原样。
+
+- `git status --short --branch`、`git worktree list`、`git merge-base --is-ancestor main HEAD` 退出 0。继续在原分支 `a44116b` 上返工，已包含 `main@f559baa`。`./scripts/local.py status`、健康检查、`uname -s` 和检查 Xcode、Android Studio 的 `ls -d` 均退出 0。服务可用，沿用原笔记与端口。
+- `IN_PROGRESS`。`node --check apps/web/tests/vditor.mjs` 退出 0。`bash dist/check/web-test.sh vditor` 退出 1，在 390 px 窗口中第一个标记距左边 1.8125 px，小于原页边距 16 px。新增浏览器断言逐级比对工作区原页边距，并检查标记末尾与正文之间的间隔。
+- `npm run build --prefix apps/web` 与 `bash dist/check/web-test.sh vditor` 退出 0。原工作区页边距用于定位标记，标记列宽 1.6rem（当前为 24 px），独立预览与所见即所得共用正文起点。标记仍在正文行外。右边距保持原值，因此相对上一轮正文可用宽度减少 24 px，部分长行会提早换行。
+- `node dist/check/page.mjs paper 书刊`、`node dist/check/page.mjs developer 开发者`、`node dist/check/page.mjs after 简洁`、`node dist/check/compare.mjs`、`node dist/check/extra.mjs`、`xcrun swiftc -parse-as-library -module-cache-path "$PWD/dist/check/swift-cache" dist/check/webkit.swift -o dist/check/webkit`、`dist/check/webkit` 均退出 0。15 组 Chrome 样例和系统 WKWebView 验证通过，包含浅色与深色、标题首行定位、滚动、长标题换行与编辑、保存前的 Markdown 原文。简洁样式的标记和正文离左边的距离见下表，前后对照图在 `dist/check/spacing.png`。
+
+| 窗口宽度 | 上一版标记 | 本轮标记 | 本轮标题和段落 | 本轮独立预览文字 |
+| --- | --- | --- | --- | --- |
+| 320、390 px | 1.81 px | 16 px | 40 px | 40 px |
+| 820、1040 px | 4.69 px | 24 px | 48 px | 48 px |
+| 1480 px | 21.36 px | 44 px | 68 px | 68 px |
+
+### 第三轮复测与自审
+
+- `./scripts/local.py stop`、`./scripts/local.py start --port 19193`、`./scripts/local.py status` 和 `curl --noproxy '*' -fsS http://127.0.0.1:19193/healthz` 退出 0。本轮实例 PID `29039`，使用原样例笔记。`cd apps/web && node --test --test-concurrency=1 tests/*.test.mjs` 退出 0，121 项通过。`node dist/check/modes-round3.mjs` 退出 0，9 档窗口涵盖 720/721 与 1279/1280 px 临界值，分别检查所见即所得、分屏、独立预览、刷新后预览与内置 Markdown。右侧留白没有变化，分屏未新增缩进，内置 Markdown 保留原边距，笔记原文保持不变。
+- `bash dist/check/web-test.sh vditor markdown-toolbar native-editors note-find note-tags workspace-tree` 退出 0。六组页面回归通过，包括 320 px 窄屏表格、笔记内查找、模式切换、图片、草稿和带 BOM、CRLF 的笔记保存与重开。
+- `bash dist/check/native.sh mac`、`bash dist/check/native.sh ios`、`bash dist/check/native.sh android`、`python3 dist/check/normalize.py`、`git diff --exit-code -- apps/client`、`python3 dist/check/artifacts.py` 均退出 0。沿用上表入口，三端安装包引用 `Editor-b213bGLA.css` 和 `index-F_70RZll.css`。本地签名的 macOS 应用、v2 签名的 Android ARM64 APK 和未签名 iOS ARM64 IPA 校验通过。`bash dist/check/web-test.sh macos-local-test native-upgrade android-entry ios-entry` 退出 0，覆盖升级提示和客户端入口。移动端使用浏览器模拟，未在手机真机或模拟器运行。
+- 对照本轮与主线完整差异自审，位置由工作区原边距和一份列宽定义，独立预览不依赖编辑器是否已加载。`git diff --check main`、`git merge-base --is-ancestor main HEAD`、`git diff --exit-code main -- services` 退出 0。未改动服务端和原生工程。沿用 `v1.17.1` 兼容评估，旧笔记、附件引用、SQLite 完整性和外键检查通过。升级只需替换静态资源或客户端，异常时恢复上一版，无需迁移数据。

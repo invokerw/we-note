@@ -66,7 +66,7 @@
 .vditor-document .vditor-content pre.vditor-reset {
   position: relative;
   overflow: auto;
-  padding-inline: var(--reading-inset) !important;
+  padding-inline: var(--vditor-text-inset) var(--reading-inset) !important;
   padding-block: clamp(18px, 4cqw, 42px) 20vh !important;
   color: var(--md-ink);
   caret-color: var(--md-cursor);
@@ -85,10 +85,10 @@
   h1, h2, h3, h4, h5, h6, [data-type="link-ref-defs-block"], [data-type="footnotes-block"]
 )::before {
   position: absolute;
-  right: calc(100% - var(--reading-inset));
+  left: var(--reading-inset);
   margin-left: 0;
-  padding-right: calc(var(--reading-inset) / 6);
-  font: 500 min(.85rem, var(--reading-inset) * .6) / 1lh ui-monospace, SFMono-Regular, Consolas, monospace;
+  padding-right: 0;
+  font: 500 .85rem / 1lh ui-monospace, SFMono-Regular, Consolas, monospace;
   letter-spacing: normal;
   white-space: nowrap;
   color: var(--muted);
@@ -96,7 +96,7 @@
 }
 /* Vditor’s quoted link label needs room for three characters. */
 .vditor-document .vditor-reset > [data-type="link-ref-defs-block"]::before {
-  font: min(.85rem, var(--reading-inset) / 2) / 1lh system-ui, sans-serif;
+  font-family: system-ui, sans-serif;
 }
 .vditor-document .vditor-reset > p { margin-block: var(--md-paragraph-gap); }
 .vditor-document .vditor-reset > :first-child { margin-block-start: 0; }
