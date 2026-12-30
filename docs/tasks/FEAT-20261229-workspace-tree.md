@@ -4,12 +4,13 @@
 | --- | --- |
 | 类型和登记 | `feature` · 2026-12-29 |
 | 影响端 | server / web / desktop / Android / iOS |
-| 状态 | `ACCEPTED` · 用户已验收通过，待合入本地 `main` |
+| 状态 | `MERGED` · 已验收并合入本地 `main` |
 | 受测提交 | `3e3c5ca4e3189a65167cfffa86ffe8ab388ddf8d` |
 | 基线和需求来源 | `main` · `978a9ea` · [用户确认的第二版设计及配图](../笔记工作区导航与顶栏设计.md) |
-| 分支 | `codex/feature-workspace-tree-20261229` |
-| worktree | `/Users/weifei/code/we-note/.worktrees/workspace-tree-20261229` |
-| 服务 | 沿用隔离实例 19082，日记设置接口新增可选的快捷周期 |
+| 合入提交 | `5acc6f36b8ca26364dfef96cde72f04ea0eb9eca` |
+| 原分支（已删除） | `codex/feature-workspace-tree-20261229` |
+| 原 worktree（已清理） | `/Users/weifei/code/we-note/.worktrees/workspace-tree-20261229` |
+| 服务 | 验收实例 19082 已关闭。日记设置接口新增可选的快捷周期。 |
 
 ## 用户原始需求
 
@@ -72,9 +73,9 @@
 - 追加 `bash dist/check/versions.sh`，独立临时端口 19083、单独目录 `dist/check/policy`、最低版本 1.0.0。在桌面 690 px 切换分类时，旧脚本未返回设置分类页，首次退出 1。按窄屏实际入口更新测试后复跑，`client-upgrade.mjs`、`native-upgrade.mjs`、`desktop-updater.mjs` 全部退出 0。覆盖网页版 426 刷新恢复、原生可选及强制升级、切回本地、保存失败和等待同步等，不调整正式最低版本。已停止临时实例。共计 37 组浏览器回归通过。
 - 入口自审覆盖 `main.tsx` 网页及 `desktop.tsx` 共用的 macOS、Android、iOS 工作区，`WorkspaceTheme` 提供 `ConfigProvider` 与主色，`AppShell` 继续负责布局。库切换使用已有 Ant Design 选择器，新建按钮、路径弹层与图标使用 Button、Popover、Ant Design Icons。文件树行和原生复选框用于方向键、混合勾选和拖放，手机沿用 PhoneSheet 与系统返回分层。仅调整工作区样式，登录页、GM 和公开页没有改动。
 
-## 验收环境
+## 验收环境（历史记录）
 
-全部路径相对本任务 worktree，均为本地开发验收产物。验收期间保留分支、worktree、服务及样例库。
+以下路径相对原任务 worktree。验收结束后已停止服务，产物和数据留存位置见文末。
 
 - 网页地址 `http://127.0.0.1:19082/?vault=2wv9jrz3&note=file_76a72696d31b3b89d8ac5c55f026c836`。验收邮箱 `tree-preview@example.invalid`，密码通过本轮验收消息提供。`./scripts/local.py status` 与 `curl --noproxy '*' -fsS http://127.0.0.1:19082/healthz` 退出 0，PID `83693`，日志 `dist/local/server.log`，数据 `services/api/data/`。通过验收后才执行 `./scripts/local.py stop`。
 - macOS ARM64。任务目录运行 `bash dist/check/build-mac.sh` 退出 0，`open "target/debug/bundle/macos/WeNote Tree Preview.app"` 启动。独立应用标识 `com.wenote.desktop.localtest.tree`，本地验收端口 `19082`。`codesign --verify --deep --strict` 通过，调试版未公证。桌面本地库、离线写盘、关闭时草稿、冲突和切库通过 Chrome 客户端桥接测试。
@@ -119,3 +120,7 @@
 ## 用户验收与合并
 
 - 2026-12-30 09:29:01（北京时间）用户确认“验收完毕”，状态转为 `ACCEPTED`。确认范围包含工作区文件树与批量整理、桌面和手机导航、日记快捷入口单选与跨端同步。受测提交 `3e3c5ca4e3189a65167cfffa86ffe8ab388ddf8d`，交付记录 `d6d8485`。`git diff --check main HEAD`、`git merge-base --is-ancestor main HEAD` 均退出 0，受测版本之后仅更新账本和任务记录。
+- 2026-12-30 09:29:19（北京时间）在主工作区执行 `git merge --ff-only --no-stat codex/feature-workspace-tree-20261229`，本地 `main` 从 `978a9ea` 快进到 `5acc6f36b8ca26364dfef96cde72f04ea0eb9eca`。`git merge-base --is-ancestor` 核对受测提交、验收提交及任务分支均已合入。`git diff --exit-code 3e3c5ca main -- . ':(exclude)docs/**'` 与 `git diff --check 978a9ea..main` 均退出 0，验收后没有代码变更。
+- 09:29:49 在主工作区 `dist/accepted/FEAT-20261229-workspace-tree/` 归档 Web、macOS 调试包、Android 调试 APK、未签名 IPA、iOS 模拟器 ZIP、服务程序、22 张截图和 13 份验证日志。三个 ZIP 及 IPA 完整性校验通过，`shasum -a 256 -c SHA256SUMS` 核对 41 个文件退出 0。
+- 09:30:17 核对 19082 对应 PID `83693` 后，从任务工作区执行 `./scripts/local.py stop` 与 `./scripts/local.py status`，均退出 0。`lsof` 确认无监听，`curl` 退出 7。09:30:35 将验收数据、服务日志留存在主工作区私有目录 `dist/acceptance-data/FEAT-20261229-workspace-tree/`。`diff -qr` 和 `cmp` 均退出 0，归档数据库 `PRAGMA quick_check` 返回 `ok`。两处归档均由 Git 忽略。
+- 09:31:21 复核工作区干净、验收提交已在 `main` 且保留恢复引用后，`git worktree remove .worktrees/workspace-tree-20261229`、`git branch -d codex/feature-workspace-tree-20261229` 均退出 0。确认目录、工作区登记、任务分支已清理。状态转为 `MERGED`，主工作区的产品与标签两份文档 SHA-256 与合并前一致。未推送或发布。
