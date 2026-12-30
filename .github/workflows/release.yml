@@ -36,7 +36,8 @@ jobs:
           - platform: android-arm64
             os: ubuntu-24.04
     environment: ${{ (matrix.platform == 'macos-universal' || matrix.platform == 'windows-x64') && 'desktop-release' || 'client-build' }}
-    runs-on: ${{ matrix.os }}
+    # If the hosted ARM pool was full, retry the same universal build on Intel.
+    runs-on: ${{ matrix.platform == 'macos-universal' && github.run_attempt > 1 && 'macos-26-intel' || matrix.os }}
     defaults:
       run:
         shell: bash
@@ -183,8 +184,59 @@ jobs:
   ios:
     uses: ./.github/workflows/ios.yml
 
+  server-build:
+    name: Build server (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            os: ubuntu-24.04
+          - arch: arm64
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      packages: write
+    # Each matrix leg writes only its own output, regardless of completion order.
+    outputs:
+      amd64: ${{ steps.digest.outputs.amd64 }}
+      arm64: ${{ steps.digest.outputs.arm64 }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Resolve release version
+        id: version
+        run: |
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          echo "repository=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - name: Test startup probe
+        if: matrix.arch == 'amd64'
+        run: python3 tests/release/check-web.py
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ steps.version.outputs.repository }},push-by-digest=true,name-canonical=true,push=true
+          build-args: |
+            WENOTE_VERSION=${{ steps.version.outputs.version }}
+            WENOTE_UPGRADE_URL=https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ github.ref_name }}
+      - id: digest
+        run: echo "${{ matrix.arch }}=${{ steps.build.outputs.digest }}" >> "$GITHUB_OUTPUT"
+
   server:
     name: Server image
+    needs: server-build
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -193,11 +245,6 @@ jobs:
       image: ${{ steps.image.outputs.ref }}
     steps:
       - uses: actions/checkout@v7
-      - name: Resolve release version
-        id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-      - name: Test startup probe
-        run: python3 tests/release/check-web.py
       - id: image
         run: echo "ref=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@v4
@@ -209,20 +256,18 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - id: build
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.image.outputs.ref }}
-          build-args: |
-            WENOTE_VERSION=${{ steps.version.outputs.version }}
-            WENOTE_UPGRADE_URL=https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.version=${{ github.ref_name }}
+      - name: Publish the multi-platform image
+        env:
+          IMAGE: ${{ steps.image.outputs.ref }}
+          AMD64: ${{ needs.server-build.outputs.amd64 }}
+          ARM64: ${{ needs.server-build.outputs.arm64 }}
+        run: |
+          if [[ ! "$AMD64" =~ ^sha256:[0-9a-f]{64}$ || ! "$ARM64" =~ ^sha256:[0-9a-f]{64}$ || "$AMD64" == "$ARM64" ]]; then
+            echo "::error::Expected distinct amd64 and arm64 image digests" >&2
+            exit 1
+          fi
+          repository="${IMAGE%:*}"
+          docker buildx imagetools create --tag "$IMAGE" "$repository@$AMD64" "$repository@$ARM64"
       - name: Check API and bundled web app on each platform
         env:
           IMAGE: ${{ steps.image.outputs.ref }}

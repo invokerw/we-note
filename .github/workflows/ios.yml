@@ -11,7 +11,8 @@ permissions:
 
 jobs:
   iphone:
-    runs-on: macos-15
+    # Keep the ARM runner available for the universal Mac build. The device target stays arm64.
+    runs-on: ${{ github.ref_type == 'tag' && github.run_attempt == 1 && 'macos-26-intel' || 'macos-15' }}
     timeout-minutes: 60
     defaults:
       run:

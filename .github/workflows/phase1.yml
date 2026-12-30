@@ -1,5 +1,9 @@
 name: Desktop and web acceptance
 on: [push, pull_request, workflow_dispatch]
+# A release branch and its tag are usually pushed together at the same SHA.
+concurrency:
+  group: desktop-and-web-${{ github.event_name == 'push' && github.sha || github.run_id }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -32,6 +36,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
       - run: npm ci --prefix apps/web
+      - name: Check release workflow contracts
+        if: runner.os == 'Linux'
+        run: node --test tests/release/workflows.mjs
       - run: npm run build --prefix apps/web
       - run: npm run build:desktop --prefix apps/web
       - name: Check desktop update controls in Chrome
