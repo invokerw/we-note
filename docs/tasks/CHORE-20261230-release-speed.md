@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务与日期 | `CHORE-20261230-release-speed` · `chore` · 2026-12-30 |
-| 状态与验收 | `ACCEPTED` · 任务分支验收 |
+| 状态与验收 | `MERGED` · 任务分支验收 |
 | 基线 | `main@180e5271c8adc7261cdd34788152d326c8ac7299` |
 | 分支 | `codex/chore-release-speed-20261230` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/CHORE-20261230-release-speed` |
@@ -72,3 +72,7 @@ v1.17.0 两次 `Desktop and web acceptance` 对应相同的 `77a4345`，同秒�
 ## 验收与合并
 
 - 2026-12-30 14:34:26（北京时间）`ACCEPTED`。用户回复“合入main吧”，确认交付提交 `f019f27ce1ee1e995f67ec023a30f46ae6d45bde`。与受测提交 `12bce69` 相比仅更新交付记录。
+- 2026-12-30 14:34:56（北京时间）`MERGED`。在主工作区执行 `git merge --ff-only codex/chore-release-speed-20261230`，本地 `main` 从 `180e527` 快进到 `9c0c203`。`git merge-base --is-ancestor` 确认受测提交、交付提交和任务分支均已合入。`git diff --check 180e527..main` 通过，文档以外的文件与 `12bce69` 一致。
+- 合入后在同一提交的任务工作区复跑 5 项 Node 测试、8 项 Python 测试、`actionlint`、工作流表达式和 v1.17.0 更新签名与清单检查，均退出 0。未推送或发布，实际耗时留待下一次正式发布核对。
+- 主工作区 `dist/accepted/CHORE-20261230-release-speed/` 保留 Apple 测试包、公开验证材料、镜像清单和日志等 18 份文件。`shasum -a 256 -c SHA256SUMS`、`minisign -V` 和 `unzip -tq` 均退出 0。复测日志位于 `check/merged-tests.log`。
+- 2026-12-30 14:37:30（北京时间）完成清理。本任务未启动常驻服务。确认任务工作区干净后，`git worktree remove` 已注销工作区，因只读 Go 模块缓存退出 255。核对剩余文件无新增或修改后，仅为本任务只读缓存目录恢复所有者写权限，移除残留目录。`git branch -d codex/chore-release-speed-20261230` 退出 0，已核实工作区与分支均已移除。恢复点为 `9c0c203`。主工作区原有两份设计文档的 SHA-256 值未变。
