@@ -65,7 +65,7 @@
 }
 .vditor-document .vditor-content pre.vditor-reset {
   overflow: auto;
-  padding: clamp(18px, 4cqw, 42px) max(5%, (100% - 52rem) / 2) 20vh !important;
+  padding: clamp(18px, 4cqw, 42px) var(--reading-inset) 20vh !important;
   color: var(--md-ink);
   caret-color: var(--md-cursor);
   font: var(--body-size)/var(--md-leading) var(--md-font, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
@@ -78,6 +78,19 @@
   padding: 0;
   line-height: 1.4;
   font-weight: 650;
+}
+/* Fit Vditor’s 29px block labels inside the preview margin. */
+.vditor-document .vditor-reset > :is(
+  h1, h2, h3, h4, h5, h6, [data-type="link-ref-defs-block"], [data-type="footnotes-block"]
+) {
+  &::before {
+    margin-left: max(-29px, 2px - var(--reading-inset));
+    font-size: min(.85rem, var(--reading-inset) / 2);
+  }
+  .android-phone &::before { content: none; }
+  @container (max-width: 600px) {
+    &::before { content: none; }
+  }
 }
 .vditor-document .vditor-reset > p { margin-block: var(--md-paragraph-gap); }
 .vditor-document .vditor-reset > :first-child { margin-block-start: 0; }
@@ -138,7 +151,6 @@
   .vditor-document .vditor-tooltipped[data-type="ordered-list"]::after { right: 0; transform: none; }
   .vditor-document .vditor-tooltipped[data-type="link"]::after { left: 0; right: auto; transform: none; }
   .vditor-document .vditor-toolbar__item:has([data-type="wenote-theme"]) { margin-inline-start: 0; }
-  .vditor-document .vditor-content pre.vditor-reset > :is(h1,h2,h3,h4,h5,h6)::before { content: none; }
 }
 
 /* The shared split header and formatting bar already surround the SV pane. */
