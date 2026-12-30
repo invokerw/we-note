@@ -424,7 +424,9 @@ try {
   await page.getByLabel("笔记库名称").fill("日记");
   await button("创建第一个笔记库").click();
   await workspace.waitFor();
-  const createBook = button("新建笔记库");
+  await button("打开个人设置").click();
+  await button("笔记库管理").click();
+  const createBook = page.getByRole("dialog", {name:"个人设置"}).getByRole("button", {name:"新建笔记库", exact:true});
   const naming = page.getByRole("dialog", {name:"新建笔记库"});
   await createBook.click();
   await page.evaluate(() => window.androidBack());

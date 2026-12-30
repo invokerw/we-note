@@ -82,7 +82,8 @@ test('回收站从库名行开始，离开后恢复文件树操作', async t => 
   await page.getByRole('option', {name: '设计验收'}).waitFor();
   await page.keyboard.press('Escape');
   await button(page, '全部笔记').click();
-  for (const name of ['新建笔记', '上传笔记', '我的分享', '新建笔记库', '文件树更多']) await button(sidebar, name).waitFor();
+  for (const name of ['新建笔记', '上传笔记', '我的分享', '文件树更多']) await button(sidebar, name).waitFor();
+  assert.equal(await button(sidebar, '新建笔记库').count(), 0);
   assert.equal((await search.boundingBox()).y, top);
 });
 test('短窗口窄栏可滚动，回收站和专注模式可达', async t => {
@@ -125,26 +126,24 @@ test('手机回收站条目操作从底部打开', async t => {
   await button(page,'旧笔记.md').waitFor();
 });
 for (const phone of [false, true]) {
-  test(`侧栏建库加号为库名留出空间（${phone ? '手机深色' : '紧凑桌面浅色'}）`, async t => {
+  test(`侧栏库名行移除新建库快捷方式（${phone ? '手机深色' : '紧凑桌面浅色'}）`, async t => {
     const page = await open(t, phone, phone ? 390 : 1040);
     const sidebar = page.getByRole('region', {name: '文件树'});
     const name = sidebar.getByText('设计验收', {exact: true});
     assert.ok(await name.evaluate(el => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth), '四字库名应完整显示');
-    const shortcut = button(sidebar, '新建笔记库');
-    assert.equal(await shortcut.innerText(), '');
-    assert.ok(await shortcut.locator('svg[data-icon="plus"]').isVisible());
-    assert.equal(await shortcut.getAttribute('title'), '新建笔记库');
-    const {width, height} = await shortcut.boundingBox();
-    assert.equal(width, height, '加号按钮应为方形');
-    if (phone) assert.ok(width >= 48, '手机触控区域至少 48 × 48');
+    assert.equal(await button(sidebar, '新建笔记库').count(), 0);
   });
 }
 test('新建库和上传路径使用库内表单', async t => {
   const page = await open(t);
-  await button(page, '新建笔记库').click();
+  await button(page, '打开个人设置').click();
+  const settings = page.getByRole('dialog', { name: '个人设置' });
+  await button(settings, '笔记库管理').click();
+  await button(settings, '新建笔记库').click();
   const vaultDialog = page.getByRole('dialog', { name: '新建笔记库' });
   await vaultDialog.getByLabel('笔记库名称').fill('取消建库');
   await button(vaultDialog, '取消').click();
+  await button(settings, '关闭个人设置').click();
   const chooser = page.waitForEvent('filechooser');
   await button(page, '上传笔记').click();
   await (await chooser).setFiles({name:'上传.md', mimeType:'text/plain', buffer:Buffer.from('验收')});

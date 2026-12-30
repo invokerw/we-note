@@ -38,7 +38,7 @@ import { useEffect, useRef, useState } from "react";
 import { catalogVersion } from "./assistant/clientVersion";
 import { createRoot } from "react-dom/client";
 import { handlerKey } from "./plugins/registry";
-import { NewVaultShortcut, VaultManager } from "./VaultManager";
+import { VaultManager } from "./VaultManager";
 import PersonalSettings, { SettingsButton, useAccountProfile, type ProfileRequest } from "./PersonalSettings";
 import { browserExport, decodeText, utf8 } from "./plugins/archive";
 import {
@@ -780,7 +780,6 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
                 const book = vaults.find(item => item.id === value);
                 if (book && book.id !== vault && (!dirty.current || await confirmDiscardEdits())) await switchBook(book);
               }} />
-            {view !== "trash" && <NewVaultShortcut onClick={newVault}/>}
           </div>
         }
         create={setCreateAnchor}

@@ -392,10 +392,7 @@
 .layout .client-vault-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .client-vault-row > .wenote-choice, .client-vault-row > .local-vault { flex: 1; min-width: 0; }
 .client-vault-row > .local-vault { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.client-vault-row > button { flex-shrink: 0; }
 .android-phone .client-vault-row { align-self: stretch; margin: 8px 16px; }
-.android-phone .client-vault-row :is(.wenote-choice,button) { min-height: 48px; }
-.android-phone .client-vault-row > button { min-width: 48px; }
 .vault-manager ul { list-style: none; margin: 12px 0; padding: 0; }
 .vault-manager li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .vault-manager li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
