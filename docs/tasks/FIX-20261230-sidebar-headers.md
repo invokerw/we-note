@@ -4,7 +4,7 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 类型、状态 | `bugfix` · `DELIVERED` |
+| 类型、状态 | `bugfix` · `ACCEPTED` |
 | 日期、影响端 | 2026-12-30 · Web、桌面与安装版平板布局（Android、iOS 共用前端） |
 | 基线 | `main` · `20191f111263605843f741d2bdf52f8d2e6c886f` |
 | 分支、验收方式 | `codex/bugfix-sidebar-headers-20261230` · 任务分支验收 |
@@ -73,3 +73,7 @@
 ## 交付记录
 
 2026-12-30 `DELIVERED`。验收分支 `codex/bugfix-sidebar-headers-20261230`，受测提交 `40f86b7`。提交后 `git diff --check HEAD^ HEAD`、`git diff --exit-code v1.17.0 -- services/api crates apps/client`、`node --test --test-name-pattern='标签页的搜索|回收站从库名' apps/web/tests/library-ui.mjs`、`node dist/check/preview.mjs`、`./scripts/local.py status` 和健康检查均退出 0。验收账号可登录，上述两种外观复核通过。保留本工作区、分支、客户端与服务，等待用户验收。未合入 main，未推送。
+
+## 用户验收
+
+2026-12-30 12:36（北京时间）`ACCEPTED`。用户回复「验收完毕」，确认本轮标签和回收站侧栏修复通过。受测提交为 `40f86b7`，交付记录为 `f4e0fc5`。`git diff --exit-code 40f86b7 HEAD -- . ':(exclude)docs/**'` 和 `git diff --check main...HEAD` 均退出 0，受测代码与交付版本一致。
