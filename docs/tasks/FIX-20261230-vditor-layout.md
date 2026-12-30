@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 类型、登记日期 | `bugfix` · 2026-12-30 |
-| 状态与验收 | `IN_PROGRESS` · 任务分支验收 |
+| 状态与验收 | `DELIVERED` · 任务分支验收 |
 | 基线 | `main@92f4d167e847218c0c3370aabfdd33b7916e4b89` |
 | 分支 | `codex/bugfix-vditor-layout-20261230` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/FIX-20261230-vditor-layout` |
@@ -128,3 +128,7 @@ macOS 27.0 ARM64，Xcode 27.3，Android Studio JBR。构建脚本、测量脚本
 - `bash dist/check/web-test.sh vditor markdown-toolbar native-editors note-find note-tags workspace-tree` 退出 0。六组页面回归通过，包括 320 px 窄屏表格、笔记内查找、模式切换、图片、草稿和带 BOM、CRLF 的笔记保存与重开。
 - `bash dist/check/native.sh mac`、`bash dist/check/native.sh ios`、`bash dist/check/native.sh android`、`python3 dist/check/normalize.py`、`git diff --exit-code -- apps/client`、`python3 dist/check/artifacts.py` 均退出 0。沿用上表入口，三端安装包引用 `Editor-b213bGLA.css` 和 `index-F_70RZll.css`。本地签名的 macOS 应用、v2 签名的 Android ARM64 APK 和未签名 iOS ARM64 IPA 校验通过。`bash dist/check/web-test.sh macos-local-test native-upgrade android-entry ios-entry` 退出 0，覆盖升级提示和客户端入口。移动端使用浏览器模拟，未在手机真机或模拟器运行。
 - 对照本轮与主线完整差异自审，位置由工作区原边距和一份列宽定义，独立预览不依赖编辑器是否已加载。`git diff --check main`、`git merge-base --is-ancestor main HEAD`、`git diff --exit-code main -- services` 退出 0。未改动服务端和原生工程。沿用 `v1.17.1` 兼容评估，旧笔记、附件引用、SQLite 完整性和外键检查通过。升级只需替换静态资源或客户端，异常时恢复上一版，无需迁移数据。
+
+## 第三轮交付
+
+2026-12-30 `DELIVERED`。分支 `codex/bugfix-vditor-layout-20261230`，受测提交 `3f6f99e04e1869458bbe0fc44670694bd372f116`。`git diff --cached --check`、`git diff --check main..HEAD`、`git diff --exit-code HEAD -- apps`、`git merge-base --is-ancestor main HEAD` 退出 0。提交后复跑 `bash dist/check/web-test.sh vditor`、`node dist/check/page.mjs after 简洁`、`node dist/check/compare.mjs`、`python3 dist/check/artifacts.py`、服务状态及健康检查，均退出 0。已用原账号登录「山谷徒步.md」，确认新版边距并清理本轮替换的 Android 临时构建副本。保留原工作区、验收服务和新版安装包，等待用户验收，尚未合入 `main`。
