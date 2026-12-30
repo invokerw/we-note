@@ -4,8 +4,8 @@
 | --- | --- |
 | 类型和登记 | `feature` · 2026-12-29 |
 | 影响端 | server / web / desktop / Android / iOS |
-| 状态 | `CHANGES_REQUESTED` · 日记快捷栏单选 |
-| 受测提交 | `bd802bb0ab7be87422baea144b682b66541bb13b` |
+| 状态 | `DELIVERED` · 日记快捷栏单选，任务分支待用户验收 |
+| 受测提交 | `3e3c5ca4e3189a65167cfffa86ffe8ab388ddf8d` |
 | 基线和需求来源 | `main` · `978a9ea` · [用户确认的第二版设计及配图](../笔记工作区导航与顶栏设计.md) |
 | 分支 | `codex/feature-workspace-tree-20261229` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/workspace-tree-20261229` |
@@ -111,3 +111,7 @@
 - iPhone 16 Pro 模拟器沿用上轮通用构建方式。`bash dist/check/shortcut-sim.sh` 内的 `sim-static.sh`、`run-sim.sh` 均退出 0，更新模拟器 ZIP。首轮 XCTest 因重装后旧沙盒路径失效退出 1。仅在 `WeNoteTree-QA` 上全新安装测试应用并重跑 `bash dist/check/ios-runner.sh`，退出 0，1 项 XCTest 通过。用同一测试账号读取 Android 选择的「今月」，核对「今日」「今年」不显示、日历按钮可用，点开月记路径后取消。已关闭两个专用模拟器，保留数据。未在实体手机或 Windows、Linux 桌面运行。
 - 原生桌面测试初次退出 1。`node --test --test-name-pattern='系统 WebView'` 的临时诊断复现裸可执行文件恢复旧测试会话，停在存储选择页，切换服务器也不可见。只给 macOS 测试进程建立独立临时 `.app`，使用与本次 Tauri 配置一致的唯一标识，避免复用其他测试的 WebView 存储。`bash dist/check/native-journal.sh` 退出 0，原生 WebView 验证从服务读取「今月」、通过下拉切回「今日」、隐藏快捷栏、设置回传与模板操作。正式客户端登录代码未改动。
 - 自审后再次以 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19082` 执行 `WENOTE_TEST_NATIVE_DESKTOP=1 node apps/web/tests/journal-settings-sync.mjs`，6 项全通过，无跳过。`node apps/web/tests/journal-calendar.mjs`、`node apps/web/tests/macos-local-test.mjs`、在对应目录复跑 Go 聚焦测试、121 项前端单测、`git diff --check` 均退出 0。已检查打包产物、服务地址、设计变更、任务范围和账本。
+
+### 2026-12-30 再交付
+
+`DELIVERED`。受测提交 `3e3c5ca`。`git diff --check HEAD^ HEAD`、`./scripts/local.py status`、`curl --noproxy '*' -fsS http://127.0.0.1:19082/healthz`、`node dist/check/shortcut-preview.mjs` 均退出 0。已使用验收邮箱登录，确认样例笔记、默认「今日」和设置选择框。提交后复跑 `go test ./internal/httpapi -run '^TestJournalSettingsSync$' -count=1` 及 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19082 node --test --test-name-pattern='快捷入口仅显示所选周期' apps/web/tests/journal-settings-sync.mjs`，均退出 0。请按人工验收第 5 步核对。保留上方验收入口与本轮更新的安装包，未合并或推送。
