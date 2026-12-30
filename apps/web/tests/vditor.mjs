@@ -30,7 +30,10 @@ const tables = [
   "| --- | --- | --- | --- | --- | --- | --- | --- |",
   "| 1 | 复核 | 周一 | 周五 | 80% | 正常 | 陈 | 完成后同步 |",
 ];
-const original = ["\uFEFF# 编辑练习", "", "**重点**", "", "- [ ] 草稿", "", ...tables, "", "```mermaid", "graph LR", "A --> B", "```", "", "末段"].join("\r\n");
+const original = [
+  "\uFEFF# 编辑练习", "", "**重点**", "", "- [ ] 草稿", "", "## 计划", "", "1. 准备", "   - 材料", "", "> 提醒", "",
+  ...tables, "", "```mermaid", "graph LR", "A --> B", "```", "", "末段",
+].join("\r\n");
 async function create(path, raw) {
   return (await (await api(files, "POST", { path, content: Buffer.from(raw).toString("base64") })).json()).file_id;
 }
@@ -218,26 +221,36 @@ try {
     for (const width of [390, 640, 1040, viewport.width]) {
       await page.setViewportSize({ ...viewport, width });
       await page.locator(width <= 720 ? ".layout.android-phone" : ".layout:not(.android-phone)").waitFor();
-      const { heading, paragraph, marker } = await pane.evaluate(root => {
+      insets[width] = await pane.evaluate(root => {
         const left = root.closest(".document-mode").getBoundingClientRect().left;
-        const title = root.querySelector("h1");
-        const label = getComputedStyle(title, "::before");
-        const heading = title.getBoundingClientRect().left - left;
+        const offset = el => el.getBoundingClientRect().left - left;
+        // Measure the first visible character, including theme padding and list indentation.
+        const textStart = selector => {
+          const node = Array.from(root.querySelector(selector).childNodes)
+            .find(child => child.nodeType === Node.TEXT_NODE && child.data.trim());
+          const range = document.createRange();
+          const start = node.data.search(/\S/);
+          range.setStart(node, start);
+          range.setEnd(node, start + 1);
+          return offset(range);
+        };
+        const headings = Array.from(root.querySelectorAll("h1, h2"));
         return {
-          heading, paragraph: root.querySelector(":scope > p").getBoundingClientRect().left - left,
-          marker: label.content === "none" ? null : heading + parseFloat(label.marginLeft),
+          heading: textStart("h1"), subheading: textStart("h2"), paragraph: textStart(":scope > p:last-of-type"),
+          headingLabels: headings.map(el => getComputedStyle(el, "::before").content),
+          headingSizes: headings.map(el => getComputedStyle(el).fontSize),
+          font: getComputedStyle(root).fontFamily,
+          checkbox: offset(root.querySelector('input[type="checkbox"]')), task: textStart("ul > li"),
+          ordered: textStart("ol > li"), nested: textStart("ol ul > li"), quote: textStart("blockquote > p"),
         };
       });
-      if (width <= 720) assert.equal(marker, null, "手机布局应收起标题标记");
-      else assert.ok(marker === null || marker >= 0, `${width}px 窗口的标题标记超出左边缘 ${-marker}px`);
-      insets[width] = { heading, paragraph };
     }
     return insets;
   }
   const readingInsets = await textInsets(page.locator(".mode-read > .vditor-reading"));
   await mode("所见即所得");
   await ir.locator("h1").waitFor();
-  assert.deepEqual(await textInsets(ir), readingInsets, "所见即所得的标题和段落应与预览左对齐");
+  assert.deepEqual(await textInsets(ir), readingInsets, "所见即所得的标题、正文、列表和引用应与预览左对齐，左边距不额外显示标题标记");
   await ir.getByText("末段", { exact: true }).click();
   await page.keyboard.press("End");
   await page.keyboard.insertText("追加");

@@ -65,10 +65,10 @@
 }
 .vditor-document .vditor-content pre.vditor-reset {
   overflow: auto;
-  padding: clamp(18px, 4cqw, 42px) var(--reading-inset) 20vh !important;
+  padding-inline: var(--reading-inset) !important;
+  padding-block: clamp(18px, 4cqw, 42px) 20vh !important;
   color: var(--md-ink);
   caret-color: var(--md-cursor);
-  font: var(--body-size)/var(--md-leading) var(--md-font, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
   overflow-wrap: anywhere;
 }
 .vditor-document .vditor-reset :is(h1, h2, h3, h4, h5, h6) {
@@ -79,27 +79,17 @@
   line-height: 1.4;
   font-weight: 650;
 }
-/* Fit Vditor’s 29px block labels inside the preview margin. */
+/* IR already reveals Markdown syntax while editing. Keep the reading margin clear. */
 .vditor-document .vditor-reset > :is(
   h1, h2, h3, h4, h5, h6, [data-type="link-ref-defs-block"], [data-type="footnotes-block"]
-) {
-  &::before {
-    margin-left: max(-29px, 2px - var(--reading-inset));
-    font-size: min(.85rem, var(--reading-inset) / 2);
-  }
-  .android-phone &::before { content: none; }
-  @container (max-width: 600px) {
-    &::before { content: none; }
-  }
-}
+)::before { content: none; }
 .vditor-document .vditor-reset > p { margin-block: var(--md-paragraph-gap); }
 .vditor-document .vditor-reset > :first-child { margin-block-start: 0; }
-.vditor-document .vditor-reset h1 { font-size: 1.85em; }
-.vditor-document .vditor-reset h2 { font-size: 1.45em; }
 .vditor-document .vditor-reset :is(a, .vditor-ir__link) { color: var(--md-accent); }
 .vditor-document .wenote-wiki > .vditor-ir__link { cursor: pointer; }
 .vditor-document .vditor-reset blockquote:not(.callout)::before { content: none; }
 .vditor-document .vditor-reset blockquote:not(.callout) { background: var(--md-quote-bg); border-inline-start: 3px solid var(--md-accent); padding: .5em 1em; }
+.vditor-document .vditor-reset blockquote:not(.callout) > p { padding-inline: 0; }
 .vditor-document .vditor-reset code { background: var(--md-inline-code-bg); color: var(--md-inline-ink); }
 .vditor-document .vditor-ir__node--expand > .vditor-ir__preview:has(> span > code) { display: none; }
 .vditor-document .vditor-reset pre > code,
@@ -138,7 +128,7 @@
   /* Keep short headings readable without forcing wide columns in dense tables. */
   min-width: min(4em, 90cqw / sibling-count());
 }
-.vditor-document .vditor-reset .vditor-task input { accent-color: var(--md-accent); }
+.vditor-document .vditor-reset .vditor-task input { font-size: inherit; accent-color: var(--md-accent); }
 @container (max-width: 600px) {
   .vditor-document .vditor-toolbar {
     display: grid;

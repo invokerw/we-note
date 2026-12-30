@@ -1556,16 +1556,19 @@ body:has(.auth.auth-style-night) {
 .reading :is(p, ul, ol, pre, blockquote, table) {
   margin-block: var(--md-paragraph-gap, .8em);
 }
-.reading :is(ul, ol) {
+.reading :is(ul, ol),
+.vditor-document .vditor-reset :is(ul, ol) {
   padding-inline-start: 1.6em;
 }
 .reading li > :is(ul, ol, p) {
   margin-block: 0.2em;
 }
-.reading .contains-task-list {
+.reading .contains-task-list,
+.vditor-document .vditor-reset ul:has(> .vditor-task) {
   padding-inline-start: 0.3em;
 }
-.reading .task-list-item input {
+.reading .task-list-item input,
+.vditor-document .vditor-task input {
   margin-inline: 0 0.45em;
 }
 .reading a,
