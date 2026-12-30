@@ -3,12 +3,12 @@
 | 项目 | 内容 |
 | --- | --- |
 | 类型、登记日期 | `bugfix` · 2026-12-30 |
-| 状态与验收 | `ACCEPTED` · 任务分支验收 |
+| 状态与验收 | `MERGED` · 任务分支验收通过，已合入本地 `main` |
 | 基线 | `main@92f4d167e847218c0c3370aabfdd33b7916e4b89` |
 | 分支 | `codex/bugfix-vditor-layout-20261230` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/FIX-20261230-vditor-layout` |
 | 影响端 | web / desktop / Android / iOS 的共用 Vditor 编辑区 |
-| 服务端 | 无服务端改动，使用独立本地服务和样例笔记验收 |
+| 服务端 | 无服务端改动，独立验收实例已停止，样例数据已在本机归档 |
 
 ## 用户原始需求
 
@@ -49,9 +49,9 @@
 - 依次执行下方三端构建及校验命令均退出 0。增量 APK 留有约 200 MB 空隙，仅移走本任务的临时 `app/build` 目录后重新打包并校验，退出 0，体积回落至 218,103,254 字节。`python3 dist/check/normalize.py` 按基线核对并还原调试包名、Xcode 的产品名引号和生成的构建号。`git diff --exit-code -- apps/client`、`git diff --check` 和 `python3 dist/check/artifacts.py` 均退出 0。三个客户端均含相同的编辑区和工作区样式文件，网页与安装版编辑器 CSS 逐字节相同，验收 SQLite 完整性和外键检查通过。
 - `bash dist/check/web-test.sh macos-local-test native-upgrade android-entry ios-entry` 退出 0，Chrome 使用安装版前端和模拟原生接口，覆盖登录、升级提示、手机主题、切换和编辑。未操作原生窗口、手机模拟器或真机。未访问生产数据。
 
-## 客户端与验收环境
+## 客户端与验收环境（已关闭）
 
-macOS 27.0 ARM64，Xcode 27.3，Android Studio JBR。构建脚本、测量脚本和样例数据仅保留在工作区忽略目录中。任务包沿用主线版本字段 1.17.0，不作正式发布。Vite 的大分包、Xcode 的方向配置、Gradle 和 Java 的兼容性提示不影响本次构建。
+macOS 27.0 ARM64，Xcode 27.3，Android Studio JBR。以下命令和地址记录验收时的环境，归档位置见文末。任务包沿用主线版本字段 1.17.0，不作正式发布。Vite 的大分包、Xcode 的方向配置、Gradle 和 Java 的兼容性提示不影响本次构建。
 
 | 平台 | 构建及校验 | 可用入口 |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ macOS 27.0 ARM64，Xcode 27.3，Android Studio JBR。构建脚本、测量脚本
 | Android | `bash dist/check/native.sh android` 执行 `npm run android --prefix apps/client -- --debug`，加独立后缀 `.layout`。`apksigner verify --verbose`、`aapt dump badging`、ZIP 和原生库校验通过，签名 v2、`com.wenote.desktop.layout`、`arm64-v8a` | `adb install -r apps/client/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk`，`adb reverse tcp:19193 tcp:19193` 后选择本机地址 |
 | iOS | `bash dist/check/native.sh ios` 执行 `npm run ios --prefix apps/client`，ZIP、plist 和 `lipo -verify_arch arm64` 通过，`com.wenote.ios`、`iPhoneOS`、ARM64 | `apps/client/src-tauri/gen/apple/build/arm64/WeNote.ipa` 未签名，安装前需要签名及设备可达的服务地址 |
 
-- `./scripts/local.py start --port 19193`、`./scripts/local.py status` 和 `curl --noproxy '*' -fsS http://127.0.0.1:19193/healthz` 均退出 0。实例 PID `29039`，日志 `dist/local/server.log`，数据 `services/api/data`。保留验收实例，用户通过后在该工作区执行 `./scripts/local.py stop`。
+- `./scripts/local.py start --port 19193`、`./scripts/local.py status` 和 `curl --noproxy '*' -fsS http://127.0.0.1:19193/healthz` 均退出 0。实例 PID `29039`，日志 `dist/local/server.log`，数据 `services/api/data`。验收通过后已在该工作区执行 `./scripts/local.py stop`。
 - 普通账号 `layout@example.invalid` 已登录并打开[山谷徒步.md](http://127.0.0.1:19193/?vault=nm4pcece&note=file_dd037d730c8a086ce4bd2f879deedac4)。首次使用时到「个人设置 → 编辑与插件」选择「Vditor Markdown」。在「编辑模式」中切换「所见即所得」和「预览」，查看 H1、H2 外侧留白及标记到标题的间隔，比较两种模式中标题、段落、列表及引用的文字起点。无需 GM。
 
 ## 同步本地基线
@@ -136,3 +136,13 @@ macOS 27.0 ARM64，Xcode 27.3，Android Studio JBR。构建脚本、测量脚本
 ## 用户验收
 
 2026-12-30 18:44:45（北京时间）`ACCEPTED`。用户回复「验收通过」，确认第三轮标题标记与正文间距调整。受测提交 `3f6f99e04e1869458bbe0fc44670694bd372f116`，交付记录 `feeb7fc`。验收登记前工作区干净，`git diff --exit-code 3f6f99e HEAD -- . ':(exclude)docs/**'`、`git diff --check main..HEAD` 和 `git merge-base --is-ancestor main HEAD` 均退出 0。交付后实现保持不变，本地 `main` 可快进合并。
+
+## 合并与清理
+
+2026-12-30（北京时间）`MERGED`。受测提交 `3f6f99e`，交付记录 `feeb7fc`，验收记录及恢复点 `ca5321240ec566d9dbb87f745ae0594da1f12a49`。
+
+- 18:44:59 执行 `git merge --ff-only codex/bugfix-vditor-layout-20261230`，本地 `main` 从 `f559baa` 快进到 `ca53212`。`git merge-base --is-ancestor` 确认受测提交与任务分支均已合入。`git diff --exit-code 3f6f99e main -- . ':(exclude)docs/**'` 和 `git diff --check f559baa..main` 均退出 0，代码与验收版一致。
+- 合并后在原任务工作区复跑 `bash dist/check/web-test.sh vditor`、`cd apps/web && node --test --test-concurrency=1 tests/*.test.mjs` 与 `python3 dist/check/artifacts.py`，均退出 0。页面回归、121 项单测、三端样式资源和 SQLite 检查通过。
+- 18:46:10 在原工作区执行 `./scripts/local.py stop` 和 `./scripts/local.py status`，均退出 0。PID `29039` 已退出，端口 `19193` 已无监听，健康检查连接返回 `curl` 退出码 7。
+- 18:46:30 主工作区 `dist/accepted/FIX-20261230-vditor-layout/` 留存 Web、安装版前端、macOS 调试包、Android APK、未签名 iOS IPA、服务程序、截图和测试记录。`codesign --verify --deep --strict` 和 `unzip -tq` 通过。首次生成的校验清单少一处分隔空格，修正格式后 `shasum -a 256 --quiet -c SHA256SUMS` 校验 141 个文件通过。服务日志和样例数据在私有目录 `dist/acceptance-data/FIX-20261230-vditor-layout/` 单独留存，与原文件比对、1210 个文件的 SHA-256 校验、SQLite 完整性和外键检查均通过。两处归档仅保存在本机，Git 已忽略。
+- 18:46:54 确认任务工作区干净、恢复点已保存后，`git worktree remove .worktrees/FIX-20261230-vditor-layout` 和 `git branch -d codex/bugfix-vditor-layout-20261230` 均退出 0。核对目录、工作区登记和本地分支已移除。主工作区原有两份设计文档的 Git 对象哈希未变。未推送或发布。
