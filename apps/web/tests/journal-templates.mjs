@@ -141,7 +141,6 @@ try {
   await dialog.getByRole('button',{name:'创建笔记',exact:true}).click();
   await page.locator('.document-head h1').filter({hasText:'产品例会.md'}).waitFor();
   assert.match(await read('会议/产品例会.md'),/产品例会 · 2026-12-04 星期五\n\{\{ date \}\} 与 \{\{ date \}\}/);
-  await page.locator('.file-tree [data-library-path="模板/"] .folder-name').click();
   await page.locator('.list-scroll [data-library-path="模板/月度复盘.md"] .entry').click();
   await page.locator('.document-head h1').filter({hasText:'月度复盘.md'}).waitFor();
   assert.ok((await read('模板/月度复盘.md')).includes('{{ journalIndex("month") }}'));

@@ -189,7 +189,6 @@ test('右键新建可以在点击的目录或文件所在目录从模板创建',
   const page = await device(t,vault);
   const menu = name => page.getByRole('menuitem',{name,exact:true});
   for (const target of ['工作/', '工作/素材.md']) {
-    if (target.endsWith('.md')) await page.locator('.file-tree [data-library-path="工作/"] .folder-name').click();
     await page.locator(`[data-library-path="${target}"]`).first().click({button:'right'});
     await menu('新建').hover(); await menu('从模板创建').click();
     const dialog = page.getByRole('dialog',{name:'创建笔记'});

@@ -738,7 +738,8 @@ export function LibraryPanes({
     }
   }, [active]);
   useLayoutEffect(() => {
-    if (folder) unfold(folder);
+    // Selecting a creation target only needs its ancestors visible. Explicit reveals open it too.
+    if (folder) unfold(parentFolder(folder));
   }, [folder]);
   useLayoutEffect(() => {
     if (!panes.location) return;
@@ -754,6 +755,14 @@ export function LibraryPanes({
       else next.add(dir);
       return next;
     });
+  }
+  async function clickFolder(path: string, hasChildren: boolean) {
+    if (filtered || !hasChildren || reading?.blocker(path)) return pickFolder(path);
+    if (folder !== path) {
+      if (!await browse(path)) return;
+      panes.setFolder(path);
+    }
+    toggleFolder(path);
   }
   async function switchView(view: 'notes' | 'recent' | 'stars' | 'tags') {
     if (trash.active && allNotes && !await allNotes()) return;
@@ -929,8 +938,7 @@ export function LibraryPanes({
                   onClick={e => selection.click(path, e, () => {
                     history.remember(query);
                     if (!dir) { if (!filtered && active === path) panes.setFolder(parentFolder(path)); open(path); }
-                    else if (filtered) pickFolder(path);
-                    else if (folds.has(path) || folder !== path || reading?.blocker(path)) pickFolder(path);
+                    else clickFolder(path, hasChildren);
                   })}>
                   <span className="tree-kind">{icon}</span>
                   <TreeName name={name} folder={dir} term={term} />

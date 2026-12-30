@@ -116,7 +116,6 @@ try {
   assert.equal(await search.inputValue(), "路线");
   assert.equal(await button("目标.md").count(), 0);
   await button("笔记").click();
-  await button("工作").click();
   await button("路线.md").click();
   await button("返回笔记列表").waitFor();
   await page.setViewportSize(wide);
@@ -372,7 +371,6 @@ try {
   await keys.insertText("2 个快捷键");
   await checkOrderedListAlignment(writing);
   await checkSource(/^1\. 1 个主题\n(?:\n)?2\. 2 个快捷键$/);
-  await button("工作").first().click();
   await button("目标.md").click();
   await page.locator(".action-dialog").getByRole("button", {name:"放弃编辑", exact:true}).click();
   await button("路线.md").click();
