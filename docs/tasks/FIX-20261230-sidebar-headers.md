@@ -77,3 +77,9 @@
 ## 用户验收
 
 2026-12-30 12:36（北京时间）`ACCEPTED`。用户回复「验收完毕」，确认本轮标签和回收站侧栏修复通过。受测提交为 `40f86b7`，交付记录为 `f4e0fc5`。`git diff --exit-code 40f86b7 HEAD -- . ':(exclude)docs/**'` 和 `git diff --check main...HEAD` 均退出 0，受测代码与交付版本一致。
+
+## 合并前集成复测
+
+- 本地 `main` 已合入 Vditor 正文对齐修复。首次 `git merge --ff-only codex/bugfix-sidebar-headers-20261230` 退出 128。回到任务工作区运行 `git merge --no-commit --no-ff main`，退出 1，唯一冲突是开发账本首行并行新增两项任务。保留双方记录，代码无冲突。
+- 集成 `531343f` 后，`npm run build --prefix apps/web`、`cd apps/web && node --test --test-concurrency=1 tests/*.test.mjs` 均退出 0，121 项通过。对比验收服务首页与构建文件一致。`bash dist/check/browser-suite.sh library-ui note-tags trash local-trash library-search`、`bash dist/check/browser-suite.sh vditor` 和 `node dist/check/preview.mjs` 均退出 0。浅色和深色的标签与回收站 4 张截图与交付时逐字节相同，笔记与标签的新建按钮均为 y=57，回收站库名行为 y=13。
+- 复测期间 `main` 增加编辑器任务归档 `c7e09ef`，仅更新文档。用 `git write-tree` 保留复测快照，`git merge --abort` 退出 0，在干净的任务工作区重新集成最新 `main`。仍只有账本冲突，保留侧栏 `ACCEPTED` 与编辑器 `MERGED` 两条记录。`git diff --exit-code` 对比快照与最终集成内容，除编辑器归档与账本外一致。逐项核对侧栏实现与回归测试均与 `40f86b7` 相同，编辑器代码与测试均与 `main` 相同，`git diff --check` 退出 0。

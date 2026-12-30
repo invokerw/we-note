@@ -212,7 +212,32 @@ try {
   assert.equal(await cornerAlpha(page.locator(".reading img.diagram").first()), 0);
   assert.equal(await button("已保存").isDisabled(), true);
   assert.equal(await content(), original);
+  async function textInsets(pane) {
+    const viewport = page.viewportSize();
+    const insets = {};
+    for (const width of [390, 640, 1040, viewport.width]) {
+      await page.setViewportSize({ ...viewport, width });
+      await page.locator(width <= 720 ? ".layout.android-phone" : ".layout:not(.android-phone)").waitFor();
+      const { heading, paragraph, marker } = await pane.evaluate(root => {
+        const left = root.closest(".document-mode").getBoundingClientRect().left;
+        const title = root.querySelector("h1");
+        const label = getComputedStyle(title, "::before");
+        const heading = title.getBoundingClientRect().left - left;
+        return {
+          heading, paragraph: root.querySelector(":scope > p").getBoundingClientRect().left - left,
+          marker: label.content === "none" ? null : heading + parseFloat(label.marginLeft),
+        };
+      });
+      if (width <= 720) assert.equal(marker, null, "手机布局应收起标题标记");
+      else assert.ok(marker === null || marker >= 0, `${width}px 窗口的标题标记超出左边缘 ${-marker}px`);
+      insets[width] = { heading, paragraph };
+    }
+    return insets;
+  }
+  const readingInsets = await textInsets(page.locator(".mode-read > .vditor-reading"));
   await mode("所见即所得");
+  await ir.locator("h1").waitFor();
+  assert.deepEqual(await textInsets(ir), readingInsets, "所见即所得的标题和段落应与预览左对齐");
   await ir.getByText("末段", { exact: true }).click();
   await page.keyboard.press("End");
   await page.keyboard.insertText("追加");
