@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务与日期 | `CHORE-20261230-release-v1170` · `chore` · 2026-12-30 |
-| 状态与验收方式 | `IN_PROGRESS` · 任务分支验收 |
+| 状态与验收方式 | `DELIVERED` · 任务分支验收 |
 | 影响端 | server / web / desktop / Android / iOS |
 | 主线基线 | `main@11cdca382691d663d6ad9f71f3e242fffcdd6661` |
 | 正式版基线 | `v1.16.1@b3a6da9565ff1f0da529706cdd79cc6f5dc9a8c7` |
@@ -20,8 +20,8 @@
 - [x] 核实远程主线与上一版状态，确认代码来自已验收提交，更新各端版本与发布说明。
 - [x] 用 v1.16.1 数据演练升级、日记偏好读写、重启、回滚、恢复和版本提示。验证文件树与表格交互，运行自动化测试和本机打包。
 - [x] 验证手机分屏保存失败后重试，慢响应时等保存完成再切换笔记，重新打开核对原文。保留未保存提醒与现有产品行为。
-- [ ] 复查完整差异，提交受测版本并推送附注标签，跟进跨平台工作流。
-- [ ] 验证正式版、五平台安装文件、桌面更新清单及签名、双架构镜像和本机验收入口，记录结果并交付。
+- [x] 复查完整差异，提交受测版本并推送附注标签，跟进跨平台工作流。
+- [x] 验证正式版、五平台安装文件、桌面更新清单及签名、双架构镜像和本机验收入口，记录结果并交付。
 
 ## 兼容性与升级计划
 
@@ -68,3 +68,45 @@
 ### 发布前自审
 
 - 对照 `11cdca3`、`3e3c5ca` 和 `v1.16.1`，复查候选版本、最低客户端、更新公钥、README 入口和日记偏好升级顺序。仅调整版本、说明、账本和保存重试验收。锁文件只更新两个 WeNote 包，无依赖、运行行为或签名配置改动。核对本机调试配置已恢复，凭据和构建文件保留在忽略目录。
+
+### 推送与独立复测
+
+- `git diff --cached --check`、`git diff --check v1.16.1`、`python3 dist/release-check/preflight.py` 均退出 0。自审覆盖 14 个文件，核对两份未提交设计文档的哈希、更新公钥以及未纳入 Git 的验收凭据。`git commit` 和 `git tag -a v1.17.0` 成功，正式受测提交为 [`77a43451a23f9ab6b8ee5ec313890f6be2e45d19`](https://github.com/invokerw/we-note/commit/77a43451a23f9ab6b8ee5ec313890f6be2e45d19)。`git push --atomic -u origin refs/heads/codex/chore-release-v1170-20261230:refs/heads/codex/chore-release-v1170-20261230 refs/tags/v1.17.0:refs/tags/v1.17.0` 和 `git ls-remote origin` 退出 0，远端分支与附注标签解引用后指向受测提交。`git diff --exit-code v1.17.0` 在开始补写交付记录前退出 0。
+- 在正式提交重跑 `CARGO_NET_OFFLINE=true WENOTE_API="$PWD/dist/local/wenote-api" node tests/e2e/desktop.mjs --browser`，前两轮分别在 `desktop-storage.mjs:325` 切库确认和 `journal-templates.mjs:121` 月记预览超时，均退出 1。分别执行 `python3 dist/release-check/recheck.py desktop-storage` 与 `python3 dist/release-check/recheck.py journal-templates`，各 3 轮通过。停止并行复测后，完整浏览器套件串行重跑退出 0。记录见 `dist/release-check/e2e-tag-serial.log`。保留原有超时与断言。
+- [主线 macOS 首轮](https://github.com/invokerw/we-note/actions/runs/52656912632/job/162955470628)在 `account-mcp.mjs:288` 点击「允许创建笔记库」后未观测到勾选。对照 `v1.16.1`，MCP 连接组件及用例未变化。`python3 dist/release-check/recheck.py account-mcp` 本机 3 轮通过。`gh run rerun 52656912632 --failed` 退出 0，重跑主线原提交上的 Windows 与 macOS 作业。
+- [标签 Windows 首轮](https://github.com/invokerw/we-note/actions/runs/52659407693/job/162963673244)在 `assistant-search-settings.mjs:104` 检查 390 px 深色模式下拉菜单边界失败。`assistant-search-settings.mjs` 仅导出函数，改从实际调用入口运行 `python3 dist/release-check/recheck.py assistant-credentials`，3 轮通过。`python3 dist/release-check/measure-choice.py` 退出 0，在 Mac Chrome 上模拟 Win32 平台，按 1 至 4 倍 CPU 降速采样，4 轮初始读数和后续 10 帧均在屏幕范围内。相同提交的[分支 Windows 全套](https://github.com/invokerw/we-note/actions/runs/52659407462/job/162963671966)通过。
+- [标签 macOS 首轮](https://github.com/invokerw/we-note/actions/runs/52659407693/job/162963672939)的 `vditor.mjs:186` 在取消正文样式后点击「分屏编辑」时按钮离开 DOM。表格宽度断言已通过。`python3 dist/release-check/recheck.py vditor` 退出 0，原用例在本机连续 3 轮通过。`gh run rerun 52659407693 --failed` 退出 0，仅重跑标签上的两项失败验收。
+- [桌面更新安装](https://github.com/invokerw/we-note/actions/runs/52659407509)在 Apple 芯片 Mac、Intel Mac 和 Windows 上全部通过，覆盖升级、重启与离线编辑同步。
+- [服务镜像](https://github.com/invokerw/we-note/actions/runs/52659407684/job/162963673842)在 `linux/amd64` 和 `linux/arm64` 上均通过启动、配套网页及登录检查。`python3 dist/release-check/registry.py` 退出 0，匿名下载并核对清单及配置。`ghcr.io/invokerw/we-note:v1.17.0` 的摘要为 `sha256:6593bdef8e8f4f16608ab2bc241df72747fa0145d201397d4e33cd105bafafde`，两种架构的版本、提交、最低客户端及升级链接一致。
+- [主线第二轮](https://github.com/invokerw/we-note/actions/runs/52656912632/attempts/2)的 Windows 通过，macOS 在 `journal-calendar.mjs:213` 等待「今月」超时。`git diff --exit-code 11cdca3 v1.17.0 -- apps/web/tests/journal-calendar.mjs apps/web/src/journal` 及 `python3 dist/release-check/recheck.py journal-calendar` 退出 0，原用例在本机连续 3 轮通过。`gh run rerun 52656912632 --job 162968724842` 退出 0。额外运行 `python3 dist/release-check/delay-calendar.py`，第一次因刷新请求尚未完成就撤下临时拦截器退出 1。等待刷新读取并核对响应后重跑退出 0。分别延迟读取 700 毫秒、写入 800 毫秒和同时延迟，9 次切换均通过即时显示、保存、刷新、第二个库隔离检查。
+- [分支 macOS 首轮](https://github.com/invokerw/we-note/actions/runs/52659407462/job/162963672653)同样在 `vditor.mjs:186` 超时。`gh run rerun 52659407462 --job 162963672653` 退出 0。临时探针 `python3 dist/release-check/probe-vditor.py` 退出 0，在本机 Chrome 原速至 6 倍降速下记录焦点和点击，8 轮均成功从取消「书刊」预览切换到分屏编辑并保留原文。
+- [标签 Windows 第二轮](https://github.com/invokerw/we-note/actions/runs/52659407693/job/162973215830)在 `assistant-browser.mjs:238` 保存后等待模型设置弹窗消失超时。本机 `python3 dist/release-check/recheck.py assistant-browser` 原用例连续 3 轮通过。与上一版相比，此文件仅改动后续手机文件树入口两处，保存模型设置步骤未改。
+- [标签 macOS 第二轮](https://github.com/invokerw/we-note/actions/runs/52659407693/job/162973216215)在 `phase1.mjs:61` 新建文件夹后等待「验收目录」超时，`python3 dist/release-check/recheck.py phase1` 退出 0，原用例连续 3 轮通过。与 `11cdca3` 对比，`phase1.mjs` 无变化，`apps/web/src` 仅变更版本常量。工作流尚在运行时 `gh run rerun 52659407693 --job 162973215830` 退出 1，整轮结束后 `gh run rerun 52659407693 --failed` 退出 0，保留 Linux 结果，复测 Windows 和 macOS。
+- [主线第三轮 macOS](https://github.com/invokerw/we-note/actions/runs/52656912632/job/162976609769)因 GitHub 执行器容量不足，未分配机器即取消。`gh run rerun 52656912632 --job 162976609769` 退出 0，单独重试此作业。
+
+- [标签网页第四轮](https://github.com/invokerw/we-note/actions/runs/52659407693)的 Linux 通过，Windows 在 `batch-library.mjs:195` 断言撤销移动按钮应可用时得到 false，macOS 在 `vditor.mjs:186` 分屏编辑按钮切换时超时。`python3 dist/release-check/recheck.py batch-library` 和 `python3 dist/release-check/recheck.py vditor` 均退出 0，各 3 轮通过。已停止同类 CI 重试，保留日志供后续 runner 和浏览器环境排查。
+
+### 正式发布与成品核验
+
+- [首轮 iPhone 构建](https://github.com/invokerw/we-note/actions/runs/52659407684/job/162963673887)由于 GitHub macOS ARM64 运行器容量不足，在获得执行器前取消，发布步骤跳过。`gh run rerun 52659407684 --job 162963673887` 退出 0，保留原标签、镜像及其余四个平台安装包。[第二轮 iPhone 构建](https://github.com/invokerw/we-note/actions/runs/52659407684/job/162976207942)和[正式发布](https://github.com/invokerw/we-note/actions/runs/52659407684/job/162979377595)成功，发布流程 7/7 通过。
+- 2026-12-30 10:36:56（北京时间）[WeNote v1.17.0](https://github.com/invokerw/we-note/releases/tag/v1.17.0) 公开上线。`gh api repos/invokerw/we-note/releases/latest` 退出 0，Latest 编号为 `503331368`，含 9 份附件，非草稿、非预发布。`python3 dist/release-check/check-origin.py --in-progress` 退出 0，5 个安装包归档的工作流、提交和摘要均匹配，iPhone 构建号为 `1.17.0.36`。
+- `./scripts/local.py status` 在沙箱中因 `ps` 权限退出 1，授权执行后退出 0。`bash dist/release-check/local-post.sh` 退出 0，复验健康检查、旧数据升级和回滚、6 组新旧网页与服务端组合、普通账号登录、示例笔记、跨目录多选、日记设置、Vditor 表格、移动布局、SQLite 完整性、三端本机包哈希及 Mac 验收包签名。未变更实际部署。
+- `bash dist/release-check/post.sh` 与 `python3 dist/release-check/check-origin.py` 均退出 0。用 `gh release download v1.17.0` 下载到 `/Users/weifei/code/we-note/dist/v1.17.0/`。9 份附件共 102,261,852 字节，匿名访问均返回 HTTP 200，文件大小、SHA-256 及固定标签地址匹配。8 个安装、更新和签名文件与对应 Actions 归档逐字节相同。公开说明、[更新清单](https://github.com/invokerw/we-note/releases/latest/download/latest.json)和[版本说明](../releases/v1.17.0.md)一致。
+- `node dist/release-check/verify-updater.mjs` 通过沿用的更新公钥验证了 macOS 通用包、Windows x64 安装包的 Minisign 签名和可信版本。`python3 dist/release-check/compare-mac.py 1.17.0` 只读挂载 DMG，4 个应用文件与更新归档完全相同，验证后已卸载。`python3 dist/release-check/publisher.py` 确认两个 Mac 架构的 ad hoc 签名有效，未配置开发团队，Windows EXE 无 Authenticode 发行者签名，系统可能提示未知开发者。更新签名与操作系统的发行者认证分别核验。
+- `python3 dist/release-check/assets.py` 和 `python3 dist/release-check/package-icons.py` 通过。确认 Linux amd64 的 `.deb`、Windows x64 主程序、Mac 双架构、iPhone ARM64 未签名 IPA、Android ARM64 APK 及各端图标。Android 版本码从 `1016001` 升至 `1017000`，APK 的 v2、v3 签名和 16 KB 对齐通过，签名证书与 v1.16.1 一致。移动端完成打包与静态核验，未在真机上安装。
+
+## 分支验收
+
+1. 在 `codex/chore-release-v1170-20261230` 工作区打开[本机验收笔记](http://127.0.0.1:19084/?vault=3mevbjsx&note=file_0c3e3339e1a0739609773cb35cdea5af)，使用交付消息里的普通账号登录，进入「工作笔记」的「从这里开始.md」。网页和本机 Mac 预览版使用独立服务 `http://127.0.0.1:19084`。日志为工作区内 `dist/local/server.log`，验收期间保留该服务、工作区及任务分支。
+2. 点「选择」，勾选「项目/每周例会.md」和「参考/读书笔记.md」，折叠「项目」再点「已选 2 项」，两条完整路径都应保留。取消选择后，可用顶栏前进、后退和面包屑定位笔记。
+3. 在「个人设置 → 日历与日记」将快捷入口切到「今月」，刷新后应保留。切回「今日」。在「编辑与插件」里选「Vditor Markdown」，查看示例笔记的所见即所得模式，窄屏长单元格应换行。手机宽度下回到文件树，检查底栏和「文件树更多」中的日记入口。
+4. 从[正式版页面](https://github.com/invokerw/we-note/releases/tag/v1.17.0)或主工作区 `dist/v1.17.0/` 选择对应的安装包。自托管环境按[升级步骤](../releases/v1.17.0.md)备份并先升级服务端和配套网页。验收前不合入本地 `main`，不停止服务。
+
+
+### 交付结论
+
+2026-12-30 11:30（北京时间）`DELIVERED`。正式版、五平台安装文件、桌面更新清单、双架构镜像和本机验收入口均已交付。发布提交为 [`77a43451a23f9ab6b8ee5ec313890f6be2e45d19`](https://github.com/invokerw/we-note/commit/77a43451a23f9ab6b8ee5ec313890f6be2e45d19)，公开标签为 [`v1.17.0`](https://github.com/invokerw/we-note/releases/tag/v1.17.0)，任务分支为 `codex/chore-release-v1170-20261230`。正式版工作流第二轮 7/7 通过，镜像摘要为 `sha256:6593bdef8e8f4f16608ab2bc241df72747fa0145d201397d4e33cd105bafafde`。
+
+发布分支、标签网页和主线的附加浏览器复测出现多次跨平台等待和运行器容量波动。对应场景在任务工作区独立服务上连续三轮通过，正式构建和公开成品不受影响。发布分支 macOS 与主线 macOS 因 hosted runner 容量取消，标签网页最后一轮的 macOS 在 `vditor.mjs:186` 超时，Windows 在 `batch-library.mjs:195` 的撤销按钮可用性断言失败，Linux 通过。两个场景均由本机对应复测连续三轮通过。未修改产品代码来放宽断言或掩盖环境问题，保留失败日志和重跑记录供后续 CI 排查。
+
+交付后保留任务分支、工作区、`127.0.0.1:19084` 验收服务和本机安装包。用户明确验收通过前不合入 `main`、不停止服务、不删除 worktree 或分支。未执行生产部署。
