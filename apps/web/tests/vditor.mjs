@@ -32,6 +32,7 @@ const tables = [
 ];
 const original = [
   "\uFEFF# 编辑练习", "", "**重点**", "", "- [ ] 草稿", "", "## 计划", "", "1. 准备", "   - 材料", "", "> 提醒", "",
+  "### 具体安排与注意事项，检查长标题在窄屏上换行后是否仍与预览对齐", "", "#### 资料", "", "##### 备注", "", "###### 附录", "",
   ...tables, "", "```mermaid", "graph LR", "A --> B", "```", "", "末段",
 ].join("\r\n");
 async function create(path, raw) {
@@ -100,13 +101,16 @@ try {
   // The label is a pseudo-element. Check its rendered box, including the shortcut and padding.
   const cdp = await page.context().newCDPSession(page);
   const { root } = await cdp.send("DOM.getDocument");
-  async function checkTooltip(name) {
-    const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: toolSelector(name) });
+  async function pseudoBox(selector, type) {
+    const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector });
     const { node } = await cdp.send("DOM.describeNode", { nodeId });
-    const tip = node.pseudoElements?.find(el => el.pseudoType === "after");
-    assert.ok(tip, `${name} 应显示提示`);
-    const { model } = await cdp.send("DOM.getBoxModel", { backendNodeId: tip.backendNodeId });
-    const [left, top, right, , , bottom] = model.border;
+    const pseudo = node.pseudoElements?.find(el => el.pseudoType === type);
+    assert.ok(pseudo, `${selector}::${type} 应可见`);
+    const { model } = await cdp.send("DOM.getBoxModel", { backendNodeId: pseudo.backendNodeId });
+    return model;
+  }
+  async function checkTooltip(name) {
+    const [left, top, right, , , bottom] = (await pseudoBox(toolSelector(name), "after")).border;
     const box = await page.locator(".vditor-document").boundingBox();
     assert.ok(top >= box.y && bottom <= box.y + box.height && left >= box.x && right <= box.x + box.width,
       `${name} 提示应完整显示在编辑区内，实际位置 ${left}, ${top}，编辑区左上角 ${box.x}, ${box.y}`);
@@ -215,13 +219,14 @@ try {
   assert.equal(await cornerAlpha(page.locator(".reading img.diagram").first()), 0);
   assert.equal(await button("已保存").isDisabled(), true);
   assert.equal(await content(), original);
+  const headingTags = ["h1", "h2", "h3", "h4", "h5", "h6"];
   async function textInsets(pane) {
     const viewport = page.viewportSize();
     const insets = {};
     for (const width of [390, 640, 1040, viewport.width]) {
       await page.setViewportSize({ ...viewport, width });
       await page.locator(width <= 720 ? ".layout.android-phone" : ".layout:not(.android-phone)").waitFor();
-      insets[width] = await pane.evaluate(root => {
+      const { left, labels, firstLines, ...body } = await pane.evaluate((root, tags) => {
         const left = root.closest(".document-mode").getBoundingClientRect().left;
         const offset = el => el.getBoundingClientRect().left - left;
         // Measure the first visible character, including theme padding and list indentation.
@@ -234,23 +239,35 @@ try {
           range.setEnd(node, start + 1);
           return offset(range);
         };
-        const headings = Array.from(root.querySelectorAll("h1, h2"));
+        const headings = tags.map(tag => root.querySelector(tag));
         return {
-          heading: textStart("h1"), subheading: textStart("h2"), paragraph: textStart(":scope > p:last-of-type"),
-          headingLabels: headings.map(el => getComputedStyle(el, "::before").content),
-          headingSizes: headings.map(el => getComputedStyle(el).fontSize),
+          left, titles: tags.map(textStart), paragraph: textStart(":scope > p:last-of-type"),
+          labels: headings.map(el => getComputedStyle(el, "::before").content),
+          firstLines: headings.map(el => el.getBoundingClientRect().top + parseFloat(getComputedStyle(el).lineHeight) / 2),
+          headingSizes: headings.slice(0, 3).map(el => getComputedStyle(el).fontSize),
           font: getComputedStyle(root).fontFamily,
           checkbox: offset(root.querySelector('input[type="checkbox"]')), task: textStart("ul > li"),
           ordered: textStart("ol > li"), nested: textStart("ol ul > li"), quote: textStart("blockquote > p"),
         };
-      });
+      }, headingTags);
+      assert.deepEqual(labels, headingTags.map(tag => pane === ir ? `"${tag.toUpperCase()}"` : "none"),
+        `${width}px 下所见即所得显示 H1 至 H6，预览保留原始标题`);
+      if (pane === ir) {
+        for (const [i, tag] of headingTags.entries()) {
+          const [start, top, end, , , bottom] = (await pseudoBox(`.vditor-ir .vditor-reset > ${tag}`, "before")).content;
+          assert.ok(top < firstLines[i] && firstLines[i] < bottom, `${width}px 下 ${tag} 标记应跟随标题首行`);
+          assert.ok(left <= start && start < end && end < left + body.paragraph,
+            `${width}px 下 ${tag} 标记应完整位于正文左侧留白，实际 ${start - left} 至 ${end - left}px，正文从 ${body.paragraph}px 开始`);
+        }
+      }
+      insets[width] = body;
     }
     return insets;
   }
   const readingInsets = await textInsets(page.locator(".mode-read > .vditor-reading"));
   await mode("所见即所得");
   await ir.locator("h1").waitFor();
-  assert.deepEqual(await textInsets(ir), readingInsets, "所见即所得的标题、正文、列表和引用应与预览左对齐，左边距不额外显示标题标记");
+  assert.deepEqual(await textInsets(ir), readingInsets, "层级标记不应挤动标题文字，标题、正文、列表和引用的起点均应与预览一致");
   await ir.getByText("末段", { exact: true }).click();
   await page.keyboard.press("End");
   await page.keyboard.insertText("追加");
