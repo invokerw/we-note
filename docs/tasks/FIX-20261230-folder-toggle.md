@@ -4,12 +4,12 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 日期、类型、状态 | 2026-12-30 · `bugfix` · `ACCEPTED` |
+| 日期、类型、状态 | 2026-12-30 · `bugfix` · `MERGED` |
 | 影响端 | Web / desktop / Android / iOS 共用文件树 |
 | 基线 | `main` · `92f4d167e847218c0c3370aabfdd33b7916e4b89` |
 | 分支、验收方式 | `codex/bugfix-folder-toggle-20261230` · 任务分支验收 |
 | worktree | `/Users/weifei/code/we-note/.worktrees/FIX-20261230-folder-toggle` |
-| 服务 | 无服务端改动。使用任务工作区内的独立本机实例验收。 |
+| 服务 | 无服务端改动。独立本机验收实例已停止，产物和数据已归档。 |
 
 > 我发现单击展开的文件夹没有反应，这时候应该是缩回去吧
 
@@ -70,3 +70,13 @@
 ## 用户验收
 
 2026-12-30 16:50（北京时间）`ACCEPTED`。用户回复「验收完毕」，确认本轮文件夹单击收放修复通过。受测提交 `7beaf3a`，交付记录 `606aa7f`。核对交付版本时，`git diff --exit-code 7beaf3a HEAD -- . ':(exclude)docs/**'` 和 `git diff --check main...HEAD` 均退出 0，受测代码与交付版本一致。
+
+## 合并与清理
+
+2026-12-30（北京时间）`MERGED`。受测提交 `7beaf3a`，交付记录 `606aa7f`，验收记录及恢复点 `f404563`。
+
+- 16:53 在本地 `main` 执行 `git merge --ff-only codex/bugfix-folder-toggle-20261230`，从 `92f4d16` 快进至 `f404563`。`git merge-base --is-ancestor` 核对受测提交和任务分支末次提交均已合入。`git diff --check 92f4d16..main` 和 `git diff --exit-code 7beaf3a main -- . ':(exclude)docs/**'` 均退出 0。
+- 合入后在原工作区执行 `./scripts/local.py status`，核对健康检查和首页与 Web 构建结果一致。`WENOTE_TEST_ORIGIN=http://127.0.0.1:19182 node apps/web/tests/workspace-tree.mjs` 和 `cd apps/web && node --test --test-concurrency=1 tests/*.test.mjs` 均退出 0，文件树浏览器回归与 121 项单测通过。
+- 主工作区的 `dist/accepted/FIX-20261230-folder-toggle/` 保留 Web 和安装版前端资源、macOS 预览版、Android APK、未签名 iOS IPA、服务程序、截图和测试记录。`codesign --verify --strict --deep`、`unzip -tq` 和 `shasum -a 256 -c SHA256SUMS` 均退出 0，68 份文件通过校验。
+- 16:54 在原工作区执行 `./scripts/local.py stop` 和 `./scripts/local.py status`，均退出 0。PID `87776` 退出，端口 `19182` 已无监听。验收数据和服务日志单独保存在本机私有目录 `dist/acceptance-data/FIX-20261230-folder-toggle/`，792 份文件的 SHA-256 与原文件一致，SQLite 完整性和外键检查均通过。
+- 16:54:55 确认工作区干净且已合入后，`git worktree remove .worktrees/FIX-20261230-folder-toggle` 和 `git branch -d codex/bugfix-folder-toggle-20261230` 均退出 0。后续检查确认 `main` 仍包含 `f404563`，文件树实现和回归测试与验收版本一致。主工作区原有的两份设计文档校验值未变。仅合入本地，未推送。
