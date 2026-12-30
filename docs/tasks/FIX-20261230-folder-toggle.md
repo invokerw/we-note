@@ -4,7 +4,7 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 日期、类型、状态 | 2026-12-30 · `bugfix` · `IN_PROGRESS` |
+| 日期、类型、状态 | 2026-12-30 · `bugfix` · `DELIVERED` |
 | 影响端 | Web / desktop / Android / iOS 共用文件树 |
 | 基线 | `main` · `92f4d167e847218c0c3370aabfdd33b7916e4b89` |
 | 分支、验收方式 | `codex/bugfix-folder-toggle-20261230` · 任务分支验收 |
@@ -62,3 +62,7 @@
 1. 登录「文件夹验收」库，打开 `8888-归档/03-记录/2026/202601.md`。点击 `2026`，四篇月份笔记隐藏，宽屏正文保留。点文件夹图标，月份笔记恢复。
 2. 单击 `8888-归档`，整个子树收起。打开「新建 → Markdown」，默认路径为 `8888-归档/未命名.md`。取消后再点目录名，子树恢复。点击左侧箭头只切换展开状态。
 3. 进入「选择」，点目录名称只切换勾选，点箭头收起时仍保留已选项。
+
+## 交付记录
+
+2026-12-30 `DELIVERED`。验收分支 `codex/bugfix-folder-toggle-20261230`，受测提交 `7beaf3acd4ce28714ea3dd592ced903cb5b58065`。`git diff --cached --check` 和 `git diff --check HEAD^ HEAD` 均退出 0。提交后重跑 `bash dist/check/browser.sh workspace-tree`、`node dist/check/preview.mjs`、`./scripts/local.py status`、`curl --noproxy '*' -fsS http://127.0.0.1:19182/healthz` 均退出 0。登录和四种尺寸与外观组合通过。保留验收服务、产物、分支和工作区，等待用户确认。未合入 main，未推送。
