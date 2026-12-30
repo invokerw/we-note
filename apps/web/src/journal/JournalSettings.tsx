@@ -3,10 +3,12 @@ import { useMemo, useRef, useState } from "react";
 import Choice, { useChoicePopup } from "../Choice";
 import { isTemplateFile, selectedTemplate, templateOptions, writeDefaultTemplates, type TemplateWriter } from "./templates";
 import { foldersOf } from "../batchEntries";
-import { defaultJournalFormats, journalDirectory, journalKinds, journalPath, localDate, type JournalKind } from "./files";
-import type { JournalPreferences } from "./preferences";
+import { defaultJournalFormats, journalDirectory, journalKinds, journalPath, journalPeriod, journalShortcuts, localDate, type JournalKind } from "./files";
+import type { JournalPreferences, ShortcutSettings } from "./preferences";
 import "./settings.css";
 
+const kinds = Object.keys(journalKinds) as JournalKind[];
+const shortcutOptions = kinds.map(value => ({value, label: journalShortcuts[value]}));
 const presets: Record<JournalKind, string[]> = {
   day: [defaultJournalFormats.day, "YYYYMMDD", "YYYY/MM/YYYY-MM-DD", "YYYY年M月D日"],
   month: [defaultJournalFormats.month, "YYYYMM", "YYYY/YYYY-MM", "YYYY年M月"],
@@ -59,11 +61,10 @@ export function JournalSettings({ preferences, paths, writer }: JournalSettingsP
   const input = useRef<InputRef>(null);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
-  const [visibilityError, setVisibilityError] = useState("");
+  const [shortcutError, setShortcutError] = useState("");
   const popup = useChoicePopup();
   const folders = useMemo(() => vaultDirectories(paths).filter(Boolean), [paths]);
-  const today = localDate(new Date());
-  const period = {day: today, month: today.slice(0, 7), year: today.slice(0, 4)}[kind];
+  const period = journalPeriod(localDate(new Date()), kind);
   const template = selectedTemplate(defaults[kind], paths, preferences.templateDirectory);
   const unavailable = template === 'blank' && isTemplateFile(defaults[kind], preferences.templateDirectory);
   const pattern = formats[kind];
@@ -71,6 +72,10 @@ export function JournalSettings({ preferences, paths, writer }: JournalSettingsP
   let preview = "";
   try { preview = journalPath(journalDirectory(folder), period, formats); }
   catch { /* Incomplete inputs are validated on save. */ }
+  function changeShortcuts(changes: Partial<ShortcutSettings>) {
+    try { preferences.setShortcuts(changes); setShortcutError(""); }
+    catch (e) { setShortcutError(e instanceof Error ? e.message : String(e)); }
+  }
   function edited() { setSaved(false); setError(""); }
   function changePattern(value: string) {
     setFormats(previous => ({...previous, [kind]: value}));
@@ -89,14 +94,18 @@ export function JournalSettings({ preferences, paths, writer }: JournalSettingsP
   return <Form className="journal-settings" onFinish={save}>
     <div className="settings-switch-row">
       <label htmlFor="journal-shortcuts">显示日记快捷栏</label>
-      <Switch id="journal-shortcuts" disabled={!preferences.ready} aria-label="显示日记快捷栏" checked={preferences.visible} onChange={value => {
-        try { preferences.setVisible(value); setVisibilityError(""); }
-        catch (e) { setVisibilityError(e instanceof Error ? e.message : String(e)); }
-      }} />
+      <Switch id="journal-shortcuts" disabled={!preferences.ready} aria-label="显示日记快捷栏" checked={preferences.visible}
+        onChange={visible => changeShortcuts({visible})} />
     </div>
-    {visibilityError && <p role="alert">{visibilityError}</p>}
+    {preferences.visible && <div className="journal-setting-row">
+      <div><label htmlFor="journal-shortcut">快捷入口</label>
+        <small id="journal-shortcut-help">选择后立即生效，其他周期可从日历打开。</small></div>
+      <Choice<JournalKind> id="journal-shortcut" aria-describedby="journal-shortcut-help" value={preferences.shortcut}
+        disabled={!preferences.ready} options={shortcutOptions} onChange={shortcut => changeShortcuts({shortcut})} />
+    </div>}
+    {shortcutError && <p role="alert">{shortcutError}</p>}
     <div className="journal-kind-options" role="group" aria-label="笔记类型">
-      {(Object.keys(journalKinds) as JournalKind[]).map(key => <Button key={key} size="small" type="text"
+      {kinds.map(key => <Button key={key} size="small" type="text"
         aria-pressed={kind === key} onClick={() => { setKind(key); setCustom(false); }}>{journalKinds[key]}</Button>)}
     </div>
     <div className="journal-setting-row">

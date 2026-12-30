@@ -4,12 +4,17 @@ import { isFolder, isPortablePath } from "../entryPaths.ts";
 export const defaultJournalDirectory = "日记";
 export const journalKinds = {day: "日记", month: "月记", year: "年记"} as const;
 export type JournalKind = keyof typeof journalKinds;
+export const journalShortcuts: Record<JournalKind, string> = {day: "今日", month: "今月", year: "今年"};
 export type JournalFormats = Record<JournalKind, string>;
 export const defaultJournalFormats: JournalFormats = {day: "YYYY-MM-DD", month: "YYYY-MM", year: "YYYY"};
 
 export function localDate(date: Date) {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map(n => String(n).padStart(2, "0")).join("-");
+}
+
+export function journalPeriod(date: string, kind: JournalKind) {
+  return date.slice(0, {day: 10, month: 7, year: 4}[kind]);
 }
 
 export function journalPath(directory: string, period: string, formats = defaultJournalFormats) {

@@ -44,24 +44,34 @@ try {
     await creation.getByText(path,{exact:false}).waitFor();
     await creation.getByRole('button',{name:accept ? '创建笔记' : '取消',exact:true}).click();
   }
+  const shortcut = page.getByRole('combobox',{name:'快捷入口',exact:true});
+  async function expectShortcut(label) {
+    await calendar.getByRole('button',{name:label,exact:true}).waitFor();
+    assert.deepEqual(await calendar.getByRole('button').allInnerTexts(), [label,'']);
+    assert.ok(await button('显示日历').isVisible());
+  }
+  async function selectShortcut(label) {
+    await button('打开个人设置').click();
+    await button('日历与日记').click();
+    await choose(shortcut,label);
+    await button('关闭个人设置').click();
+    await expectShortcut(label);
+  }
   await calendar.waitFor();
-  await button('今日').waitFor();
   assert.equal(await popup.count(), 0);
   for (const width of [1024, 1360]) {
     await page.setViewportSize({width,height:900});
+    await expectShortcut('今日');
     const row = await calendar.getByRole('button').all();
-    assert.deepEqual(await Promise.all(row.map(b => b.innerText())), ['今日','今月','今年','']);
     const boxes = await Promise.all(row.map(b => b.boundingBox()));
     assert.ok(boxes.every((b,i) => b.y === boxes[0].y && (!i || b.x >= boxes[i-1].x + boxes[i-1].width - 1)));
     const bar = await calendar.boundingBox();
-    assert.ok(boxes[3].x + boxes[3].width <= bar.x + bar.width + 1);
-    for (const target of row.slice(0,3)) {
-      assert.ok(await target.evaluate(el => el.scrollWidth <= el.clientWidth), '快捷文字应完整显示');
-    }
+    assert.ok(boxes[1].x + boxes[1].width <= bar.x + bar.width + 1);
+    assert.ok(await row[0].evaluate(el => el.scrollWidth <= el.clientWidth), '快捷文字应完整显示');
     const treeHeight = (await page.locator('.file-tree').boundingBox()).height;
     await show();
     const panel = await popup.boundingBox();
-    assert.ok(panel.width >= 280 && panel.y >= boxes[3].y + boxes[3].height);
+    assert.ok(panel.width >= 280 && panel.y >= boxes[1].y + boxes[1].height);
     assert.ok(panel.x + panel.width <= (await page.locator('.document-head').boundingBox()).x + 1, '浮层不应盖住正文');
     assert.equal((await page.locator('.file-tree').boundingBox()).height, treeHeight);
     await page.keyboard.press('Escape');
@@ -89,7 +99,9 @@ try {
   await button('今天').click();
   assert.deepEqual(await paths(), start);
   await button('隐藏日历').click();
+  await selectShortcut('今月');
   await page.reload();
+  await expectShortcut('今月');
   await show();
   await day('2026-12-08').click();
   await doc('2026-12-08.md').waitFor();
@@ -104,13 +116,14 @@ try {
   await button('今月').click();
   await respondToCreation('日记/2026-12.md');
   await doc('2026-12.md').waitFor();
+  await selectShortcut('今年');
   await button('今年').click();
   await respondToCreation('日记/2026.md');
   await doc('2026.md').waitFor();
   assert.deepEqual(await paths(), [...start, '日记/2026-12.md','日记/2026.md'].sort());
   // Another client moves the visible file while this tab still has its old path in the list.
   const yearNote = (await api(endpoint)).files.find(f => f.path === '日记/2026.md');
-  await button('今日').click();
+  await show(); await day('2026-12-08').click();
   await api(`${endpoint}/${yearNote.file_id}`, {path:'归档/2026.md', base_version_id:yearNote.current_version_id}, 'PATCH');
   await show();
   await button('打开 2026 年记').click();
@@ -161,6 +174,7 @@ try {
   assert.equal((await api(endpoint)).files.find(f => f.path === '日记/2026-12-11.md').current_version_id,synced.version_id);
   await button('打开个人设置').click();
   await button('日历与日记').click();
+  await choose(shortcut,'今日');
   const directory = page.getByRole('combobox',{name:'日记目录'});
   await directory.fill('../无效');
   await button('保存日记设置').click();
@@ -196,8 +210,10 @@ try {
   await respondToCreation('工作/复盘/2026/12/2026-12-08.md');
   await doc('2026-12-08.md').waitFor();
   assert.ok((await paths()).includes('工作/复盘/2026/12/2026-12-08.md'));
+  await selectShortcut('今月');
   await button('今月').click(); await respondToCreation('工作/复盘/2026年/月记/12月.md');
   await doc('12月.md').waitFor();
+  await selectShortcut('今年');
   await button('今年').click(); await respondToCreation('工作/复盘/2026年/年度总结.md');
   await doc('年度总结.md').waitFor();
   await choose(page.getByLabel('笔记库',{exact:true}), '另一个库');
@@ -209,6 +225,7 @@ try {
   await page.goto(`${origin}/?vault=${other.id}`);
   await button('打开个人设置').click();
   await button('日历与日记').click();
+  await choose(shortcut,'今月');
   const visibility = page.getByRole('switch',{name:'显示日记快捷栏'});
   await visibility.click();
   await button('关闭个人设置').click();
@@ -217,8 +234,10 @@ try {
   assert.equal(await calendar.count(), 0);
   await button('日历与日记').click();
   assert.equal(await visibility.getAttribute('aria-checked'), 'false');
+  assert.equal(await shortcut.count(), 0);
   await visibility.click();
   await button('关闭个人设置').click();
+  await expectShortcut('今月');
   await page.setViewportSize({width:860,height:780});
   if (!await calendar.isVisible()) await button('展开文件树').click();
   await show();
@@ -233,6 +252,9 @@ try {
   await page.setViewportSize({width:390,height:844});
   await button('返回笔记列表').click();
   await button('文件树更多').click();
+  await expectShortcut('今月');
+  const toggleBox = await button('显示日历').boundingBox();
+  assert.ok(toggleBox.width >= 48 && toggleBox.height >= 48);
   await show();
   const mobileBox = await popup.boundingBox();
   assert.ok(mobileBox.x >= 0 && mobileBox.x + mobileBox.width <= 390 && mobileBox.y >= 0 && mobileBox.y + mobileBox.height <= 844);
@@ -241,15 +263,22 @@ try {
   await doc('2026-12-09.md').waitFor();
   await button('返回笔记列表').click();
   await button('文件树更多').click();
+  await expectShortcut('今月');
   await show();
   await button('打开 2026-12 月记').click();
   await respondToCreation('日记/2026-12.md');
   await doc('2026-12.md').waitFor();
+  await button('返回笔记列表').click();
+  await button('文件树更多').click();
+  await button('今月').click();
+  await doc('2026-12.md').waitFor();
+  assert.equal(await page.getByRole('dialog',{name:'文件树更多'}).count(), 0);
   // A tab left open over New Year must use the new local date for all three shortcuts.
   await page.setViewportSize({width:1360,height:900});
   await page.clock.setFixedTime(new Date('2026-12-31T18:30:00Z'));
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   for (const [label, key] of [['今日','2027-01-01'],['今月','2027-01'],['今年','2027']]) {
+    await selectShortcut(label);
     await button(label).click();
     if (label !== '今年') await respondToCreation(`日记/${key}.md`);
     await doc(`${key}.md`).waitFor();
@@ -264,7 +293,7 @@ try {
   await day('2027-01-02').click();
   await respondToCreation('日记/2027-01-02.md');
   await doc('2027-01-02.md').waitFor();
-  await button('今月').click();
+  await show(); await button('打开 2027-01 月记').click();
   await doc('2027-01.md').waitFor();
   // Keep an existing custom folder from clients that predate the naming preferences.
   const legacyVault = await api('vaults', {name:'旧版设置测试'});

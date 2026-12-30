@@ -15,6 +15,10 @@ func journalFields(values map[string]any) (json.RawMessage, bool) {
 			if _, ok := value.(bool); !ok {
 				return nil, false
 			}
+		case "shortcut":
+			if value != "day" && value != "month" && value != "year" {
+				return nil, false
+			}
 		case "directory", "templateDirectory", "dayFormat", "monthFormat", "yearFormat", "dayTemplate", "monthTemplate", "yearTemplate":
 			text, ok := value.(string)
 			if !ok || len(text) > 2048 {

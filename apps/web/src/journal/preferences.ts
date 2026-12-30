@@ -4,14 +4,15 @@ import { defaultJournalDirectory, defaultJournalFormats, journalDirectory, journ
 import { defaultTemplates, defaultTemplateDirectory, emptyDefaults } from "./templates";
 
 type Values = Record<string, string | boolean>;
-type Settings = { visible: boolean; directory: string; templateDirectory: string; formats: JournalFormats; defaults: Record<JournalKind,string> };
+export type ShortcutSettings = { visible: boolean; shortcut: JournalKind };
+type Settings = ShortcutSettings & { directory: string; templateDirectory: string; formats: JournalFormats; defaults: Record<JournalKind,string> };
 export type JournalSync = (patch?: {seed: Values; changes: Values}) => Promise<Values>;
-const initial: Settings = {visible:true, directory:defaultJournalDirectory, templateDirectory:defaultTemplateDirectory, formats:defaultJournalFormats, defaults:emptyDefaults};
+const initial: Settings = {visible:true, shortcut:"day", directory:defaultJournalDirectory, templateDirectory:defaultTemplateDirectory, formats:defaultJournalFormats, defaults:emptyDefaults};
 const kinds = Object.keys(journalKinds) as JournalKind[];
 const legacyVisibility = "wenote-journal-shortcuts-visible";
 
 function fields(settings: Settings): Values {
-  const result: Values = {visible:settings.visible, directory:settings.directory, templateDirectory:settings.templateDirectory};
+  const result: Values = {visible:settings.visible, shortcut:settings.shortcut, directory:settings.directory, templateDirectory:settings.templateDirectory};
   for (const kind of kinds) {
     result[kind + 'Format'] = settings.formats[kind];
     result[kind + 'Template'] = settings.defaults[kind];
@@ -36,7 +37,8 @@ function settingsOf(values: Values): Settings {
     }
     if (typeof template === 'string' && (template === 'blank' || defaultTemplates.has(template) || (/\.md$/i.test(template) && isPortablePath(template)))) defaults[kind] = template;
   }
-  return {visible:values.visible !== false, directory, templateDirectory:folder(values.templateDirectory,initial.templateDirectory), formats, defaults};
+  const shortcut = kinds.find(kind => kind === values.shortcut) ?? initial.shortcut;
+  return {visible:values.visible !== false, shortcut, directory, templateDirectory:folder(values.templateDirectory,initial.templateDirectory), formats, defaults};
 }
 
 function load(scope?: string) {
@@ -129,7 +131,7 @@ export function useJournalPreferences(scope?: string, remote?: JournalSync, sett
     ...cache.settings,
     ready: !!scope && (!connected || cache.synced || attempted === scope || !navigator.onLine),
     syncError,
-    setVisible: (visible: boolean) => update({visible}),
+    setShortcuts: (changes: Partial<ShortcutSettings>) => update(changes),
     setTemplateDirectory: (directory: string, paths: string[]) => update({templateDirectory:journalDirectory(directory,paths)}),
     setNaming: (directory: string, formats: JournalFormats, defaults: typeof emptyDefaults) => {
       const cleaned = journalDirectory(directory);

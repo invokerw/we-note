@@ -34,9 +34,18 @@ func TestJournalSettingsSync(t *testing.T) {
 	}
 	call(path, "GET", other, nil, 404)
 	call(path, "PATCH", other, map[string]any{"changes": map[string]any{"visible": false}}, 404)
+	for _, shortcut := range []string{"day", "month", "year"} {
+		call(path, "PATCH", token, map[string]any{"changes": map[string]any{"shortcut": shortcut}}, 200)
+		if got := call(path, "GET", token, nil, 200); got["shortcut"] != shortcut {
+			t.Fatal(got)
+		}
+	}
+	for _, invalid := range []any{"", "week", true, nil, []string{"day", "year"}} {
+		call(path, "PATCH", token, map[string]any{"changes": map[string]any{"shortcut": invalid}}, 400)
+	}
 	call(path, "PATCH", token, map[string]any{"changes": map[string]any{"visible": false, "dayTemplate": "day"}}, 200)
-	got := call(path, "PATCH", token, map[string]any{"seed": map[string]any{"visible": true, "directory": "旧日记"}, "changes": map[string]any{"yearTemplate": "year"}}, 200)
-	if got["visible"] != false || got["dayTemplate"] != "day" || got["yearTemplate"] != "year" || got["directory"] != "旧日记" {
+	got := call(path, "PATCH", token, map[string]any{"seed": map[string]any{"visible": true, "directory": "旧日记", "shortcut": "day"}, "changes": map[string]any{"yearTemplate": "year"}}, 200)
+	if got["shortcut"] != "year" || got["visible"] != false || got["dayTemplate"] != "day" || got["yearTemplate"] != "year" || got["directory"] != "旧日记" {
 		t.Fatal(got)
 	}
 	call(path, "PATCH", token, map[string]any{"changes": map[string]any{"dayFormat": []int{1}}}, 400)

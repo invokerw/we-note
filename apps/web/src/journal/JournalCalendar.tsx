@@ -1,17 +1,12 @@
-import { CalendarOutlined, LeftOutlined, RightOutlined } from "@ant-design/icons";
+import { CalendarOutlined, FormOutlined, LeftOutlined, RightOutlined } from "@ant-design/icons";
 import { Button } from "antd";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { monthDays } from "./calendar";
-import { journalPath, localDate } from "./files";
+import { journalKinds, journalPath, journalPeriod, journalShortcuts, localDate } from "./files";
 import type { JournalPreferences } from "./preferences";
 import "./journal.css";
 
 const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
-const shortcuts = [
-  {label: "今日", kind: "日记", length: 10},
-  {label: "今月", kind: "月记", length: 7},
-  {label: "今年", kind: "年记", length: 4},
-];
 export default function JournalCalendar({ preferences, active, disabled, open }: {
   preferences: JournalPreferences;
   active: string;
@@ -29,7 +24,8 @@ export default function JournalCalendar({ preferences, active, disabled, open }:
   const running = useRef(false);
   const period = browsed ?? today.slice(0, 7);
   const [year, month] = period.split("-").map(Number);
-  const { directory, formats } = preferences;
+  const { directory, formats, shortcut } = preferences;
+  const current = journalPeriod(today, shortcut);
   const dates = useMemo(() => expanded ? monthDays(year, month) : [], [expanded, year, month]);
   useLayoutEffect(() => {
     if (!expanded) return;
@@ -132,10 +128,8 @@ export default function JournalCalendar({ preferences, active, disabled, open }:
   const toggleLabel = expanded ? "隐藏日历" : "显示日历";
   return <section className="journal-calendar" aria-label="日记日历" aria-busy={pending}>
     <div className="journal-shortcuts">
-      {shortcuts.map(({label, kind, length}) => {
-        const key = today.slice(0, length);
-        return <Button key={label} icon={label === "今日" ? <CalendarOutlined aria-hidden="true" /> : undefined} type="text" size="small" {...noteButton(key)} title={`打开 ${key} ${kind}`}>{label}</Button>;
-      })}
+      <Button type="text" size="small" icon={<FormOutlined aria-hidden="true" />} {...noteButton(current)}
+        title={`打开 ${current} ${journalKinds[shortcut]}`}>{journalShortcuts[shortcut]}</Button>
       <Button type="text" size="small" ref={trigger} className="journal-toggle" icon={<CalendarOutlined aria-hidden="true" />}
         title={toggleLabel} aria-label={toggleLabel} aria-haspopup="dialog" aria-expanded={expanded} aria-controls={expanded ? id : undefined} onClick={toggle} />
     </div>

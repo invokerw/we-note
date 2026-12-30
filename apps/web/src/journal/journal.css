@@ -15,7 +15,7 @@
   --holiday-ink: #ffab96;
 }
 .journal-shortcuts {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 32px; gap: 2px; align-items: center;
+  display: grid; grid-template-columns: minmax(0, 1fr) 32px; gap: 2px; align-items: center;
 }
 .journal-shortcuts .ant-btn {
   min-width: 0; width: 100%; height: 32px; padding: 0 2px; color: var(--muted); font-size: 13px;
@@ -53,8 +53,11 @@
 .journal-popup .ant-btn[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
 .journal-calendar .ant-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .journal-error { color: var(--holiday-ink); overflow-wrap: anywhere; margin: 6px 0; font-size: 12px; }
-.android-phone .journal-calendar { margin: 10px 16px; padding: 4px 8px; }
-.android-phone .journal-shortcuts { grid-template-columns: repeat(3,minmax(0,1fr)) 48px; }
-.android-phone .journal-shortcuts .ant-btn { height: 48px; }
+.tree-options .journal-calendar { padding: 0; border: 0; }
+.tree-options .journal-shortcuts { grid-template-columns: minmax(0, 1fr) 48px; }
+.tree-options .journal-shortcuts .ant-btn { height: 48px; }
+.tree-options .journal-shortcuts .ant-btn:first-child {
+  justify-content: flex-start; gap: 8px; padding-inline: 11px; font: inherit; color: var(--ink);
+}
 .android-phone .journal-grid .journal-date { height: 44px; }
 .android-phone .journal-toolbar .ant-btn { min-width: 44px; height: 44px; }

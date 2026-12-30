@@ -114,13 +114,17 @@ try {
   assert.equal(await read('日记/2026-12-07.md'), expected);
   await journal(); assert.equal(await dialog.count(),0);
   const count = (await files()).length;
-  await button('今月').click(); await dialog.getByText('正文预览',{exact:true}).click();
+  const openPeriod = async label => {
+    await button('显示日历').click();
+    await button(label).click();
+  };
+  await openPeriod('打开 2026-12 月记'); await dialog.getByText('正文预览',{exact:true}).click();
   assert.equal((await dialog.locator('pre').innerText()).match(/^- \[\[/gm).length,31);
   await choose(combo('正文模板'),'空白'); await dialog.getByRole('button',{name:'取消'}).click();
-  await button('今月').click(); await dialog.getByRole('button',{name:'创建笔记',exact:true}).click();
+  await openPeriod('打开 2026-12 月记'); await dialog.getByRole('button',{name:'创建笔记',exact:true}).click();
   await page.locator('.document-head h1').filter({hasText:'2026-12.md'}).waitFor();
   assert.match(await read('日记/2026-12.md'), /12-31\.md/);
-  await button('今年').click(); await dialog.getByRole('button',{name:'创建笔记',exact:true}).click();
+  await openPeriod('打开 2026 年记'); await dialog.getByRole('button',{name:'创建笔记',exact:true}).click();
   await page.locator('.document-head h1').filter({hasText:'2026.md'}).waitFor();
   assert.equal((await read('日记/2026.md')).match(/^- \[\[/gm).length,12);
   assert.equal((await files()).length,count + 2);

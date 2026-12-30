@@ -154,12 +154,21 @@ try {
       await creation.getByText(path,{exact:false}).waitFor();
       await creation.getByRole("button",{name:"取消",exact:true}).click();
       assert.equal((await calls("notebook")).filter(call => call.operation.action === "save_bytes").length, 0);
-      for (const [label, target] of [[button("今日"), path], [button("今月"), monthPath], [button("今年"), yearPath]]) {
-        await label.click();
+      async function selectShortcut(label) {
+        await button("打开个人设置").click();
+        await button("日历与日记").click();
+        await choose(page.getByRole("combobox", {name:"快捷入口"}), label);
+        await button("关闭个人设置").click();
+        assert.deepEqual(await page.locator(".journal-shortcuts button").allInnerTexts(), [label, ""]);
+      }
+      for (const [label, target] of [["今日", path], ["今月", monthPath], ["今年", yearPath]]) {
+        if (label !== "今日") await selectShortcut(label);
+        await button(label).click();
         await creation.getByText(target,{exact:false}).waitFor();
         await creation.getByRole("button",{name:"创建笔记",exact:true}).click();
         await page.locator(`.document-head h1[title="${target}"]`).waitFor();
       }
+      await selectShortcut("今日");
       await button("今日").click();
       await page.locator(`.document-head h1[title="${path}"]`).waitFor();
       const files = await page.evaluate(() => JSON.parse(localStorage.getItem('test-notebook-files')));

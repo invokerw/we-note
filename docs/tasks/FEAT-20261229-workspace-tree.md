@@ -3,13 +3,13 @@
 | 字段 | 内容 |
 | --- | --- |
 | 类型和登记 | `feature` · 2026-12-29 |
-| 影响端 | web / desktop / Android / iOS |
-| 状态 | `DELIVERED` · 任务分支待用户验收 |
+| 影响端 | server / web / desktop / Android / iOS |
+| 状态 | `CHANGES_REQUESTED` · 日记快捷栏单选 |
 | 受测提交 | `bd802bb0ab7be87422baea144b682b66541bb13b` |
 | 基线和需求来源 | `main` · `978a9ea` · [用户确认的第二版设计及配图](../笔记工作区导航与顶栏设计.md) |
 | 分支 | `codex/feature-workspace-tree-20261229` |
 | worktree | `/Users/weifei/code/we-note/.worktrees/workspace-tree-20261229` |
-| 服务 | 不改服务端，启动隔离实例供客户端验收 |
+| 服务 | 沿用隔离实例 19082，日记设置接口新增可选的快捷周期 |
 
 ## 用户原始需求
 
@@ -19,18 +19,27 @@
 >
 > 可以，开始做吧按照设计文档
 
+2026-12-30 验收反馈
+
+> 这里是否可以在设置中设置显示其中一个就好，没有必要三个全显示
+
 ## 范围与验收条件
 
 - [x] 网页和桌面采用窄导航、紧凑文件树、路径顶栏和正文。1512 px 下正文从 352 px 开始，顶栏 44 px。去掉独立列表和三栏切换，保留专注与旧偏好恢复。
 - [x] 树内浏览、展开、创建目标、排序、定位、最近、搜索、标签、加星和权限。仅已加星文件显示星标。浏览位置与多选独立。
 - [x] 文件和文件夹可跨层选择、折叠保持、父子去重、核对选项。筛选只操作命中项。移动、复制、整批回收、取消、撤销移动与失败重试，保护当前草稿。
 - [x] 手机浏览底栏为笔记、新建、加星，多选原位切换移动、删除、更多。正文隐藏底栏，返回逐层退出。验证浅深色、窄宽、不同客户端入口。
+- [x] 「个人设置 → 日历与日记」可在「今日」「今月」「今年」中选择一个快捷入口。使用现有 Choice，选择后立即生效。缺省或无效值回到「今日」。隐藏再开启时保留选择。
+- [x] 网页、桌面文件树和手机更多菜单只显示所选入口及日历按钮。点击按设备本地日期打开相应笔记。日历仍可访问三个周期，保持原命名、模板和快捷栏显示开关。
+- [x] 同账号同库沿用日记偏好同步，切库隔离，本地库和离线保存沿用现有机制。原设置与文件不变。服务端校验可选值，旧版局部更新保留新值。
 
-限工作区。保留编辑器画布、原生容器、登录、GM 和公开分享。沿用 WorkspaceTheme 下 Ant Design ConfigProvider、按钮、菜单、图标与对话框。Mantine AppShell 负责外层布局，复用共享布局与令牌，整体容器迁移另行处理。
+限工作区与日记快捷偏好。保留编辑器画布、原生容器、登录、GM 和公开分享。沿用 WorkspaceTheme 下 Ant Design ConfigProvider、按钮、菜单、图标与对话框。Mantine AppShell 负责外层布局，复用共享布局与令牌，整体容器迁移另行处理。
 
 ## 兼容性与升级计划
 
-对照 `v1.16.1`。继续使用原有读取、星标、移动、回收和恢复接口，服务端数据、引用、备份、权限和协议不变，无需迁移。最低版本继续遵循 `WENOTE_MIN_CLIENT_VERSION`，升级提示不变。发布前保留原网页和安装包及例行数据备份，替换前端和安装包，用旧布局偏好打开已有库，检查打开、移动及恢复。异常时回滚旧资源和客户端，不重建库。后续 release 记录导航变化及快捷操作。
+2026-12-29 首轮对照 `v1.16.1`。继续使用原有读取、星标、移动、回收和恢复接口，服务端数据、引用、备份、权限和协议不变，无需迁移。最低版本继续遵循 `WENOTE_MIN_CLIENT_VERSION`，升级提示不变。发布前保留原网页和安装包及例行数据备份，替换前端和安装包，用旧布局偏好打开已有库，检查打开、移动及恢复。异常时回滚旧资源和客户端，不重建库。后续 release 记录导航变化及快捷操作。
+
+2026-12-30 补充。日记设置在现有 `user_journal_settings.settings_json` 中增加可选的 `shortcut` 字段，取 `day`、`month` 或 `year`。无表结构和笔记迁移。以 `v1.16.1` 的旧设置验证兼容，先升级服务端再替换客户端。旧服务会拒绝含新字段的写入，回滚时先还原客户端，再还原服务端并保留设置数据。最低版本不变。后续 release 记录这一顺序与默认显示变化。
 
 ## 状态与验证
 
@@ -67,7 +76,7 @@
 
 全部路径相对本任务 worktree，均为本地开发验收产物。验收期间保留分支、worktree、服务及样例库。
 
-- 网页地址 `http://127.0.0.1:19082/?vault=2wv9jrz3&note=file_76a72696d31b3b89d8ac5c55f026c836`。验收邮箱 `tree-preview@example.invalid`，密码通过本轮验收消息提供。`./scripts/local.py status` 与 `curl --noproxy '*' -fsS http://127.0.0.1:19082/healthz` 退出 0，PID `42013`，日志 `dist/local/server.log`，数据 `services/api/data/`。通过验收后才执行 `./scripts/local.py stop`。
+- 网页地址 `http://127.0.0.1:19082/?vault=2wv9jrz3&note=file_76a72696d31b3b89d8ac5c55f026c836`。验收邮箱 `tree-preview@example.invalid`，密码通过本轮验收消息提供。`./scripts/local.py status` 与 `curl --noproxy '*' -fsS http://127.0.0.1:19082/healthz` 退出 0，PID `83693`，日志 `dist/local/server.log`，数据 `services/api/data/`。通过验收后才执行 `./scripts/local.py stop`。
 - macOS ARM64。任务目录运行 `bash dist/check/build-mac.sh` 退出 0，`open "target/debug/bundle/macos/WeNote Tree Preview.app"` 启动。独立应用标识 `com.wenote.desktop.localtest.tree`，本地验收端口 `19082`。`codesign --verify --deep --strict` 通过，调试版未公证。桌面本地库、离线写盘、关闭时草稿、冲突和切库通过 Chrome 客户端桥接测试。
 - Android Studio、SDK 37、NDK 27.2。`source dist/check/mobile.sh` 后执行 `npm run android --prefix apps/client -- --debug --config '{"bundle":{"android":{"debugApplicationIdSuffix":".tree"}}}'` 退出 0。`apksigner verify --verbose`、`aapt dump badging` 通过，签名 v2，`com.wenote.desktop.tree`，ARM64。使用 `adb install -r apps/client/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk` 与 `adb reverse tcp:19082 tcp:19082`，登录页切换至 `http://127.0.0.1:19082`。
 - Android Emulator 17，`WeNoteTree` 独立设备，`emulator-5560`。`bash dist/check/install-test.sh` 退出 0。实测登录、文件树、打开与返回、加星筛选、跨目录勾选、折叠和文件夹计数、系统返回取消删除、移动两项、撤销。无障碍边界已分开。手势与 APK 全流程以此实测范围为准，未跑全量真机用例。
@@ -81,9 +90,24 @@
 2. 保持这篇笔记打开，点「选择」，勾选「环境搭建.md」「编译常见问题.md」和「Linux」。折叠 Android，再点「已选 3 项」，核对三条路径，正在阅读的笔记应未勾选。点击删除核对文件和目录数量后取消。
 3. 选择「移动到…」和「归档」，确认后在文件树更多菜单撤销。搜索结果和加星视图中仅能勾选命中的文件。尝试缩窄窗口并打开助手，再展开树，检查正文和文档路径。
 4. 手机确认浏览底栏为「笔记 / 新建 / 加星」。多选后原位变为「移动 / 删除 / 更多」。从确认框返回保留勾选，打开正文隐藏底栏，返回恢复浏览位置。
+5. 在「个人设置 → 日历与日记」选「快捷入口 → 今月」，直接关闭设置。文件树上方仅有「今月」与日历按钮，手机在「文件树更多」查看。点「今月」核对月记路径后取消创建。用右侧日历点日期或年份即可打开其他周期。切成「今年」后刷新、关闭再开启快捷栏，应保留「今年」。切到另一个未设置的库应只显示「今日」。
 
 ## 交付记录
 
 2026-12-29 已在任务分支提交 `bd802bb` 并自审完整差异。提交后复跑 `node --test apps/web/tests/workspace-tree.test.mjs` 与 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19082 node apps/web/tests/workspace-tree.mjs`，均退出 0。`git diff --check HEAD^ HEAD` 通过。未合并、未推送，原主工作区的产品与标签文档未改动。
 
 服务与样例库保持在线。模拟器测试完毕后仅关停本次创建的设备以释放资源，保留其数据。需要复现时，Android 使用 `bash dist/check/emulator.sh` 启动后执行 `adb -s emulator-5560 reverse tcp:19082 tcp:19082`。iOS 使用 `xcrun simctl boot WeNoteTree-QA` 启动。独立运行的验收安装包和实际截图在上述路径。未在实体手机、Windows 或 Linux 桌面设备上运行。
+
+## 2026-12-30 日记快捷栏反馈
+
+- `CHANGES_REQUESTED`。原分支已包含 `main` 的 `978a9ea`，`git merge-base --is-ancestor main HEAD` 退出 0。原服务 19082 健康。复现时在宽屏打开文件树，日记栏同时显示今日、今月、今年，设置中只能整行开关。按上方追加验收条件改成单选。先验证 `go test ./internal/httpapi -run TestJournalSettingsSync` 与 `node apps/web/tests/journal-calendar.mjs` 在旧实现上失败，再复测同步、模板、各端及打包。
+- 红测试。在 `services/api` 执行 `go test ./internal/httpapi -run '^TestJournalSettingsSync$' -count=1` 退出 1，旧接口拒绝合法的 `day`，返回 400。`WENOTE_TEST_ORIGIN=http://127.0.0.1:19082 node apps/web/tests/journal-calendar.mjs` 退出 1，旧界面在预期「今日」与日历按钮之外仍包含「今月」「今年」。
+- 绿测试。`./scripts/local.py stop`、`./scripts/local.py start --port 19082` 均退出 0，复用原实例目录、端口、日志和样例数据，新 PID `83693`。首轮浏览器测试在中途刷新后未恢复原文档，取消创建的前置条件不成立，退出 1。将刷新放在打开原文档之前，保留取消后仍在原文档的断言。`bash dist/check/browser.sh journal-calendar journal-templates journal-settings-sync` 所有子命令退出 0。
+- 服务端聚焦测试转绿。`cd services/api && go test ./...` 初次因沙箱禁止监听端口退出 1，允许临时测试端口后退出 0。验证三种合法值、拒绝非法值、旧客户端部分更新、库隔离和其他服务端测试。前端单测在仓库根目录执行时，Vite 端口受限且模块路径错误，退出 1。`cd apps/web && node --test --test-concurrency=1 tests/*.test.mjs` 退出 0，121 项全通过。
+- 自审已逐项核对生产改动、测试和设计。用同一函数计算命名预览和实际打开的周期。保留原日记开关，快捷入口独立于日月年的命名与模板页签，去掉旧的三列与矮屏隐藏规则。手机行与最近、标签对齐，日历按钮达到 48 × 48 px。复查用户和库隔离、按字段同步、缺省值、无效缓存、离线重连、跨年日期、隐藏恢复、已有笔记和取消创建。无需数据库迁移，保持既有引用与恢复路径。
+- `bash dist/check/build-both.sh` 退出 0，分别构建 Web 与安装版前端。`bash dist/check/final-suite.sh` 首次退出 1，打包重建安装版页面时 `server-picker` 读不到 `dist/index.html`。打包完成后单独复跑，退出 0，前文表中 34 组全部通过。`bash dist/check/versions.sh` 退出 0，3 组升级回归通过。`node dist/check/shortcut-preview.mjs` 与 `node dist/check/demo.mjs` 退出 0，复核专用账号登录及笔记、320 至 1280 px 设置无横向溢出。深色侧栏与设置、手机深浅色实页截图见 `dist/check/journal-sidebar.png`、`journal-settings.png`、`journal-phone.png`、`journal-settings-phone.png`。
+- `bash dist/check/shortcut-build.sh` 执行前述 Android、macOS、iOS 打包脚本与 `bash dist/check/verify.sh`，全部退出 0。按原路径更新调试应用、APK 和未签名 IPA。复核 macOS 签名、APK v2 签名及包名、IPA ZIP 和 ARM64 架构。仅恢复打包生成的三个工程文件差异，`git diff --exit-code -- apps/client` 退出 0。
+- `bash dist/check/emulator.sh` 与 `bash dist/check/shortcut-install.sh` 退出 0。在 Android Emulator 17 专用设备选中今日、今年、今月，检查仅有一个快捷入口及日历按钮，分别打开 `日记/2026-12-30.md`、`日记/2026.md`、`日记/2026-12.md` 的创建确认后取消。截图 `dist/check/device-shortcut-month.png`。
+- iPhone 16 Pro 模拟器沿用上轮通用构建方式。`bash dist/check/shortcut-sim.sh` 内的 `sim-static.sh`、`run-sim.sh` 均退出 0，更新模拟器 ZIP。首轮 XCTest 因重装后旧沙盒路径失效退出 1。仅在 `WeNoteTree-QA` 上全新安装测试应用并重跑 `bash dist/check/ios-runner.sh`，退出 0，1 项 XCTest 通过。用同一测试账号读取 Android 选择的「今月」，核对「今日」「今年」不显示、日历按钮可用，点开月记路径后取消。已关闭两个专用模拟器，保留数据。未在实体手机或 Windows、Linux 桌面运行。
+- 原生桌面测试初次退出 1。`node --test --test-name-pattern='系统 WebView'` 的临时诊断复现裸可执行文件恢复旧测试会话，停在存储选择页，切换服务器也不可见。只给 macOS 测试进程建立独立临时 `.app`，使用与本次 Tauri 配置一致的唯一标识，避免复用其他测试的 WebView 存储。`bash dist/check/native-journal.sh` 退出 0，原生 WebView 验证从服务读取「今月」、通过下拉切回「今日」、隐藏快捷栏、设置回传与模板操作。正式客户端登录代码未改动。
+- 自审后再次以 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19082` 执行 `WENOTE_TEST_NATIVE_DESKTOP=1 node apps/web/tests/journal-settings-sync.mjs`，6 项全通过，无跳过。`node apps/web/tests/journal-calendar.mjs`、`node apps/web/tests/macos-local-test.mjs`、在对应目录复跑 Go 聚焦测试、121 项前端单测、`git diff --check` 均退出 0。已检查打包产物、服务地址、设计变更、任务范围和账本。

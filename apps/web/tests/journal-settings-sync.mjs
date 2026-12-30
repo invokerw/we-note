@@ -82,6 +82,39 @@ test('两个正文选择框只列出空白和当前模板目录中存在的文�
   assert.deepEqual(await labels(defaults,true), ['空白']);
 });
 
+test('快捷入口仅显示所选周期，旧值回退为今日，手机离线修改后按库同步', async t => {
+  const vault = await newVault();
+  const desktop = await device(t,vault,{shortcut:'week'});
+  await settings(desktop);
+  const choice = combo(desktop,'快捷入口');
+  assert.deepEqual(await labels(choice,true), ['今日']);
+  assert.deepEqual(await labels(choice), ['今日','今月','今年']);
+  await Promise.all([
+    desktop.waitForResponse(r => r.url().endsWith('/journal-settings') && r.request().method() === 'PATCH' && r.ok()),
+    choose(choice, '今月'),
+  ]);
+  await button(desktop,'关闭个人设置').click();
+  const phone = await device(t,vault);
+  await phone.setViewportSize({width:390,height:844});
+  await button(phone,'文件树更多').click();
+  await button(phone,'今月').waitFor();
+  assert.deepEqual(await phone.locator('.journal-shortcuts button').allInnerTexts(), ['今月','']);
+  await phone.keyboard.press('Escape');
+  await settings(phone);
+  await phone.context().setOffline(true);
+  await choose(combo(phone,'快捷入口'),'今年');
+  await button(phone,'关闭个人设置').click();
+  await button(phone,'文件树更多').click();
+  await button(phone,'今年').waitFor();
+  await Promise.all([
+    phone.waitForResponse(r => r.url().endsWith('/journal-settings') && r.request().method() === 'PATCH' && r.ok()),
+    phone.context().setOffline(false),
+  ]);
+  await desktop.reload();
+  await button(desktop,'今年').waitFor();
+  assert.deepEqual(await desktop.locator('.journal-shortcuts button').allInnerTexts(), ['今年','']);
+});
+
 test('同一账号库的旧设置迁移到新设备；离线更改重连时只更新改过的字段', async t => {
   const vault = await newVault();
   for (const name of ['每日记录','月度复盘','年度回顾']) {
@@ -194,11 +227,11 @@ async function checkNativeJournal({origin, email, password, owner, root, token, 
     const items = await until(() => {
       const list = document.getElementById(input.getAttribute('aria-controls'));
       return input.getAttribute('aria-expanded') === 'true' && list?.querySelector('[role=option]') && Array.from(list.querySelectorAll('[role=option]'));
-    }, '展开正文模板');
+    }, '展开 ' + id);
     const names = items.map(el => el.textContent.trim());
-    if (JSON.stringify(names) !== JSON.stringify(expected)) throw Error('模板选项 ' + names.join('、'));
+    if (JSON.stringify(names) !== JSON.stringify(expected)) throw Error(id + ' 选项 ' + names.join('、'));
     items[0].click();
-    await until(() => input.getAttribute('aria-expanded') !== 'true', '收起正文模板');
+    await until(() => input.getAttribute('aria-expanded') !== 'true', '收起 ' + id);
   }
   const files = ['空白', ...['示例/每日记录.md','示例/月度复盘.md','示例/年度回顾.md'].sort()];
   let report;
@@ -219,6 +252,8 @@ async function checkNativeJournal({origin, email, password, owner, root, token, 
     await until(() => document.querySelector('#journal-template-directory')?.closest('.ant-select')?.textContent.includes('示例'), '模板目录');
     await press('日历与日记');
     await until(() => document.querySelector('#journal-directory')?.value === '跨端', '读取跨端设置');
+    await until(() => document.querySelector('.journal-shortcuts')?.textContent.trim() === '今月', '日记单入口');
+    await checkOptions('journal-shortcut',['今日','今月','今年']);
     await checkOptions('journal-body-template',['空白']);
     await press('写入默认模板');
     const status = text => until(() => [...document.querySelectorAll('[role=status]')].some(el => el.textContent.includes(text)), text);
@@ -258,7 +293,7 @@ test('系统 WebView 中的日记同步、模板文件选项和右键目标目�
   }
   const book=await fixture('vaults','POST',{name:'原生客户端'});
   const base=`vaults/${book.id}`;
-  await fixture(base+'/journal-settings','PATCH',{changes:{templateDirectory:'示例',directory:'跨端',visible:true}});
+  await fixture(base+'/journal-settings','PATCH',{changes:{templateDirectory:'示例',directory:'跨端',visible:true,shortcut:'month'}});
   await fixture(base+'/files','POST',{path:'工作/目录测试.md',content:'YQ=='});
   await cp(resolve('apps/client/dist'),dist,{recursive:true});
   const owner=createHash('sha256').update(origin+'\0'+user.user.id).digest('hex');
@@ -266,9 +301,23 @@ test('系统 WebView 中的日记同步、模板文件选项和右键目标目�
   await writeFile(join(dist,'journal-test.js'),`localStorage.setItem('origin',${JSON.stringify(origin)});\nwindow.addEventListener('load',()=>(${checkNativeJournal.toString()})(${JSON.stringify(args)}));`);
   const index=join(dist,'index.html');
   await writeFile(index,(await readFile(index,'utf8')).replace('<head>','<head><script src="./journal-test.js"></script>'));
-  const env={...process.env,TAURI_CONFIG:JSON.stringify({identifier:'com.wenote.journal.qa'+randomUUID().replaceAll('-',''),plugins:{'wenote-local-test':false},build:{frontendDist:relative(resolve('apps/client/src-tauri'),dist).split(sep).join('/')}})};
+  const identifier = 'com.wenote.journal.qa'+randomUUID().replaceAll('-','');
+  const env={...process.env,TAURI_CONFIG:JSON.stringify({identifier,plugins:{'wenote-local-test':false},build:{frontendDist:relative(resolve('apps/client/src-tauri'),dist).split(sep).join('/')}})};
   execFileSync('cargo',['build','--locked','-p','wenote-desktop','--bin','wenote-desktop'],{env,stdio:'inherit'});
-  const binary=resolve(process.env.CARGO_TARGET_DIR || 'target','debug',process.platform==='win32'?'wenote-desktop.exe':'wenote-desktop');
+  let binary=resolve(process.env.CARGO_TARGET_DIR || 'target','debug',process.platform==='win32'?'wenote-desktop.exe':'wenote-desktop');
+  if (process.platform === 'darwin') {
+    // WKWebView uses the main bundle identity. A bare Cargo binary can reopen another test's session.
+    const bundle = join(temp, 'JournalTest.app', 'Contents');
+    const executable = join(bundle,'MacOS',identifier);
+    await mkdir(join(bundle,'MacOS'), {recursive:true});
+    await cp(binary,executable);
+    await writeFile(join(bundle,'Info.plist'), `<plist version="1.0"><dict>
+      <key>CFBundleIdentifier</key><string>${identifier}</string>
+      <key>CFBundleExecutable</key><string>${identifier}</string>
+      <key>CFBundlePackageType</key><string>APPL</string>
+    </dict></plist>`);
+    binary = executable;
+  }
   const linux=process.platform==='linux';
   const app=spawn(linux?'xvfb-run':binary,linux?['-a',binary]:[],{env:{...env,WEBVIEW2_USER_DATA_FOLDER:join(temp,'webview')},stdio:'inherit',detached:linux});
   let launchError;app.on('error',error=>{ launchError=error; });
@@ -280,7 +329,9 @@ test('系统 WebView 中的日记同步、模板文件选项和右键目标目�
       const result=vaults.find(v=>v.name.startsWith('原生验收'));
       if(result) {
         assert.equal(result.name,'原生验收通过');
-        assert.equal((await fixture(base+'/journal-settings')).visible,false);
+        const synced = await fixture(base+'/journal-settings');
+        assert.equal(synced.visible,false);
+        assert.equal(synced.shortcut,'day');
         return;
       }
       await delay(600);

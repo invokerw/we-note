@@ -66,7 +66,6 @@
 .tree-shortcuts:not(:empty) { margin: 0 14px 6px; padding: 0 0 10px; border-bottom: 1px solid var(--tree-line); }
 .tree-shortcuts .journal-placeholder { height: 32px; }
 .tree-shortcuts .journal-calendar { padding: 0; border: 0; }
-.tree-shortcuts .journal-shortcuts { grid-template-columns: 1.35fr 1fr 1fr 32px; }
 .tree-shortcuts .journal-shortcuts button:first-child,
 .layout .tree-shortcuts .my-shares {
   display: flex; align-items: center; justify-content: flex-start; gap: 8px; font-size: 14px;
@@ -172,8 +171,6 @@
 @media (max-height: 580px) {
   .tree-shortcuts:not(:empty) { display: flex; flex-wrap: wrap; margin-bottom: 0; padding-bottom: 0; }
   .tree-shortcuts :is(.journal-placeholder, .journal-calendar) { flex: 1; }
-  .tree-shortcuts .journal-shortcuts { grid-template-columns: 1fr 32px; }
-  .tree-shortcuts .journal-shortcuts button:not(:first-child, .journal-toggle) { display: none; }
   .layout .tree-shortcuts .my-shares { width: auto; }
 }
 .layout.android-phone .tree-actions { display: grid; }
