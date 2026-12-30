@@ -4,7 +4,7 @@
 | --- | --- |
 | 类型和登记 | `feature` · 2026-12-29 |
 | 影响端 | server / web / desktop / Android / iOS |
-| 状态 | `DELIVERED` · 日记快捷栏单选，任务分支待用户验收 |
+| 状态 | `ACCEPTED` · 用户已验收通过，待合入本地 `main` |
 | 受测提交 | `3e3c5ca4e3189a65167cfffa86ffe8ab388ddf8d` |
 | 基线和需求来源 | `main` · `978a9ea` · [用户确认的第二版设计及配图](../笔记工作区导航与顶栏设计.md) |
 | 分支 | `codex/feature-workspace-tree-20261229` |
@@ -115,3 +115,7 @@
 ### 2026-12-30 再交付
 
 `DELIVERED`。受测提交 `3e3c5ca`。`git diff --check HEAD^ HEAD`、`./scripts/local.py status`、`curl --noproxy '*' -fsS http://127.0.0.1:19082/healthz`、`node dist/check/shortcut-preview.mjs` 均退出 0。已使用验收邮箱登录，确认样例笔记、默认「今日」和设置选择框。提交后复跑 `go test ./internal/httpapi -run '^TestJournalSettingsSync$' -count=1` 及 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19082 node --test --test-name-pattern='快捷入口仅显示所选周期' apps/web/tests/journal-settings-sync.mjs`，均退出 0。请按人工验收第 5 步核对。保留上方验收入口与本轮更新的安装包，未合并或推送。
+
+## 用户验收与合并
+
+- 2026-12-30 09:29:01（北京时间）用户确认“验收完毕”，状态转为 `ACCEPTED`。确认范围包含工作区文件树与批量整理、桌面和手机导航、日记快捷入口单选与跨端同步。受测提交 `3e3c5ca4e3189a65167cfffa86ffe8ab388ddf8d`，交付记录 `d6d8485`。`git diff --check main HEAD`、`git merge-base --is-ancestor main HEAD` 均退出 0，受测版本之后仅更新账本和任务记录。
