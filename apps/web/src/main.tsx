@@ -780,7 +780,7 @@ function Library({ token, logout }: { token: string; logout: () => void }) {
                 const book = vaults.find(item => item.id === value);
                 if (book && book.id !== vault && (!dirty.current || await confirmDiscardEdits())) await switchBook(book);
               }} />
-            <NewVaultShortcut onClick={newVault}/>
+            {view !== "trash" && <NewVaultShortcut onClick={newVault}/>}
           </div>
         }
         create={setCreateAnchor}

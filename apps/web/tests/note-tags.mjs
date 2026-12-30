@@ -73,6 +73,18 @@ try {
   await list.getByRole("button", { name: "#项目，3 篇" }).waitFor();
   assert.equal(await list.getByRole("tree").count(), 0);
   await filter.fill("#官网");
+  assert.ok(await input.isVisible(), "标签列表上方应能搜索当前库的笔记");
+  assert.equal(await input.inputValue(), "");
+  await input.fill("长笔记");
+  await button(list, "长笔记.md").waitFor();
+  assert.equal(await rows.count(), 1, "搜索笔记应独立于标签名筛选");
+  assert.equal(await input.evaluate(el => el === document.activeElement), true);
+  await input.fill("");
+  assert.equal(await filter.inputValue(), "#官网");
+  await filter.press("ControlOrMeta+Shift+f");
+  await list.locator('input[type="search"]:focus').waitFor();
+  assert.equal(await filter.inputValue(), "#官网", "聚焦搜索框时保留标签列表");
+  await input.press("Escape");
   await list.getByText("#官网", { exact: true }).click();
   await list.getByText("搜索结果 · 2 篇", { exact: true }).waitFor();
   await button(list, "返回标签").click();

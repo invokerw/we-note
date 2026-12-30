@@ -71,6 +71,9 @@ try {
     await button(page, "回收站").click();
     await button(list, "旧目录").waitFor();
     if (!phone) {
+      assert.equal(await list.getByLabel("导入笔记").count(), 0);
+      assert.equal(await button(list, "新建笔记").count(), 0);
+      await list.getByText("工作笔记", { exact: true }).waitFor();
       await button(list, "旧笔记.txt").click();
       await page.getByText("Read only").waitFor();
     }

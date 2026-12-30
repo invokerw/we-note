@@ -1171,7 +1171,7 @@ function Workspace({
             getPopupContainer={binding.android || binding.mobile ? trigger => trigger.parentElement! : undefined}
             options={books.map(book => ({value: book.id, label: book.name}))} onChange={switchBook} />
           : <strong className="local-vault">{vaultName || "本地笔记库"}</strong>}
-          {vaultManager && <NewVaultShortcut disabled={busy} onClick={newBook}/>}
+          {view !== "回收站" && vaultManager && <NewVaultShortcut disabled={busy} onClick={newBook}/>}
         </div></>}
         create={setCreateAnchor}
         fromTemplate={templates.document}

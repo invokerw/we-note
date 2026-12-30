@@ -49,6 +49,42 @@ test('新建笔记与命名弹窗使用相同的主按钮', async t => {
   await create.click(); await button(page,'Markdown').click();
   assert.equal(await color(button(page,'创建'),'backgroundColor'),background);
 });
+test('标签页的搜索与新建和其他笔记视图对齐', async t => {
+  const page = await open(t);
+  const sidebar = page.getByRole('region', {name: '文件树'});
+  const search = sidebar.getByRole('searchbox', {name: '搜索笔记'});
+  const create = button(sidebar, '新建笔记');
+  const searchBox = await search.boundingBox(), createBox = await create.boundingBox();
+  const rail = page.getByRole('navigation', {name: '笔记库导航'});
+  for (const name of ['最近', '加星', '标签']) {
+    await button(rail, name).click();
+    await rail.locator('[aria-current=page]').filter({hasText: name}).waitFor();
+    assert.deepEqual(await create.boundingBox(), createBox, `${name}的新建按钮不应上移`);
+    assert.deepEqual(await search.boundingBox(), searchBox, `${name}应保留顶部搜索框`);
+  }
+  await sidebar.getByPlaceholder('筛选标签').waitFor();
+  await button(sidebar, '我的分享').waitFor();
+});
+test('回收站从库名行开始，离开后恢复文件树操作', async t => {
+  const page = await open(t, true, 1040);
+  const sidebar = page.getByRole('region', {name: '文件树'});
+  const search = sidebar.getByRole('searchbox', {name: '搜索笔记'});
+  const top = (await search.boundingBox()).y;
+  assert.ok(top > (await sidebar.boundingBox()).y, '侧栏顶部应有留白');
+  await button(page, '回收站').click();
+  await button(sidebar, '旧笔记.md').waitFor();
+  const header = sidebar.locator('.tree-header');
+  await header.getByText('设计验收', {exact: true}).waitFor();
+  assert.equal((await header.boundingBox()).y, top, '库名行应沿用搜索行的顶部留白');
+  assert.equal(await sidebar.locator('.list-search, .tree-create, .tree-shortcuts').count(), 0);
+  assert.equal(await header.getByRole('button').count(), 0);
+  await header.getByRole('combobox').click();
+  await page.getByRole('option', {name: '设计验收'}).waitFor();
+  await page.keyboard.press('Escape');
+  await button(page, '全部笔记').click();
+  for (const name of ['新建笔记', '上传笔记', '我的分享', '新建笔记库', '文件树更多']) await button(sidebar, name).waitFor();
+  assert.equal((await search.boundingBox()).y, top);
+});
 test('短窗口窄栏可滚动，回收站和专注模式可达', async t => {
   const page = await open(t, true, 1040);
   await page.setViewportSize({ width: 1040, height: 300 });

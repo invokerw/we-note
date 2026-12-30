@@ -47,7 +47,8 @@
 }
 .workspace-rail .library-avatar { width: 36px; height: 36px; min-height: 36px; margin: 0 auto 12px; }
 .layout .tree-pane { background: var(--tree-bg); border-color: var(--tree-line); color: var(--tree-ink); min-height: 0; }
-.tree-pane .list-search { flex: none; padding: 13px 14px 10px; }
+.layout:not(.android-phone) .tree-pane { padding-top: 13px; }
+.tree-pane .list-search { flex: none; padding: 0 14px 10px; }
 .layout .tree-pane .list-search input[type=search] {
   font-size: 13px; padding-block: 5px; height: 34px; border: 1px solid var(--tree-line); border-radius: 5px;
   background: var(--tree-rail); color: var(--tree-ink);

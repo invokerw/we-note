@@ -386,7 +386,7 @@ export function NoteHeading({
 
 
 export function usePanes() {
-  const [query, search] = useState("");
+  const [query, setQuery] = useState("");
   const [folder, setFolder] = useState<string | null>(null),
     [pane, setPane] = useState<"list" | "doc">("list"),
     [layout, setColumns] = useState(() => {
@@ -433,7 +433,7 @@ export function usePanes() {
   const [browsingTags, showTags] = useState(false);
   type ReturnTo = { recentOnly: boolean; query: string; folder: string | null; starredOnly: boolean; pane: typeof pane; columns: number; browsingTags: boolean; previous?: ReturnTo };
   const [origin, setOrigin] = useState<ReturnTo>();
-  function viewTag(name: string, fromTagList = false) {
+  function openTagSearch(value: string, fromTagList: boolean) {
     setOrigin({ recentOnly, query, folder, starredOnly, pane: fromTagList ? "list" : "doc", columns, browsingTags, previous: origin });
     setFolder(null);
     showRecent(false);
@@ -441,7 +441,15 @@ export function usePanes() {
     chooseColumns(3);
     setPane("list");
     showTags(false);
-    search("#" + name);
+    setQuery(value);
+  }
+  function viewTag(name: string) {
+    openTagSearch("#" + name, false);
+  }
+  function search(value: string) {
+    if (!value && returnFromTag()) return;
+    if (browsingTags && value) openTagSearch(value, true);
+    else setQuery(value);
   }
   function returnFromTag(){
     if (!origin) return false;
@@ -450,7 +458,7 @@ export function usePanes() {
     setStarredOnly(origin.starredOnly);
     setPane(origin.pane);
     setColumns(origin.columns);
-    search(origin.query);
+    setQuery(origin.query);
     showTags(origin.browsingTags);
     setOrigin(origin.previous);
     return true;
@@ -460,7 +468,7 @@ export function usePanes() {
     showTags(false);
     setOrigin(undefined);
     setStarredOnly(stars);
-    search("");
+    setQuery("");
     setFolder(dir);
     setPane("list");
   }
@@ -629,7 +637,7 @@ export function LibraryPanes({
       ) {
         e.preventDefault();
         if (trash.active && allNotes && !await allNotes()) return;
-        showTags(false);
+        if (phone) showTags(false);
         setColumns(3);
         setPane("list");
         requestAnimationFrame(() => input.current?.focus());
@@ -637,7 +645,7 @@ export function LibraryPanes({
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [setColumns, setPane, allNotes, trash.active]);
+  }, [phone, showTags, setColumns, setPane, allNotes, trash.active]);
   const parsed = useMemo(() => parseSearch(query), [query]);
   const tagged = parsed.tags.length > 0;
   const term = parsed.q.toLowerCase();
@@ -808,7 +816,7 @@ export function LibraryPanes({
       {phone && (trash.active || browsingTags || recentOnly) ? <h1>{trash.active ? '回收站' : browsingTags ? '标签' : '最近'}</h1> : vault}
       {!trash.active && !browsingTags && entries && <button className="batch-select-trigger" disabled={busy} onClick={selection.enter}>选择</button>}
       {phone ? <button aria-label="文件树更多" aria-haspopup="dialog" onClick={() => showSheet('options')}><PhoneIcon name="more" /></button>
-        : <Popup label="文件树更多" icon={<PhoneIcon name="more" />}>{options}</Popup>}
+        : !trash.active && <Popup label="文件树更多" icon={<PhoneIcon name="more" />}>{options}</Popup>}
     </>}
   </div>;
   const noSelection = !selection.count || commands.busy || busy;
@@ -832,7 +840,7 @@ export function LibraryPanes({
       : <Popup label="批量更多操作" icon={<PhoneIcon name="more" />}>{batchOptions}</Popup>}
   </div>;
   const searchBar = <div className="list-search">
-    <SearchField input={input} query={query} change={value => { if (value || !panes.returnFromTag()) search(value); }}
+    <SearchField input={input} query={query} change={search}
       folder={folder} currentOnly={currentOnly} setCurrentOnly={setCurrentOnly} starredOnly={starredOnly} history={history} />
   </div>;
   useEffect(() => {
@@ -866,20 +874,19 @@ export function LibraryPanes({
         <ul className="selected-paths">{selection.effective.map(p => <li key={p}>{p}</li>)}</ul>
       </PhoneSheet>}
       <section className="note-list-pane tree-pane" aria-label="文件树" data-selecting={selection.mode || undefined}>
-        {phone && treeHeader}
-        {!phone && <>
-          {!trash.active && !browsingTags && searchBar}
+        {!phone && !trash.active && <>
+          {searchBar}
           <div className="tree-create">
             <Button type="primary" icon={<PlusOutlined />} className="create-button" aria-label="新建笔记" aria-haspopup="dialog"
               disabled={busy || !entries} onClick={e => create(e.currentTarget)}>新建</Button>
             {listActions}
           </div>
           <div className="tree-shortcuts">{journalButtons}{shareButton}</div>
-          {treeHeader}
         </>}
+        {treeHeader}
         {(browsingTags || tagged) && !trash.active && !reading?.ready && reading?.error &&
           <p role="alert">无法读取标签，请检查连接后重试 <Button onClick={() => reading.refresh(true)}>重试</Button></p>}
-        <TagBrowser key={scope} visible={browsingTags && !trash.active && !!library} title={!phone} choose={name => panes.viewTag(name, true)} drawer={null} />
+        <TagBrowser key={scope} visible={browsingTags && !trash.active && !!library} title={!phone} choose={name => search("#" + name)} drawer={null} />
         {trash.active ? <>
           {!phone && <div className="list-title trash-list-title"><h1>回收站</h1></div>}
           {trash.list}
