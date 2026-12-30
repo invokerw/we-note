@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务与日期 | `CHORE-20261230-release-v1172` · `chore` · 2026-12-30 |
-| 状态与验收方式 | `IN_PROGRESS` · 任务分支验收 |
+| 状态与验收方式 | `DELIVERED` · 任务分支验收 |
 | 影响端 | server / web / desktop / Android / iOS |
 | 主线基线 | `main@7f0825035b4e3e70d8b5b2610a3667f67a8fa696` |
 | 正式版基线 | `v1.17.1@f346fdd0d269f3c3da776d2728484430ad55f3ab` |
@@ -20,8 +20,8 @@
 - [x] 确认 GitHub 最新版、主线、签名公钥和目标版本未占用，推送已验收主线。
 - [x] 核对各端版本与升级说明，完成上一版数据升级、回滚、低版本提示和界面回归，打包并检查本机客户端。
 - [x] 注册后用空库页的「创建笔记库」完成首库创建，保留原有跨账号和内容校验，完整浏览器验收通过。
-- [ ] 自审提交，推送发布分支及附注标签，核对 GitHub 正式构建及双架构镜像。
-- [ ] 复核 GitHub Latest、五个平台的安装文件与桌面更新清单，提供下载及本机验收入口。
+- [x] 自审提交，推送发布分支及附注标签，核对 GitHub 正式构建及双架构镜像。
+- [x] 复核 GitHub Latest、五个平台的安装文件与桌面更新清单，提供下载及本机验收入口。
 
 ## 兼容性与升级
 
@@ -65,3 +65,41 @@
 ### 发布前自审
 
 - `git diff --cached --check`、`git diff --check v1.17.1`、`python3 dist/release-check/preflight.py` 及 `shasum -a 256 -c dist/release-check/design.sha256` 均退出 0。逐项检查 14 个文件。9 个应用、构建与锁文件仅变更版本，`phase1.mjs` 只修正首次建库入口，其他为说明和任务记录。保留上版 README 的标签搜索说明，修正建库指引和升级基线。检查了上版公钥、默认门槛和升级入口，没有变更依赖、签名配置、产品逻辑和工作流。确认主工作区两份未提交的设计文档未改动，密码、构建文件与本地数据不进入提交。
+
+## 正式提交与构建
+
+- `git commit`、`git tag -a v1.17.2`、`git diff --exit-code v1.17.2` 和 `git push --atomic -u origin refs/heads/codex/chore-release-v1172-20261230:refs/heads/codex/chore-release-v1172-20261230 refs/tags/v1.17.2:refs/tags/v1.17.2` 退出 0。`git ls-remote origin` 确认发布分支和标签解引用后均指向受测提交 [`d169bc7f38f1ee5f6d5a9d789822b10ba80e1681`](https://github.com/invokerw/we-note/commit/d169bc7f38f1ee5f6d5a9d789822b10ba80e1681)。[正式发布](https://github.com/invokerw/we-note/actions/runs/52736952657) 于 2026-12-30 11:06:05 UTC 创建。
+- `python3 dist/release-check/status.py v1.17.2 7f08250` 退出 0。[重复的分支验收](https://github.com/invokerw/we-note/actions/runs/52736952394)按工作流设置取消，保留同一提交的[标签验收](https://github.com/invokerw/we-note/actions/runs/52736952573)。[桌面更新安装](https://github.com/invokerw/we-note/actions/runs/52736952367)单独运行。`python3 dist/release-check/job-log.py 163212167458` 核对主线 Windows 也在 `phase1.mjs:25` 等待旧入口时失败。保留主线原提交和日志，发布分支已修正这一行。
+- Linux AMD64 与 ARM64 原生构建分别用时 2 分 23 秒、1 分 51 秒。[镜像组装与启动检查](https://github.com/invokerw/we-note/actions/runs/52736952657/job/163221679879) 在 11:09:04 UTC 完成。两种架构均通过启动、网页及登录检查。`python3 dist/release-check/registry.py` 退出 0，核实 `ghcr.io/invokerw/we-note:v1.17.2` 对应 `sha256:97212372ad86aed8efdaae9931327faa65b31359aab3501c32bc514498a2b5ad`。`linux/amd64` 和 `linux/arm64` 的提交、版本、最低客户端与升级地址一致。
+- `python3 dist/release-check/job-log.py 163212167466` 退出 0。主线 macOS 同样在注册后等待侧栏旧按钮，主线三平台均为 `phase1.mjs:25`。标签 Linux 完整通过，Windows 已通过此步骤和 Vditor 专项。
+- `python3 dist/release-check/check-origin.py --in-progress` 分批运行退出 0。核实前四个平台的 Actions 归档属于发布提交且 SHA-256 匹配。Windows 安装包的更新签名和可信版本通过，Android APK 的 v2 与 v3 签名、证书连续性及 16 KB 对齐通过。`ar` 与 `bsdtar` 读取 Linux 包确认 `we-note`、`amd64`、1.17.2。iPhone 包为 `com.wenote.ios`、`iPhoneOS`、构建号 `1.17.2.38`。
+- [桌面更新安装首轮](https://github.com/invokerw/we-note/actions/runs/52736952367/attempts/1)的 Intel Mac 和 Windows 通过。Apple 芯片 Mac 等待 15 分钟，未执行任何步骤，`gh api repos/invokerw/we-note/check-runs/163220335827/annotations` 确认运行器容量不足。`gh run rerun 52736952367 --job 163220335827` 退出 0，仅重试该平台。
+- [标签 Windows 首轮](https://github.com/invokerw/we-note/actions/runs/52736952573/job/163220346643)在 `note-tags.mjs:317` 切换「预览」时按钮脱离 DOM，4.5 秒后超时。`python3 dist/release-check/job-log.py 163220346643`、`git diff --exit-code v1.17.1 v1.17.2 -- apps/web/tests/note-tags.mjs`、`python3 dist/release-check/recheck.py note-tags` 均退出 0。原用例在本机连续 3 轮通过，覆盖两款编辑器的三种正文样式与明暗主题。未改断言或超时。
+- [正式构建首轮](https://github.com/invokerw/we-note/actions/runs/52736952657/attempts/1)已通过两种原生镜像构建、镜像合并和 4 项安装包构建。Mac 通用包未获机器，23 分钟后被取消，未运行任何步骤，发布步骤跳过。`gh api repos/invokerw/we-note/check-runs/163220337186/annotations` 确认 GitHub 的 macOS ARM64 容量不足。`gh run rerun 52736952657 --failed` 退出 0，保留原标签和已通过的 7 项结果。[第二轮 macOS 通用包](https://github.com/invokerw/we-note/actions/runs/52736952657/job/163233199539)于 11:30:15 UTC 在 `macos-26-intel` 开始执行。
+- [标签 macOS 首轮](https://github.com/invokerw/we-note/actions/runs/52736952573/job/163220346588)在 `entry-menu.mjs:166` 等待「嵌套目录」时超时。`python3 dist/release-check/job-log.py 163220346588`、`python3 dist/release-check/recheck.py entry-menu` 均退出 0，原用例连续 3 轮通过。`python3 dist/release-check/slow-ui.py` 退出 0，临时在 Chrome 将 CPU 降速 2 倍、3 倍，`entry-menu` 和 `note-tags` 四轮均通过，两次建目录请求均返回 201。`gh run rerun 52736952573 --failed` 退出 0，复测相同提交的 Windows 和 macOS，保留 Linux 结果。
+- `gh api repos/invokerw/we-note/check-runs/163229312292/annotations` 确认第二轮 Apple 芯片更新安装再次因容量不足取消，`gh run rerun 52736952367 --job 163229312292` 退出 0。第三轮 [Apple 芯片 Mac](https://github.com/invokerw/we-note/actions/runs/52736952367/job/163237673265)通过。[桌面更新安装](https://github.com/invokerw/we-note/actions/runs/52736952367)的三平台升级、重启和离线编辑同步全部通过。
+- [标签 Windows 第二轮](https://github.com/invokerw/we-note/actions/runs/52736952573/job/163234024621)通过。`gh api repos/invokerw/we-note/check-runs/163234025185/annotations` 确认 macOS 首次重试因没有分到运行器而取消，未执行任何步骤。`gh run rerun 52736952573 --job 163234025185` 退出 0，仅复测 macOS。
+
+## 正式发布与成品复核
+
+- [WeNote v1.17.2](https://github.com/invokerw/we-note/releases/tag/v1.17.2) 于 2026-12-30 12:06:04 UTC 公开，GitHub 编号 `503871622`，为 Latest 正式版。`gh run view 52736952657` 和 `gh api repos/invokerw/we-note/releases/latest` 退出 0。发布工作流 9 项全部成功，从创建到完成用时 1 小时 2 秒，含首轮排队和重试。Intel Mac 构建通用安装包用时 35 分 1 秒。未改动上一正式版。
+- `bash dist/release-check/final-public.sh`、`python3 dist/release-check/check-origin.py` 和 `shasum -a 256 -c` 均退出 0。`gh release download v1.17.2` 下载的 9 份附件位于主工作区 `dist/v1.17.2/`，合计 102,251,763 字节。每个公开地址匿名访问 HTTP 200，文件名、长度、SHA-256 和固定版本链接均匹配。五平台 Actions 归档哈希及来源提交正确，8 份安装包、更新包和签名与归档逐字节一致。公开说明与[桌面更新清单](https://github.com/invokerw/we-note/releases/latest/download/latest.json)的版本说明相同。镜像摘要复核一致。
+- `node dist/release-check/verify-updater.mjs` 通过上版更新公钥验证 macOS 和 Windows 更新文件的 Minisign 签名、可信版本和清单。`python3 dist/release-check/compare-mac.py 1.17.2` 验证通用 DMG 与更新归档中的 4 个应用文件完全相同，只读挂载已卸载。`python3 dist/release-check/publisher.py` 验证 Mac 两种架构的 ad hoc 签名有效，无开发团队标识，Windows 安装程序无 Authenticode 发行者签名。系统安装时可能提示未知开发者。
+- `python3 dist/release-check/assets.py` 和 `python3 dist/release-check/package-icons.py` 退出 0。确认 Linux amd64、Windows x64、Mac ARM64 和 x86_64、iPhone ARM64 未签名 IPA、Android ARM64 APK 与五端图标。Android 版本码 `1017001` → `1017002`，与旧版证书一致，v2、v3 签名和 16 KB 对齐均通过。移动端为本地打包、浏览器入口与成品静态核验，没有做真机安装。
+- `bash dist/release-check/local-post.sh` 退出 0，复查 `127.0.0.1:19172` 健康、原账号登录与示例笔记、5 组网页与服务端组合、低版本提示、旧数据读写、重启与恢复、SQLite 完整性、三端本机包校验值和 Mac 签名。11 项发布、启动与更新测试及 8 项网页镜像探针测试再次通过。
+
+## 已知问题与附加验收
+
+- [标签 macOS 第三轮](https://github.com/invokerw/we-note/actions/runs/52736952573/job/163244264033)实际完成了首次建库、嵌套目录创建和同名校验，随后在 `entry-menu.mjs:181` 等待「嵌套.md」显示时超时。`python3 dist/release-check/job-log.py 163244264033` 退出 0。标签的附加桌面与网页验收结果为 Linux 和 Windows 通过，macOS 失败。正式发布与桌面更新安装工作流均已成功。
+- `python3 dist/release-check/check-tree-refresh.py` 的对照检查退出 0，在 v1.17.1 和 v1.17.2 均复现显示问题。操作为编辑一篇笔记并留着未保存的草稿，在另一目录的右键菜单创建子目录或 Markdown 笔记。让创建后的首次权限读取响应迟于下一次定时检查返回。4 组观察均为创建请求返回 HTTP 201，服务端同路径仅有 1 项，草稿保留，但原页面未再获取文件列表，6 秒后仍未看到新项。使用同一会话打开新页面，均能看到创建结果。详细日志在本工作区 `dist/release-check/check-tree-refresh.log`。
+- `git diff --exit-code v1.17.1 v1.17.2 -- apps/web/src/ReadingPassword.tsx apps/web/src/EntryDialog.tsx apps/web/src/EntryMenu.tsx` 退出 0。定时检查可能使在途的强制刷新提前返回，解释了本机观察到的现象。远程日志只显示等待超时，没有请求时序，无法单凭日志确认触发条件。遇到时先在新标签页查看，或保存草稿后刷新，避免重复创建。本次保留原始验收结果与已公开的版本，不更改标签。
+
+## 分支验收
+
+1. 通过[验收笔记](http://127.0.0.1:19172/?vault=5gf665e3&note=file_03b8f1a47ddfdf2b96c835affba331d8)登录工作笔记，凭据随交付消息提供。单击「项目」收起目录，再点图标展开。确认库名旁没有建库加号，「个人设置 → 笔记库管理 → 新建笔记库」仍能打开表单。
+2. 在「个人设置 → 编辑与插件」中选择「Vditor Markdown」。查看「从这里开始.md」，在所见即所得与预览之间切换，检查编辑时标题标记有独立留白，标题、正文、列表与引用在两种模式下对齐。
+3. 安装文件可在[正式版页面](https://github.com/invokerw/we-note/releases/tag/v1.17.2)或主工作区 `dist/v1.17.2/` 获取。自托管站点按[升级与回滚说明](../releases/v1.17.2.md)操作。本次未执行生产部署。
+
+## 交付状态
+
+2026-12-30 `DELIVERED`。正式版为 `v1.17.2@d169bc7`。已推送主线 `7f08250` 和任务分支 `codex/chore-release-v1172-20261230`。`git diff --check` 与排除账本、任务记录后的 `git diff --exit-code v1.17.2` 通过。保留任务分支、独立工作区与本机服务等待用户验收，尚未合入本地 `main`。本次的版本字段、发布说明与首次建库测试修正只在发布分支。主工作区原有的两份设计文档保留未提交状态。
