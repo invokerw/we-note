@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务与日期 | `CHORE-20261230-release-v1171` · `chore` · 2026-12-30 |
-| 状态与验收方式 | `IN_PROGRESS` · 任务分支验收 |
+| 状态与验收方式 | `DELIVERED` · 任务分支验收 |
 | 影响端 | server / web / desktop / Android / iOS |
 | 主线基线 | `main@92f4d167e847218c0c3370aabfdd33b7916e4b89` |
 | 正式版基线 | `v1.17.0@77a43451a23f9ab6b8ee5ec313890f6be2e45d19` |
@@ -18,9 +18,9 @@
 按[版本规则](../发布与升级.md)发布补丁版。汇总[标签与回收站侧栏](FIX-20261230-sidebar-headers.md)、[Vditor 正文左边缘](FIX-20261230-vditor-inset.md)和 [GitHub 发布加速](CHORE-20261230-release-speed.md)。仅推送已经合入的主线、发布分支及附注标签。排除主工作区未提交的两份设计文档，不接触生产数据、不执行生产部署。本次版本提交按流程在任务分支交付验收。
 
 - [x] 核对上版标签、远端主线、更新公钥与版本占用，推送已验收主线。
-- [ ] 版本与发布说明一致，完成升级、回滚、低版本提示、侧栏与编辑器回归验证及本机打包。
-- [ ] 复核差异，推送受测提交和标签，核对 GitHub 构建、两种架构镜像和发布总耗时。
-- [ ] 复核 Latest、五平台包、签名和更新清单，交付本机与线上入口。
+- [x] 版本与发布说明一致，完成升级、回滚、低版本提示、侧栏与编辑器回归验证及本机打包。
+- [x] 复核差异，推送受测提交和标签，核对 GitHub 构建、两种架构镜像和发布总耗时。
+- [x] 复核 Latest、五平台包、签名和更新清单，交付本机与线上入口。
 
 ## 兼容性与升级
 
@@ -55,3 +55,50 @@
 
 - 对比 `main@92f4d16`，仅 9 个程序、配置和锁文件更新版本号，另 4 个文件为 README、发布说明、任务记录和账本。无依赖、产品逻辑、签名配置或版本门槛变化。`git diff --cached --check`、`git diff --check v1.17.0` 通过。`python3 dist/release-check/preflight.py` 首次退出 1，辅助脚本将任务记录要求的本地示例账号标识也判为密码。改为检查标识只在任务记录中、密码在所有暂存文件中均不存在后，复跑退出 0。已核对旧版签名公钥与主工作区两份未提交文档的校验值。
 - 本机已验收的两项界面修复均有 APK 与 IPA 打包记录。此次版本打包与 GitHub 构建并行，独立检查新版本标识和正式成品。Android 工具首次分片下载超时，停止本次下载进程（143）后按进度续传。
+
+## 正式提交与构建
+
+- `git commit`、`git tag -a v1.17.1`、`git diff --exit-code v1.17.1` 和 `git push --atomic -u origin refs/heads/codex/chore-release-v1171-20261230:refs/heads/codex/chore-release-v1171-20261230 refs/tags/v1.17.1:refs/tags/v1.17.1` 退出 0。`git ls-remote origin` 核对附注标签与分支在推送时均指向 [`f346fdd0d269f3c3da776d2728484430ad55f3ab`](https://github.com/invokerw/we-note/commit/f346fdd0d269f3c3da776d2728484430ad55f3ab)。[发布工作流](https://github.com/invokerw/we-note/actions/runs/52699062006)于 2026-12-30 06:59:06 UTC 创建。
+- `python3 dist/release-check/status.py v1.17.1 92f4d16` 退出 0。重叠的[分支验收](https://github.com/invokerw/we-note/actions/runs/52699061831)两秒内取消，保留同提交的[标签验收](https://github.com/invokerw/we-note/actions/runs/52699061996)。正式构建和桌面更新安装独立运行。[主线验收](https://github.com/invokerw/we-note/actions/runs/52697014744)的 Linux、Windows 首轮通过，Mac 未获执行器，`gh api repos/invokerw/we-note/check-runs/163087135959/annotations` 退出 0，GitHub 提示 macOS ARM64 容量不足。
+- Linux ARM64 和 AMD64 分别在 `ubuntu-24.04-arm`、`ubuntu-24.04` 上构建，耗时 1 分 57 秒和 2 分 36 秒。[镜像合并与双架构启动、登录检查](https://github.com/invokerw/we-note/actions/runs/52699062006/job/163095003839)于 07:02:28 UTC 完成。`python3 dist/release-check/registry.py` 退出 0，核实 `ghcr.io/invokerw/we-note:v1.17.1` 摘要 `sha256:5b5bb8abda6e4adef51256c4dc77ba310b676ad14da978f73e6578b0089d2d4d`，两种架构的版本、提交号、最低客户端和升级 URL 均正确。
+
+### 本机移动端
+
+- `bash dist/release-check/mobile/rust.sh`、`python3 dist/release-check/mobile/resume.py` 和续传后的 `python3 dist/release-check/mobile/android.py` 退出 0。工作区内校验并安装 Rust 1.100.0 和两个 ARM64 交叉编译目标。命令行工具、Build Tools 37 和 NDK 27.2.12479018 的文件长度与校验值均匹配 Google SDK 清单。
+- `bash dist/release-check/mobile/run.sh ios` 退出 0。`npm run ios --prefix apps/client` 生成 `apps/client/src-tauri/gen/apple/build/arm64/WeNote.ipa`。检查 ZIP、`com.wenote.ios`、1.17.1、iPhoneOS、ARM64 和未签名状态通过。已还原 Xcode 自动变更的构建号和引号。未在设备上安装。
+- `bash dist/release-check/mobile/run.sh android` 首次退出 1，Gradle 缓存引用已清理工作区的 `android-37.0/android.jar`。`bash dist/release-check/mobile/isolated.sh` 指定本次 SDK，关闭 Gradle 常驻进程、配置缓存及构建缓存，重跑 `npm run android --prefix apps/client -- --debug` 并设置独立后缀 `.v1171`，退出 0。校验 `apps/client/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk` 的 v2 调试签名、`com.wenote.desktop.v1171`、ARM64、版本 1.17.1 与版本码 1017001 通过。未在设备上安装。已逐项恢复临时 SDK 配置和调试后缀。
+- `python3 dist/release-check/local-assets.py`、`shasum -a 256 -c dist/release-check/local-sha256`、`python3 dist/release-check/versions.py` 退出 0。三个本机客户端均含本版本 `index-D-vIZ9gG.js`，示例库与 SQLite 完整性、外键检查通过。排除本任务交付记录后，`git diff --exit-code v1.17.1` 退出 0。
+
+### 线上验证
+
+- [桌面更新安装](https://github.com/invokerw/we-note/actions/runs/52699061700)首轮三项均通过，覆盖 Intel Mac、Apple 芯片 Mac、Windows 升级、重启与离线编辑同步。`python3 dist/release-check/check-origin.py --in-progress` 退出 0，核对 Linux、Windows、Android 安装文件与工作流的关联。Windows 更新签名包含 1.17.1，Android v2、v3 签名和 16 KB 对齐正常，签名证书与 v1.17.0 一致。
+- `python3 dist/release-check/check-origin.py --in-progress` 再次退出 0。首轮 `macos-26-intel` 在 10 分 7 秒内生成 iPhone 包，归档与来源提交、标识 `com.wenote.ios` 和构建号 `1.17.1.37` 均匹配。
+- 首轮 [macOS 通用包](https://github.com/invokerw/we-note/actions/runs/52699062006/job/163093794118)于 07:14:10 UTC 在排队 15 分 3 秒后被 GitHub 取消，未执行任何构建步骤，首轮发布跳过。`gh api repos/invokerw/we-note/check-runs/163093794118/annotations` 确认 ARM64 执行器容量不足。`gh run rerun 52699062006 --job 163093794118` 退出 0，[第二轮](https://github.com/invokerw/we-note/actions/runs/52699062006/job/163101088555)在 07:14:54 UTC 获得 `macos-26-intel`，另外 7 项结果沿用。主线单独执行 `gh run rerun 52697014744 --job 163087135959` 退出 0。
+- [标签浏览器首轮](https://github.com/invokerw/we-note/actions/runs/52699061996/attempts/1) Linux 通过。`python3 dist/release-check/job-log.py 163093800302 163093800568` 退出 0。macOS 在 `assistant-browser.mjs:102` 保存模型设置后等弹窗关闭超时，Windows 在 `desktop-storage.mjs:283` 等重命名按钮超时。这两套脚本及 `assistant-ui.mjs` 与上版相同。`python3 dist/release-check/recheck.py assistant-browser desktop-storage` 退出 0，使用本轮 API 和网页分别连续 3 轮通过。`gh run rerun 52699061996 --failed` 退出 0，仅重跑两个超时作业。
+- `python3 dist/release-check/now.py 52699062006 52699061996 52697014744` 退出 0。[Windows 第二轮验收](https://github.com/invokerw/we-note/actions/runs/52699061996/job/163101876599)通过。主线第二轮 Mac 作业 `163101309449` 未获取执行器，`gh api repos/invokerw/we-note/check-runs/163101309449/annotations` 确认 ARM64 容量不足。`gh run rerun 52697014744 --job 163101309449` 退出 0，再次单独重试主线 Mac 验收。
+- [标签第二轮 macOS 验收](https://github.com/invokerw/we-note/actions/runs/52699061996/job/163101875920)于 07:45:15 UTC 通过。发布版本的桌面与网页验收最终为 3/3，正式构建为 9/9，更新安装为 3/3。没有修改已发布的代码或测试。主线第三轮 Mac 于 07:42:34 UTC 取得执行器。
+
+### 成品与耗时
+
+- [WeNote v1.17.1](https://github.com/invokerw/we-note/releases/tag/v1.17.1) 于 2026-12-30 07:38:30 UTC 公开，编号 `503582972`，为 Latest 正式版。发布工作流于 07:38:33 UTC 完成，9 项全部通过。上版编号 `503331368` 保持不变。`python3 dist/release-check/status.py v1.17.1 92f4d16` 复核两个提交的桌面更新安装作业共 6 项，全部通过。
+- `bash dist/release-check/final-public.sh` 和 `shasum -a 256 -c` 退出 0。匿名访问 9 个下载地址均返回 HTTP 200，合计 102,247,311 字节。名称、固定标签链接、长度、SHA-256、发布说明和[在线更新清单](https://github.com/invokerw/we-note/releases/latest/download/latest.json)一致。`python3 dist/release-check/check-origin.py` 退出 0，5 个工作流归档的提交和 SHA-256 通过验证，8 个二进制或签名附件与归档逐字节相同。GHCR 双架构摘要与发布前核对值相同。
+- macOS 和 Windows 更新包通过仓库更新公钥验签。macOS 通用 DMG 中的应用和更新包内 4 个关键文件逐字节一致，两个架构均为临时签名，Windows 安装文件无 Authenticode 签名。Linux DEB 为 amd64，Android ARM64 的版本码从 1017000 升至 1017001，正式证书与上版相同。iPhone IPA 未签名，安装前需自行签名。五平台图标及资源检查通过。未在实体手机上安装。
+- `bash dist/release-check/local-post.sh` 退出 0。发布后复测独立服务、健康检查、旧数据升级及回滚、备份还原、登录和示例库、侧栏和正文对齐、三个本机客户端的哈希与 Mac 签名。11 项 Node 测试、8 项网页检查及 12 项版本检查均通过。
+
+| 从工作流创建起计时 | [v1.17.0](https://github.com/invokerw/we-note/actions/runs/52659407684) | [v1.17.1](https://github.com/invokerw/we-note/actions/runs/52699062006) | 变化 |
+| --- | --- | --- | --- |
+| 到双架构镜像检查结束 | 10 分 49 秒 | 3 分 22 秒 | 缩短 7 分 27 秒，约 69% |
+| 到发布工作流结束，含排队和重试 | 34 分 54 秒 | 39 分 27 秒 | 增加 4 分 33 秒 |
+
+本次最晚完成的是 macOS 通用包。首轮排队 15 分 3 秒后取消，重跑切到 Intel，取得执行器后耗时 22 分 52 秒。iPhone 在首轮完成。镜像与客户端并行，镜像提速没有缩短这次发布的总时间。
+
+## 自审与交付
+
+- 复查 `main@92f4d16` 到 `v1.17.1` 的 13 个文件、上版到本次的完整差异、链接和公开成品。`git diff --check v1.17.0`、`python3 dist/release-check/versions.py`、排除任务记录和账本后的 `git diff --exit-code v1.17.1` 均退出 0。确认主工作区的未提交文档保持原样，验收密码、临时脚本、私钥和本机数据不随提交发布。未发现需要修改发布内容的问题。
+- 2026-12-30 `DELIVERED`。交付分支 `codex/chore-release-v1171-20261230`，正式受测提交 `f346fdd0d269f3c3da776d2728484430ad55f3ab`。后续提交只更新本任务的验收记录和账本。保留任务工作区、分支和本机服务，待用户验收再合入 `main`。未部署到生产环境。
+
+### 验收步骤
+
+1. 在本机用上述普通账号登录[验收笔记](http://127.0.0.1:19171/?vault=p729mr6m&note=file_5e8396dc66195951482410553aac53c5)。在「标签」中筛选「项目」，再用上方的「搜索笔记」查找「读书笔记」，清空后应恢复原筛选。进入回收站，侧栏应从库名开始。
+2. 在「个人设置 → 编辑与插件」选择 Vditor Markdown，切换「预览」和「所见即所得」，检查标题和正文左边缘保持对齐。也可在本工作区启动 `target/debug/bundle/macos/WeNote 1.17.1 Preview.app`。
+3. 从[公开发布页](https://github.com/invokerw/we-note/releases/tag/v1.17.1)或主工作区 `dist/v1.17.1/` 选择对应平台安装包。自托管实例按[发布说明](../releases/v1.17.1.md)备份并升级，若需回滚，先保全增量再切回 v1.17.0。
