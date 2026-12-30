@@ -22,7 +22,7 @@ async function register(name) {
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码").fill("phase-one-browser");
   await button(page, "注册并登录").click();
-  await button(page, "新建笔记库").click();
+  await button(page, "创建笔记库").click();
   const form = page.getByRole("dialog", {name:"新建笔记库"});
   await form.getByLabel("笔记库名称").fill(name);
   await button(form, "创建").click();
