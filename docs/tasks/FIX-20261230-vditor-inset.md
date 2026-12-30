@@ -3,7 +3,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 类型和登记日期 | `bugfix` · 2026-12-30 |
-| 状态和验收 | `IN_PROGRESS` · 任务分支验收 |
+| 状态和验收 | `DELIVERED` · 任务分支验收 |
 | 影响端 | web / desktop / Android / iOS 共用的 Markdown 画布 |
 | 基线 | `main` · `20191f111263605843f741d2bdf52f8d2e6c886f` |
 | 分支 | `codex/bugfix-vditor-inset-20261230` |
@@ -62,3 +62,7 @@ macOS 27.0 ARM64，Android Studio JBR、Xcode 27.3。`bash dist/check/mobile/rus
 - `node apps/web/tests/<名称>.mjs` 的 `native-upgrade`、`macos-local-test`、`android-entry`、`ios-entry` 均退出 0，覆盖可选及强制升级提示、安装版入口和手机编辑切换。使用项目的模拟原生接口，未在原生应用窗口、模拟器或真机上操作。`python3 dist/check/artifacts.py` 首次因 IPA 包内有多个无扩展名文件退出 1，改按 `CFBundleExecutable` 定位后退出 0。三端二进制均含网页同版的 `Editor-BzLitnBn.css`，`cmp` 核对网页与安装版样式通过，SQLite 完整性、外键检查通过。
 - `./scripts/local.py start --port 19081` 启动，`./scripts/local.py status` 和 `curl --noproxy '*' -fsS http://127.0.0.1:19081/healthz` 退出 0。PID `21199`，日志 `dist/local/server.log`，数据 `services/api/data`。验收期间保持运行，确认通过后在本 worktree 执行 `./scripts/local.py stop`。
 - 普通用户 `inset@example.invalid` 已验证可登录[验收笔记](http://127.0.0.1:19081/?vault=a3jbhgf9&note=file_0acdfbd91bb79ba43d7b4b6d967f7f01)。首次在此浏览器使用时，在「个人设置 → 编辑与插件」选择「Vditor Markdown」。打开「看山手记.md」，切换「所见即所得」与「预览」并调整窗口宽度，比较标题、段落和表格的左边缘。无需 GM。
+
+## 首轮交付
+
+2026-12-30 `DELIVERED`。在 `codex/bugfix-vditor-inset-20261230` 交付受测提交 `eb481c1544790d517e2cb83eb4d2e8e543afd13e`。已逐项自审四个文件。`git diff --cached --check`、`git diff --check main..HEAD` 退出 0。提交后复跑 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19081 node apps/web/tests/vditor.mjs`、`node dist/check/preview.mjs final`、`python3 dist/check/artifacts.py`、服务状态与健康检查，均退出 0。保留任务分支、worktree、验收实例与客户端包，等待用户确认，尚未合入 `main`。
