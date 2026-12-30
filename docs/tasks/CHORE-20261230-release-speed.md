@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务与日期 | `CHORE-20261230-release-speed` · `chore` · 2026-12-30 |
-| 状态与验收 | `DELIVERED` · 任务分支验收 |
+| 状态与验收 | `ACCEPTED` · 任务分支验收 |
 | 基线 | `main@180e5271c8adc7261cdd34788152d326c8ac7299` |
 | 分支 | `codex/chore-release-speed-20261230` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/CHORE-20261230-release-speed` |
@@ -68,3 +68,7 @@ v1.17.0 两次 `Desktop and web acceptance` 对应相同的 `77a4345`，同秒�
 ## 交付记录
 
 2026-12-30 `DELIVERED`。分支 `codex/chore-release-speed-20261230` 的受测提交为 `12bce696f736e182bbd652d846972ab7c4abc940`。完整差异与新增文件已自审，`git diff --check`、`git diff --cached --check`、工作流与 13 项回归复测均退出 0。验收入口为[发布工作流](../../.github/workflows/release.yml)及上述本地验证命令。未推送，保留工作区等待确认。
+
+## 验收与合并
+
+- 2026-12-30 14:34:26（北京时间）`ACCEPTED`。用户回复“合入main吧”，确认交付提交 `f019f27ce1ee1e995f67ec023a30f46ae6d45bde`。与受测提交 `12bce69` 相比仅更新交付记录。
