@@ -199,7 +199,10 @@ try {
   await dialog.waitFor({ state: "hidden" });
   await page.getByRole("button", { name: "文件树更多" }).waitFor();
   assert.equal(await page.evaluate(() => window.__binding.vault), "two");
-  await page.getByRole("button", {name:"新建笔记库"}).click();
+  await page.getByRole("button", { name: "打开个人设置" }).click();
+  const manager = page.getByRole("dialog", { name: "个人设置" });
+  await manager.getByRole("button", { name: "笔记库管理" }).click();
+  await manager.getByRole("button", { name: "新建笔记库", exact: true }).click();
   const naming = page.getByRole("dialog", {name:"新建笔记库"});
   await naming.getByLabel("笔记库名称").fill("手机资料库");
   await naming.getByRole("button", {name:"创建", exact:true}).click();

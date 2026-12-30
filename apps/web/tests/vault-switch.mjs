@@ -53,10 +53,8 @@ try {
     const viewport = page.viewportSize();
     assert.ok(Math.abs(box.x + box.width / 2 - viewport.width / 2) < 30);
     assert.ok(Math.abs(box.y + box.height / 2 - viewport.height / 2) < 30);
-    assert.equal(await page.getByRole('button', {name:'新建笔记库', includeHidden:true}).evaluate(button => {
-      button.focus();
-      return document.activeElement === button;
-    }), false, 'previous workspace actions cannot receive focus');
+    assert.equal(await page.getByRole('button', {name:'新建笔记库', includeHidden:true}).count(), 0,
+      'workspace loading must not expose the removed library shortcut');
     await page.getByRole('option', {name:'旅行'}).waitFor({state:'hidden'});
     await slowExit.evaluate(style => style.remove());
     response.resolve();

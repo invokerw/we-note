@@ -213,6 +213,8 @@ try {
   const draftRow = files.locator('.entry-row[data-library-path="草稿.txt"]');
   const draftButton = draftRow.getByRole("button", { name: "草稿.txt", exact: true });
   await draftButton.waitFor();
+  assert.equal(await page.getByRole("navigation", { name: "笔记库导航" }).getByRole("button", { name: "新建笔记库", exact: true }).count(), 0,
+    "the desktop workspace must not expose the removed library shortcut");
   const sidebar = page.getByRole("navigation", { name: "笔记库导航" });
   for (const viewport of [{ width: 1040, height: 780 }, { width: 1024, height: 780 }, page.viewportSize()]) {
     await page.setViewportSize(viewport);
@@ -305,14 +307,17 @@ try {
   await page.getByRole("button", {name:"分享", exact:true}).click();
   await share.getByRole("button", {name:"分享已保存版本"}).waitFor();
   await share.getByRole("button", {name:"取消"}).click();
-  const createBook = page.getByRole("button", {name:"新建笔记库", exact:true});
-  assert.equal(await createBook.innerText(), "");
+  await page.getByRole("button", {name:"打开个人设置"}).click();
+  await dialog.getByRole("button", {name:"笔记库管理"}).click();
+  const settingsCreateBook = dialog.getByRole("button", {name:"新建笔记库", exact:true});
+  assert.equal(await settingsCreateBook.innerText(), "新建笔记库");
   const naming = page.getByRole("dialog", {name:"新建笔记库"});
-  await createBook.press("Enter");
+  await settingsCreateBook.press("Enter");
   await naming.getByLabel("笔记库名称").fill("保留旧草稿");
   await naming.getByRole("button", {name:"创建", exact:true}).click();
   await page.locator(".action-dialog").getByRole("button", {name:"取消"}).click();
   await naming.waitFor({state:"hidden"});
+  await dialog.getByRole("button", {name:"关闭个人设置"}).click();
   assert.match(await editor.innerText(), /保留这次编辑/);
   assert.equal(await page.evaluate(() => window.log.filter(([cmd, args]) => cmd === "account_vaults" && args.create).length), 0);
   await chooseOption(select, "生活");
@@ -455,7 +460,9 @@ try {
   await page.clock.fastForward(1000);
   assert.equal((await syncCalls()).length, beforeStaleSave, "a late save from Alice must not sync Bob's vault");
   await page.setViewportSize({width:860, height:800});
-  if (!await createBook.isVisible()) await button("展开文件树").click();
+  await button("打开个人设置").click();
+  await dialog.getByRole("button", {name:"笔记库管理"}).click();
+  const createBook = dialog.getByRole("button", {name:"新建笔记库", exact:true});
   await createBook.click();
   assert.ok(await naming.getByRole("button", {name:"创建", exact:true}).isDisabled());
   await naming.getByLabel("笔记库名称").fill("  桌面新库  ");

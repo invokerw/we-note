@@ -24,7 +24,7 @@ import { clearCredential, type AssistantSettingsStore } from "./assistant/creden
 import { AssistantPanel } from "./assistant/Panel";
 import { Button } from "antd";
 import { LibraryNameDialog } from "./LibraryNameDialog";
-import { NewVaultShortcut, VaultManager, type VaultActions } from "./VaultManager";
+import { VaultManager, type VaultActions } from "./VaultManager";
 import { McpSettings, type AccountMcpRequest } from './mcp/AccountConnections';
 import { useMcp } from './mcp/Connections';
 import { nativeBackend } from './mcp/backend';
@@ -1171,7 +1171,6 @@ function Workspace({
             getPopupContainer={binding.android || binding.mobile ? trigger => trigger.parentElement! : undefined}
             options={books.map(book => ({value: book.id, label: book.name}))} onChange={switchBook} />
           : <strong className="local-vault">{vaultName || "本地笔记库"}</strong>}
-          {view !== "回收站" && vaultManager && <NewVaultShortcut disabled={busy} onClick={newBook}/>}
         </div></>}
         create={setCreateAnchor}
         fromTemplate={templates.document}
