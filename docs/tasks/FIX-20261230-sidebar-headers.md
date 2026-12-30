@@ -4,12 +4,12 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 类型、状态 | `bugfix` · `ACCEPTED` |
+| 类型、状态 | `bugfix` · `MERGED` |
 | 日期、影响端 | 2026-12-30 · Web、桌面与安装版平板布局（Android、iOS 共用前端） |
 | 基线 | `main` · `20191f111263605843f741d2bdf52f8d2e6c886f` |
 | 分支、验收方式 | `codex/bugfix-sidebar-headers-20261230` · 任务分支验收 |
 | worktree | `/Users/weifei/code/we-note/.worktrees/FIX-20261230-sidebar-headers` |
-| 服务 | 无服务端改动。用本工作区的独立实例 `127.0.0.1:19136` 验收网页和客户端。 |
+| 服务 | 无服务端改动。验收实例 `127.0.0.1:19136` 已停止，以下入口与命令留作验收记录。 |
 
 ## 需求与复现
 
@@ -83,3 +83,13 @@
 - 本地 `main` 已合入 Vditor 正文对齐修复。首次 `git merge --ff-only codex/bugfix-sidebar-headers-20261230` 退出 128。回到任务工作区运行 `git merge --no-commit --no-ff main`，退出 1，唯一冲突是开发账本首行并行新增两项任务。保留双方记录，代码无冲突。
 - 集成 `531343f` 后，`npm run build --prefix apps/web`、`cd apps/web && node --test --test-concurrency=1 tests/*.test.mjs` 均退出 0，121 项通过。对比验收服务首页与构建文件一致。`bash dist/check/browser-suite.sh library-ui note-tags trash local-trash library-search`、`bash dist/check/browser-suite.sh vditor` 和 `node dist/check/preview.mjs` 均退出 0。浅色和深色的标签与回收站 4 张截图与交付时逐字节相同，笔记与标签的新建按钮均为 y=57，回收站库名行为 y=13。
 - 复测期间 `main` 增加编辑器任务归档 `c7e09ef`，仅更新文档。用 `git write-tree` 保留复测快照，`git merge --abort` 退出 0，在干净的任务工作区重新集成最新 `main`。仍只有账本冲突，保留侧栏 `ACCEPTED` 与编辑器 `MERGED` 两条记录。`git diff --exit-code` 对比快照与最终集成内容，除编辑器归档与账本外一致。逐项核对侧栏实现与回归测试均与 `40f86b7` 相同，编辑器代码与测试均与 `main` 相同，`git diff --check` 退出 0。
+
+## 合并与清理
+
+2026-12-30（北京时间）`MERGED`。受测提交 `40f86b7`，验收记录 `d9435d3`，集成提交 `d498364`。
+
+- 12:40 在主工作区执行 `git merge --ff-only codex/bugfix-sidebar-headers-20261230`，从 `c7e09ef` 快进到 `d498364`。`git merge-base --is-ancestor` 分别核对受测提交、任务分支和原 `main` 均已合入。`git diff --check c7e09ef..main` 及与集成复测快照的非文档差异检查均退出 0。
+- 合入后在同一任务工作区重跑 `node --test --test-name-pattern='标签页的搜索|回收站从库名' apps/web/tests/library-ui.mjs` 和 `node dist/check/layouts.mjs`，均退出 0。两项侧栏回归和 6 种窗口尺寸通过。
+- 主工作区 `dist/accepted/FIX-20261230-sidebar-headers/` 保留验收版 Web、macOS、Android、iOS 包、服务程序、截图和日志，`integration/` 另存集成版网页和复测记录。`unzip -tq` 和 `shasum -a 256 -c SHA256SUMS` 均退出 0，49 份文件通过校验。
+- 12:41 在任务工作区执行 `./scripts/local.py stop`、`./scripts/local.py status`，均退出 0。PID `21410` 已停止，端口 `19136` 无监听。验收数据和服务日志单独保存在本机私有目录 `dist/acceptance-data/FIX-20261230-sidebar-headers/`，逐文件比对一致，547 份文件通过 SHA-256 校验，SQLite 完整性及外键检查通过。
+- 12:41:48 确认工作区干净后，`git worktree remove .worktrees/FIX-20261230-sidebar-headers` 和 `git branch -d codex/bugfix-sidebar-headers-20261230` 均退出 0。工作区和本地分支已移除，保留 `d498364` 作为恢复点。主工作区两份原有设计文档校验值未变。仅合入本地，未推送。
