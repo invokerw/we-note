@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 任务与日期 | `CHORE-20261230-release-speed` · `chore` · 2026-12-30 |
-| 状态与验收 | `IN_PROGRESS` · 任务分支验收 |
+| 状态与验收 | `DELIVERED` · 任务分支验收 |
 | 基线 | `main@180e5271c8adc7261cdd34788152d326c8ac7299` |
 | 分支 | `codex/chore-release-speed-20261230` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/CHORE-20261230-release-speed` |
@@ -64,3 +64,7 @@ v1.17.0 两次 `Desktop and web acceptance` 对应相同的 `77a4345`，同秒�
 1. 在任务工作区运行 `node --test tests/release/workflows.mjs tests/release/desktop-updater.mjs`、`python3 tests/release/check-web.py` 和 `dist/check/bin/actionlint`。预期 13 项通过，工作流无语法错误。
 2. 在下一次正式发布比较 `gh run view <ID> --json attempt,createdAt,updatedAt,jobs`，记录 Apple 首轮是否获取执行器、是否发生重试、镜像完成耗时和全程时间。最近三版的总耗时中位数为 34 分 54 秒。历史上单次成功的 [v1.13.0](https://github.com/invokerw/we-note/actions/runs/51284189793) 为 15 分 56 秒，仅作参考。
 3. 线上验收还需核对 Intel 执行器构建、原生 Linux 编译、合并后双架构冒烟、完整五平台包与更新签名。本轮没有发起线上发布，无法用本机结果推算实际节省时长。
+
+## 交付记录
+
+2026-12-30 `DELIVERED`。分支 `codex/chore-release-speed-20261230` 的受测提交为 `12bce696f736e182bbd652d846972ab7c4abc940`。完整差异与新增文件已自审，`git diff --check`、`git diff --cached --check`、工作流与 13 项回归复测均退出 0。验收入口为[发布工作流](../../.github/workflows/release.yml)及上述本地验证命令。未推送，保留工作区等待确认。
