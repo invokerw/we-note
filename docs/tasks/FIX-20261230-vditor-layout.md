@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 类型、登记日期 | `bugfix` · 2026-12-30 |
-| 状态与验收 | `IN_PROGRESS` · 任务分支验收 |
+| 状态与验收 | `DELIVERED` · 任务分支验收 |
 | 基线 | `main@92f4d167e847218c0c3370aabfdd33b7916e4b89` |
 | 分支 | `codex/bugfix-vditor-layout-20261230` |
 | 工作区 | `/Users/weifei/code/we-note/.worktrees/FIX-20261230-vditor-layout` |
@@ -100,3 +100,7 @@ macOS 27.0 ARM64，Xcode 27.3，Android Studio JBR。构建脚本、测量脚本
 - `node dist/check/page.mjs paper 书刊`、`node dist/check/page.mjs developer 开发者`、`node dist/check/page.mjs after 简洁`、`node dist/check/compare.mjs`、`dist/check/webkit`、`node dist/check/extra.mjs` 均退出 0。简洁样式下，320 与 390 px 窗口的层级标记占据 1.81 至 13.34 px，正文从 16 px 开始。820 与 1040 px 窗口标记范围为 4.69 至 20 px，正文从 24 px 开始。1480 px 窗口标记范围为 21.36 至 36.67 px，正文从 44 px 开始。所有层级均在留白内，书刊主题的竖线与内缩原位保留。640 px 下的链接定义提示也未越界。登录并实测原样例笔记，切换后内容未改变，对照图见本工作区 `dist/check/gutter.png`。
 - `bash dist/check/native.sh mac`、`bash dist/check/native.sh ios`、`bash dist/check/native.sh android`、`python3 dist/check/normalize.py`、`git diff --exit-code -- apps/client`、`python3 dist/check/artifacts.py` 均退出 0。产物和安装入口见上表，三端均包含 `Editor-D_JsxU2B.css` 与 `index-BP2TlY3j.css`。macOS 本地签名、Android APK v2 签名及 arm64-v8a、未签名 iOS IPA 及 arm64 校验通过。`bash dist/check/web-test.sh macos-local-test native-upgrade android-entry ios-entry` 退出 0。客户端入口为浏览器模拟，系统引擎检查使用 macOS WKWebView，未在手机真机或模拟器上运行。
 - 逐项复查本轮样式和测试差异，复用现有工具栏测试的伪元素测量方法。为覆盖多行标题增加首行位置断言，`node --check apps/web/tests/vditor.mjs` 与 `bash dist/check/web-test.sh vditor` 退出 0。`git diff --check main`、`git merge-base --is-ancestor main HEAD` 退出 0。仅对所见即所得的渲染层定位，预览和笔记源码不添加层级标记，未引入原生工程或服务端变更。对照 `v1.17.1` 复核升级和回滚计划无变化，旧格式笔记、附件引用、SQLite 完整性及外键检查通过，已复测客户端升级提示。
+
+## 第二轮交付
+
+2026-12-30 `DELIVERED`。分支 `codex/bugfix-vditor-layout-20261230`，受测提交 `7bef0e7614c26bb44dbf5f7583deb20f7199541d`。`git diff --cached --check`、`git diff --check main..HEAD`、`git merge-base --is-ancestor main HEAD` 退出 0。提交后复跑 `bash dist/check/web-test.sh vditor`、`node dist/check/page.mjs after 简洁`、`node dist/check/compare.mjs`、`python3 dist/check/artifacts.py`、服务状态与健康检查，均退出 0。原账号可登录并打开「山谷徒步.md」。已清理旧 APK 临时构建副本。保留原任务工作区、分支、19193 验收实例及新版客户端，等待用户验收，尚未合入 `main`。
