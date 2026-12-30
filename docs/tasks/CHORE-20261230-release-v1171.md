@@ -78,6 +78,13 @@
 - `python3 dist/release-check/now.py 52699062006 52699061996 52697014744` 退出 0。[Windows 第二轮验收](https://github.com/invokerw/we-note/actions/runs/52699061996/job/163101876599)通过。主线第二轮 Mac 作业 `163101309449` 未获取执行器，`gh api repos/invokerw/we-note/check-runs/163101309449/annotations` 确认 ARM64 容量不足。`gh run rerun 52697014744 --job 163101309449` 退出 0，再次单独重试主线 Mac 验收。
 - [标签第二轮 macOS 验收](https://github.com/invokerw/we-note/actions/runs/52699061996/job/163101875920)于 07:45:15 UTC 通过。发布版本的桌面与网页验收最终为 3/3，正式构建为 9/9，更新安装为 3/3。没有修改已发布的代码或测试。主线第三轮 Mac 于 07:42:34 UTC 取得执行器。
 
+### 主线独立检查
+
+- 主线 `92f4d16` 的 Linux、Windows 通过，macOS 第三轮首次取得执行器。[第三轮日志](https://github.com/invokerw/we-note/actions/runs/52697014744/job/163109313821)显示 `workspace-tree.mjs:98` 在撤销批量移动后等待「技术/Linux/源码.md」出现超过 5.5 秒。`gh run rerun 52697014744 --job 163109313821` 退出 0，仅重跑 Mac。[第四轮](https://github.com/invokerw/we-note/actions/runs/52697014744/job/163122641713)在更早的 `library-ui.mjs:310` 超时，1280 px 下重命名后等待「删除 另一个库」按钮出现超过 5 秒，未执行到文件树用例。该重命名用例在第三轮通过。两轮 `python3 dist/release-check/watch-acceptance.py` 随远端结果退出 1，最终主线桌面和网页验收为 2/3。
+- `python3 dist/release-check/job-log.py` 分别读取 `163109313821`、`163122641713` 和 `163101875920`，均退出 0。复核[正式版 Mac 日志](https://github.com/invokerw/we-note/actions/runs/52699061996/job/163101875920)，文件树移动与撤销、三种宽度的重命名均执行通过。`git diff --exit-code` 确认主线与发布版的网页、API 除版本常量外一致。两处超时用例与 v1.17.0 相同。
+- 在 `dist/release-check/main-92f4d16/` 使用 `git archive 92f4d16` 提取网页、API 和测试。`go build -mod=readonly` 退出 0。首次 `npm run build --prefix apps/web` 退出 1，临时副本缺少笔记助手的 `skills/wenote-notes/SKILL.md`。从相同提交补齐后复跑退出 0。主线与发布版各自启动临时服务，`python3 dist/release-check/recheck.py workspace-tree` 在两套构建上各连续 3 轮通过，退出 0。
+- `python3 dist/release-check/recheck.py library-ui` 在主线与发布版各连续运行 3 轮，每轮 24 项，共 144 项通过，退出 0。保留原测试和超时时间。未在本机复现两处超时，无法确定线上超时原因。主线 Mac 检查保留失败状态，发布提交的三平台验收全部通过。
+
 ### 成品与耗时
 
 - [WeNote v1.17.1](https://github.com/invokerw/we-note/releases/tag/v1.17.1) 于 2026-12-30 07:38:30 UTC 公开，编号 `503582972`，为 Latest 正式版。发布工作流于 07:38:33 UTC 完成，9 项全部通过。上版编号 `503331368` 保持不变。`python3 dist/release-check/status.py v1.17.1 92f4d16` 复核两个提交的桌面更新安装作业共 6 项，全部通过。
