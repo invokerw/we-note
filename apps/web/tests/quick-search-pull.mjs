@@ -132,6 +132,7 @@ export async function checkPullSearch(browser, url, token) {
   await skip(list, 100);
   await button("笔记").tap();
   await page.locator('.folder-row[data-library-path="会议/"] .folder-name').tap();
+  await button("展开会议").tap();
   await button("周会.md").waitFor();
   const filter = page.getByRole("region", { name: "文件树" }).getByRole("searchbox");
   await filter.fill("周会");

@@ -12,11 +12,6 @@ export type VaultActions = {
   remove: (id: string, remaining: Vault[]) => Promise<void>;
 };
 
-export function NewVaultShortcut({onClick, disabled}: {onClick: () => void; disabled?: boolean}) {
-  return <Button icon={<PlusOutlined />} title="新建笔记库" aria-label="新建笔记库" aria-haspopup="dialog"
-    disabled={disabled} onClick={onClick} />;
-}
-
 export function VaultManager({current, list, create, rename, remove}: {
   current: string;
   list: VaultActions["list"];

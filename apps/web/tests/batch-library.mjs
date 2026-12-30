@@ -87,7 +87,6 @@ try {
   }
   const doc = async () => (await api(base + "/files")).files;
   const p = await pageFor({ viewport: { width: 1440, height: 900 } }, "Win32");
-  await tree(p, "收件箱/").click();
   const noteRow = row(p, "收件箱/A.md"), folderRow = row(p, "收件箱/空夹/");
   for (const item of [noteRow, folderRow]) {
     await item.locator(".entry").hover();
@@ -155,6 +154,7 @@ try {
   await btn(details, "关闭").click();
   // A wholly skipped move leaves the previous two-item move undoable.
   await tree(p, "客户/").click();
+  await btn(p, "展开客户").click();
   await selectRows(p, "客户/会议纪要.md");
   await btn(p, "移动到…").click();
   assert.ok(
@@ -214,6 +214,7 @@ try {
   await btn(p, "分屏编辑").click();
   await p.getByLabel("笔记源码").fill("不要丢掉的草稿");
   await tree(p, "收件箱/").click();
+  await btn(p, "展开收件箱").click();
   await selectRows(p, "收件箱/A.md", "收件箱/B.md", "收件箱/空夹/");
   await p.getByText("已选 3 项", { exact: true }).waitFor();
   await btn(p, "移动到…").click();
@@ -247,7 +248,6 @@ try {
   await status(p, "已将 1 项移入「归档」");
   await undo(p, 1);
   await status(p, "已撤销移动 1 项");
-  await tree(p, "收件箱/").click();
   await row(p, "收件箱/A.md").locator(".entry").click();
   await row(p, "收件箱/B.md")
     .locator(".entry")
@@ -279,6 +279,7 @@ try {
   await status(p, "已撤销移动 2 项");
   // A response dropped after the server commits is reconciled by replaying the same per-item IDs.
   await tree(p, "收件箱/").click();
+  await btn(p, "展开收件箱").click();
   await selectRows(p, "收件箱/A.md", "收件箱/空夹/");
   await btn(p, "批量更多操作").click();
   await btn(p, "新建文件夹并移入…").click();
@@ -307,7 +308,6 @@ try {
     { viewport: { width: 1300, height: 820 } },
     "MacIntel",
   );
-  await tree(mac, "收件箱/").click();
   await selectRows(mac, "收件箱/A.md");
   await row(mac, "收件箱/A.md").locator(".entry").press("Meta+c");
   await tree(mac, "归档/").click();
@@ -328,7 +328,6 @@ try {
   await tree(mac, "").press("Meta+z");
   await status(mac, "已撤销移动 1 项");
   // Drag both selected files onto a tree folder, then undo while another process occupies just one original path.
-  await tree(mac, "收件箱/").click();
   await row(mac, "收件箱/A.md").locator(".entry").press("Space");
   await row(mac, "收件箱/B.md").locator(".entry").click({ modifiers: ["Meta"] });
   await row(mac, "收件箱/A.md").dragTo(tree(mac, "归档/"));
@@ -392,7 +391,6 @@ try {
   await btn(dialog, "取消").click();
   await btn(p, "取消").click();
   await p.getByLabel("搜索笔记").fill("");
-  await tree(p, "收件箱/").click();
   await btn(p, "文件树更多").click();
   await btn(p, "切换排序").click();
   const displayed = await p
@@ -439,6 +437,8 @@ try {
   ]) {
     const m = await pageFor(device, platform),
       first = row(m, "收件箱/A.md").locator(".entry");
+    await tree(m, "收件箱/").tap();
+    await first.waitFor({ state: "detached" });
     await tree(m, "收件箱/").tap();
     const browsingIcon = await first.locator(".tree-kind").boundingBox();
     if (kind === "android") {

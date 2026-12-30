@@ -297,6 +297,7 @@ try {
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await row.locator(".entry").click();
+  await button("展开参考").click();
   await page.emulateMedia({ colorScheme: "dark" });
   await context("参考/文稿.md");
   await item("分享").click();

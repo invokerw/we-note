@@ -61,3 +61,9 @@ macOS 27.0 ARM64，Xcode 27.3，Android Studio JBR。构建脚本、测量脚本
 
 - `./scripts/local.py start --port 19193`、`./scripts/local.py status` 和 `curl --noproxy '*' -fsS http://127.0.0.1:19193/healthz` 均退出 0。实例 PID `2049`，日志 `dist/local/server.log`，数据 `services/api/data`。保留验收实例，用户通过后在该工作区执行 `./scripts/local.py stop`。
 - 普通账号 `layout@example.invalid` 已登录并打开[山谷徒步.md](http://127.0.0.1:19193/?vault=nm4pcece&note=file_dd037d730c8a086ce4bd2f879deedac4)。首次使用时到「个人设置 → 编辑与插件」选择「Vditor Markdown」。在「编辑模式」中切换「所见即所得」和「预览」，比较标题、正文、列表及引用左边缘。无需 GM。
+
+## 同步本地基线
+
+- 2026-12-30 首轮修复提交 `8e746fb1bfee04a9c9a285b4f8b482738ebf7fd0`。开发期间本地 `main` 合入了文件夹点击和移除建库快捷入口的已验收改动。任务分支执行 `git merge --no-commit f559baa5fc044cde3d6b2b9c7b9586aedd06c2c2` 退出 1，只有账本同一位置新增行发生冲突。保留三个条目，逐行比对主线账本和本任务新增行。`git diff --cached --check f559baa`、`git ls-files -u` 退出 0，无未合并文件。`git patch-id --stable` 核验同步前后的前端补丁相同，主线对 `workspace.css` 的修改仅涉及库名旁的按钮。
+- 同步后 `npm run build --prefix apps/web`、`cd apps/web && node --test --test-concurrency=1 tests/*.test.mjs`、`bash dist/check/web-test.sh vditor workspace-tree markdown-toolbar native-editors note-find note-tags` 退出 0，121 项单测和 6 组页面测试全过。重新执行三种样式的 `node dist/check/page.mjs`、`node dist/check/compare.mjs`、`dist/check/webkit`、服务状态及健康检查，均退出 0。所有起点与同步前一致，样例账号已复查。
+- `bash dist/check/native.sh mac`、`bash dist/check/native.sh ios`、`bash dist/check/native.sh android`、`python3 dist/check/normalize.py`、`git diff --exit-code -- apps/client`、`python3 dist/check/artifacts.py` 和 `bash dist/check/web-test.sh macos-local-test native-upgrade android-entry ios-entry` 均退出 0。三个安装包均引用 `Editor-DLiSEDH8.css` 和 `index-BP2TlY3j.css`。完成构建后对照 `f559baa` 自审，差异只涉及三份样式、一个回归脚本、任务记录及账本。
