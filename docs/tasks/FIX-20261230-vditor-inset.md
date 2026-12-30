@@ -3,7 +3,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | 类型和登记日期 | `bugfix` · 2026-12-30 |
-| 状态和验收 | `DELIVERED` · 任务分支验收 |
+| 状态和验收 | `ACCEPTED` · 任务分支验收通过 |
 | 影响端 | web / desktop / Android / iOS 共用的 Markdown 画布 |
 | 基线 | `main` · `20191f111263605843f741d2bdf52f8d2e6c886f` |
 | 分支 | `codex/bugfix-vditor-inset-20261230` |
@@ -66,3 +66,7 @@ macOS 27.0 ARM64，Android Studio JBR、Xcode 27.3。`bash dist/check/mobile/rus
 ## 首轮交付
 
 2026-12-30 `DELIVERED`。在 `codex/bugfix-vditor-inset-20261230` 交付受测提交 `eb481c1544790d517e2cb83eb4d2e8e543afd13e`。已逐项自审四个文件。`git diff --cached --check`、`git diff --check main..HEAD` 退出 0。提交后复跑 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19081 node apps/web/tests/vditor.mjs`、`node dist/check/preview.mjs final`、`python3 dist/check/artifacts.py`、服务状态与健康检查，均退出 0。保留任务分支、worktree、验收实例与客户端包，等待用户确认，尚未合入 `main`。
+
+## 用户验收
+
+2026-12-30 12:36:02 `ACCEPTED`。用户回复「验收完毕」，确认受测提交 `eb481c1544790d517e2cb83eb4d2e8e543afd13e`，交付记录为 `f526789`。验收登记前任务工作区干净，`git diff --exit-code eb481c1 HEAD -- . ':(exclude)docs/**'`、`git diff --check main...HEAD` 和 `git merge-base --is-ancestor main HEAD` 均退出 0，可以快进合并。
