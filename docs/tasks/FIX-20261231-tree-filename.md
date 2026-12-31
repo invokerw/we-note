@@ -4,7 +4,7 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 日期、类型、状态 | 2026-12-31 · `bugfix` · `IN_PROGRESS` |
+| 日期、类型、状态 | 2026-12-31 · `bugfix` · `DELIVERED` |
 | 影响端 | Web / desktop / Android / iOS 共用文件树 |
 | 基线 | `main` · `fc19f298c5057dceff865f6e16a83af43843c7b1` |
 | 分支、验收方式 | `codex/bugfix-tree-filename-20261231` · 任务分支验收 |
@@ -64,3 +64,7 @@
 1. [登录文件名验收库](http://127.0.0.1:19186/?vault=19gsrggs&note=file_2f48f452ccd7a3921e4209815b32d950)，专用普通账号 `filename-check@example.invalid` 已用登录表单验证。密码随交付消息提供。
 2. `weifei/书.md` 已打开。选择 `记录.md`，再点 `书.md`，两种状态都应看到完整的 `.md`。确认 `a.md` 和 `书-v2.md` 可读，长文件名中间省略，结尾显示 `-v2.md`。
 3. 给 `书.md` 加星，进入「选择」并勾选该行，确认星标、文件名和勾选框不互相遮挡。
+
+## 交付记录
+
+2026-12-31 `DELIVERED`。验收分支 `codex/bugfix-tree-filename-20261231`，受测提交 `0368ffa29fe49cd598a80711aaa2d9755b97b9fe`。`git diff --cached --check`、`git diff --check HEAD^ HEAD`、`git diff --check main...HEAD` 均退出 0。提交后运行 `bash dist/check/browser.sh workspace-tree`、`./scripts/local.py status`、健康检查及网页首页比对，均退出 0。保留工作区、分支、验收服务和客户端产物，等待用户确认。未合入 main，未推送或发布。
