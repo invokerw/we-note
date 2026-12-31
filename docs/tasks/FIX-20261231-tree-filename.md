@@ -4,7 +4,7 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 日期、类型、状态 | 2026-12-31 · `bugfix` · `DELIVERED` |
+| 日期、类型、状态 | 2026-12-31 · `bugfix` · `ACCEPTED` |
 | 影响端 | Web / desktop / Android / iOS 共用文件树 |
 | 基线 | `main` · `fc19f298c5057dceff865f6e16a83af43843c7b1` |
 | 分支、验收方式 | `codex/bugfix-tree-filename-20261231` · 任务分支验收 |
@@ -68,3 +68,7 @@
 ## 交付记录
 
 2026-12-31 `DELIVERED`。验收分支 `codex/bugfix-tree-filename-20261231`，受测提交 `0368ffa29fe49cd598a80711aaa2d9755b97b9fe`。`git diff --cached --check`、`git diff --check HEAD^ HEAD`、`git diff --check main...HEAD` 均退出 0。提交后运行 `bash dist/check/browser.sh workspace-tree`、`./scripts/local.py status`、健康检查及网页首页比对，均退出 0。保留工作区、分支、验收服务和客户端产物，等待用户确认。未合入 main，未推送或发布。
+
+## 用户验收
+
+2026-12-31 11:47（北京时间）`ACCEPTED`。用户回复「验收完毕」，确认 `书.md` 显示修复通过。受测提交 `0368ffa29fe49cd598a80711aaa2d9755b97b9fe`，交付记录 `e25122d`。`git diff --exit-code 0368ffa HEAD -- . ':(exclude)docs/**'` 和 `git diff --check main...HEAD` 均退出 0。确认受测代码未变，允许快进合入本地 main。
