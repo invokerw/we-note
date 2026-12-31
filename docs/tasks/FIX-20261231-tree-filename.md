@@ -4,12 +4,12 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 日期、类型、状态 | 2026-12-31 · `bugfix` · `ACCEPTED` |
+| 日期、类型、状态 | 2026-12-31 · `bugfix` · `MERGED` |
 | 影响端 | Web / desktop / Android / iOS 共用文件树 |
 | 基线 | `main` · `fc19f298c5057dceff865f6e16a83af43843c7b1` |
 | 分支、验收方式 | `codex/bugfix-tree-filename-20261231` · 任务分支验收 |
 | worktree | `/Users/weifei/code/we-note/.worktrees/FIX-20261231-tree-filename` |
-| 服务端 | 无服务端改动。使用任务专用本机实例和样例库复验。 |
+| 服务端 | 无服务端改动。验收实例已停止，产物和数据已归档。 |
 
 > 为啥这个书.md显示的是 书....
 >
@@ -59,9 +59,9 @@
 - iOS 运行 `npm run ios --prefix apps/client`。`apps/client/src-tauri/gen/apple/build/arm64/WeNote.ipa` 通过 `unzip -tq`、`plutil` 和 `lipo -verify_arch arm64`，`com.wenote.ios`、`iPhoneOS`、ARM64。未签名，安装前需要签名。Android 和 iOS 均完成浏览器入口测试和本地打包校验，未在模拟器或真机运行。
 - 服务地址 `http://127.0.0.1:19186`，PID `67413`，网页 `apps/web/dist`，数据 `services/api/data`，日志 `dist/local/server.log`。`./scripts/local.py status`、`curl --noproxy '*' -fsS http://127.0.0.1:19186/healthz` 和首页与 `apps/web/dist/index.html` 的 `cmp` 均退出 0。验收通过后在任务根目录执行 `./scripts/local.py stop`。
 
-## 手工验收
+## 手工验收（历史记录，实例已停止）
 
-1. [登录文件名验收库](http://127.0.0.1:19186/?vault=19gsrggs&note=file_2f48f452ccd7a3921e4209815b32d950)，专用普通账号 `filename-check@example.invalid` 已用登录表单验证。密码随交付消息提供。
+1. 登录文件名验收库 `http://127.0.0.1:19186/?vault=19gsrggs&note=file_2f48f452ccd7a3921e4209815b32d950`，专用普通账号 `filename-check@example.invalid` 已用登录表单验证。密码随交付消息提供。
 2. `weifei/书.md` 已打开。选择 `记录.md`，再点 `书.md`，两种状态都应看到完整的 `.md`。确认 `a.md` 和 `书-v2.md` 可读，长文件名中间省略，结尾显示 `-v2.md`。
 3. 给 `书.md` 加星，进入「选择」并勾选该行，确认星标、文件名和勾选框不互相遮挡。
 
@@ -72,3 +72,13 @@
 ## 用户验收
 
 2026-12-31 11:47（北京时间）`ACCEPTED`。用户回复「验收完毕」，确认 `书.md` 显示修复通过。受测提交 `0368ffa29fe49cd598a80711aaa2d9755b97b9fe`，交付记录 `e25122d`。`git diff --exit-code 0368ffa HEAD -- . ':(exclude)docs/**'` 和 `git diff --check main...HEAD` 均退出 0。确认受测代码未变，允许快进合入本地 main。
+
+## 合并与清理
+
+2026-12-31 `MERGED`。以下时间均为北京时间。
+
+- 11:47 在本地 `main` 执行 `git merge --ff-only codex/bugfix-tree-filename-20261231`，从 `fc19f29` 快进至验收记录 `d956973`。用 `git merge-base --is-ancestor` 核实受测提交 `0368ffa` 和任务分支末次提交都已合入。`git diff --exit-code 0368ffa main -- . ':(exclude)docs/**'` 和 `git diff --check fc19f29..main` 均退出 0。
+- 在对应工作区重跑 `WENOTE_TEST_ORIGIN=http://127.0.0.1:19186 node apps/web/tests/workspace-tree.mjs` 和 `cd apps/web && node --test --test-concurrency=1 tests/*.test.mjs`，均退出 0，文件树浏览器回归与 121 项单测通过。
+- 归档至本机 `dist/accepted/FIX-20261231-tree-filename/`，包含网页与安装版前端、macOS 预览版、Android 调试 APK、未签名 iOS IPA、API 程序、截图和测试记录。`codesign --verify --deep --strict`、`unzip -tq` 与 `shasum -a 256 -c SHA256SUMS` 均退出 0，68 份文件校验通过。
+- 11:48:26 执行 `./scripts/local.py stop` 和 `./scripts/local.py status`，均退出 0，PID `67413` 已退出，端口 `19186` 已释放。数据与日志单独存放在本机私有目录 `dist/acceptance-data/FIX-20261231-tree-filename/`。681 份文件与原件逐一比对通过，SQLite 完整性及外键检查通过。
+- 11:49:13 确认工作区干净后执行 `git worktree remove .worktrees/FIX-20261231-tree-filename` 和 `git branch -d codex/bugfix-tree-filename-20261231`，均退出 0。以 `d956973` 留存恢复点。主工作区原有两份未提交设计文档的 SHA-256 未变。仅合入本地，未推送或发布。
