@@ -20,7 +20,14 @@ try {
   token = (await api('auth/login', credentials)).access_token;
   const vault = (await api('vaults', { name: '工作笔记' })).id;
   const files = `vaults/${vault}/files`;
-  for (const path of ['技术/Android/源码.md', '技术/Android/环境.md', '技术/Linux/源码.md', '归档/说明.md', '首页.md']) {
+  const shortPath = '归档/书.md';
+  const versionPath = '归档/资料/中文/阅读/清单/书-v2.md';
+  const longPath = `归档/${'年度读书记录'.repeat(6)}-v2.md`;
+  const paths = [
+    '技术/Android/源码.md', '技术/Android/环境.md', '技术/Linux/源码.md',
+    shortPath, versionPath, longPath, '首页.md',
+  ];
+  for (const path of paths) {
     await api(files, { path, content: Buffer.from('# ' + path).toString('base64') });
   }
   const p = await browser.newPage({ viewport: { width: 1512, height: 900 } });
@@ -42,9 +49,29 @@ try {
   assert.equal(await p.getByRole('tree').count(), 1);
   assert.equal(await p.locator('.entry-row small,.layout-options,.entry-more').count(), 0);
   assert.equal((await row('首页.md').boundingBox()).height, 27);
-  await click('技术/Android/源码.md');
+  // CSS ellipses leave textContent intact. Check the width of each rendered part.
+  async function checkFullName(path) {
+    const name = row(path).locator('.tree-name');
+    assert.equal(await name.textContent(), path.split('/').at(-1));
+    assert.ok(await name.evaluate(el => [el, ...el.children].every(part =>
+      part.clientWidth > 0 && part.scrollWidth <= part.clientWidth)), `${path} should fit without clipping the extension`);
+  }
+  async function checkNames() {
+    await checkFullName(shortPath);
+    const long = row(longPath).locator('.tree-name');
+    assert.ok(await long.evaluate(el => {
+      const [stem, suffix] = el.children;
+      return stem.scrollWidth > stem.clientWidth && suffix.textContent === '-v2.md' && suffix.scrollWidth <= suffix.clientWidth;
+    }), 'only the stem of a long name should be truncated');
+    assert.equal(await row(longPath).locator('.entry').getAttribute('title'), longPath);
+  }
+  await checkNames();
+  await click(shortPath);
   const head = p.locator('.note-heading');
-  await head.waitFor();
+  await head.locator(`h1[title="${shortPath}"]`).waitFor();
+  await checkFullName(shortPath);
+  await click('技术/Android/源码.md');
+  await head.locator('h1[title="技术/Android/源码.md"]').waitFor();
   assert.equal((await head.boundingBox()).height, 44);
   // A folder name toggles the branch and sets the creation target, even for an open ancestor.
   await click('技术/Android/');
@@ -134,6 +161,9 @@ try {
   await p.getByRole('tree').waitFor();
   const storedLayout = await p.evaluate(() => localStorage.getItem('wenote-workspace-columns'));
   await p.setViewportSize({width:1024,height:850});
+  await button('选择').click();
+  await checkFullName(versionPath);
+  await button('取消').click();
   await button('更多操作', head).click();
   await button('展开笔记助手').click();
   await p.getByRole('tree').waitFor({state:'hidden'});
@@ -149,6 +179,7 @@ try {
   const tabs = p.locator('.phone-tabs');
   await tabs.waitFor();
   assert.equal((await p.locator('.tree-header').boundingBox()).height, 52);
+  await checkNames();
   const selectBox = await button('选择').boundingBox(), moreBox = await button('文件树更多').boundingBox();
   assert.ok(selectBox.width >= 48 && moreBox.width >= 48 && moreBox.x - selectBox.x - selectBox.width >= 2);
   assert.deepEqual(await tabs.locator('button').allTextContents(), ['笔记','新建','加星']);
@@ -160,7 +191,7 @@ try {
   await button('删除',tabs).click();
   await button('移入回收站',dialog).click();
   await row('技术/Android/源码.md').waitFor({state:'detached'});
-  assert.equal((await api(files)).files.length, 4);
+  assert.equal((await api(files)).files.length, paths.length - 1);
   await button('笔记',tabs).click();
   await click('技术/Android/环境.md');
   await tabs.waitFor({state:'hidden'});

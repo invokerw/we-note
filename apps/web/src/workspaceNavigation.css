@@ -109,6 +109,11 @@
 .layout .file-tree .entry-row .entry.current { color: var(--tree-active); font-weight: 600; }
 .file-tree .current .tree-kind { color: inherit; }
 .file-tree .entry-row .entry .tree-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Let the shorter part give its unused space to the stem or suffix that needs it. */
+.file-tree .entry-row .entry .tree-name:has(>span) {
+  display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 0;
+}
+.tree-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .file-tree .tree-star { flex: none; margin-inline-start: auto; color: var(--tree-star); }
 .file-tree .entry-select { position: static; flex: 0 0 24px; min-height: var(--tree-height); }
 .file-tree .entry-select input { accent-color: var(--tree-primary); }
@@ -182,9 +187,6 @@ body:has(.android-phone) .batch-dialog[data-action="delete"] {
 }
 body:has(.android-phone) .batch-dialog[data-action="delete"] form { min-height: auto; }
 
-.file-tree .entry-row .entry .tree-name:has(>span) { display: flex; gap: 0; }
-.tree-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tree-name > span + span { flex: none; max-width: 48%; }
 .layout .tree-header .wenote-choice { max-width: 100%; }
 .layout .file-tree .entry-row[data-context] { background: var(--tree-selected); }
 .layout .workspace-rail .library-avatar { border-radius: 50%; }
